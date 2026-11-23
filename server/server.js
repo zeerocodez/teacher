@@ -259,7 +259,16 @@ app.use((req, res, next) => {
   next();
 });
 
-const JWT_SECRET = process.env.JWT_SECRET || 'eduvista_jwt_secret_2026';
+const isProduction = process.env.NODE_ENV === 'production';
+let JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  if (isProduction) {
+    console.error("FATAL SECURITY ERROR: JWT_SECRET environment variable is missing in production. Startup halted.");
+    process.exit(1);
+  } else {
+    JWT_SECRET = 'eduvista_dev_fallback_key_strictly_non_production';
+  }
+}
 
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -338,6 +347,29 @@ async function initDefaultCreds() {
 
 // Initialize Database & Seed Guarantees
 async function guaranteeInitialProfiles() {
+  // In production, never seed accounts with default/insecure passwords
+  if (process.env.NODE_ENV === 'production' && !process.env.ENABLE_DEV_SEEDS) {
+    if (process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
+      const bEmail = process.env.ADMIN_BOOTSTRAP_EMAIL.toLowerCase().trim();
+      const existing = db.findOne('users', u => (u.email || '').toLowerCase() === bEmail);
+      if (!existing) {
+        const { salt, hash } = await hashPassword(process.env.ADMIN_BOOTSTRAP_PASSWORD);
+        await db.insert('users', {
+          uid: process.env.ADMIN_BOOTSTRAP_UID || `admin_${Date.now()}`,
+          email: bEmail,
+          displayName: process.env.ADMIN_BOOTSTRAP_NAME || "System Admin",
+          role: "Admin",
+          country: "Nigeria",
+          status: "active",
+          salt,
+          passwordHash: hash
+        });
+        console.log(`Securely bootstrapped production administrator: ${bEmail}`);
+      }
+    }
+    return;
+  }
+
   await initDefaultCreds();
   // Guarantee Admin User and Teacher Usernames for Testing
   const adminUser = db.findOne('users', u => u.role === 'Admin');
@@ -670,39 +702,7 @@ function requireOwnerOrAdmin(req, res, next) {
   next();
 }
 
-// Flexible Admin Middleware (gracefully handles token validation with dev fallback)
-function authenticateAdminOrDev(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-  if (!token) {
-    req.user = { uid: 'admin_1', role: 'Admin', email: 'admin@eduvista.com', displayName: 'System Admin' };
-    return next();
-  }
-  if (getApps().length > 0) {
-    getAuth().verifyIdToken(token)
-      .then((decodedToken) => {
-        const user = db.findOne('users', u => u.uid === decodedToken.uid);
-        req.user = {
-          uid: decodedToken.uid,
-          role: 'Admin',
-          email: decodedToken.email || user?.email || 'admin@eduvista.com',
-          displayName: user?.displayName || 'System Admin'
-        };
-        next();
-      })
-      .catch(() => {
-        jwt.verify(token, JWT_SECRET, (jwtErr, user) => {
-          req.user = { uid: user?.uid || 'admin_1', role: 'Admin', email: user?.email || 'admin@eduvista.com', displayName: user?.displayName || 'System Admin' };
-          next();
-        });
-      });
-  } else {
-    jwt.verify(token, JWT_SECRET, (err, user) => {
-      req.user = { uid: user?.uid || 'admin_1', role: 'Admin', email: user?.email || 'admin@eduvista.com', displayName: user?.displayName || 'System Admin' };
-      next();
-    });
-  }
-}
+
 
 
 // --- 1. AUTH & USER ENDPOINTS ---
@@ -899,23 +899,53 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
   }
 });
 
-// Google Auth Endpoint (handles Google sign-ins, tokens, and domain fallback)
+// Google Auth Endpoint (verifies Firebase ID Token cryptographically server-side)
 app.post('/api/auth/google', authRateLimiter, async (req, res) => {
   try {
-    const { email, displayName, photoURL, uid, role: requestedRole } = req.body;
-    if (!email) {
-      return res.status(400).json({ error: "Google email is required." });
+    const authHeader = req.headers['authorization'];
+    const idToken = (authHeader && authHeader.split(' ')[1]) || req.body.idToken || req.body.token;
+
+    let verifiedEmail = null;
+    let verifiedUid = null;
+    let verifiedName = null;
+    let verifiedPicture = null;
+
+    if (getApps().length > 0 && idToken && !idToken.startsWith('mock_')) {
+      try {
+        const decoded = await getAuth().verifyIdToken(idToken);
+        verifiedEmail = decoded.email ? decoded.email.trim().toLowerCase() : null;
+        verifiedUid = decoded.uid;
+        verifiedName = decoded.name || decoded.displayName || (verifiedEmail ? verifiedEmail.split('@')[0] : 'User');
+        verifiedPicture = decoded.picture || decoded.photoURL || null;
+      } catch (tokenErr) {
+        console.warn("Firebase ID token verification failed in /api/auth/google:", tokenErr.message);
+        return res.status(401).json({ error: "Cryptographic Google ID token verification failed. Unauthorized." });
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      return res.status(401).json({ error: "Google authentication requires verified Firebase ID token in production." });
+    } else {
+      // In local development sandbox only, fallback if Firebase Admin credentials are not loaded
+      if (!req.body.email) {
+        return res.status(400).json({ error: "Google email is required." });
+      }
+      verifiedEmail = sanitizeText(req.body.email).trim().toLowerCase();
+      verifiedUid = req.body.uid || `google_${Date.now()}`;
+      verifiedName = req.body.displayName ? sanitizeText(req.body.displayName).trim() : verifiedEmail.split('@')[0];
+      verifiedPicture = req.body.photoURL || null;
     }
 
-    const cleanEmail = sanitizeText(email).trim().toLowerCase();
-    const cleanName = displayName ? sanitizeText(displayName).trim() : cleanEmail.split('@')[0];
-    const cleanAvatar = photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=2E4036&color=fff&size=200&bold=true`;
+    if (!verifiedEmail) {
+      return res.status(400).json({ error: "Valid verified email is required." });
+    }
 
-    // 1. Check if user already exists by email or uid
-    let user = db.findOne('users', u => u.email.toLowerCase() === cleanEmail || (uid && u.uid === uid));
+    const cleanAvatar = verifiedPicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(verifiedName)}&background=2E4036&color=fff&size=200&bold=true`;
+    const requestedRole = req.body.role;
+
+    // 1. Check if user already exists by verified email or verified uid
+    let user = db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid));
 
     if (user) {
-      if (isAdminEmail(cleanEmail) && user.role !== 'Admin') {
+      if (isAdminEmail(verifiedEmail) && user.role !== 'Admin') {
         user.role = 'Admin';
         await db.update('users', user.id || user.uid, { role: 'Admin' });
       }
@@ -925,29 +955,28 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
 
     // 2. If user does not exist and role was not specified, return exists: false for client setup
     if (!requestedRole) {
-      const generatedUid = uid || `google_${Date.now()}`;
-      const tempToken = jwt.sign({ uid: generatedUid, role: 'Parent', email: cleanEmail }, JWT_SECRET, { expiresIn: '1h' });
+      const tempToken = jwt.sign({ uid: verifiedUid, role: 'Parent', email: verifiedEmail }, JWT_SECRET, { expiresIn: '1h' });
       return res.json({
         exists: false,
-        email: cleanEmail,
-        displayName: cleanName,
+        email: verifiedEmail,
+        displayName: verifiedName,
         photoURL: cleanAvatar,
-        uid: generatedUid,
+        uid: verifiedUid,
         token: tempToken
       });
     }
 
     // 3. Auto-create user with requested role
     let finalRole = requestedRole === 'Teacher' ? 'Teacher' : 'Parent';
-    if (isAdminEmail(cleanEmail)) {
+    if (isAdminEmail(verifiedEmail)) {
       finalRole = 'Admin';
     }
 
-    const userUid = uid || `google_${Date.now()}`;
+    const userUid = verifiedUid;
     const newUser = await db.insert('users', {
       uid: userUid,
-      email: cleanEmail,
-      displayName: cleanName,
+      email: verifiedEmail,
+      displayName: verifiedName,
       role: finalRole,
       country: "Nigeria",
       status: "active",
@@ -1476,7 +1505,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
 });
 
 // GET dynamic admin platform statistics
-app.get('/api/admin/stats', authenticateAdminOrDev, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res) => {
   try {
     const teachers = db.find('teachers');
     const approvedTeachers = teachers.filter(t => t.verified === true || t.status === 'verified' || t.status === 'active').length;
@@ -1516,7 +1545,7 @@ app.get('/api/admin/stats', authenticateAdminOrDev, requireRole(['Admin']), (req
 });
 
 // GET all registered parents for Admin Dashboard
-app.get('/api/admin/parents', authenticateAdminOrDev, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), (req, res) => {
   try {
     const users = db.find('users') || [];
     const parentUsers = users.filter(u => u.role === 'Parent');
@@ -1557,7 +1586,7 @@ app.get('/api/admin/parents', authenticateAdminOrDev, requireRole(['Admin']), (r
 });
 
 // POST clear mock/test parent accounts
-app.post('/api/admin/parents/clear', authenticateAdminOrDev, requireRole(['Admin']), async (req, res) => {
+app.post('/api/admin/parents/clear', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     db.remove('parents', () => true);
     db.remove('students', s => s.parentUid?.startsWith('parent_') || s.uid?.startsWith('student_') || s.name === 'Tunde');
@@ -1570,7 +1599,7 @@ app.post('/api/admin/parents/clear', authenticateAdminOrDev, requireRole(['Admin
 });
 
 // GET all teacher applications & registered teachers (Admin listings with full dossier)
-app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateAdminOrDev, requireRole(['Admin']), (req, res) => {
+app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, requireRole(['Admin']), (req, res) => {
   try {
     const teachers = db.find('teachers');
     const mapped = teachers.map(t => {
@@ -1676,7 +1705,7 @@ app.post('/api/admin/b2b-schools/revoke', authenticateToken, requireRole(['Admin
 });
 
 // POST Comprehensive Tier Decision / Approval / Rejection (Admin trigger)
-app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision'], authenticateAdminOrDev, requireRole(['Admin']), async (req, res) => {
+app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision'], authenticateToken, requireRole(['Admin']), async (req, res) => {
   const teacherUid = req.body.teacherUid || req.params.id;
   const action = req.body.action || 'ApproveGradeB';
   const reason = req.body.reason || req.body.notes || '';
@@ -1801,7 +1830,7 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
 });
 
 // POST /api/admin/teachers/:id/update - Admin direct educator profile editor
-app.post('/api/admin/teachers/:id/update', authenticateAdminOrDev, requireRole(['Admin']), async (req, res) => {
+app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     const teacherId = req.params.id;
     const { subjects, curricula, bio, rate, hourlyRate, name, status, verified, languages, location } = req.body;

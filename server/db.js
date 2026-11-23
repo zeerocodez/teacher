@@ -78,7 +78,15 @@ const getModel = (collectionName) => {
 
 // Encryption parameters
 const algorithm = 'aes-256-cbc';
-const encryptionKeyString = process.env.DB_ENCRYPTION_KEY || process.env.JWT_SECRET || 'fallback_default_encryption_key_2026';
+let encryptionKeyString = process.env.DB_ENCRYPTION_KEY || process.env.JWT_SECRET;
+if (!encryptionKeyString) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error("FATAL SECURITY ERROR: DB_ENCRYPTION_KEY or JWT_SECRET is required in production. Startup halted.");
+    process.exit(1);
+  } else {
+    encryptionKeyString = 'eduvista_dev_local_ephemeral_key_2026';
+  }
+}
 const ENCRYPTION_KEY = crypto.createHash('sha256').update(encryptionKeyString).digest();
 
 // Encrypt plain text using AES-256-CBC
@@ -494,29 +502,18 @@ export async function seedDatabase() {
     console.error('Failed to write platform_config:', err.message);
   }
 
-  // 2. Seed Clean Users (Only Admin, default parent, and default student with 0 balances)
-  const defaultUsers = [
-    {
-      uid: "admin_1",
-      email: "admin@eduvista.com",
-      displayName: "System Admin",
+  // 2. Seed Clean Users (Empty in production; admin bootstrapped via secure env vars if provided)
+  const defaultUsers = [];
+  if (process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEV_SEEDS === 'true') {
+    defaultUsers.push({
+      uid: "dev_admin_local",
+      email: "devadmin@eduvista.local",
+      displayName: "Local Dev Admin",
       role: "Admin",
       country: "Nigeria",
-      status: "active",
-      salt: "d56360976c",
-      passwordHash: "8b7e28a506bb8029d2f2d93e17cd3626be0cd776fa2e7d704ba44dfb8d80f8cd" // password123
-    },
-    {
-      uid: "admin_zeero",
-      email: "zeerocodes@gmail.com",
-      displayName: "Zeerocodes Admin",
-      role: "Admin",
-      country: "Nigeria",
-      status: "active",
-      salt: "d56360976c",
-      passwordHash: "8b7e28a506bb8029d2f2d93e17cd3626be0cd776fa2e7d704ba44dfb8d80f8cd"
-    }
-  ];
+      status: "active"
+    });
+  }
 
   CACHE['users'] = defaultUsers;
   try {

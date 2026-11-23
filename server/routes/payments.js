@@ -147,7 +147,11 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     }
   }
 
-  // Simulate processor integration
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(503).json({ error: "Payment processor is currently offline. Please use direct bank transfer or contact support." });
+  }
+
+  // Development sandbox fallback only
   const checkoutUrl = `https://mock-${provider || 'paystack'}.com/checkout/${crypto.randomUUID()}`;
   
   res.json({
