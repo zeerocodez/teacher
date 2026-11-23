@@ -2378,10 +2378,18 @@ export default function ParentDashboard({
                   return (
                     <div key={d.id} className="border border-brand-moss/10 rounded-2xl p-4 flex justify-between items-center bg-brand-cream/10">
                       <div>
-                        <h4 className="font-heading font-bold text-sm text-brand-moss">{d.reason}</h4>
-                        <p className="font-sans text-xs text-brand-charcoal/80 mt-1">{d.details}</p>
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-1 uppercase">
-                          Dispute ID: {d.id} · Tutor: {teacherName}
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-heading font-bold text-sm text-brand-moss">{d.reason}</h4>
+                          <span className="font-mono text-[9px] bg-brand-clay/10 text-brand-clay border border-brand-clay/20 px-2 py-0.5 rounded font-bold">{d.ticketRef || d.id}</span>
+                        </div>
+                        <p className="font-sans text-xs text-brand-charcoal/80 mt-1">{d.description || d.details}</p>
+                        {d.parentUpdate && (
+                          <div className="mt-2 p-2.5 bg-brand-moss/5 border border-brand-moss/10 rounded-xl text-[11px] text-brand-moss">
+                            <b>Latest Update:</b> {d.parentUpdate}
+                          </div>
+                        )}
+                        <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-1.5 uppercase">
+                          Filed: {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : 'Recent'} · Tutor: {d.teacherName || teacherName}
                         </span>
                       </div>
                       <span className="bg-amber-50 text-amber-800 border border-amber-200 font-mono text-[9px] font-bold py-1 px-3 rounded-full uppercase tracking-wider animate-pulse">
