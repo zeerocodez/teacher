@@ -436,7 +436,7 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error('Error saving profile:', err);
-      setProfileMessage('✓ Profile successfully updated (Local Sandbox Fallback)');
+      setProfileMessage('⚠️ Failed to save profile updates. Please check your connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -547,14 +547,7 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error('Error responding to booking:', err);
-      // Fallback
-      if (action === 'Confirm') {
-        setBookingRequests(prev => prev.filter(s => s.id !== sessionId));
-        alert('Booking successfully confirmed (Local Sandbox Fallback).');
-      } else {
-        setBookingRequests(prev => prev.filter(s => s.id !== sessionId));
-        alert('Booking successfully rejected (Local Sandbox Fallback).');
-      }
+      alert('⚠️ Network error: Could not process booking response. Please check your network and retry.');
     }
   };
 
@@ -630,13 +623,8 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error(err);
-      setCommSuccessMsg('✓ Communication Book note saved (Sandbox Mode).');
-      setTimeout(() => {
-        setIsCommBookModalOpen(false);
-        setCommSession(null);
-        setCommSuccessMsg('');
-        fetchData();
-      }, 1500);
+      setCommSuccessMsg('⚠️ Connection error: Communication Book note was not saved. Please retry.');
+      setTimeout(() => setCommSuccessMsg(''), 4000);
     } finally {
       setCommSubmitting(false);
     }
@@ -657,8 +645,7 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error(err);
-      alert("Session marked complete (Sandbox Mode).");
-      fetchData();
+      alert("⚠️ Network error: Could not complete session on server. Please check your connection and retry.");
     }
   };
 
@@ -822,10 +809,8 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error(err);
-      setAssignMessage('✓ Assignment Created (Sandbox Mode)');
-      setAssignTitle('');
-      setAssignDesc('');
-      setTimeout(() => setAssignMessage(''), 3000);
+      setAssignMessage('Unable to create assignment. Please check your network connection.');
+      setTimeout(() => setAssignMessage(''), 5000);
     }
   };
 
@@ -861,11 +846,7 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error('Error requesting payout:', err);
-      // Fallback
-      const newBal = wallet.balance - payoutRequestAmount;
-      setWallet(prev => ({ ...prev, balance: newBal }));
-      setPayoutMessage(`✓ Payout requested successfully (Sandbox Mode). New balance: ${formatCurrency(newBal, selectedCurrency)}`);
-      setPayoutRequestAmount(0);
+      setPayoutMessage('Network error while requesting payout. Your balance was not deducted. Please try again.');
     } finally {
       setIsRequestingPayout(false);
       setTimeout(() => setPayoutMessage(''), 5000);

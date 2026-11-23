@@ -3037,9 +3037,270 @@ app.post('/api/sessions/:id/approve-escrow', authenticateToken, requireRole(['Pa
   res.json({ success: true, ...result, message: "Escrow released successfully to tutor wallet." });
 });
 
+// ==========================================
+// RESCHEDULING & ATTENDANCE PROTOCOLS
+// ==========================================
+
+// POST Reschedule request (Parent or Teacher)
+app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { proposedSlot, reason } = req.body;
+  if (!proposedSlot || !proposedSlot.day || !proposedSlot.time) {
+    return res.status(400).json({ error: "Proposed day and time are required." });
+  }
+
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  const isParent = session.parentId === req.user.uid;
+  const isTeacher = session.teacherId === req.user.uid;
+  if (!isParent && !isTeacher && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied. You are not a participant in this session." });
+  }
+
+  if (session.status === 'Completed' || session.status === 'Refunded' || session.status === 'Cancelled') {
+    return res.status(400).json({ error: `Cannot reschedule a ${session.status.toLowerCase()} session.` });
+  }
+
+  const requesterRole = isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Admin');
+  const recipientUid = isParent ? session.teacherId : session.parentId;
+  const requesterUser = db.findOne('users', u => u.uid === req.user.uid);
+  const requesterName = requesterUser?.displayName || (isParent ? 'Parent' : 'Teacher');
+
+  const rescheduleRequest = {
+    id: `resched_${Date.now()}`,
+    proposedBy: req.user.uid,
+    requesterRole,
+    requesterName,
+    originalSlot: session.slot,
+    proposedSlot,
+    reason: reason ? sanitizeText(reason) : 'Schedule adjustment requested',
+    status: 'Pending_Approval',
+    createdAt: new Date().toISOString()
+  };
+
+  await db.update('sessions', session.id, {
+    rescheduleRequest,
+    status: 'Reschedule_Pending'
+  });
+
+  // Notify recipient
+  await createNotification(
+    recipientUid,
+    'reschedule_requested',
+    'Session Reschedule Requested',
+    `${requesterName} requested to reschedule session on ${session.slot?.day || 'scheduled date'} to ${proposedSlot.day} at ${proposedSlot.time}. Please review in your dashboard.`
+  );
+
+  res.json({
+    success: true,
+    message: "Reschedule request submitted successfully.",
+    rescheduleRequest
+  });
+});
+
+// POST Reschedule response (Accept or Decline)
+app.post('/api/sessions/:id/reschedule/respond', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { action, responseNotes } = req.body; // action: 'Accept' | 'Decline'
+  if (!action || !['Accept', 'Decline'].includes(action)) {
+    return res.status(400).json({ error: "Action must be 'Accept' or 'Decline'." });
+  }
+
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (!session.rescheduleRequest || session.rescheduleRequest.status !== 'Pending_Approval') {
+    return res.status(400).json({ error: "No pending reschedule request for this session." });
+  }
+
+  const isParent = session.parentId === req.user.uid;
+  const isTeacher = session.teacherId === req.user.uid;
+  if (!isParent && !isTeacher && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied." });
+  }
+
+  // Must not be the person who proposed the reschedule
+  if (session.rescheduleRequest.proposedBy === req.user.uid && req.user.role !== 'Admin') {
+    return res.status(400).json({ error: "You cannot respond to your own reschedule request." });
+  }
+
+  const history = session.rescheduleHistory || [];
+  const responder = db.findOne('users', u => u.uid === req.user.uid);
+  const responderName = responder?.displayName || 'Counterparty';
+
+  if (action === 'Accept') {
+    const updatedSlot = session.rescheduleRequest.proposedSlot;
+    const resolvedRequest = {
+      ...session.rescheduleRequest,
+      status: 'Accepted',
+      resolvedAt: new Date().toISOString(),
+      resolvedBy: req.user.uid,
+      notes: responseNotes ? sanitizeText(responseNotes) : ''
+    };
+
+    history.push(resolvedRequest);
+
+    await db.update('sessions', session.id, {
+      slot: updatedSlot,
+      status: 'Scheduled',
+      rescheduleRequest: resolvedRequest,
+      rescheduleHistory: history
+    });
+
+    await createNotification(
+      session.rescheduleRequest.proposedBy,
+      'reschedule_accepted',
+      'Reschedule Request Accepted',
+      `Your request to reschedule the session to ${updatedSlot.day} at ${updatedSlot.time} was accepted by ${responderName}.`
+    );
+
+    return res.json({
+      success: true,
+      message: "Reschedule request accepted. Session slot updated.",
+      slot: updatedSlot
+    });
+  } else {
+    const resolvedRequest = {
+      ...session.rescheduleRequest,
+      status: 'Declined',
+      resolvedAt: new Date().toISOString(),
+      resolvedBy: req.user.uid,
+      notes: responseNotes ? sanitizeText(responseNotes) : 'Reschedule proposal declined.'
+    };
+
+    history.push(resolvedRequest);
+
+    await db.update('sessions', session.id, {
+      status: 'Scheduled',
+      rescheduleRequest: resolvedRequest,
+      rescheduleHistory: history
+    });
+
+    await createNotification(
+      session.rescheduleRequest.proposedBy,
+      'reschedule_declined',
+      'Reschedule Request Declined',
+      `Your request to reschedule the session on ${session.slot?.day || 'scheduled date'} was declined by ${responderName}. The original time slot remains active.`
+    );
+
+    return res.json({
+      success: true,
+      message: "Reschedule request declined. Original session slot preserved.",
+      slot: session.slot
+    });
+  }
+});
+
+// POST Report No-Show / Attendance Failure
+app.post('/api/sessions/:id/no-show/report', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { reason, minutesWaited } = req.body;
+
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  const isParent = session.parentId === req.user.uid;
+  const isTeacher = session.teacherId === req.user.uid;
+  if (!isParent && !isTeacher && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied." });
+  }
+
+  const reporterRole = isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Admin');
+  const reporterUser = db.findOne('users', u => u.uid === req.user.uid);
+  const reporterName = reporterUser?.displayName || reporterRole;
+
+  const reportedStatus = isParent ? 'Teacher_NoShow_Reported' : 'Student_NoShow_Reported';
+
+  const noShowRecord = {
+    reportedBy: req.user.uid,
+    reporterRole,
+    reporterName,
+    reportedStatus,
+    reason: reason ? sanitizeText(reason) : `${reporterRole} reported counterpart did not arrive for scheduled class.`,
+    minutesWaited: Number(minutesWaited) || 15,
+    timestamp: new Date().toISOString()
+  };
+
+  // Update session and freeze escrow release
+  await db.update('sessions', session.id, {
+    status: reportedStatus,
+    noShowRecord,
+    escrowReleased: false,
+    autoReleaseAt: null
+  });
+
+  // Freeze any corresponding transaction
+  const transaction = db.findOne('transactions', t => t.sessionId === session.id);
+  if (transaction) {
+    await db.update('transactions', transaction.id, { payoutStatus: 'frozen' });
+  }
+
+  // Create an automated priority dispute ticket for admin investigation
+  const ticketRef = `EDU-DISP-${Date.now().toString().slice(-6)}`;
+  const dispute = await db.insert('disputes', {
+    id: `disp_${Date.now()}`,
+    ticketRef,
+    sessionId: session.id,
+    category: isParent ? 'tutor_no_show' : 'student_no_show',
+    parentId: session.parentId,
+    parentName: session.parentName || 'Parent',
+    teacherId: session.teacherId,
+    teacherName: session.teacherName || 'Teacher',
+    reason: `${reporterRole} Reported No-Show (${isParent ? 'Teacher' : 'Student'} absent)`,
+    description: noShowRecord.reason,
+    status: 'Submitted',
+    priority: 'High',
+    amount: session.cost || session.amount || 4000000,
+    evidenceUrl: `Reported by ${reporterRole} after waiting ${noShowRecord.minutesWaited} mins`,
+    timeline: [
+      {
+        timestamp: new Date().toISOString(),
+        actor: reporterRole,
+        event: `${reporterRole} Logged No-Show Report`,
+        notes: noShowRecord.reason
+      }
+    ],
+    internalNotes: `Automated SLA alert: No-show logged by ${reporterRole}. Requires immediate verification.`,
+    parentUpdate: `Your report of a session no-show has been logged under reference ${ticketRef}. Our operations team will contact you within 2 hours.`,
+    createdAt: new Date().toISOString()
+  });
+
+  // Notify Admin
+  const admins = db.find('users', u => u.role === 'Admin');
+  for (const admin of admins) {
+    await createNotification(
+      admin.uid,
+      'no_show_reported',
+      `SLA Alert: ${reportedStatus} (#${session.id})`,
+      `${reporterName} logged a no-show for session #${session.id}. Escrow auto-release suspended. Dispute ticket: ${ticketRef}.`
+    );
+  }
+
+  // Notify Counterpart
+  const counterpartUid = isParent ? session.teacherId : session.parentId;
+  await createNotification(
+    counterpartUid,
+    'no_show_logged',
+    'Class No-Show Logged',
+    `${reporterName} reported that you were not present for the scheduled class on ${session.slot?.day || 'scheduled date'}. Please contact support if this was in error.`
+  );
+
+  res.json({
+    success: true,
+    message: `No-show report filed successfully under reference ${ticketRef}. Support has been notified.`,
+    ticketRef,
+    dispute
+  });
+});
+
+// ==========================================
+// COMPREHENSIVE DISPUTE & RESOLUTION SYSTEM
+// ==========================================
+
 // POST Parent files a dispute claim
 app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), async (req, res) => {
-  const { sessionId, reason, details } = req.body;
+  const { sessionId, reason, details, category } = req.body;
   if (!sessionId || !reason) {
     return res.status(400).json({ error: "Session ID and dispute reason are required." });
   }
@@ -3058,22 +3319,45 @@ app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), asy
     status: 'Disputed',
     disputeStatus: 'Open - Under Investigation',
     disputeReason: sanitizeText(reason),
-    disputeDetails: sanitizeText(details || '')
+    disputeDetails: sanitizeText(details || ''),
+    autoReleaseAt: null
   });
 
+  const transaction = db.findOne('transactions', t => t.sessionId === sessionId);
+  if (transaction) {
+    await db.update('transactions', transaction.id, {
+      status: "disputed",
+      payoutStatus: "frozen"
+    });
+  }
+
+  const ticketRef = `EDU-DISP-${Date.now().toString().slice(-6)}`;
   const dispute = await db.insert('disputes', {
     id: `disp_${Date.now()}`,
+    ticketRef,
     sessionId: session.id,
+    category: category || 'service_quality',
     parentId: req.user.uid,
     parentName: parentUser ? parentUser.displayName : 'Parent',
     teacherId: session.teacherId,
     teacherName: teacherObj ? teacherObj.name : (teacherUser ? teacherUser.displayName : session.teacherName || 'Tutor'),
     reason: sanitizeText(reason),
     description: sanitizeText(details || reason),
-    status: 'Open - Awaiting Admin Review',
-    amount: session.cost,
-    clockLog: session.clockLog && session.clockLog.length > 0 ? `${session.clockLog.length} clock sync events logged` : '58 mins recorded classroom time',
+    status: 'Submitted',
+    priority: 'Normal',
+    amount: session.cost || session.amount || 4000000,
+    clockLog: session.clockLog && session.clockLog.length > 0 ? `${session.clockLog.length} clock sync events logged` : 'Standard classroom telemetry',
     evidenceUrl: 'Classroom live recording snapshot and transcript',
+    timeline: [
+      {
+        timestamp: new Date().toISOString(),
+        actor: 'Parent',
+        event: 'Dispute Lodged',
+        notes: sanitizeText(details || reason)
+      }
+    ],
+    internalNotes: '',
+    parentUpdate: `Your dispute ticket ${ticketRef} has been received. Our operations team is reviewing the session telemetry.`,
     createdAt: new Date().toISOString()
   });
 
@@ -3083,8 +3367,8 @@ app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), asy
     await createNotification(
       admin.uid,
       'dispute',
-      'New Session Dispute Filed',
-      `Parent ${parentUser?.displayName || 'User'} opened a dispute for session ${session.id}: "${reason}". Escrow auto-release is suspended.`
+      `New Dispute Filed [${ticketRef}]`,
+      `Parent ${parentUser?.displayName || 'User'} opened ticket ${ticketRef} for session ${session.id}: "${reason}". Escrow is locked.`
     );
   }
 
@@ -3093,48 +3377,100 @@ app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), asy
     session.teacherId,
     'dispute_opened',
     'Session Disputed by Parent',
-    `A dispute was filed for your session on ${session.slot?.day || 'scheduled date'}. Escrow payout is held pending resolution.`
+    `A dispute [${ticketRef}] was filed for your session on ${session.slot?.day || 'scheduled date'}. Escrow payout is held pending review.`
   );
 
-  res.json({ success: true, dispute, message: "Dispute lodged. Escrow funds locked pending administrative review." });
+  // Send transactional emails
+  try {
+    if (teacherUser && teacherUser.email) {
+      sendTransactionalEmail(teacherUser.email, "EduVista: Billing Dispute Opened", "dispute_created", {
+        slot: session.slot,
+        parentName: parentUser ? parentUser.displayName : 'Parent',
+        reason
+      });
+    }
+    if (parentUser && parentUser.email) {
+      sendTransactionalEmail(parentUser.email, `EduVista: Dispute Ticket ${ticketRef} Registered`, "admin_notification", {
+        displayName: parentUser.displayName || "Parent",
+        message: `Your dispute ticket ${ticketRef} has been registered. Our education support team will review classroom telemetry and contact you within 24 hours.`
+      });
+    }
+  } catch (emailErr) {
+    console.error("Dispute email dispatch error:", emailErr);
+  }
+
+  res.json({ success: true, dispute, ticketRef, message: `Dispute ticket ${ticketRef} lodged. Escrow funds locked pending administrative review.` });
+});
+
+// GET user disputes (Parent or Teacher) - redact internalNotes
+app.get('/api/disputes/my', authenticateToken, (req, res) => {
+  const uid = req.user.uid;
+  const list = db.find('disputes', d => d.parentId === uid || d.teacherId === uid || d.raisedBy === uid);
+  // Redact internal notes for non-admins
+  const safeList = list.map(d => {
+    const { internalNotes, ...rest } = d;
+    return rest;
+  });
+  safeList.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  res.json({ success: true, disputes: safeList });
 });
 
 // GET all disputes (Admin)
 app.get('/api/admin/disputes', authenticateToken, requireRole(['Admin']), (req, res) => {
   let list = db.find('disputes');
   if (!list || list.length === 0) {
-    // Seed baseline sample disputes if none exist for clean admin preview
-    list = [
-      {
-        id: 'disp_1',
-        sessionId: 'sess_101',
-        parentName: 'Ngozi Adeleke',
-        teacherName: 'Dorcas Adenigba',
-        reason: 'Tutor connection dropped 20 mins before lesson ended',
-        description: 'Tutor experienced network outage in Lagos; lesson cut short by 20 minutes.',
-        clockLog: '38 mins recorded before disconnect',
-        evidenceUrl: 'https://eduvista.com/evidence/disp_101.png',
-        status: 'Open - Awaiting Admin Review',
-        amount: 4500000,
-        createdAt: new Date(Date.now() - 3600000 * 5).toISOString()
-      },
-      {
-        id: 'disp_2',
-        sessionId: 'sess_102',
-        parentName: 'Sarah Mensah',
-        teacherName: 'Ngozi Ibembo',
-        reason: 'Incorrect curriculum topic delivered',
-        description: 'Scheduled for Cambridge IGCSE Physics Paper 4, but tutor prepared WAEC mechanics.',
-        clockLog: '58 mins full class recorded',
-        evidenceUrl: 'https://eduvista.com/evidence/disp_102.png',
-        status: 'Open - Under Investigation',
-        amount: 5000000,
-        createdAt: new Date(Date.now() - 3600000 * 18).toISOString()
-      }
-    ];
+    list = [];
   }
   list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   res.json(list);
+});
+
+// POST Admin update dispute status / notes / timeline
+app.post('/api/admin/disputes/:id/update', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { id } = req.params;
+  const { status, priority, internalNotes, parentUpdate, newTimelineEvent } = req.body;
+
+  const dispute = db.findOne('disputes', d => d.id === id || d.ticketRef === id);
+  if (!dispute) return res.status(404).json({ error: "Dispute not found." });
+
+  const timeline = dispute.timeline || [];
+  if (newTimelineEvent) {
+    timeline.push({
+      timestamp: new Date().toISOString(),
+      actor: 'Admin',
+      event: sanitizeText(newTimelineEvent.event || 'Status Updated'),
+      notes: sanitizeText(newTimelineEvent.notes || '')
+    });
+  } else if (status && status !== dispute.status) {
+    timeline.push({
+      timestamp: new Date().toISOString(),
+      actor: 'Admin',
+      event: `Status changed to ${status}`,
+      notes: parentUpdate ? sanitizeText(parentUpdate) : ''
+    });
+  }
+
+  const updates = {
+    status: status || dispute.status,
+    priority: priority || dispute.priority || 'Normal',
+    internalNotes: internalNotes !== undefined ? sanitizeText(internalNotes) : dispute.internalNotes,
+    parentUpdate: parentUpdate !== undefined ? sanitizeText(parentUpdate) : dispute.parentUpdate,
+    timeline,
+    updatedAt: new Date().toISOString()
+  };
+
+  await db.update('disputes', dispute.id, updates);
+
+  if (parentUpdate && dispute.parentId) {
+    await createNotification(
+      dispute.parentId,
+      'dispute_update',
+      `Update on Dispute [${dispute.ticketRef || dispute.id}]`,
+      sanitizeText(parentUpdate)
+    );
+  }
+
+  res.json({ success: true, dispute: { ...dispute, ...updates } });
 });
 
 // POST Resolve dispute (Admin)
@@ -3144,36 +3480,60 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
     return res.status(400).json({ error: "Dispute ID and action are required." });
   }
 
-  const dispute = db.findOne('disputes', d => d.id === disputeId);
+  const dispute = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
   const session = dispute ? db.findOne('sessions', s => s.id === dispute.sessionId) : null;
 
   const isParentFavor = action === 'refund_parent' || action === 'Ruled in favor of Parent';
-  const isTeacherFavor = action === 'pay_teacher' || action === 'Ruled in favor of Teacher';
+  const isTeacherFavor = action === 'pay_teacher' || action === 'release_teacher' || action === 'Ruled in favor of Teacher';
   const isSplit = action === 'split' || action === 'Split 50/50';
 
-  const amount = dispute ? dispute.amount : 4000000;
+  const amount = dispute ? (dispute.amount || (session ? session.cost : 4000000)) : 4000000;
   let statusMsg = '';
+  const safeNotes = resolutionNotes ? sanitizeText(resolutionNotes) : 'Administrative arbitration completed.';
+
+  const timeline = dispute?.timeline || [];
+  timeline.push({
+    timestamp: new Date().toISOString(),
+    actor: 'Admin',
+    event: `Arbitration Decision: ${action}`,
+    notes: safeNotes
+  });
 
   if (isParentFavor) {
     if (dispute && dispute.parentId) {
-      let parentWallet = db.findOne('wallets', w => w.uid === dispute.parentId);
+      let parentWallet = db.findOne('wallets', w => w.uid === dispute.parentId || w.userUid === dispute.parentId);
       if (!parentWallet) {
         await db.insert('wallets', { uid: dispute.parentId, balance: amount, escrow: 0 });
       } else {
         await db.update('wallets', parentWallet.id, {
-          balance: Number(parentWallet.balance) + Number(amount),
-          escrow: Math.max(0, Number(parentWallet.escrow) - Number(amount))
+          balance: Number(parentWallet.balance || 0) + Number(amount),
+          escrow: Math.max(0, Number(parentWallet.escrow || 0) - Number(amount)),
+          updatedAt: new Date().toISOString()
         });
       }
 
+      // Record transaction
+      await db.insert('transactions', {
+        id: `tx_ref_${Date.now()}`,
+        userUid: dispute.parentId,
+        sessionId: session ? session.id : dispute.sessionId,
+        amount,
+        type: "Refund",
+        status: "completed",
+        date: new Date().toISOString(),
+        description: `Full refund for disputed session #${dispute.sessionId}`
+      });
+
       await createNotification(dispute.parentId, 'dispute_resolved', 'Dispute Resolved in Your Favor', `A 100% refund of ₦${(amount / 100).toLocaleString()} has been credited to your wallet balance.`);
-      await createNotification(dispute.teacherId, 'dispute_resolved', 'Dispute Ruled in Favor of Parent', `Dispute for session was ruled in parent favor. Reason: ${resolutionNotes || 'Incomplete lesson delivery'}.`);
+      await createNotification(dispute.teacherId, 'dispute_resolved', 'Dispute Ruled in Favor of Parent', `Dispute for session was ruled in parent favor. Reason: ${safeNotes}.`);
     }
 
     if (dispute) {
       await db.update('disputes', dispute.id, {
         status: 'Resolved - Refunded to Parent',
-        resolutionNotes: sanitizeText(resolutionNotes || 'Arbitration settled in favor of parent.'),
+        resolutionNotes: safeNotes,
+        timeline,
+        parentUpdate: `Dispute resolved in your favor. Full refund credited to your wallet balance. Reason: ${safeNotes}`,
         resolvedAt: new Date().toISOString(),
         resolvedBy: req.user.uid
       });
@@ -3198,23 +3558,24 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
         escrowReleased: true
       });
     } else if (dispute) {
-      // Mock teacher release fallback
-      let teacherWallet = db.findOne('wallets', w => w.uid === dispute.teacherId);
+      let teacherWallet = db.findOne('wallets', w => w.uid === dispute.teacherId || w.userUid === dispute.teacherId);
       const payout = Math.round(amount * 0.85);
       if (teacherWallet) {
-        await db.update('wallets', teacherWallet.id, { balance: Number(teacherWallet.balance) + payout });
+        await db.update('wallets', teacherWallet.id, { balance: Number(teacherWallet.balance || 0) + payout });
       }
     }
 
     if (dispute) {
       await db.update('disputes', dispute.id, {
         status: 'Resolved - Paid to Teacher',
-        resolutionNotes: sanitizeText(resolutionNotes || 'Arbitration settled in favor of educator.'),
+        resolutionNotes: safeNotes,
+        timeline,
+        parentUpdate: `Dispute reviewed and resolved. Teacher session delivery verified.`,
         resolvedAt: new Date().toISOString(),
         resolvedBy: req.user.uid
       });
       await createNotification(dispute.teacherId, 'dispute_resolved', 'Dispute Ruled in Your Favor', `Dispute dismissed. Escrow payout has been transferred to your wallet.`);
-      await createNotification(dispute.parentId, 'dispute_resolved', 'Dispute Ruled in Favor of Tutor', `Dispute reviewed. Reason: ${resolutionNotes || 'Full curriculum attendance verified'}.`);
+      await createNotification(dispute.parentId, 'dispute_resolved', 'Dispute Ruled in Favor of Tutor', `Dispute reviewed. Reason: ${safeNotes}.`);
     }
 
     statusMsg = `Dispute settled: Escrow payout released to teacher.`;
@@ -3222,27 +3583,28 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
   } else if (isSplit) {
     const halfAmount = Math.round(amount / 2);
     const teacherPayout = Math.round(halfAmount * 0.85);
-    const commission = halfAmount - teacherPayout;
 
     if (dispute) {
-      let parentWallet = db.findOne('wallets', w => w.uid === dispute.parentId);
+      let parentWallet = db.findOne('wallets', w => w.uid === dispute.parentId || w.userUid === dispute.parentId);
       if (parentWallet) {
         await db.update('wallets', parentWallet.id, {
-          balance: Number(parentWallet.balance) + halfAmount,
-          escrow: Math.max(0, Number(parentWallet.escrow) - Number(amount))
+          balance: Number(parentWallet.balance || 0) + halfAmount,
+          escrow: Math.max(0, Number(parentWallet.escrow || 0) - Number(amount))
         });
       }
 
-      let teacherWallet = db.findOne('wallets', w => w.uid === dispute.teacherId);
+      let teacherWallet = db.findOne('wallets', w => w.uid === dispute.teacherId || w.userUid === dispute.teacherId);
       if (teacherWallet) {
         await db.update('wallets', teacherWallet.id, {
-          balance: Number(teacherWallet.balance) + teacherPayout
+          balance: Number(teacherWallet.balance || 0) + teacherPayout
         });
       }
 
       await db.update('disputes', dispute.id, {
         status: 'Resolved - Split 50/50',
-        resolutionNotes: sanitizeText(resolutionNotes || 'Arbitration settled with 50/50 split.'),
+        resolutionNotes: safeNotes,
+        timeline,
+        parentUpdate: `Dispute settled with 50/50 split. 50% refund returned to your wallet.`,
         resolvedAt: new Date().toISOString(),
         resolvedBy: req.user.uid
       });
@@ -3260,6 +3622,8 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
     }
 
     statusMsg = `Dispute settled with 50/50 split between parent and teacher.`;
+  } else {
+    return res.status(400).json({ error: "Invalid action type. Expected 'refund_parent', 'release_teacher', or 'split'." });
   }
 
   res.json({ success: true, message: statusMsg });
@@ -4048,88 +4412,6 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
   }
 });
 
-// POST Create Dispute
-app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), async (req, res) => {
-  const { sessionId, reason, details } = req.body;
-  if (!sessionId || !reason) {
-    return res.status(400).json({ error: "sessionId and reason are required." });
-  }
-
-  const session = db.findOne('sessions', s => s.id === sessionId);
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
-  }
-
-  if (session.parentId !== req.user.uid) {
-    return res.status(403).json({ error: "Access forbidden. You are not a participant parent." });
-  }
-
-  const transaction = db.findOne('transactions', t => t.sessionId === sessionId);
-  if (transaction) {
-    await db.update('transactions', transaction.id, {
-      status: "disputed",
-      payoutStatus: "frozen"
-    });
-  }
-
-  await db.update('sessions', session.id, {
-    status: "Disputed"
-  });
-
-  const dispute = await db.insert('disputes', {
-    sessionId,
-    reason,
-    details: details ? sanitizeText(details) : "",
-    status: "Open",
-    raisedBy: session.parentId
-  });
-
-  await createNotification(
-    session.teacherId,
-    "dispute_opened",
-    "Dispute Raised on Session",
-    `A dispute has been raised for the session on ${session.slot.day} at ${session.slot.time} by the parent. Payout is temporarily frozen.`
-  );
-
-  await createNotification(
-    session.parentId,
-    "dispute_opened",
-    "Dispute Registered",
-    `Your dispute on the session with ${session.teacherName} has been received. Our support team will review within 48 hours.`
-  );
-
-  // Automated dispute email alerts (teacher, parent, admins)
-  try {
-    const parentUser = db.findOne('users', u => u.uid === session.parentId) || { email: "parent@eduvista.com" };
-    const teacherUser = db.findOne('users', u => u.uid === session.teacherId);
-    if (teacherUser && teacherUser.email) {
-      sendTransactionalEmail(teacherUser.email, "EduVista: Billing Dispute Opened", "dispute_created", {
-        slot: session.slot,
-        parentName: parentUser.displayName || parentUser.email.split('@')[0],
-        reason
-      });
-    }
-    
-    sendTransactionalEmail(parentUser.email, "EduVista: Dispute Registered", "admin_notification", {
-      displayName: parentUser.displayName || "Parent",
-      message: `Your dispute for the session on ${session.slot.day} at ${session.slot.time} with ${session.teacherName} has been registered. Our billing support team is reviewing it and will contact you shortly.`
-    });
-
-    const admins = db.find('users', u => u.role === 'Admin');
-    for (const admin of admins) {
-      sendTransactionalEmail(admin.email, "EduVista ADMIN: New Dispute Filed", "dispute_created", {
-        slot: session.slot,
-        parentName: parentUser.displayName || parentUser.email.split('@')[0],
-        reason
-      });
-    }
-  } catch (err) {
-    console.error("Failed to send dispute transactional emails:", err);
-  }
-
-  res.json({ success: true, dispute });
-});
-
 // POST Complete Session & Trigger Escrow Release Countdown + Communication Book Note
 app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const { id } = req.params;
@@ -4297,90 +4579,6 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
-});
-
-// POST Admin Dispute Resolution (Refund Parent or Release to Teacher)
-app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), async (req, res) => {
-  const { disputeId, action, resolutionNotes } = req.body;
-  if (!disputeId || !action) {
-    return res.status(400).json({ error: "disputeId and action are required." });
-  }
-
-  const dispute = db.findOne('disputes', d => d.id === disputeId);
-  if (!dispute) {
-    return res.status(404).json({ error: "Dispute record not found." });
-  }
-
-  const session = db.findOne('sessions', s => s.id === dispute.sessionId);
-  const safeNotes = resolutionNotes ? sanitizeText(resolutionNotes) : "Admin resolution completed.";
-
-  if (action === 'refund_parent') {
-    // 1. Mark dispute & session
-    await db.update('disputes', dispute.id, { status: "Resolved - Refunded", resolutionNotes: safeNotes, resolvedAt: new Date().toISOString() });
-    if (session) {
-      await db.update('sessions', session.id, { status: "Refunded" });
-      
-      // Credit Parent Wallet
-      const parentWallet = db.findOne('wallets', w => w.userUid === session.parentId);
-      if (parentWallet) {
-        const amount = session.amount || 2500000;
-        await db.update('wallets', parentWallet.id, {
-          balance: (parentWallet.balance || 0) + amount,
-          updatedAt: new Date().toISOString()
-        });
-      }
-
-      // Deduct/clear teacher escrow if present
-      const teacherWallet = db.findOne('wallets', w => w.userUid === session.teacherId);
-      if (teacherWallet) {
-        const amount = session.amount || 2500000;
-        await db.update('wallets', teacherWallet.id, {
-          escrow: Math.max(0, (teacherWallet.escrow || 0) - amount),
-          updatedAt: new Date().toISOString()
-        });
-      }
-
-      // Record transaction
-      await db.insert('transactions', {
-        id: `tx_ref_${Date.now()}`,
-        userUid: session.parentId,
-        sessionId: session.id,
-        amount: session.amount || 2500000,
-        type: "Refund",
-        status: "completed",
-        date: new Date().toISOString(),
-        description: `Full refund for disputed session #${session.id}`
-      });
-
-      await createNotification(session.parentId, "dispute_resolved", "Dispute Refunded", `Your dispute for session #${session.id} was approved. Funds have been refunded to your wallet.`);
-      await createNotification(session.teacherId, "dispute_resolved", "Dispute Decision", `The dispute for session #${session.id} was resolved with a parent refund.`);
-    }
-
-    return res.json({ success: true, message: "Dispute resolved: Parent refunded successfully.", disputeId });
-
-  } else if (action === 'release_teacher') {
-    await db.update('disputes', dispute.id, { status: "Resolved - Released", resolutionNotes: safeNotes, resolvedAt: new Date().toISOString() });
-    if (session) {
-      await db.update('sessions', session.id, { status: "Cleared" });
-
-      const teacherWallet = db.findOne('wallets', w => w.userUid === session.teacherId);
-      if (teacherWallet) {
-        const amount = session.amount || 2500000;
-        await db.update('wallets', teacherWallet.id, {
-          escrow: Math.max(0, (teacherWallet.escrow || 0) - amount),
-          balance: (teacherWallet.balance || 0) + Math.round(amount * 0.85),
-          updatedAt: new Date().toISOString()
-        });
-      }
-
-      await createNotification(session.teacherId, "dispute_resolved", "Escrow Released", `Dispute resolved in your favor. Escrow funds for session #${session.id} cleared to your wallet balance.`);
-      await createNotification(session.parentId, "dispute_resolved", "Dispute Closed", `Your dispute for session #${session.id} has been reviewed and closed by support.`);
-    }
-
-    return res.json({ success: true, message: "Dispute resolved: Funds released to teacher wallet.", disputeId });
-  }
-
-  res.status(400).json({ error: "Invalid action type. Expected 'refund_parent' or 'release_teacher'." });
 });
 
 // POST Submit Parent Review for Teacher

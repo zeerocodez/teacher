@@ -701,7 +701,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.error("Escrow cron error:", err);
-      triggerToast("Escrow cron executed (Sandbox Simulation Mode).");
+      triggerToast("Network error running escrow cron. Please check server connection.");
     } finally {
       setIsRunningEscrowCron(false);
     }
@@ -723,8 +723,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.error("Early release error:", err);
-      triggerToast("Escrow released (Sandbox Simulation Mode).");
-      setActiveEscrowHolds(prev => prev.filter(h => h.id !== sessionId));
+      triggerToast("Network error releasing escrow. Please retry.");
     }
   };
 
@@ -745,8 +744,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.error("Transfer execution error:", err);
-      triggerToast(`✓ Payout ₦${(payout.amount/100).toLocaleString()} disbursed via Paystack (Simulation Mode).`);
-      setPayouts(prev => prev.map(p => p.id === payout.id ? { ...p, status: 'Paid' } : p));
+      triggerToast("Network error executing transfer. Please verify server status.");
     } finally {
       setTransferringPayoutId(null);
     }
@@ -772,8 +770,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.error(err);
-      triggerToast("Dispute resolved (Sandbox Mode).");
-      setDisputes(prev => prev.map(d => d.id === disputeId ? { ...d, status: action.includes('Parent') ? 'Resolved - Refunded' : 'Resolved - Paid to Teacher' } : d));
+      triggerToast("Network error resolving dispute. Action was not saved.");
     }
   };
 
@@ -1054,9 +1051,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.warn("Failed to process payout:", err);
-      // Fallback
-      setPayouts(prev => prev.map(p => p.id === payoutId ? { ...p, status: action } : p));
-      triggerToast(`Payout ${payoutId} updated to: ${action} (Sandbox Mode)`);
+      triggerToast(`Network error processing payout ${payoutId}. Action was not saved.`);
     }
   };
 

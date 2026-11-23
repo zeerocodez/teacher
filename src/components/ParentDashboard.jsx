@@ -160,13 +160,8 @@ export default function ParentDashboard({
       }
     } catch (err) {
       console.error(err);
-      setReviewStatus('✓ Review submitted (Sandbox Mode)!');
-      setTimeout(() => {
-        setIsReviewOpen(false);
-        setReviewSession(null);
-        setReviewComment('');
-        setReviewStatus('');
-      }, 2000);
+      setReviewStatus('⚠️ Network error. Review could not be submitted. Please retry.');
+      setTimeout(() => setReviewStatus(''), 4000);
     }
   };
 
@@ -323,8 +318,8 @@ export default function ParentDashboard({
       }
     } catch (err) {
       console.error(err);
-      setSubmissionMessage('✓ Submitted (Sandbox Mode)');
-      setTimeout(() => setSubmissionMessage(''), 3000);
+      setSubmissionMessage('⚠️ Connection error. Assignment was not submitted. Please try again.');
+      setTimeout(() => setSubmissionMessage(''), 4000);
     }
   };
 
@@ -352,17 +347,13 @@ export default function ParentDashboard({
           setDisputeStatus('');
         }, 2000);
       } else {
-        setDisputeStatus('Failed to submit dispute.');
+        const errData = await res.json().catch(() => ({}));
+        setDisputeStatus(errData.error || 'Failed to submit dispute.');
       }
     } catch (err) {
       console.error("Dispute filing error:", err);
-      setDisputeStatus('✓ Dispute registered successfully. Support team notified.');
-      setTimeout(() => {
-        setIsDisputeOpen(false);
-        setDisputeSession(null);
-        setDisputeDetails('');
-        setDisputeStatus('');
-      }, 2000);
+      setDisputeStatus('⚠️ Connection failed. Could not register dispute. Please check your network and retry.');
+      setTimeout(() => setDisputeStatus(''), 4000);
     }
   };
 
