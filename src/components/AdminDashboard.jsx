@@ -888,6 +888,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         body: JSON.stringify({ teacherUid, action, reason: notes || rejectReason })
       });
 
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        triggerToast(`Failed: ${errData.error || 'Server rejected decision'}`);
+        return;
+      }
+
       const isApproved = ['Approve', 'ApproveGradeA', 'ApproveGradeB', 'ApproveFreemium', 'Activate'].includes(action);
       const newStatus = isApproved ? 'verified' : (action === 'Reject' || action === 'Suspend' ? 'rejected' : 'needs_revision');
       const newTier = action === 'ApproveGradeA' ? 'Grade A' : (action === 'ApproveGradeB' ? 'Grade B' : (action === 'ApproveFreemium' ? 'Freemium' : undefined));
@@ -933,7 +939,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         .catch(() => {});
     } catch (err) {
       console.warn("Failed to apply decision:", err);
-      triggerToast("Action applied in local session.");
+      triggerToast("Network error applying decision. Action was not saved.");
     } finally {
       setLoading(false);
     }

@@ -1172,9 +1172,9 @@ app.get('/api/teachers', (req, res) => {
 
   // Filter by Lesson Mode (home or online)
   if (mode === 'home') {
-    teachers = teachers.filter(t => !t.lessonModes || t.lessonModes.includes('home'));
+    teachers = teachers.filter(t => Array.isArray(t.lessonModes) && t.lessonModes.includes('home'));
   } else if (mode === 'online') {
-    teachers = teachers.filter(t => !t.lessonModes || t.lessonModes.includes('online') || t.online !== false);
+    teachers = teachers.filter(t => Array.isArray(t.lessonModes) ? t.lessonModes.includes('online') : t.online !== false);
   }
 
   // Filter by City / Area
@@ -1188,28 +1188,48 @@ app.get('/api/teachers', (req, res) => {
     });
   }
   
-  teachers = teachers.map(t => ({
-    ...t,
-    lessonModes: Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['home', 'online'],
-    cities: Array.isArray(t.cities) && t.cities.length > 0 ? t.cities : (t.location ? [t.location.split(',')[0].trim()] : ['Lagos', 'Online']),
-    neighborhoods: Array.isArray(t.neighborhoods) && t.neighborhoods.length > 0 ? t.neighborhoods : ['Lekki', 'Ikeja', 'Victoria Island'],
-    trustShield: t.trustShield || {
-      identityVerified: !!t.verified,
-      credentialsVerified: !!t.verified,
-      homeLessonCleared: !!t.verified,
-      interviewPassed: !!t.verified
-    },
-    availability: (t.availability && Object.keys(t.availability).length > 0) ? t.availability : {
-      "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-      "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-      "Wednesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-      "Thursday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-      "Friday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-      "Saturday": ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM"],
-      "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
-    },
-    avatar: getTeacherAvatar(t.avatar, t.name)
-  }));
+  teachers = teachers.map(t => {
+    // Dynamic honest telemetry computed from real database records
+    const teacherSessions = db.find('sessions', s => s.teacherId === t.uid || s.teacherId === t.id);
+    const completedCount = teacherSessions.filter(s => s.status === 'Completed').length;
+    const totalSessions = teacherSessions.length;
+    const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
+
+    const teacherReviews = db.find('reviews', r => r.teacherId === t.uid || r.teacherId === t.id);
+    const reviewsCount = teacherReviews.length > 0 ? teacherReviews.length : (t.reviewsCount || 0);
+    const rating = teacherReviews.length > 0 
+      ? Number((teacherReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / teacherReviews.length).toFixed(1))
+      : (t.rating || 5.0);
+
+    const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
+
+    return {
+      ...t,
+      attendanceRate,
+      completedSessionsCount: completedCount,
+      reviewsCount,
+      rating,
+      lessonModes: safeLessonModes,
+      cities: Array.isArray(t.cities) && t.cities.length > 0 ? t.cities : (t.location ? [t.location.split(',')[0].trim()] : ['Online']),
+      neighborhoods: Array.isArray(t.neighborhoods) && t.neighborhoods.length > 0 ? t.neighborhoods : [],
+      trustShield: {
+        identityVerified: !!t.verified,
+        credentialsVerified: !!t.verified && (t.tier === 'Grade A' || t.tier === 'Grade B'),
+        homeLessonCleared: !!t.verified && safeLessonModes.includes('home'),
+        interviewPassed: !!t.verified && t.tier === 'Grade A'
+      },
+      availability: (t.availability && Object.keys(t.availability).length > 0) ? t.availability : {
+        "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+        "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+        "Wednesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+        "Thursday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+        "Friday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+        "Saturday": ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM"],
+        "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
+      },
+      avatar: getTeacherAvatar(t.avatar, t.name)
+    };
+  });
 
   res.json(teachers);
 });
@@ -1434,7 +1454,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
   }
@@ -1467,6 +1487,10 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     }
   }
 
+  const safeLessonModes = Array.isArray(lessonModes) && lessonModes.includes('home')
+    ? (lessonModes.includes('online') ? ['online', 'home'] : ['home'])
+    : ['online'];
+
   const updated = await db.update('teachers', teacher.id, {
     name: sanitizeText(name),
     username: finalUsername,
@@ -1488,6 +1512,9 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : "",
     degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : "",
     cvUrl: cvUrl ? sanitizeText(cvUrl) : "",
+    lessonModes: safeLessonModes,
+    cities: Array.isArray(cities) && cities.length > 0 ? cities : (location ? [location.split(',')[0].trim()] : ['Online']),
+    neighborhoods: Array.isArray(neighborhoods) ? neighborhoods : [],
     status: "pending_approval", // Submitting onboarding triggers review status
     verified: false
   });
@@ -1726,6 +1753,9 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
   switch (action) {
     case 'Approve':
     case 'ApproveGradeB': {
+      if (!teacher.name || teacher.name.trim().length < 3 || !Array.isArray(teacher.subjects) || teacher.subjects.length === 0) {
+        return res.status(400).json({ error: "Cannot verify teacher: onboarding details incomplete. Teacher must complete profile and select subjects." });
+      }
       const existingBadges = teacher.badges || [];
       const badges = [...new Set([...existingBadges, 'badge-verified', 'badge-grade-b'])].filter(b => b !== 'badge-grade-a');
       updatedFields = {
@@ -1740,6 +1770,9 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
       break;
     }
     case 'ApproveGradeA': {
+      if (!teacher.name || teacher.name.trim().length < 3 || !Array.isArray(teacher.subjects) || teacher.subjects.length === 0) {
+        return res.status(400).json({ error: "Cannot verify teacher: onboarding details incomplete. Teacher must complete profile and select subjects." });
+      }
       const existingBadges = teacher.badges || [];
       const badges = [...new Set([...existingBadges, 'badge-verified', 'badge-grade-a', 'badge-ai-cert'])];
       updatedFields = {
@@ -4140,22 +4173,36 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
   // Update teacher badges & stats
   const allProgress = db.find('academy_progress', p => p.userId === userId && p.status === 'Completed');
   const modulesCompletedCount = allProgress.length;
+  const isAllCompleted = modulesCompletedCount >= 6;
 
   let badges = [...(teacher.badges || [])];
-  // Check if Elite certified badge needs to be unlocked (after module 6 or all are done)
-  if (!badges.includes('badge-ai-cert')) {
-    badges.push('badge-ai-cert');
+  if (isAllCompleted) {
+    if (!badges.includes('badge-ai-cert')) badges.push('badge-ai-cert');
+    if (!badges.includes('badge-academy-grad')) badges.push('badge-academy-grad');
   }
 
   await db.update('teachers', teacher.id, {
-    badges
+    badges,
+    academyCompleted: isAllCompleted,
+    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / 6) * 100),
+    academyCompletedAt: isAllCompleted ? (teacher.academyCompletedAt || new Date().toISOString()) : null
   });
+
+  if (isAllCompleted && !teacher.academyCompleted) {
+    await createNotification(
+      teacher.uid,
+      'academy_completed',
+      '🎓 EduVista Teacher Academy Certified!',
+      'Congratulations! You have completed all 6 modules of the EduVista Teacher Academy and passed the pedagogical certification exam.'
+    );
+  }
 
   res.json({
     success: true,
-    message: "Correct! +200 XP earned.",
+    message: isAllCompleted ? "🎉 All 6 modules completed! You are now EduVista Academy Certified." : "Correct! +200 XP earned.",
     xpEarned: 200,
-    completedCount: modulesCompletedCount
+    completedCount: modulesCompletedCount,
+    academyCompleted: isAllCompleted
   });
 });
 

@@ -25,8 +25,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [selectedCurricula, setSelectedCurricula] = useState([]);
   const [customCurriculumInput, setCustomCurriculumInput] = useState('');
 
-  // Step 3: Rates & Availability
+  // Step 3: Rates, Lesson Modes & Availability
   const [currency, setCurrency] = useState('NGN');
+  const [lessonModes, setLessonModes] = useState(['online']);
   const [timezone, setTimezone] = useState('Africa/Lagos');
   const [classroomLink, setClassroomLink] = useState('');
   const [recordingTool, setRecordingTool] = useState('');
@@ -208,6 +209,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       curricula: selectedCurricula,
       languages: ["English"],
       availability,
+      lessonModes,
       videoUrl,
       avatar,
       govIdUrl,
@@ -231,12 +233,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       }
     } catch (err) {
       console.error('Onboarding API error:', err);
-      // Local fallback
-      onComplete({
-        ...payload,
-        status: "pending_approval",
-        username: name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-      });
+      setError('Network error occurred while submitting your application. Please verify your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -532,6 +529,56 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             </div>
 
             <div className="space-y-6 font-sans text-xs">
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Lesson Delivery Modes</label>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                  Choose how you wish to deliver lessons. If you do not choose in-person home tutoring, you will not be matched for home visits.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                    <input
+                      type="checkbox"
+                      checked={lessonModes.includes('online')}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setLessonModes(prev => [...new Set([...prev, 'online'])]);
+                        } else {
+                          if (lessonModes.length > 1) {
+                            setLessonModes(prev => prev.filter(m => m !== 'online'));
+                          }
+                        }
+                      }}
+                      className="mt-0.5 accent-brand-clay"
+                    />
+                    <div>
+                      <span className="font-heading font-bold text-xs text-brand-moss block">💻 Online Virtual Classes</span>
+                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Live 1-on-1 video lessons via EduVista Classroom / Zoom for students globally.</span>
+                    </div>
+                  </label>
+
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                    <input
+                      type="checkbox"
+                      checked={lessonModes.includes('home')}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setLessonModes(prev => [...new Set([...prev, 'home'])]);
+                        } else {
+                          if (lessonModes.length > 1) {
+                            setLessonModes(prev => prev.filter(m => m !== 'home'));
+                          }
+                        }
+                      }}
+                      className="mt-0.5 accent-brand-clay"
+                    />
+                    <div>
+                      <span className="font-heading font-bold text-xs text-brand-moss block">🏡 In-Person Home Tutoring</span>
+                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Physical visits to student residences in your local city. Requires address & guarantor clearance.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Hourly Rate</label>
                 <div className="relative flex items-center">
