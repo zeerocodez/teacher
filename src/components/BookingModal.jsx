@@ -180,7 +180,7 @@ export default function BookingModal({
         ).map(s => s.id);
         setSelectedSlots(matchingIds.length > 0 ? matchingIds : [slots[0].id]);
       } else {
-        setSelectedSlots([]);
+        setSelectedSlots(slots.length > 0 ? [slots[0].id] : []);
       }
       setConfirmedBooking(null);
     }

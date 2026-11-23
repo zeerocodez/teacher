@@ -534,6 +534,13 @@ export default function App() {
   // State handlers: Booking Modal opens immediately with selected educator
   const handleBookClick = (teacher, student, preselectedSlots = []) => {
     if (!teacher) return;
+    if (!currentUser) {
+      setSelectedTeacherForBooking(teacher);
+      setAuthRole('Parent');
+      setAuthTab('signup');
+      setIsAuthOpen(true);
+      return;
+    }
     setSelectedTeacherForBooking(teacher);
     setSelectedStudentForBooking(student || null);
     setBookingPreselectedSlots(preselectedSlots || []);

@@ -3566,7 +3566,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <span className="text-brand-moss font-bold block">Incident log: {log.incident}</span>
                         <span className="text-brand-charcoal/50 block mt-0.5">Date: {log.date} · Status: {log.status}</span>
                       </div>
-                      <span className="text-brand-clay font-bold">{log.reportedToNitda}</span>
+                      <span className="text-brand-clay font-bold">{log.auditStatus || 'Audited'}</span>
                     </div>
                   ))}
                 </div>

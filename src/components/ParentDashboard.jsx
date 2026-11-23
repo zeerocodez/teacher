@@ -27,7 +27,8 @@ import {
   ArrowUpRight,
   ChevronDown,
   Check,
-  BookOpen
+  BookOpen,
+  UserCheck
 } from 'lucide-react';
 import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
@@ -130,6 +131,89 @@ export default function ParentDashboard({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewStatus, setReviewStatus] = useState('');
+
+  // Reschedule & No-Show States
+  const [reschedulingSession, setReschedulingSession] = useState(null);
+  const [rescheduleDay, setRescheduleDay] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+  const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
+
+  const handleReportNoShow = async (session) => {
+    const reason = window.prompt("Please state how long you waited and what occurred (e.g. 'Waited 15 minutes, educator did not enter classroom'):", "Waited 15 minutes, educator was not present in the live classroom.");
+    if (!reason) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${session.id}/no-show/report`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ reason, minutesWaited: 15 })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`✓ No-show report filed under reference ${data.ticketRef}. Auto-release has been frozen and our operations team notified.`);
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to submit report'}`);
+      }
+    } catch (err) {
+      alert("Network error submitting no-show report. Please verify connection and retry.");
+    }
+  };
+
+  const handleSubmitReschedule = async (e) => {
+    e.preventDefault();
+    if (!reschedulingSession || !rescheduleDay || !rescheduleTime) {
+      alert("Please select proposed day and time.");
+      return;
+    }
+
+    setIsSubmittingReschedule(true);
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${reschedulingSession.id}/reschedule/request`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          proposedSlot: { day: rescheduleDay, time: rescheduleTime },
+          reason: rescheduleReason
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("✓ Reschedule request sent to educator. You will receive an in-app notice when they respond.");
+        setReschedulingSession(null);
+        setRescheduleDay('');
+        setRescheduleTime('');
+        setRescheduleReason('');
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to request reschedule'}`);
+      }
+    } catch (err) {
+      alert("Network error requesting reschedule. Please retry.");
+    } finally {
+      setIsSubmittingReschedule(false);
+    }
+  };
+
+  const handleRespondReschedule = async (sessionId, action) => {
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}/reschedule/respond`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ action })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`✓ Reschedule proposal ${action === 'Accept' ? 'accepted! The new class time is now active.' : 'declined. Original schedule maintained.'}`);
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to respond to reschedule'}`);
+      }
+    } catch (err) {
+      alert("Network error responding to reschedule. Please retry.");
+    }
+  };
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
@@ -795,10 +879,10 @@ export default function ParentDashboard({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onOpenChat(nextSession)}
-                      className="px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors"
+                      onClick={() => onTeacherSelect ? onTeacherSelect(nextSession.teacherId) : (onOpenChat && onOpenChat(nextSession))}
+                      className="px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
-                      Message Tutor
+                      <UserCheck className="w-3.5 h-3.5" /> View Profile
                     </button>
                   </div>
                 </div>
@@ -1364,8 +1448,8 @@ export default function ParentDashboard({
                           </>
                         )}
   
-                        {(session.status === 'Scheduled' || session.status === 'Pending Confirmation') && (
-                          <div className="flex items-center gap-2">
+                        {(session.status === 'Scheduled' || session.status === 'Pending Confirmation' || session.status === 'Reschedule_Pending') && (
+                          <div className="flex items-center gap-2 flex-wrap">
                             {session.classLink ? (
                               <a
                                 href={session.classLink}
@@ -1393,6 +1477,22 @@ export default function ParentDashboard({
                             </button>
                             <button
                               type="button"
+                              onClick={() => setReschedulingSession(session)}
+                              className="py-1.5 px-3 border border-brand-moss/20 hover:border-brand-clay text-brand-moss hover:text-brand-clay rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              title="Request to reschedule this class session"
+                            >
+                              Reschedule
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReportNoShow(session)}
+                              className="py-1.5 px-3 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              title="Report educator absence or no-show"
+                            >
+                              Report No-Show
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleDepartureSignoff(session)}
                               className="py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                               title="Sign off that lesson was delivered and release escrow to educator"
@@ -1400,15 +1500,47 @@ export default function ParentDashboard({
                               <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
                             </button>
                             <button
-                              onClick={() => onOpenChat(session)}
-                              className="btn-magnetic w-9 h-9 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors"
-                              title="Open Chat"
+                              onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : onOpenChat(session)}
+                              className="btn-magnetic w-9 h-9 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors cursor-pointer"
+                              title="View Teacher Profile"
                             >
-                              <MessageSquare className="w-4 h-4" />
+                              <UserCheck className="w-4 h-4" />
                             </button>
                           </div>
                         )}
                       </div>
+
+                      {/* Reschedule Proposal Alert Banner */}
+                      {session.rescheduleRequest && session.rescheduleRequest.status === 'Pending_Approval' && (
+                        <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left w-full animate-fade-in">
+                          <div>
+                            <span className="font-heading font-bold text-2xs uppercase tracking-wider text-amber-900 block">
+                              ⏳ Reschedule Proposal Pending
+                            </span>
+                            <p className="text-[11px] text-amber-800 mt-0.5">
+                              {session.rescheduleRequest.requesterName} proposed moving to: <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b>. Reason: "{session.rescheduleRequest.reason}".
+                            </p>
+                          </div>
+                          {session.rescheduleRequest.proposedBy !== currentUser?.uid && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleRespondReschedule(session.id, 'Accept')}
+                                className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+                              >
+                                Accept New Time
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRespondReschedule(session.id, 'Decline')}
+                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Communication Book Summary Snippet */}
                       {session.communicationBook && (
@@ -1538,10 +1670,11 @@ export default function ParentDashboard({
                     </div>
 
                     <button
-                      onClick={() => onOpenChat(session)}
-                      className="mt-4 py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-2xs uppercase tracking-wider flex items-center justify-center gap-1.5 self-start"
+                      type="button"
+                      onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : (onOpenChat && onOpenChat(session))}
+                      className="mt-4 py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-2xs uppercase tracking-wider flex items-center justify-center gap-1.5 self-start cursor-pointer transition-colors"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" /> Message Tutor
+                      <UserCheck className="w-3.5 h-3.5" /> View Profile
                     </button>
                   </div>
                 ))}
@@ -2607,6 +2740,89 @@ export default function ParentDashboard({
             >
               <Download className="w-4 h-4" /> Download Evidence PDF
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* RESCHEDULE SESSION MODAL */}
+      {reschedulingSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-xs" onClick={() => setReschedulingSession(null)} />
+          <div className="relative bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] w-full max-w-md p-6 sm:p-8 shadow-2xl z-10 font-sans text-xs animate-fade-up">
+            <button
+              type="button"
+              onClick={() => setReschedulingSession(null)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20 cursor-pointer"
+            >
+              ✕
+            </button>
+
+            <div className="mb-6">
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
+                SESSION RESCHEDULING PROTOCOL
+              </span>
+              <h3 className="font-heading font-extrabold text-xl text-brand-moss">
+                Reschedule Session with {reschedulingSession.teacherName}
+              </h3>
+              <p className="text-[11px] text-brand-charcoal/65 mt-1">
+                Current Time: {reschedulingSession.slot?.day} at {reschedulingSession.slot?.time}
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmitReschedule} className="space-y-4">
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Day / Date</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Wednesday, Nov 26"
+                  value={rescheduleDay}
+                  onChange={(e) => setRescheduleDay(e.target.value)}
+                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Time</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 4:00 PM - 5:00 PM WAT"
+                  value={rescheduleTime}
+                  onChange={(e) => setRescheduleTime(e.target.value)}
+                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Reason for Adjustment</label>
+                <textarea
+                  rows="3"
+                  required
+                  placeholder="e.g. Family schedule clash, student school activity..."
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs resize-none"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReschedulingSession(null)}
+                  className="flex-1 py-3 border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReschedule}
+                  className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md disabled:opacity-50"
+                >
+                  {isSubmittingReschedule ? 'Sending...' : 'Send Request'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

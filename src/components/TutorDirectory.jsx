@@ -910,7 +910,7 @@ export default function TutorDirectory({
                     className="py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                     title="View Full Public Profile"
                   >
-                    Profile
+                    View Profile
                   </button>
 
                   {tutor.videoUrl && (
@@ -1046,7 +1046,7 @@ export default function TutorDirectory({
                       onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
                       className="py-2 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                     >
-                      Profile
+                      View Profile
                     </button>
                   </div>
                 </div>
