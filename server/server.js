@@ -1127,33 +1127,55 @@ app.get('/api/users/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) =>
 
 // --- 2. TEACHER ENDPOINTS ---
 
+function sanitizePublicTeacher(t, extra = {}) {
+  if (!t) return null;
+  const {
+    whatsapp,
+    phone,
+    email,
+    govIdUrl,
+    govId,
+    degreeUrl,
+    degree,
+    cvUrl,
+    bankDetails,
+    classroomLink,
+    passwordHash,
+    salt,
+    ...publicFields
+  } = t;
+  return {
+    ...publicFields,
+    ...extra
+  };
+}
+
 // GET vetted teachers list with filter supports
 app.get('/api/teachers', (req, res) => {
-  const { subject, curriculum, rateMax, location, mode, city, all, status } = req.query;
+  const { subject, curriculum, rateMax, location, mode, city } = req.query;
   
   let teachers = db.find('teachers');
   if (!Array.isArray(teachers) || teachers.length === 0) {
     teachers = [...SEED_TEACHERS];
   }
-  if (all === 'true' || all === true) {
-    // Return all teachers (for admin management)
-  } else if (status && status !== 'all') {
-    teachers = teachers.filter(t => t.status === status);
-  } else {
-    // Only return active/verified teachers who have complete profiles (real name, rich bio, subjects, rate)
-    teachers = teachers.filter(t => {
-      const isApproved = !t.status || t.status === 'verified' || t.status === 'active' || t.verified;
-      if (!isApproved) return false;
-      const hasName = t.name && t.name.trim().length >= 3;
-      const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
-      const hasSubjects = Array.isArray(t.subjects) && t.subjects.length > 0;
-      const hasRate = Number(t.rate) > 0;
-      return Boolean(hasName && hasBio && hasSubjects && hasRate);
-    });
-    // Fall back to seed teachers if filter returned 0
-    if (teachers.length === 0) {
-      teachers = [...SEED_TEACHERS];
-    }
+
+  // Always enforce public directory gate: only verified/approved teachers with complete profiles
+  teachers = teachers.filter(t => {
+    const isApproved = (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
+                       t.status !== 'pending_approval' &&
+                       t.status !== 'onboarding' &&
+                       t.status !== 'rejected' &&
+                       t.status !== 'needs_revision';
+    if (!isApproved) return false;
+    const hasName = t.name && t.name.trim().length >= 3;
+    const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
+    const hasSubjects = Array.isArray(t.subjects) && t.subjects.length > 0;
+    const hasRate = Number(t.rate) > 0;
+    return Boolean(hasName && hasBio && hasSubjects && hasRate);
+  });
+  // Fall back to seed teachers only if database has no verified teachers yet
+  if (teachers.length === 0) {
+    teachers = [...SEED_TEACHERS];
   }
   
   if (subject) {
@@ -1203,8 +1225,7 @@ app.get('/api/teachers', (req, res) => {
 
     const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
 
-    return {
-      ...t,
+    return sanitizePublicTeacher(t, {
       attendanceRate,
       completedSessionsCount: completedCount,
       reviewsCount,
@@ -1228,7 +1249,7 @@ app.get('/api/teachers', (req, res) => {
         "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
       },
       avatar: getTeacherAvatar(t.avatar, t.name)
-    };
+    });
   });
 
   res.json(teachers);
@@ -1261,7 +1282,7 @@ app.post('/api/tutor-requests', async (req, res) => {
 
   try {
     await db.insert('tutor_requests', cleanRequest);
-    console.log(`[CONCIERGE] New tutor request received from ${cleanRequest.parentName} (${cleanRequest.phone}) for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode}`);
+    console.log(`[CONCIERGE] New tutor request ${requestId} logged for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode}`);
     res.json({ success: true, requestId, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
   } catch (err) {
     console.error("Failed to save tutor request:", err);
@@ -1324,8 +1345,8 @@ app.get('/api/teachers/:uid', (req, res) => {
   if (!teacher) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
-  res.json({
-    ...teacher,
+  res.json(sanitizePublicTeacher(teacher, {
+    lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
       "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -1336,7 +1357,7 @@ app.get('/api/teachers/:uid', (req, res) => {
       "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
     },
     avatar: getTeacherAvatar(teacher.avatar, teacher.name)
-  });
+  }));
 });
 
 // POST optimize bio using Gemini AI
@@ -1958,8 +1979,8 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
   if (!teacher) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
-  res.json({
-    ...teacher,
+  res.json(sanitizePublicTeacher(teacher, {
+    lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
       "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -1970,7 +1991,7 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
       "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
     },
     avatar: getTeacherAvatar(teacher.avatar, teacher.name)
-  });
+  }));
 });
 
 
@@ -2640,7 +2661,7 @@ app.get('/api/messages/:sessionId', authenticateToken, (req, res) => {
   if (!session) {
     return res.status(404).json({ error: "Session not found." });
   }
-  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid) {
+  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access forbidden. You are not a participant of this class." });
   }
   
@@ -2649,14 +2670,14 @@ app.get('/api/messages/:sessionId', authenticateToken, (req, res) => {
   res.json(messages);
 });
 
-// POST send message
+// POST send message (with optional attachment)
 app.post('/api/messages', authenticateToken, async (req, res) => {
-  const { sessionId, senderId, senderName, text } = req.body;
-  if (!sessionId || !senderId || !senderName || !text) {
-    return res.status(400).json({ error: "Session ID, sender, and text are required." });
+  const { sessionId, senderId, senderName, text, attachment } = req.body;
+  if (!sessionId || (!text && !attachment)) {
+    return res.status(400).json({ error: "Session ID and message text or attachment are required." });
   }
 
-  if (senderId !== req.user.uid) {
+  if (senderId && senderId !== req.user.uid && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access forbidden. Sender ID mismatch." });
   }
 
@@ -2664,26 +2685,29 @@ app.post('/api/messages', authenticateToken, async (req, res) => {
   if (!session) {
     return res.status(404).json({ error: "Session not found." });
   }
-  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid) {
+  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access forbidden. You are not a participant of this class." });
   }
 
+  const resolvedSenderName = senderName ? sanitizeText(senderName) : (req.user.displayName || req.user.name || 'User');
   const newMessage = await db.insert('messages', {
+    id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
     sessionId,
-    senderId,
-    senderName,
-    text: sanitizeText(text)
+    senderId: req.user.uid,
+    senderName: resolvedSenderName,
+    text: text ? sanitizeText(text) : '',
+    attachment: attachment || null,
+    createdAt: new Date().toISOString()
   });
 
   // Dispatch Notifications
-  const sess = db.findOne('sessions', s => s.id === sessionId);
-  if (sess) {
-    const recipientId = senderId === sess.teacherId ? sess.parentId : sess.teacherId;
+  const recipientId = req.user.uid === session.teacherId ? session.parentId : session.teacherId;
+  if (recipientId) {
     await createNotification(
       recipientId,
       "message_received",
-      `New Message from ${senderName}`,
-      text.length > 50 ? `${text.substring(0, 50)}...` : text
+      `New Message from ${resolvedSenderName}`,
+      attachment ? `[Shared ${attachment.fileName || 'Attachment'}] ${text || ''}` : (text.length > 50 ? `${text.substring(0, 50)}...` : text)
     );
   }
 
@@ -3702,46 +3726,6 @@ app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admi
 
 // --- CHAT MESSAGING & FILE ATTACHMENTS API ---
 
-// GET Messages for a Session
-app.get('/api/messages/:sessionId', authenticateToken, (req, res) => {
-  const { sessionId } = req.params;
-  const messages = db.find('messages', m => m.sessionId === sessionId);
-  messages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-  res.json(messages);
-});
-
-// POST Send a Message (with optional attachment)
-app.post('/api/messages', authenticateToken, async (req, res) => {
-  const { sessionId, text, attachment } = req.body;
-  if (!sessionId) return res.status(400).json({ error: "Session ID required." });
-  if (!text && !attachment) return res.status(400).json({ error: "Message text or attachment required." });
-
-  const session = db.findOne('sessions', s => s.id === sessionId);
-  if (!session) return res.status(404).json({ error: "Session not found." });
-
-  const newMessage = await db.insert('messages', {
-    id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-    sessionId,
-    senderId: req.user.uid,
-    senderName: req.user.displayName || req.user.name || 'User',
-    text: text ? sanitizeText(text) : '',
-    attachment: attachment || null,
-    createdAt: new Date().toISOString()
-  });
-
-  const recipientId = req.user.uid === session.parentId ? session.teacherId : session.parentId;
-  if (recipientId) {
-    await createNotification(
-      recipientId,
-      'new_message',
-      `New Message from ${newMessage.senderName}`,
-      attachment ? `[Shared ${attachment.fileName || 'Attachment'}] ${text || ''}` : text
-    );
-  }
-
-  res.json(newMessage);
-});
-
 // POST File Upload Endpoint for Homework, Worksheets, PDFs, and Past Papers
 app.post('/api/upload', authenticateToken, async (req, res) => {
   try {
@@ -3996,8 +3980,14 @@ app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admi
 // GET /api/leaderboard (Full pool of verified elite tutors for dynamic 1-minute rotation)
 app.get('/api/leaderboard', (req, res) => {
   let teachers = db.find('teachers');
-  // Filter for active/verified teachers
-  teachers = teachers.filter(t => !t.status || t.status === 'verified' || t.status === 'active' || t.verified === true);
+  // Filter strictly for active/verified teachers
+  teachers = teachers.filter(t =>
+    (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
+    t.status !== 'pending_approval' &&
+    t.status !== 'onboarding' &&
+    t.status !== 'rejected' &&
+    t.status !== 'needs_revision'
+  );
   
   // Dynamic Score logic: Higher rating, higher reviewsCount, and platform achievements/badges
   teachers = teachers.map(t => {
@@ -4006,50 +3996,14 @@ app.get('/api/leaderboard', (req, res) => {
     const badgesCount = (t.badges || []).length;
     const isElite = t.tier === 'Grade A' || t.isEliteVip || (t.badges || []).includes('badge-ai-cert');
     const score = Math.round((rating * 20) + (reviews * 5) + (badgesCount * 15) + (isElite ? 25 : 0));
-    return { 
-      ...t, 
+    return sanitizePublicTeacher(t, { 
+      lessonModes: Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'],
       avatar: getTeacherAvatar(t.avatar, t.name),
       leaderboardScore: score 
-    };
+    });
   });
   teachers.sort((a, b) => b.leaderboardScore - a.leaderboardScore);
   res.json(teachers); // Return full pool so client can rotate every 1 minute
-});
-
-// GET /api/teachers/:uid/reviews
-app.get('/api/teachers/:uid/reviews', (req, res) => {
-  const { uid } = req.params;
-  const reviews = db.find('reviews', r => r.teacherId === uid);
-  // Add some mock 5-dimension reviews if none exist, so the UI can be populated
-  if (reviews.length === 0) {
-    const mockReviews = [
-      {
-        id: 'rev_1',
-        teacherId: uid,
-        parentId: 'parent_1',
-        parentName: 'Ngozi A.',
-        overallRating: 5,
-        dimensions: { Punctuality: 5, Quality: 5, Communication: 4, Preparedness: 5, Impact: 5 },
-        comment: 'Fantastic tutor. Helped my child significantly with algebra concepts.',
-        createdAt: new Date().toISOString(),
-        reply: 'Thank you Ngozi! It was a pleasure teaching Tunde.'
-      },
-      {
-        id: 'rev_2',
-        teacherId: uid,
-        parentId: 'parent_2',
-        parentName: 'David K.',
-        overallRating: 4.5,
-        dimensions: { Punctuality: 4, Quality: 5, Communication: 5, Preparedness: 4, Impact: 4.5 },
-        comment: 'Great session. My daughter really enjoyed the interactive tools.',
-        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(), // 2 days ago
-      }
-    ];
-    res.json(mockReviews);
-  } else {
-    // Mock parent names for real reviews if needed
-    res.json(reviews.map(r => ({ ...r, parentName: r.parentName || 'Verified Parent' })));
-  }
 });
 
 // POST /api/reviews/reply
@@ -4673,10 +4627,15 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
   res.json({ success: true, review: newReview, avgRating: parseFloat(avgRating), totalReviews: allReviews.length });
 });
 
-// GET Fetch Reviews for Teacher
+// GET Fetch Reviews for Teacher (authentic reviews only, no fabricated data)
 app.get('/api/teachers/:teacherId/reviews', async (req, res) => {
   const { teacherId } = req.params;
-  const reviews = db.find('reviews', r => r.teacherId === teacherId);
+  const reviews = db.find('reviews', r => r.teacherId === teacherId)
+    .map(r => ({
+      ...r,
+      parentName: r.parentName || 'Verified Parent'
+    }))
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   res.json({ success: true, reviews });
 });
 

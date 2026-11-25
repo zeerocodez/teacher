@@ -124,7 +124,7 @@ export default function TutorDirectory({
     setLoading(true);
     setFetchError('');
     try {
-      const res = await fetch('/api/teachers?all=true');
+      const res = await fetch('/api/teachers');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {

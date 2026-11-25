@@ -523,12 +523,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
       if (!rawApps || rawApps.length === 0) {
         try {
-          const tRes = await fetch(`${API_BASE}/teachers?all=true`);
+          const tRes = await fetch(`${API_BASE}/admin/teachers`, { headers });
           if (tRes.ok) {
             rawApps = await tRes.json();
           }
         } catch (e) {
-          console.warn("Fallback to /teachers?all=true failed:", e);
+          console.warn("Fallback to /admin/teachers failed:", e);
         }
       }
 
