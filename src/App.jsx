@@ -18,6 +18,7 @@ import {
   Star,
   BookOpen,
   ChevronRight,
+  ChevronDown,
   TrendingUp,
   DollarSign,
   Bell,
@@ -168,6 +169,7 @@ export default function App() {
   // Notifications state
   const [notifications, setNotifications] = useState([]);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
+  const [isTutorMenuOpen, setIsTutorMenuOpen] = useState(false);
   
   // AI Customer Support Agent States
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -1152,9 +1154,6 @@ export default function App() {
           
           <div className="hidden lg:flex items-center gap-6 font-sans font-semibold text-xs uppercase tracking-wider text-white/80">
             <a href="#directory" className="hover:text-brand-clay transition-colors hover-lift">Tutor Directory</a>
-            {(!currentUser || currentUser.role === 'Parent') && (
-              <a href="#marketplace" className="hover:text-brand-clay transition-colors hover-lift">{t('navFindTeachers')}</a>
-            )}
             {currentUser && currentUser.role === 'Teacher' && (
               <a href="#academy" className="hover:text-brand-clay transition-colors hover-lift">{t('navAcademy')}</a>
             )}
@@ -1190,26 +1189,32 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Multi-currency Selector */}
-              <div className="flex items-center gap-2">
+              {/* Multi-currency Dropdown Selector */}
+              <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/65">
-                  {t('chooseCurrency')}
+                  {t('chooseCurrency')}:
                 </span>
-                <div className="flex items-center bg-black/15 border border-white/10 rounded-full p-1 select-none">
-                  {['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'CAD'].map(curr => (
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => handleCurrencyChange(curr)}
-                      className={`py-1 px-2.5 rounded-full font-mono text-[9px] font-bold tracking-wider transition-all duration-300 ${
-                        selectedCurrency === curr
-                          ? 'bg-brand-cream text-brand-moss shadow-sm'
-                          : 'text-white/70 hover:bg-white/5'
-                      }`}
-                    >
-                      {curr}
-                    </button>
-                  ))}
+                <div className="relative inline-flex items-center">
+                  <select
+                    value={selectedCurrency}
+                    onChange={(e) => handleCurrencyChange(e.target.value)}
+                    className="appearance-none bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 rounded-full py-1.5 pl-3 pr-7 font-mono text-[10px] font-bold text-brand-cream outline-none cursor-pointer transition-all shadow-inner focus:border-brand-clay"
+                    aria-label="Preferred Currency"
+                  >
+                    {[
+                      { code: 'NGN', label: '₦ NGN' },
+                      { code: 'USD', label: '$ USD' },
+                      { code: 'GBP', label: '£ GBP' },
+                      { code: 'EUR', label: '€ EUR' },
+                      { code: 'GHS', label: '₵ GHS' },
+                      { code: 'CAD', label: '$ CAD' }
+                    ].map(curr => (
+                      <option key={curr.code} value={curr.code} className="bg-brand-charcoal text-white font-mono">
+                        {curr.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-white/60 absolute right-2.5 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -1372,22 +1377,72 @@ export default function App() {
             ) : (
               <>
                 <div className="hidden lg:flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsRequestTutorOpen(true)}
-                    className="btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-3.5 rounded-full border border-brand-clay text-brand-clay hover:bg-brand-clay hover:text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    Request a Tutor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenTeacherSignup}
-                    className="btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white flex items-center gap-1.5 shadow-md shadow-brand-clay/20 cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Register as a Tutor
-                  </button>
+                  {/* Tutor Options Dropdown */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsTutorMenuOpen(!isTutorMenuOpen)}
+                      className="btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white flex items-center gap-1.5 shadow-md shadow-brand-clay/20 cursor-pointer transition-all"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Tutors</span>
+                      <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${isTutorMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {isTutorMenuOpen && (
+                      <>
+                        <div 
+                          className="fixed inset-0 z-40" 
+                          onClick={() => setIsTutorMenuOpen(false)} 
+                        />
+                        <div className="absolute right-0 mt-2 w-64 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsTutorMenuOpen(false);
+                              setIsRequestTutorOpen(true);
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl hover:bg-brand-cream/40 transition-colors flex items-start gap-2.5 group cursor-pointer"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-brand-clay group-hover:text-white transition-colors">
+                              <BookOpen className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="font-heading font-bold text-xs text-brand-moss group-hover:text-brand-clay transition-colors">
+                                Request a Tutor
+                              </div>
+                              <div className="font-sans text-[10px] text-brand-charcoal/60 leading-tight mt-0.5">
+                                Hire a vetted elite teacher for your child
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="my-1 border-t border-brand-moss/5" />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsTutorMenuOpen(false);
+                              handleOpenTeacherSignup();
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl hover:bg-brand-cream/40 transition-colors flex items-start gap-2.5 group cursor-pointer"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-brand-moss/10 text-brand-moss flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-brand-moss group-hover:text-white transition-colors">
+                              <Sparkles className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="font-heading font-bold text-xs text-brand-moss group-hover:text-brand-clay transition-colors">
+                                Register as a Tutor
+                              </div>
+                              <div className="font-sans text-[10px] text-brand-charcoal/60 leading-tight mt-0.5">
+                                Apply to teach and earn internationally
+                              </div>
+                            </div>
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1501,19 +1556,6 @@ export default function App() {
                 >
                   Tutor Directory
                 </a>
-                {(!currentUser || currentUser.role === 'Parent') && (
-                  <a 
-                    href="#marketplace" 
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      const el = document.getElementById('marketplace');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                    }} 
-                    className="hover:text-brand-clay transition-colors py-1"
-                  >
-                    {t('navFindTeachers')}
-                  </a>
-                )}
                 {currentUser && currentUser.role === 'Teacher' && (
                   <a 
                     href="#academy" 
