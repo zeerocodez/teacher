@@ -33,3 +33,6 @@ dist-ssr
 .vercel
 scratch/
 scratch_teacher_verified_dashboard.png
+# Runtime data — never commit database files or uploads
+server/data/
+uploads/

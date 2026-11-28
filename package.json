@@ -1,5 +1,5 @@
 {
-  "name": "edubridge",
+  "name": "eduvistar",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,7 +8,8 @@
     "build": "vite build",
     "start": "node server.js",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.js\""
   },
   "dependencies": {
     "autoprefixer": "^10.5.0",

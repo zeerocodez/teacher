@@ -21,6 +21,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherGrade } from '../utils/teacherGrade';
+import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
@@ -100,6 +102,7 @@ export default function TutorDirectory({
   const [selectedStage, setSelectedStage] = useState('All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
   const [selectedSubject, setSelectedSubject] = useState('All');
   const [selectedExperience, setSelectedExperience] = useState('All');
+  const [selectedGrade, setSelectedGrade] = useState('All'); // 'All' | 'Grade A' | 'Grade B' | 'Freemium' — via the ONE shared grade module
   const [rateFilterTier, setRateFilterTier] = useState('All'); // 'All' | 'under_3500' | '3500_5000' | 'above_5000' | 'custom'
   const [maxHourlyRate, setMaxHourlyRate] = useState(15000); // in standard NGN units
   const [sortBy, setSortBy] = useState('recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
@@ -295,6 +298,9 @@ export default function TutorDirectory({
     }
 
     // 3. Filter by Experience Level
+    if (selectedGrade !== 'All') {
+      list = list.filter(tutor => getTeacherGrade(tutor).grade === selectedGrade);
+    }
     if (selectedExperience !== 'All') {
       list = list.filter(t => {
         const exp = getTutorExperience(t);
@@ -346,7 +352,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, rateFilterTier, maxHourlyRate, sortBy]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -361,7 +367,7 @@ export default function TutorDirectory({
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || rateFilterTier !== 'All' || maxHourlyRate < 15000;
+  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || rateFilterTier !== 'All' || maxHourlyRate < 15000;
 
   return (
     <section id="directory" className={`${isNested ? 'pt-4 pb-16' : 'py-20'} px-4 sm:px-8 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto scroll-mt-24`}>
@@ -593,6 +599,23 @@ export default function TutorDirectory({
               <option value="senior">Master / Senior (5+ Years / Grade A)</option>
               <option value="intermediate">Senior Educator (3-5 Years / Grade B)</option>
               <option value="foundation">Foundation Tutor (1-2 Years)</option>
+            </select>
+          </div>
+
+          {/* 2b. Filter by Teacher Grade (shared grade module) */}
+          <div className="space-y-1.5">
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-brand-clay" /> Teacher Grade
+            </label>
+            <select
+              value={selectedGrade}
+              onChange={(e) => setSelectedGrade(e.target.value)}
+              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+            >
+              <option value="All">All Grades</option>
+              <option value="Grade A">★ Grade A — Elite Verified</option>
+              <option value="Grade B">✓ Grade B — Verified Professional</option>
+              <option value="Freemium">◐ Freemium — Provisional</option>
             </select>
           </div>
 
@@ -894,6 +917,11 @@ export default function TutorDirectory({
                   </div>
                 </div>
 
+                {/* Teacher Grade — prominent, with the WHY one tap away */}
+                <div className="mb-3">
+                  <TeacherGradeBadge teacher={tutor} />
+                </div>
+
                 {/* Card Actions Footer */}
                 <div className="pt-4 border-t border-brand-moss/5 flex items-center gap-2">
                   <button
@@ -1081,6 +1109,9 @@ export default function TutorDirectory({
       </div>
 
       {/* EduVista Trust Shield Modal */}
+      {/* How grades work — visible to every parent browsing */}
+      <div className="mt-8"><HowGradesWork /></div>
+
       {trustModalTutor && (
         <TrustShieldModal
           isOpen={!!trustModalTutor}

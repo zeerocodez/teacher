@@ -82,12 +82,36 @@ export function getTeacherAvatar(avatar, name = 'Tutor') {
  */
 export function isRealTeacherVideo(videoUrl) {
   if (!videoUrl || typeof videoUrl !== 'string') return false;
-  const clean = videoUrl.trim().toLowerCase();
+  const clean = videoUrl.trim();
   if (!clean) return false;
-  if (clean.includes('mixkit.co')) return false;
-  if (clean.includes('cloudinary.com/demo')) return false;
-  if (clean.includes('elephants.mp4') || clean.includes('dog.mp4')) return false;
-  return true;
+  const lower = clean.toLowerCase();
+  // blob:/data: URLs only exist in the uploader's own browser — never real.
+  if (lower.startsWith('blob:') || lower.startsWith('data:')) return false;
+  if (lower.includes('mixkit.co')) return false;
+  if (lower.includes('cloudinary.com/demo')) return false;
+  if (lower.includes('elephants.mp4') || lower.includes('dog.mp4')) return false;
+  if (lower.includes('placeholder') || lower.includes('sample-video') || lower.includes('example.com')) return false;
+  // Any real hosted video counts: YouTube / Vimeo pages, direct mp4/webm/mov
+  // files (Cloudinary, our /uploads, any CDN), or hosted uploads.
+  if (/youtube\.com|youtu\.be|vimeo\.com/.test(lower)) return true;
+  if (/\.(mp4|webm|mov|m4v)(\?|#|$)/.test(lower)) return true;
+  if (clean.startsWith('/uploads/')) return true;
+  try {
+    const u = new URL(clean);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch { return false; }
+}
+
+// Normalise a video URL into something playable: returns
+// { kind: 'youtube'|'vimeo'|'file', src } or null.
+export function getPlayableVideoSource(videoUrl) {
+  if (!isRealTeacherVideo(videoUrl)) return null;
+  const url = videoUrl.trim();
+  let m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (m) return { kind: 'youtube', src: `https://www.youtube.com/embed/${m[1]}` };
+  m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (m) return { kind: 'vimeo', src: `https://player.vimeo.com/video/${m[1]}` };
+  return { kind: 'file', src: url };
 }
 
 /**

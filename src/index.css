@@ -109,3 +109,46 @@ html {
   scrollbar-width: none;  /* Firefox */
 }
 
+
+/* ── Premium polish layer (28 Nov 2026) ─────────────────────────────────────
+   Consistent focus, depth and motion across the app, on the existing
+   brand palette (moss #2E4036, clay #CC5833, cream #F2F0E9). */
+
+/* Visible keyboard focus everywhere — premium and accessible. */
+:focus-visible {
+  outline: 2px solid #CC5833;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Grade tokens (shared with TeacherGradeBadge). */
+.grade-gold {
+  background: linear-gradient(135deg, #B8860B 0%, #D4A017 55%, #A87408 100%);
+  color: #FFF8E1;
+  box-shadow: 0 4px 14px rgba(184, 134, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.grade-emerald {
+  background: linear-gradient(135deg, #047857 0%, #059669 100%);
+  color: #ECFDF5;
+  box-shadow: 0 4px 14px rgba(4, 120, 87, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Skeleton shimmer for loading states. */
+@keyframes eduvistar-shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(46, 64, 54, 0.06) 25%, rgba(46, 64, 54, 0.12) 50%, rgba(46, 64, 54, 0.06) 75%);
+  background-size: 800px 100%;
+  animation: eduvistar-shimmer 1.4s infinite linear;
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

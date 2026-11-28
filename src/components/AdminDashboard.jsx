@@ -46,6 +46,10 @@ import {
   Edit3
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherGrade } from '../utils/teacherGrade';
+import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
+import TeacherVideoPlayer from './TeacherVideoPlayer';
+import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
 export default function AdminDashboard({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
@@ -537,16 +541,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           const hoursElapsed = app.createdAt ? Math.max(1, Math.round((Date.now() - new Date(app.createdAt).getTime()) / (1000 * 60 * 60))) : 12;
           const isPending = app.status === 'pending_approval' || app.status === 'onboarding' || app.status === 'needs_revision' || app.status === 'info_requested';
           
-          let tier = app.tier;
-          if (!tier) {
-            if (app.isEliteVip || (app.badges || []).includes('badge-ai-cert') || (app.badges || []).includes('badge-grade-a')) {
-              tier = 'Grade A';
-            } else if (app.verified || app.status === 'verified' || app.status === 'active' || (app.badges || []).includes('badge-verified')) {
-              tier = 'Grade B';
-            } else {
-              tier = isPending ? 'Pending' : 'Freemium';
-            }
-          }
+          // ONE shared grade module — admin sees the same grade (and criteria)
+          // that parents and the teacher see. No local re-derivation.
+          const tier = getTeacherGrade(app).grade;
 
           return {
             uid: app.uid || app.id,
@@ -568,11 +565,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             videoUrl: app.videoUrl || '',
             avatar: getTeacherAvatar(app.avatar, app.name),
             govId: app.govId || app.govIdUrl || '',
+            govIdUrl: app.govIdUrl || app.govId || '',
             degree: app.degree || app.degreeUrl || '',
+            degreeUrl: app.degreeUrl || app.degree || '',
             cvUrl: app.cvUrl || '',
-            geminiBioScore: app.bio ? Math.min(98, 70 + (app.bio.length % 28)) : 75,
-            idMatch: "Passed",
-            duplicateCheck: "Clear",
+            socialLinks: app.socialLinks || (app.linkedin ? { linkedin: app.linkedin } : {}),
+            yearsExperience: app.yearsExperience || app.experience || '',
+            rating: app.rating,
+            reviewsCount: app.reviewsCount || 0,
+            backgroundCheckVerified: app.backgroundCheckVerified === true,
+            videoStandardMet: app.videoStandardMet === true,
+            photoStandardMet: app.photoStandardMet === true,
+            // Honest defaults: these checks have NOT been run unless a real
+            // result is stored on the record. (Previously hard-coded "Passed".)
+            geminiBioScore: typeof app.geminiBioScore === 'number' ? app.geminiBioScore : null,
+            idMatch: app.idMatch || 'Not checked',
+            duplicateCheck: app.duplicateCheck || 'Not checked',
             slaHoursElapsed: hoursElapsed,
             submittedTime: `${hoursElapsed}h ago`,
             bio: app.bio || ''
@@ -2410,15 +2418,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Gemini bio Quality</span>
                             <span className={`font-mono font-bold block mt-1 text-sm ${
                               selectedApp.geminiBioScore >= 80 ? 'text-emerald-600' : 'text-brand-clay'
-                            }`}>{selectedApp.geminiBioScore || 85} / 100</span>
+                            }`}>{selectedApp.geminiBioScore != null ? `${selectedApp.geminiBioScore} / 100` : 'Not scored'}</span>
                           </div>
                           <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
                             <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">ID Match Check</span>
-                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.idMatch || 'Passed'}</span>
+                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.idMatch || 'Not checked'}</span>
                           </div>
                           <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
                             <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Duplicate Acc.</span>
-                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.duplicateCheck || 'Clear'}</span>
+                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.duplicateCheck || 'Not checked'}</span>
                           </div>
                         </div>
                       </div>
@@ -2451,75 +2459,74 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         )}
 
-                        {/* Document Verification Section */}
+                        {/* Document Verification Section — every document the
+                            teacher uploaded, openable in a new tab + downloadable.
+                            Temporary blob:/data: files can no longer be saved, so
+                            what is listed here is what admin can actually verify. */}
                         <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
                           <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-brand-clay" /> Uploaded Verification Documents
+                            <ShieldCheck className="w-4 h-4 text-brand-clay" /> Vetting Dossier — Uploaded Documents
                           </h5>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                            <div>
-                              <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-0.5">Government ID (Click to View)</span>
-                              <button 
-                                type="button"
-                                onClick={() => setViewingCredential({ 
-                                  type: 'Government ID Card', 
-                                  name: selectedApp.name, 
-                                  idNumber: selectedApp.govId || 'Gov-ID-Registered', 
-                                  image: selectedApp.govId?.startsWith('http') ? selectedApp.govId : 'https://images.unsplash.com/photo-1554774853-aae0a22c8aa4?q=80&w=600' 
-                                })}
-                                className="w-full text-left font-mono text-brand-moss font-bold break-all bg-white border border-brand-moss/10 rounded-lg px-2.5 py-2 block cursor-pointer hover:border-brand-clay hover:text-brand-clay transition-all shadow-sm"
-                              >
-                                {selectedApp.govId ? (selectedApp.govId.startsWith('http') ? 'ID Document Uploaded 🔍' : `${selectedApp.govId} 🔍`) : 'Uploaded ID Record 🔍'}
-                              </button>
-                            </div>
-                            <div>
-                              <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-0.5">University Degree (Click to View)</span>
-                              <button 
-                                type="button"
-                                onClick={() => setViewingCredential({ 
-                                  type: 'University Degree Certificate', 
-                                  name: selectedApp.name, 
-                                  degreeName: selectedApp.degree || 'B.Sc. Verified Degree', 
-                                  image: selectedApp.degree?.startsWith('http') ? selectedApp.degree : 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=600' 
-                                })}
-                                className="w-full text-left font-sans text-brand-moss font-bold break-words bg-white border border-brand-moss/10 rounded-lg px-2.5 py-2 block cursor-pointer hover:border-brand-clay hover:text-brand-clay transition-all shadow-sm"
-                              >
-                                {selectedApp.degree ? (selectedApp.degree.startsWith('http') ? 'Degree Certificate 🔍' : `${selectedApp.degree} 🔍`) : 'Degree Verified 🔍'}
-                              </button>
-                            </div>
+                          <div className="space-y-2">
+                            {[
+                              { label: 'Government ID', url: selectedApp.govIdUrl || selectedApp.govId },
+                              { label: 'Degree / Qualification', url: selectedApp.degreeUrl || selectedApp.degree },
+                              { label: 'CV / Resume', url: selectedApp.cvUrl },
+                            ].map((doc) => {
+                              const usable = doc.url && (String(doc.url).startsWith('http') || String(doc.url).startsWith('/uploads/'));
+                              return (
+                                <div key={doc.label} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/10 rounded-lg px-3 py-2">
+                                  <span className="font-sans text-[11px] font-bold text-brand-charcoal">{doc.label}</span>
+                                  {usable ? (
+                                    <span className="flex items-center gap-2">
+                                      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
+                                        <Eye className="w-3.5 h-3.5" /> View / Open ↗
+                                      </a>
+                                      <a href={doc.url} download target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
+                                        <Download className="w-3.5 h-3.5" /> Download
+                                      </a>
+                                    </span>
+                                  ) : (
+                                    <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">
+                                      Missing — not uploaded{doc.url ? ' (saved as a temporary file that cannot be opened — ask the teacher to re-upload)' : ''}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
-
-                          {selectedApp.cvUrl && (
-                            <div className="pt-2 border-t border-brand-moss/5">
-                              <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-0.5">CV / Professional Resume</span>
-                              <a
-                                href={selectedApp.cvUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 font-mono text-xs text-brand-clay font-bold hover:underline"
-                              >
-                                <FileText className="w-3.5 h-3.5" /> View Uploaded CV/Resume Document ↗
-                              </a>
-                            </div>
-                          )}
+                          {/* Social / professional profiles for vetting */}
+                          <div className="pt-1">
+                            <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1">Social / Professional Profiles</span>
+                            {Object.keys(normaliseSocialLinks(selectedApp)).length === 0 ? (
+                              <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">None provided — at least one is required</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {Object.entries(normaliseSocialLinks(selectedApp)).map(([key, url]) => (
+                                  <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-brand-clay font-bold hover:underline">
+                                    {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          {/* Grade criteria — the WHY, identical to what teacher + parents see */}
+                          <div className="pt-2 border-t border-brand-moss/10">
+                            <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1.5">Teacher Grade & Criteria</span>
+                            <div className="mb-2"><TeacherGradeBadge teacher={selectedApp} showWhy={false} /></div>
+                            <GradeCriteriaList teacher={selectedApp} />
+                          </div>
                         </div>
                       </div>
 
-                      {/* Video introduction widget */}
+                      {/* Video introduction — SAME shared player parents use,
+                          so "admin can see it but parents can't" cannot recur. */}
                       <div>
                         <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1">
                           <Video className="w-4 h-4 text-brand-clay" /> Video Introduction Material
                         </h5>
                         {selectedApp.videoUrl ? (
-                          <div className="aspect-video w-full rounded-2xl overflow-hidden bg-brand-charcoal relative border border-brand-moss/10 shadow-inner">
-                            <iframe 
-                              className="w-full h-full"
-                              src={selectedApp.videoUrl} 
-                              title="Tutor Video Intro"
-                              frameBorder="0" 
-                              allowFullScreen
-                            />
-                          </div>
+                          <TeacherVideoPlayer videoUrl={selectedApp.videoUrl} teacherName={selectedApp.name} />
                         ) : (
                           <div className="py-4 text-center font-sans text-brand-charcoal/40 text-[10px] border border-dashed border-brand-moss/20 rounded-2xl bg-brand-cream/10">
                             Candidate did not submit an intro video link.

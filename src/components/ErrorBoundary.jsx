@@ -32,7 +32,10 @@ export default class ErrorBoundary extends React.Component {
     try {
       localStorage.removeItem('eduvista_user');
       localStorage.removeItem('eduvista_token');
-    } catch (e) {}
+    } catch (e) {
+      // localStorage may be unavailable (private mode) — reloading still helps.
+      console.warn('Could not clear cached session:', e);
+    }
     window.location.href = '/';
   };
 

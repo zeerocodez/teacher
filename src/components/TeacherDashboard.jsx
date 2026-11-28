@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
+import { uploadFileHosted } from '../utils/upload';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { getTeacherGrade } from '../utils/teacherGrade';
+import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
+import TeacherVideoPlayer from './TeacherVideoPlayer';
 
 export default function TeacherDashboard({
   currentUser,
@@ -209,108 +214,59 @@ Conclusion: Educational progression actively monitored.`);
     });
   };
 
+  const [videoStandardDeclared, setVideoStandardDeclared] = useState(false);
+  const [videoDurationOk, setVideoDurationOk] = useState(false);
+  const [photoStandardOk, setPhotoStandardOk] = useState(false);
+
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    setAvatarUploading(true);
-    setAvatarUploadProgress(15);
-
-    // Instant client-side compression & preview so teacher sees their photo immediately
-    const localDataUrl = await compressImage(file);
-    if (localDataUrl) {
-      setAvatar(localDataUrl);
+    // Photo standard enforced on the ORIGINAL file (before any compression):
+    // a clear headshot, at least 800x800. The old flow silently shrank photos
+    // to a 480px data URL and saved that — parents saw a blurry thumbnail and
+    // the URL died with the browser session in other flows.
+    const dims = await probeImageDimensions(file);
+    const check = checkPhotoDimensions(dims.width, dims.height);
+    if (!check.ok) {
+      alert(check.message);
+      e.target.value = '';
+      return;
     }
-
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dbyb4c1jq';
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'vilb3pi3';
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', uploadPreset);
-
+    setAvatarUploading(true);
+    setAvatarUploadProgress(10);
     try {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, true);
-
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setAvatarUploadProgress(percent);
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          try {
-            const response = JSON.parse(xhr.responseText);
-            if (response.secure_url) {
-              setAvatar(response.secure_url);
-            }
-          } catch (err) {
-            // keep localDataUrl
-          }
-        }
-        setAvatarUploading(false);
-      };
-
-      xhr.onerror = () => {
-        // Keep localDataUrl as resilient fallback
-        setAvatarUploading(false);
-      };
-
-      xhr.send(formData);
+      const url = await uploadFileHosted(file, { type: 'image', onProgress: setAvatarUploadProgress });
+      setAvatar(url); // hosted URL only
+      setPhotoStandardOk(true);
     } catch (err) {
-      console.warn('Cloudinary upload notice, using client data URL:', err);
+      alert(`Photo upload failed — your previous photo was kept. ${err.message}`);
+    } finally {
       setAvatarUploading(false);
+      e.target.value = '';
     }
   };
 
   const handleVideoUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
+    // Video standard: about 1 minute (45-75s), checked before upload.
+    const duration = await probeVideoDuration(file);
+    const check = checkVideoDuration(duration);
+    if (!check.ok) {
+      alert(check.message);
+      e.target.value = '';
+      return;
+    }
     setVideoUploading(true);
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dbyb4c1jq';
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'vilb3pi3';
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', uploadPreset);
-
     try {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, true);
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          try {
-            const response = JSON.parse(xhr.responseText);
-            if (response.secure_url) {
-              setVideoUrl(response.secure_url);
-            }
-          } catch (err) {
-            // fallback
-          }
-        } else {
-          const objUrl = URL.createObjectURL(file);
-          setVideoUrl(objUrl);
-        }
-        setVideoUploading(false);
-      };
-
-      xhr.onerror = () => {
-        const objUrl = URL.createObjectURL(file);
-        setVideoUrl(objUrl);
-        setVideoUploading(false);
-      };
-
-      xhr.send(formData);
+      const url = await uploadFileHosted(file, { type: 'video' });
+      setVideoUrl(url); // hosted URL only — a blob: fallback can never be watched by parents/admin
+      setVideoDurationOk(true);
     } catch (err) {
-      console.warn('Video upload error:', err);
-      const objUrl = URL.createObjectURL(file);
-      setVideoUrl(objUrl);
+      alert(`Video upload failed — nothing was saved. ${err.message}`);
+    } finally {
       setVideoUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -411,6 +367,9 @@ Conclusion: Educational progression actively monitored.`);
       languages: selectedLanguages,
       avatar,
       videoUrl,
+      videoStandardMet: videoDurationOk || videoStandardDeclared || teacherProfile?.videoStandardMet || false,
+      photoStandardMet: photoStandardOk || teacherProfile?.photoStandardMet || false,
+      socialLinks: teacherProfile?.socialLinks || (teacherProfile?.linkedin ? { linkedin: teacherProfile.linkedin } : {}),
       currency,
       timezone,
       classroomLink,
@@ -934,6 +893,35 @@ Conclusion: Educational progression actively monitored.`);
               <PenLine className="w-3.5 h-3.5" /> Edit Profile & Subjects
             </button>
           </div>
+        )}
+
+        {/* MY TEACHER GRADE — the teacher sees their grade, WHY, and what is
+            still missing for the next grade, using the one shared module. */}
+        {teacherProfile && (
+          <section className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="My teacher grade">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-heading font-bold text-base text-brand-moss">My Teacher Grade</h3>
+              <TeacherGradeBadge teacher={{ ...teacherProfile, avatar, videoUrl }} showWhy={false} size="lg" />
+            </div>
+            <p className="mt-2 font-sans text-xs text-brand-charcoal/70 leading-relaxed">
+              This is the exact grade parents see on your profile, with the same checklist. Grades are worked out from your verified documents, video, photo and record — nothing is hidden.
+            </p>
+            <div className="mt-4">
+              <GradeCriteriaList teacher={{ ...teacherProfile, avatar, videoUrl }} />
+            </div>
+            {(() => {
+              const g = getTeacherGrade({ ...teacherProfile, avatar, videoUrl });
+              if (!g.nextGrade) return <p className="mt-3 font-sans text-xs font-bold text-amber-700">You hold the highest grade — Grade A. Keep your documents and Academy certification current.</p>;
+              return (
+                <div className="mt-4 rounded-xl bg-brand-cream/60 border border-brand-moss/10 px-4 py-3">
+                  <p className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">How to reach {g.nextGrade}</p>
+                  {g.missingForNext.length === 0
+                    ? <p className="font-sans text-xs text-brand-charcoal/70 mt-1">You meet every criterion — your grade updates when an admin confirms your tier, or automatically from your record.</p>
+                    : <ul className="mt-1.5 list-disc pl-4 space-y-1">{g.missingForNext.map(m => <li key={m.key} className="font-sans text-xs text-brand-charcoal/80">{m.label}</li>)}</ul>}
+                </div>
+              );
+            })()}
+          </section>
         )}
 
         {/* TAB 1: OVERVIEW & BOOKINGS */}
@@ -1623,6 +1611,7 @@ Conclusion: Educational progression actively monitored.`);
                           ? 'Real photo active. Your authentic photo builds trust with parents.' 
                           : 'Currently displaying your brand monogram initials. Upload a clear, friendly photo of yourself to show parents who they are hiring.'}
                       </p>
+                      <p className="text-[10px] text-brand-charcoal/60"><strong className="text-brand-moss">Photo standard:</strong> {PHOTO_STANDARD.checklist.join(' ')} Photos below 800×800 are rejected automatically.</p>
                       <div className="pt-1">
                         <input
                           type="text"
@@ -1647,8 +1636,16 @@ Conclusion: Educational progression actively monitored.`);
                     </span>
                   </div>
                   <p className="text-[11px] font-sans text-brand-charcoal/70 leading-relaxed">
-                    Parents love seeing tutors before booking! Add a short 1-minute video introducing your teaching style and subjects (paste a YouTube, Loom, Vimeo, or MP4 link, or select a video file).
+                    Parents watch this before booking — it must meet the EduVistar standard:
                   </p>
+                  <ul className="list-disc pl-4 text-[11px] font-sans text-brand-charcoal/70 space-y-0.5">
+                    {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                  <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
+                  <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
+                    <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
+                    <span>My intro video follows the standard above (about 1 minute of me teaching, clean background, good light, clear audio).</span>
+                  </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1676,25 +1673,12 @@ Conclusion: Educational progression actively monitored.`);
                     </div>
                   </div>
 
-                  {/* Video Live Preview */}
+                  {/* Video Live Preview — the SAME shared player parents and admin use */}
                   {videoUrl && (
                     <div className="pt-2 border-t border-brand-moss/10">
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1.5 font-bold">Live Parent Preview:</span>
-                      <div className="aspect-video max-w-md rounded-xl overflow-hidden bg-brand-charcoal border border-brand-moss/10 shadow-sm">
-                        {videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be') ? (
-                          <iframe 
-                            className="w-full h-full"
-                            src={videoUrl.replace('watch?v=', 'embed/')} 
-                            title="Tutor Video Intro Preview"
-                            frameBorder="0" 
-                            allowFullScreen
-                          />
-                        ) : (
-                          <video controls playsInline className="w-full h-full object-cover">
-                            <source src={videoUrl} type="video/mp4" />
-                            Your browser does not support the video tag.
-                          </video>
-                        )}
+                      <div className="max-w-md">
+                        <TeacherVideoPlayer videoUrl={videoUrl} teacherName={name || 'You'} />
                       </div>
                     </div>
                   )}

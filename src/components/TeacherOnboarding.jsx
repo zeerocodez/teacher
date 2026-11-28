@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { uploadFileHosted } from '../utils/upload';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [step, setStep] = useState(1);
@@ -16,6 +19,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [location, setLocation] = useState('Lagos, Nigeria');
   const [whatsapp, setWhatsapp] = useState('');
   const [linkedin, setLinkedin] = useState('');
+  const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
+  const [videoStandardDeclared, setVideoStandardDeclared] = useState(false);
+  const [videoDurationOk, setVideoDurationOk] = useState(false);
   const [bio, setBio] = useState('');
   const [avatar, setAvatar] = useState(currentUser?.avatar || '');
 
@@ -66,55 +72,26 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const handleFileUpload = async (e, type, setter) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'demo';
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
-
-    if (!uploadPreset) {
-      alert("Cloudinary upload preset is not configured. Pasting a direct URL is supported as a fallback.");
-      return;
-    }
-
-    setUploadingState({ type, progress: 0 });
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', uploadPreset);
-
-    const resourceType = type === 'video' ? 'video' : (type === 'raw' ? 'raw' : 'auto');
-
     try {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, true);
-
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setUploadingState({ type, progress: percent });
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          const response = JSON.parse(xhr.responseText);
-          setter(response.secure_url);
-        } else {
-          console.error(xhr.responseText);
-          alert("Cloudinary upload failed: " + xhr.statusText);
-        }
-        setUploadingState({ type: null, progress: 0 });
-      };
-
-      xhr.onerror = () => {
-        alert("Network error occurred during upload.");
-        setUploadingState({ type: null, progress: 0 });
-      };
-
-      xhr.send(formData);
-    } catch (err) {
-      console.error("Upload error:", err);
-      alert("Error occurred during upload.");
+      if (type === 'video') {
+        const duration = await probeVideoDuration(file);
+        const check = checkVideoDuration(duration);
+        if (!check.ok) { alert(check.message); e.target.value = ''; return; }
+        setVideoDurationOk(true);
+      }
+      if (type === 'image') {
+        const dims = await probeImageDimensions(file);
+        const check = checkPhotoDimensions(dims.width, dims.height);
+        if (!check.ok) { alert(check.message); e.target.value = ''; return; }
+      }
+      setUploadingState({ type, progress: 10 });
+      const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
+      setter(url); // hosted URL only — never blob:/data:
       setUploadingState({ type: null, progress: 0 });
+    } catch (err) {
+      setUploadingState({ type: null, progress: 0 });
+      alert(`Upload failed — nothing was saved. ${err.message}`);
+      e.target.value = '';
     }
   };
 
@@ -151,8 +128,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Please fill out your display name and short bio.');
         return;
       }
-      if (!whatsapp || !linkedin) {
-        setError('Please provide your WhatsApp number and LinkedIn profile URL.');
+      if (!whatsapp) {
+        setError('Please provide your WhatsApp number.');
+        return;
+      }
+      const socialCheck = validateSocialLinks({ ...socialLinks, ...(linkedin ? { linkedin } : {}) });
+      if (!socialCheck.valid) {
+        setError(socialCheck.error);
         return;
       }
       if (!username) {
@@ -199,6 +181,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       location,
       whatsapp,
       linkedin,
+      socialLinks: { ...socialLinks, ...(linkedin ? { linkedin } : {}) },
+      videoStandardMet: videoDurationOk || videoStandardDeclared,
+      photoStandardMet: Boolean(avatar),
       currency,
       rate: Math.round(rate * 100), // convert to minor units
       timezone,
@@ -342,15 +327,27 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                 </div>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">LinkedIn Profile URL</label>
-                  <input
-                    type="url"
-                    required
-                    value={linkedin}
-                    onChange={(e) => setLinkedin(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                    placeholder="https://linkedin.com/in/username"
-                  />
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Social / Professional Profiles — at least ONE required</label>
+                  <p className="text-[10px] text-brand-charcoal/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — any one active profile counts.</p>
+                  <div className="space-y-2">
+                    <input
+                      type="url"
+                      value={linkedin}
+                      onChange={(e) => setLinkedin(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      placeholder="LinkedIn — https://linkedin.com/in/username (optional)"
+                    />
+                    {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
+                      <input
+                        key={n.key}
+                        type="url"
+                        value={socialLinks[n.key] || ''}
+                        onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
+                        className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                        placeholder={`${n.label} profile URL (optional)`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -684,7 +681,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <div>
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Step 4 // Certification</span>
               <h2 className="font-heading font-bold text-2xl text-brand-moss">Video Intro & Verification Review</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Provide a brief 1-2 minute video introduction link and vetting credentials to complete your application.</p>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Provide your intro video (about 1 minute, to the standard below) and vetting credentials to complete your application.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -736,7 +733,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Video Introduction (Cloudinary Upload or URL)</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Video Introduction (Upload or URL)</label>
+                <div className="mb-3 rounded-xl bg-brand-cream/50 border border-brand-moss/10 px-4 py-3 text-[11px] text-brand-charcoal/75">
+                  <strong className="text-brand-moss">The EduVistar video standard:</strong>
+                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                    {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                  <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds). Photo standard: {PHOTO_STANDARD.checklist.join(' ')}</span>
+                </div>
                 <div className="space-y-3">
                   {/* Cloudinary File Upload Box */}
                   <div className="border border-dashed border-brand-moss/30 hover:border-brand-clay/50 rounded-2xl p-5 bg-brand-cream/10 transition-colors text-center relative">
@@ -762,6 +766,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       </div>
                     )}
                   </div>
+
+                  <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer">
+                    <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
+                    <span>I confirm my intro video follows the standard above: about 1 minute of me teaching, clean background, good light and clear audio.</span>
+                  </label>
 
                   {/* Manual URL input fallback */}
                   <div className="relative flex items-center">
