@@ -1349,12 +1349,12 @@ export default function ParentDashboard({
                                 <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">Lesson Arrival Handshake PIN</span>
                               </div>
                               <span className="text-[10px] text-brand-charcoal/70 block mt-0.5">
-                                Provide this 4-digit code to {session.teacherName} upon arrival to verify physical presence.
+                                {session.arrivalPin ? `Provide this 4-digit code to ${session.teacherName} upon arrival to verify physical presence.` : 'No arrival PIN has been issued for this lesson yet — please contact EduVistar support before the lesson.'}
                               </span>
                             </div>
                             <div className="bg-white border-2 border-brand-clay px-3 py-1.5 rounded-xl text-center shadow-xs shrink-0">
                               <span className="font-mono font-extrabold text-base text-brand-clay tracking-widest block">
-                                {session.arrivalPin || '4829'}
+                                {session.arrivalPin || '— — — —'}
                               </span>
                               <span className="block text-[8px] font-mono text-brand-charcoal/50 uppercase">
                                 {session.handshakeVerified ? '✓ Clocked In' : 'Pending'}
@@ -2189,59 +2189,17 @@ export default function ParentDashboard({
                   </div>
                 </div>
 
-                {/* Inline Bank Details Info Box */}
-                {topupMethod === 'bank' && (() => {
-                  const details = {
-                    NGN: { bank: 'Flutterwave MFB', number: '9811117173', name: 'Morichcare Educational Services', extraLabel: null, extraVal: null },
-                    USD: { bank: 'Citibank NY', number: '9988223311', name: 'EduVista Africa Ltd', extraLabel: 'ROUTING / ABA', extraVal: '021000021' },
-                    GBP: { bank: 'Barclays Bank London', number: '88776655', name: 'EduVista Africa Ltd', extraLabel: 'SORT CODE', extraVal: '20-00-00' },
-                    EUR: { bank: 'Deutsche Bank Frankfurt', number: 'DE89370400440532013000', name: 'EduVista Africa Ltd', extraLabel: 'IBAN', extraVal: 'DE89370400440532013000' },
-                    GHS: { bank: 'Ecobank Ghana', number: '77665544', name: 'EduVista Africa Ltd', extraLabel: 'BRANCH', extraVal: 'Accra High St' }
-                  }[topupCurrency] || { bank: 'Flutterwave MFB', number: '9811117173', name: 'Morichcare Educational Services', extraLabel: null, extraVal: null };
-
-                  return (
-                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer Details</span>
-                        <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[8px] font-bold py-0.5 px-2 rounded-full uppercase">Instant Verification</span>
-                      </div>
-                      <p className="text-brand-charcoal/70">Please make a transfer of the exact amount in your selected deposit currency <strong className="uppercase">{topupCurrency}</strong>. Ensure you include your parent user ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong> as the transfer description/reference.</p>
-                      <div className="bg-white border border-brand-moss/10 p-3.5 rounded-xl space-y-2 font-mono text-[10px] shadow-xs">
-                        <div className="flex justify-between items-center py-0.5 border-b border-brand-moss/5">
-                          <span className="text-brand-charcoal/50">BANK NAME:</span>
-                          <span className="font-bold text-brand-moss text-xs">{details.bank}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-0.5 border-b border-brand-moss/5">
-                          <span className="text-brand-charcoal/50">ACCOUNT NAME:</span>
-                          <span className="font-bold text-brand-moss text-xs">{details.name}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-0.5">
-                          <span className="text-brand-charcoal/50">ACCOUNT NUMBER:</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-brand-clay text-sm tracking-wider font-mono">{details.number}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(details.number);
-                                alert(`Copied account number ${details.number} to clipboard!`);
-                              }}
-                              className="px-2 py-0.5 text-[9px] font-sans font-bold bg-brand-clay/10 text-brand-clay hover:bg-brand-clay hover:text-white rounded transition-colors"
-                              title="Copy Account Number"
-                            >
-                              Copy
-                            </button>
-                          </div>
-                        </div>
-                        {details.extraLabel && (
-                          <div className="flex justify-between items-center pt-1 border-t border-brand-moss/5">
-                            <span className="text-brand-charcoal/50">{details.extraLabel}:</span>
-                            <span className="font-bold text-brand-moss">{details.extraVal}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
+                {/* Direct transfer details are issued by support so they are
+                    always verified — hardcoded account numbers (some of which
+                    were sample data) have been removed for parent safety. */}
+                {topupMethod === 'bank' && (
+                  <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
+                    <p className="text-brand-charcoal/70 leading-relaxed">
+                      For verified transfer details in <strong className="uppercase">{topupCurrency}</strong>, please contact EduVistar support on WhatsApp or by email and quote your parent ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong>. We will send the correct account for your currency and credit your wallet as soon as your transfer is confirmed — transfers are never auto-credited without confirmation, for your protection.
+                    </p>
+                  </div>
+                )}
 
                 {/* Action Submit */}
                 <button

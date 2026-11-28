@@ -43,6 +43,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazy(() => import('./components/BookingModal'));
+import TeacherVideoPlayer from './components/TeacherVideoPlayer';
 const Marketplace = lazy(() => import('./components/Marketplace'));
 const TutorDirectory = lazy(() => import('./components/TutorDirectory'));
 const SessionEngine = lazy(() => import('./components/SessionEngine'));
@@ -537,9 +538,14 @@ export default function App() {
   const handleBookClick = (teacher, student, preselectedSlots = []) => {
     if (!teacher) return;
     if (!currentUser) {
+      // Remember the booking intent so it resumes after sign-in, and open the
+      // auth modal on a REAL tab ('register' — AuthModal has no 'signup' tab;
+      // the old 'signup' value rendered a blank form and silently dropped
+      // the booking, which is why parents reported an unresponsive button).
+      setPendingBooking({ teacher, student: student || null, preselectedSlots: preselectedSlots || [] });
       setSelectedTeacherForBooking(teacher);
       setAuthRole('Parent');
-      setAuthTab('signup');
+      setAuthTab('register');
       setIsAuthOpen(true);
       return;
     }
@@ -603,11 +609,8 @@ export default function App() {
   };
 
   const handleAuthSuccess = (user) => {
+    // Role is whatever the SERVER assigned — an email address never grants Admin.
     let cleanUser = { ...user };
-    const email = (cleanUser.email || '').toLowerCase().trim();
-    if (email === 'edeteffiong20002@gmail.com' || email === 'zeerocodes@gmail.com' || email === 'admin@eduvista.com') {
-      cleanUser.role = 'Admin';
-    }
     if (cleanUser.token) {
       localStorage.setItem('eduvista_token', cleanUser.token);
       localStorage.setItem('eduvista_user', JSON.stringify(cleanUser));
@@ -669,30 +672,9 @@ export default function App() {
       }
     } catch (err) {
       console.error('Auth error:', err);
-      // Fallback local simulation if backend offline
-      if (authTab === 'login') {
-        const lowerEmail = authEmail.toLowerCase();
-        if (lowerEmail.includes('parent')) {
-          const u = { uid: `parent_${Date.now()}`, displayName: authEmail.split('@')[0], role: 'Parent', email: authEmail, country: 'Nigeria' };
-          handleAuthSuccess(u);
-        } else if (lowerEmail.includes('teacher')) {
-          const u = { uid: 'teacher_1', displayName: 'Mr. Adebayo Okafor', role: 'Teacher', email: authEmail, country: 'Nigeria' };
-          handleAuthSuccess(u);
-        } else if (lowerEmail.includes('student')) {
-          const u = { uid: 'student_1', displayName: 'Tunde Okafor', role: 'Student', email: authEmail };
-          handleAuthSuccess(u);
-        } else if (lowerEmail === 'zeerocodes@gmail.com' || lowerEmail === 'edeteffiong20002@gmail.com' || lowerEmail.includes('admin')) {
-          const u = { uid: 'OISrPhi4zDTxhhvkMUSNBzO5bl02', displayName: 'Effiong Edet (Admin)', role: 'Admin', email: authEmail };
-          handleAuthSuccess(u);
-        } else {
-          setAuthError('Invalid email or password. Please verify your credentials or register for an account.');
-        }
-      } else {
-        const mockUid = `user_${Date.now()}`;
-        const finalRole = (authEmail.toLowerCase() === 'zeerocodes@gmail.com' || authEmail.toLowerCase() === 'edeteffiong20002@gmail.com') ? 'Admin' : authRole;
-        const u = { uid: mockUid, displayName: authName, role: finalRole, email: authEmail, country: authCountry };
-        handleAuthSuccess(u);
-      }
+      // No offline/mock login: a network failure must never silently sign
+      // anyone in as a teacher, student or Admin. Show the real error.
+      setAuthError('We could not reach the EduVistar server. Please check your connection and try again — you have NOT been signed in.');
     } finally {
       setAuthLoading(false);
     }
@@ -767,7 +749,7 @@ export default function App() {
           const data = await checkoutRes.json();
           appendTelemetryLog(`Initiating ${provider} checkout for ${formatCurrency(data.amount, data.currency)}`);
           window.location.href = data.checkoutUrl;
-          return;
+          return true;
         } else {
           const errData = await checkoutRes.json().catch(() => ({}));
           console.error("Booking checkout initiation failed:", errData);
@@ -778,20 +760,21 @@ export default function App() {
             setCurrentUser(null);
             setCurrentView('home');
           }
-          return;
+          return false;
         }
       }
 
+      // NOTE: no costPerSession is sent — the server prices the booking from
+      // the teacher's record. Sending a client price was P0-2.
       const response = await fetch(`${API_BASE}/sessions/book`, {
         method: 'POST',
-        headers: getAuthHeaders(),
+        headers: { ...getAuthHeaders(), 'Idempotency-Key': `${currentUser?.uid || 'parent'}-${selectedTeacherForBooking.id || selectedTeacherForBooking.uid}-${Date.now()}` },
         body: JSON.stringify({
           teacherId: selectedTeacherForBooking.id || selectedTeacherForBooking.uid,
           teacherName: selectedTeacherForBooking.name,
           studentId: activeStudentId,
           studentName: activeStudentName,
           parentId: currentUser ? currentUser.uid : 'guest_parent',
-          costPerSession: Math.floor(costNgnMinor / slots.length),
           slots,
           subject: options.subject || (selectedTeacherForBooking.subjects && selectedTeacherForBooking.subjects[0]) || 'General',
           curriculum: options.curriculum || (selectedTeacherForBooking.curricula && selectedTeacherForBooking.curricula[0]) || 'Standard'
@@ -804,33 +787,17 @@ export default function App() {
         setEscrowBalance(data.escrowBalance);
         await fetchInitialData();
         appendTelemetryLog(`Escrow Locked: ${formatCurrency(convertMinor(costNgnMinor, selectedCurrency), selectedCurrency)} secured for ${selectedTeacherForBooking.name}`);
-      } else {
-        const errData = await response.json();
-        alert(`Booking failed: ${errData.error}`);
+        return true;
       }
+      const errData = await response.json().catch(() => ({}));
+      alert(`Booking failed: ${errData.error || 'The server could not complete this booking.'} No payment was taken — please try again.`);
+      return false;
     } catch (err) {
       console.error("Booking API error:", err);
-      if (paymentMethod === 'card') {
-        alert(`Payment initialization failed: ${err.message || "Please check your connection."}`);
-        return;
-      }
-      // Fallback local operation
-      setWalletBalance(prev => prev - costNgnMinor);
-      setEscrowBalance(prev => prev + costNgnMinor);
-      
-      const newSessions = slots.map(slot => ({
-        teacherId: selectedTeacherForBooking.id,
-        teacherName: selectedTeacherForBooking.name,
-        avatar: selectedTeacherForBooking.avatar,
-        subject: `${options.subject || selectedTeacherForBooking.subjects[0] || 'General'} Class (${options.curriculum || 'Standard'})`,
-        studentName: activeStudentName,
-        studentId: activeStudentId,
-        slot: slot,
-        cost: Math.floor(costNgnMinor / slots.length),
-        status: "Scheduled"
-      }));
-      setBookedSessions(prev => [...prev, ...newSessions]);
-      appendTelemetryLog(`Escrow Locked (Local Fallback): ${formatCurrency(convertMinor(costNgnMinor, selectedCurrency), selectedCurrency)} secured for ${selectedTeacherForBooking.name} (${slots.length} sessions)`);
+      // NEVER fabricate a local booking on failure — the parent must see the
+      // error and know nothing was booked or charged.
+      alert(`Booking failed: ${err.message || "Please check your connection."} Nothing was booked or charged — please try again.`);
+      return false;
     }
   };
 
@@ -899,31 +866,16 @@ export default function App() {
         }
       }
 
-      const response = await fetch(`${API_BASE}/parents/wallet/topup`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          parentId: currentUser ? currentUser.uid : 'guest_parent',
-          amount: amountNgnMinor
-        })
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setWalletBalance(data.walletBalance);
-        setEscrowBalance(data.escrowBalance);
-        await fetchInitialData();
-        appendTelemetryLog(`Wallet Topup: Success adding ${formatCurrency(amountMinor, currency)} (${formatCurrency(amountNgnMinor, 'NGN')}) to parent wallet.`);
-        return true;
-      }
+      // Direct bank transfer: credit is issued only after our team confirms
+      // receipt against the verified Paystack/bank reference — the wallet
+      // top-up API now requires a verified payment reference, so a transfer
+      // claim can never mint a balance by itself.
+      alert('Thank you! Direct bank transfers are credited once our team confirms receipt. Please send your transfer receipt to EduVistar support (WhatsApp or email) and your wallet will be credited shortly.');
       return false;
     } catch (err) {
       console.error("Wallet topup API error:", err);
-      if (method === 'paystack') {
-        return false;
-      }
-      setWalletBalance(prev => prev + amountNgnMinor);
-      appendTelemetryLog(`Wallet Topup (Local Fallback): Success adding ${formatCurrency(amountMinor, currency)} (${formatCurrency(amountNgnMinor, 'NGN')}).`);
-      return true;
+      alert('Top-up could not be completed. No funds were credited — please try again or contact support.');
+      return false;
     }
   };
 
@@ -1149,7 +1101,7 @@ export default function App() {
             }}
             className="cursor-pointer select-none"
           >
-            <BrandLogo light={true} className="h-11 md:h-12 lg:h-13 transition-transform duration-300 hover:scale-105" />
+            <BrandLogo light={true} className="h-9 sm:h-11 md:h-12 lg:h-13 shrink-0 transition-transform duration-300 hover:scale-105" />
           </div>
           
           <div className="hidden lg:flex items-center gap-6 font-sans font-semibold text-xs uppercase tracking-wider text-white/80">
@@ -1159,7 +1111,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             {/* Desktop selectors (hidden on mobile/tablet) */}
             <div className="hidden lg:flex items-center gap-4">
               {/* Multilingual Selector */}
@@ -1467,8 +1419,9 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Mobile Header Quick-Buttons for Visitors (Prominent Log In & Tutor Signup) */}
-                <div className="flex lg:hidden items-center gap-1.5 mr-1">
+                {/* Mobile Header Quick-Buttons for Visitors — Log In and Sign Up
+                    are ALWAYS visible on phones (never inside a hidden container) */}
+                <div className="flex lg:hidden items-center gap-1.5 mr-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -1482,8 +1435,19 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      setAuthTab('register');
+                      setAuthRole('Parent');
+                      setIsAuthOpen(true);
+                    }}
+                    className="font-sans text-[10px] font-bold uppercase tracking-wider py-1.5 px-3 rounded-full bg-white text-brand-moss hover:bg-brand-cream transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-xs"
+                  >
+                    <span>Sign Up</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleOpenTeacherSignup}
-                    className="font-sans text-[9px] sm:text-[10px] font-bold uppercase tracking-wider py-1.5 px-2.5 sm:px-3 rounded-full bg-brand-clay text-white shadow-sm hover:bg-brand-clay/90 transition-all flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="hidden sm:flex font-sans text-[9px] sm:text-[10px] font-bold uppercase tracking-wider py-1.5 px-2.5 sm:px-3 rounded-full bg-brand-clay text-white shadow-sm hover:bg-brand-clay/90 transition-all items-center gap-1 shrink-0 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>Tutors</span>
@@ -3074,26 +3038,9 @@ export default function App() {
               </button>
             </div>
 
-            {/* Video Body */}
+            {/* Video Body — shared player (YouTube/Vimeo/direct file) */}
             <div className="aspect-video w-full bg-black relative">
-              {watchingTeacherVideo.videoUrl.includes('youtube.com') || watchingTeacherVideo.videoUrl.includes('youtu.be') ? (
-                <iframe 
-                  className="w-full h-full"
-                  src={watchingTeacherVideo.videoUrl.replace('watch?v=', 'embed/')} 
-                  title="Teacher Intro Video"
-                  frameBorder="0" 
-                  allowFullScreen
-                />
-              ) : (
-                <video 
-                  controls 
-                  autoPlay 
-                  className="w-full h-full object-contain"
-                  src={watchingTeacherVideo.videoUrl}
-                >
-                  Your browser does not support the video tag.
-                </video>
-              )}
+              <TeacherVideoPlayer videoUrl={watchingTeacherVideo.videoUrl} teacherName={watchingTeacherVideo.name} className="h-full" />
             </div>
 
             {/* Modal Footer / Bio excerpt */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
 export default function Marketplace({ 
@@ -535,6 +536,7 @@ export default function Marketplace({
                   </div>
                 </div>
 
+                <div className="mb-3"><TeacherGradeBadge teacher={teacher} /></div>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"

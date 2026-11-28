@@ -247,26 +247,32 @@ export default function BookingModal({
     return resolved;
   };
 
-  const handlePay = () => {
+  const [bookingError, setBookingError] = useState('');
+  const handlePay = async () => {
     const activeSlotList = selectedSlots.length > 0 ? selectedSlots : (slots.length > 0 ? [slots[0].id] : []);
-    if (activeSlotList.length === 0 && slots.length === 0) return;
-    
+    if (activeSlotList.length === 0 && slots.length === 0) { setBookingError('Please select at least one lesson slot.'); return; }
+    setBookingError('');
     if (paymentMethod === 'card') {
       setShowCardForm(true);
     } else {
-      // Wallet payment
+      // Wallet / bank payment — await the REAL server result. The confirmed
+      // screen is shown ONLY when the booking actually succeeded; a failure
+      // surfaces here as an error and nothing is marked booked.
       setIsProcessing(true);
-      setTimeout(() => {
+      try {
         const slotsData = resolveSlotsData(activeSlotList);
-        onBook(totalRateMinor, slotsData, paymentMethod, { 
-          subject: selectedSubject, 
+        const ok = await onBook(totalRateMinor, slotsData, paymentMethod, {
+          subject: selectedSubject,
           curriculum: selectedCurriculum,
           bookingType,
           selectedPackage,
           packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1,
           isSiblingBundle
         });
-        setIsProcessing(false);
+        if (ok === false) {
+          setBookingError('This booking could not be completed. No payment was taken — please check the message above and try again.');
+          return;
+        }
         setConfirmedBooking({
           slotsData,
           subject: selectedSubject,
@@ -277,7 +283,11 @@ export default function BookingModal({
           packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1
         });
         resetStates();
-      }, 1200);
+      } catch (err) {
+        setBookingError(`Booking failed: ${err.message || 'connection error'}. Nothing was booked or charged.`);
+      } finally {
+        setIsProcessing(false);
+      }
     }
   };
 
@@ -310,18 +320,19 @@ export default function BookingModal({
 
     setTimeout(() => {
       setPaymentStatusText("Securing escrow booking deposit...");
-      setTimeout(() => {
+      setTimeout(async () => {
         const activeSlotList = selectedSlots.length > 0 ? selectedSlots : (slots.length > 0 ? [slots[0].id] : []);
         const slotsData = resolveSlotsData(activeSlotList);
-        onBook(totalRateMinor, slotsData, 'card', { 
-          subject: selectedSubject, 
+        const ok = await onBook(totalRateMinor, slotsData, 'card', {
+          subject: selectedSubject,
           curriculum: selectedCurriculum,
           bookingType,
           selectedPackage,
           packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1,
-          isSiblingBundle 
+          isSiblingBundle
         });
         setIsProcessing(false);
+        if (ok === false) { setShowOtpForm(false); setBookingError('Card booking could not be completed by the server. You have not been charged by this portal — please try again.'); return; }
         setConfirmedBooking({
           slotsData,
           subject: selectedSubject,
@@ -1006,6 +1017,9 @@ export default function BookingModal({
               </div>
             </div>
 
+            {bookingError && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-sans text-red-800">{bookingError}</div>
+            )}
             {/* Footer actions */}
             <div className="space-y-3">
               <button

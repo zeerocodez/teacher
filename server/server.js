@@ -1291,7 +1291,7 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability } = req.body;
+  const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl } = req.body;
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
@@ -1311,8 +1311,10 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       classroomLink: classroomLink !== undefined ? classroomLink : '',
       recordingTool: recordingTool !== undefined ? recordingTool : 'recordly.site',
       availability: availability || {},
-      status: 'verified',
-      verified: true
+      // A profile save must NEVER self-verify a teacher. New records created
+      // here start as pending_approval until an admin vets them.
+      status: 'pending_approval',
+      verified: false
     });
     return res.json(teacher);
   }
@@ -1331,7 +1333,13 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     videoUrl: videoUrl !== undefined ? videoUrl : teacher.videoUrl,
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
     recordingTool: recordingTool !== undefined ? recordingTool : teacher.recordingTool,
-    availability: availability !== undefined ? availability : teacher.availability
+    availability: availability !== undefined ? availability : teacher.availability,
+    socialLinks: socialLinks !== undefined ? socialLinks : teacher.socialLinks,
+    videoStandardMet: videoStandardMet !== undefined ? videoStandardMet === true : teacher.videoStandardMet,
+    photoStandardMet: photoStandardMet !== undefined ? photoStandardMet === true : teacher.photoStandardMet,
+    govIdUrl: govIdUrl !== undefined ? govIdUrl : teacher.govIdUrl,
+    degreeUrl: degreeUrl !== undefined ? degreeUrl : teacher.degreeUrl,
+    cvUrl: cvUrl !== undefined ? cvUrl : teacher.cvUrl
   });
 
   const user = db.findOne('users', u => u.uid === uid || u.id === uid);
@@ -1367,7 +1375,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
   }
@@ -1409,7 +1417,10 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     username: finalUsername,
     location: location ? sanitizeText(location) : "Nigeria",
     whatsapp: whatsapp ? sanitizeText(whatsapp) : "",
-    linkedin: linkedin ? sanitizeText(linkedin) : "",
+    linkedin: linkedin ? sanitizeText(linkedin) : (socialLinks?.linkedin || ""),
+    socialLinks: (socialLinks && typeof socialLinks === 'object') ? socialLinks : {},
+    videoStandardMet: videoStandardMet === true,
+    photoStandardMet: photoStandardMet === true,
     currency: currency ? sanitizeText(currency) : "NGN",
     timezone: timezone ? sanitizeText(timezone) : "Africa/Lagos",
     classroomLink: classroomLink ? sanitizeText(classroomLink) : "",
@@ -1584,9 +1595,9 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         videoUrl: t.videoUrl || '',
         slaHoursElapsed: hoursElapsed,
         submittedTime: `${hoursElapsed}h ago`,
-        geminiBioScore: t.bio ? Math.min(98, 70 + (t.bio.length % 28)) : 75,
-        idMatch: "Passed",
-        duplicateCheck: "Clear"
+        geminiBioScore: typeof t.geminiBioScore === 'number' ? t.geminiBioScore : null,
+        idMatch: t.idMatch || "Not checked",
+        duplicateCheck: t.duplicateCheck || "Not checked"
       };
     });
 

@@ -26,6 +26,10 @@ import {
   X
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import TeacherVideoPlayer from './TeacherVideoPlayer';
+import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
+import { getTeacherGrade } from '../utils/teacherGrade';
+import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 
 export default function TeacherPublicProfile({ 
   username, 
@@ -744,6 +748,32 @@ export default function TeacherPublicProfile({
           </button>
         </div>
 
+        {/* Teacher Grade — why: dedicated panel so parents see the grade AND
+            every criterion behind it, plus how grades work in general. */}
+        <section className="mb-8 bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher grade explained">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss">Teacher Grade — why {teacher.name} holds it</h3>
+            <TeacherGradeBadge teacher={teacher} showWhy={false} size="lg" />
+          </div>
+          <p className="mt-2 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
+            {getTeacherGrade(teacher).grade === 'Freemium'
+              ? 'This teacher is PROVISIONAL (Freemium): vetting is not complete and they are not verified. The checklist below shows openly what is still outstanding.'
+              : 'This grade is worked out from the checklist below — the same criteria, checked the same way, for every teacher on EduVistar.'}
+          </p>
+          <div className="mt-4"><GradeCriteriaList teacher={teacher} /></div>
+          {Object.keys(normaliseSocialLinks(teacher)).length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Active profiles:</span>
+              {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => (
+                <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-brand-clay hover:underline">
+                  {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
+                </a>
+              ))}
+            </div>
+          )}
+          <div className="mt-5"><HowGradesWork /></div>
+        </section>
+
         {/* Content Layout Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
@@ -781,22 +811,8 @@ export default function TeacherPublicProfile({
 
                 {openSections.video && (
                   <div className="pt-3 border-t border-brand-moss/5 space-y-3 animate-fade-in">
-                    <div className="aspect-video w-full rounded-2xl overflow-hidden bg-brand-charcoal border border-brand-moss/10 shadow-lg relative">
-                      {teacher.videoUrl.includes('youtube.com') || teacher.videoUrl.includes('youtu.be') ? (
-                        <iframe 
-                          className="w-full h-full"
-                          src={teacher.videoUrl.replace('watch?v=', 'embed/')} 
-                          title="Tutor Video Introduction"
-                          frameBorder="0" 
-                          allowFullScreen
-                        />
-                      ) : (
-                        <video controls playsInline preload="metadata" className="w-full h-full object-cover">
-                          <source src={teacher.videoUrl} type="video/mp4" />
-                          Your browser does not support the video tag.
-                        </video>
-                      )}
-                    </div>
+                    <TeacherVideoPlayer videoUrl={teacher.videoUrl} teacherName={teacher.name} />
+
                     <div className="flex items-center justify-between text-[11px] font-sans text-brand-charcoal/60 px-1 pt-1">
                       <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Authentic Vetted Educator Video

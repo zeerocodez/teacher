@@ -4,6 +4,9 @@ import { auth } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import BrandLogo from './BrandLogo';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { uploadFileHosted } from '../utils/upload';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 
 const Linkedin = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -70,6 +73,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [whatsapp, setWhatsapp] = useState('');
   const [nin, setNin] = useState('');
   const [linkedin, setLinkedin] = useState('');
+  const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
+  const [videoStandardDeclared, setVideoStandardDeclared] = useState(false);
+  const [videoDurationOk, setVideoDurationOk] = useState(false);
   const [avatar, setAvatar] = useState('');
   const [govIdUrl, setGovIdUrl] = useState('');
   const [cvUrl, setCvUrl] = useState('');
@@ -85,64 +91,28 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const handleFileUpload = async (e, type, setter) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'demo';
-    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
-
-    setUploadingState({ type, progress: 10 });
-
-    if (!uploadPreset || uploadPreset.includes('placeholder')) {
-      // Simulated upload for sandbox / local development
-      setTimeout(() => {
-        setUploadingState({ type, progress: 50 });
-        setTimeout(() => {
-          const objectUrl = URL.createObjectURL(file);
-          setter(objectUrl);
-          setUploadingState({ type: null, progress: 0 });
-          alert(`✓ Upload Simulation: File "${file.name}" uploaded successfully!`);
-        }, 800);
-      }, 500);
-      return;
-    }
-
-    setUploadingState({ type, progress: 20 });
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', uploadPreset);
-    const resourceType = type === 'video' ? 'video' : (type === 'raw' ? 'raw' : 'auto');
-
     try {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, true);
-
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setUploadingState({ type, progress: percent });
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          const response = JSON.parse(xhr.responseText);
-          setter(response.secure_url);
-        } else {
-          console.error(xhr.responseText);
-          alert("Cloudinary upload failed: " + xhr.statusText);
-        }
-        setUploadingState({ type: null, progress: 0 });
-      };
-
-      xhr.onerror = () => {
-        alert("Network error occurred during upload.");
-        setUploadingState({ type: null, progress: 0 });
-      };
-
-      xhr.send(formData);
-    } catch (err) {
-      console.error("Upload error:", err);
-      alert("Error occurred during upload.");
+      // Standards are enforced BEFORE upload.
+      if (type === 'video') {
+        const duration = await probeVideoDuration(file);
+        const check = checkVideoDuration(duration);
+        if (!check.ok) { alert(check.message); e.target.value = ''; return; }
+        setVideoDurationOk(true);
+      }
+      if (type === 'image') {
+        const dims = await probeImageDimensions(file);
+        const check = checkPhotoDimensions(dims.width, dims.height);
+        if (!check.ok) { alert(check.message + ' Tip: use your phone camera at full quality, in good light.'); e.target.value = ''; return; }
+      }
+      setUploadingState({ type, progress: 10 });
+      const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
+      // Only a real hosted URL is ever saved — never a blob:/data: URL.
+      setter(url);
       setUploadingState({ type: null, progress: 0 });
+    } catch (err) {
+      setUploadingState({ type: null, progress: 0 });
+      alert(`Upload failed — nothing was saved. ${err.message}`);
+      e.target.value = '';
     }
   };
 
@@ -161,12 +131,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         }
         setSignupStep(2);
       } else if (signupStep === 2) {
-        if (!whatsapp || !nin || !linkedin) {
-          setError('WhatsApp number, NIN, and LinkedIn profile URL are required.');
+        if (!whatsapp || !nin) {
+          setError('WhatsApp number and NIN are required.');
           return;
         }
-        if (!linkedin.includes('linkedin.com/')) {
-          setError('LinkedIn Profile URL must include linkedin.com/.');
+        const mergedSocial = { ...socialLinks, ...(linkedin ? { linkedin } : {}) };
+        const socialCheck = validateSocialLinks(mergedSocial);
+        if (!socialCheck.valid) {
+          setError(socialCheck.error);
           return;
         }
         setSignupStep(3);
@@ -225,6 +197,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             whatsapp: role === 'Teacher' ? whatsapp : undefined,
             nin: role === 'Teacher' ? nin : undefined,
             linkedin: role === 'Teacher' ? linkedin : undefined,
+            socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
+            videoStandardMet: role === 'Teacher' ? (videoDurationOk || videoStandardDeclared) : undefined,
+            photoStandardMet: role === 'Teacher' ? Boolean(avatar) : undefined,
             avatar: role === 'Teacher' ? avatar : undefined,
             govIdUrl: role === 'Teacher' ? govIdUrl : undefined,
             cvUrl: role === 'Teacher' ? cvUrl : undefined,
@@ -297,6 +272,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               whatsapp: role === 'Teacher' ? whatsapp : undefined,
               nin: role === 'Teacher' ? nin : undefined,
               linkedin: role === 'Teacher' ? linkedin : undefined,
+              socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
+              videoStandardMet: role === 'Teacher' ? (videoDurationOk || videoStandardDeclared) : undefined,
+              photoStandardMet: role === 'Teacher' ? Boolean(avatar) : undefined,
               avatar: role === 'Teacher' ? avatar : undefined,
               govIdUrl: role === 'Teacher' ? govIdUrl : undefined,
               cvUrl: role === 'Teacher' ? cvUrl : undefined,
@@ -965,19 +943,30 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">LinkedIn Profile Link</label>
-                <div className="relative flex items-center">
-                  <Linkedin className="absolute left-4 w-4 h-4 text-brand-moss/40" />
-                  <input
-                    type="url"
-                    required
-                    placeholder="https://linkedin.com/in/yourname"
-                    value={linkedin}
-                    onChange={(e) => setLinkedin(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono text-xs"
-                  />
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Social / Professional Profiles — at least ONE is required</label>
+                <p className="text-[10px] text-brand-charcoal/50 mb-2">Add any active profiles you have. LinkedIn is welcome but not mandatory — Instagram, X, Facebook, TikTok or YouTube count too. Our vetting team checks that the profile is active and really yours.</p>
+                <div className="space-y-2">
+                  <div className="relative flex items-center">
+                    <Linkedin className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <input
+                      type="url"
+                      placeholder="LinkedIn — https://linkedin.com/in/yourname (optional)"
+                      value={linkedin}
+                      onChange={(e) => setLinkedin(e.target.value)}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono text-xs"
+                    />
+                  </div>
+                  {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
+                    <input
+                      key={n.key}
+                      type="url"
+                      placeholder={`${n.label} profile URL (optional)`}
+                      value={socialLinks[n.key] || ''}
+                      onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono text-xs"
+                    />
+                  ))}
                 </div>
-                <span className="text-[10px] text-brand-charcoal/40 block mt-1">LinkedIn verification is mandatory for vetting.</span>
               </div>
             </div>
           )}
@@ -1076,6 +1065,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
                   <Camera className="w-3.5 h-3.5 text-brand-clay" /> Profile Picture Upload *
                 </label>
+                <div className="mb-2 rounded-lg bg-brand-cream/60 border border-brand-moss/10 px-3 py-2 text-[10px] text-brand-charcoal/70">
+                  <strong className="text-brand-moss">Photo standard:</strong> {PHOTO_STANDARD.checklist.join(' ')} Photos below 800×800 are rejected automatically.
+                </div>
                 <div className="flex items-center gap-4 border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white">
                   <img src={getTeacherAvatar(avatar, name)} onError={handleAvatarError(name)} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-brand-moss/10" />
                   <div className="flex-1">
@@ -1143,6 +1135,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
                   <Video className="w-3.5 h-3.5 text-brand-clay" /> Intro Video Presentation *
                 </label>
+                <div className="mb-2 rounded-lg bg-brand-cream/60 border border-brand-moss/10 px-3 py-2 text-[10px] text-brand-charcoal/70">
+                  <strong className="text-brand-moss">Video standard — please read before uploading:</strong>
+                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                    {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                  File uploads are length-checked automatically (45–75 seconds).
+                </div>
                 <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
                   <input 
                     type="file" 
@@ -1152,6 +1151,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   />
                   {videoUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
                 </div>
+                <input
+                  type="url"
+                  placeholder="…or paste a hosted video URL (YouTube, Vimeo, Cloudinary)"
+                  value={videoUrl && !videoUrl.startsWith('blob:') ? videoUrl : ''}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  className="mt-2 w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2.5 text-brand-charcoal text-xs font-mono"
+                />
+                <label className="mt-2 flex items-start gap-2 text-[10px] text-brand-charcoal/70 cursor-pointer">
+                  <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
+                  <span>I confirm my intro video follows the standard above: about 1 minute of me teaching, clean background, good light and clear audio.</span>
+                </label>
               </div>
             </div>
           )}
