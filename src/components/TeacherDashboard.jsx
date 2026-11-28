@@ -1682,9 +1682,6 @@ Conclusion: Educational progression actively monitored.`);
                       </div>
                     </div>
                   )}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <div>

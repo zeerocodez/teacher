@@ -299,7 +299,7 @@ export default function TutorDirectory({
 
     // 3. Filter by Experience Level
     if (selectedGrade !== 'All') {
-      result = result.filter(tutor => getTeacherGrade(tutor).grade === selectedGrade);
+      list = list.filter(tutor => getTeacherGrade(tutor).grade === selectedGrade);
     }
     if (selectedExperience !== 'All') {
       list = list.filter(t => {

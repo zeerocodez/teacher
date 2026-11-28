@@ -1,4 +1,3 @@
-import React from 'react';
 import { getPlayableVideoSource } from '../utils/avatar';
 
 // ONE shared video player — used by Admin vetting, TeacherPublicProfile,

@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 
 const STYLES = {

@@ -75,7 +75,8 @@ export const collections = [
   'payout_requests',
   'academy_forum',
   'communication_books',
-  'sent_emails'
+  'sent_emails',
+  'academy_progress'
 ];
 
 // Startup assertion: fail loudly if code ever uses an unregistered collection.

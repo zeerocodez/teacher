@@ -1,60 +1,85 @@
-# EduBridge Africa — Education Platform
+# EduVistar (EduVista Africa) — Tutoring Marketplace
 
-EduBridge Africa connects verified African educators with global parent markets. The platform includes secure credit card checkouts, multi-language support (English, French, Swahili), biometric validation checks, escrow scheduling, an AI customer support bot, and parents affiliate/referral portals.
+EduVistar connects parents with **verified** Nigerian tutors for 1-to-1 lessons:
+parents discover teachers, watch a ~1-minute teaching intro video, book sessions
+paid into **escrow** (released to the teacher after the lesson), and follow every
+lesson through the **Communication Book**. Teachers are graded transparently —
+**Grade A (Elite Verified)**, **Grade B (Verified Professional)** or
+**Freemium (Provisional)** — with the criteria behind every grade shown openly to
+parents, teachers and admin (see `src/utils/teacherGrade.js`).
+
+Operated by **Morichcare Educational Enterprise** (RC 2819279), Lagos, Nigeria.
+Live at [eduvistar.com](https://www.eduvistar.com).
 
 ---
 
-## Tech Stack
-- **Frontend**: React 19, Tailwind CSS v3.4.17, GSAP 3 (ScrollTrigger)
-- **Backend**: Node.js, Express, Native `crypto` credentials hashing
-- **Database**: Lightweight JSON-based local DB (`server/db.js`)
-- **Mobile**: React Native / Expo scaffold (`/mobile`)
+## Tech stack
 
----
+- **Frontend**: React 19 + Vite, Tailwind CSS, lucide-react icons
+- **Backend**: Node.js + Express 5 (`server/server.js`), JWT + optional Firebase Auth
+- **Database**: custom layer (`server/db.js`) with three modes — Cloud Firestore,
+  MongoDB, or encrypted local JSON files (`server/data/`, git-ignored)
+- **Payments**: Paystack (primary) + Stripe webhooks; 15% platform commission; escrow
+- **Email**: SMTP / Resend / ZeptoMail (`server/services/email.js`)
+- **Mobile**: `mobile/` is a **prototype Expo scaffold only** — not the production app
 
-## Quick Start Guide
+## Quick start
 
-### 1. Install Workspace Dependencies
-Make sure node modules are installed in both root and mobile workspace folders:
 ```bash
-# Main Project (Frontend & Backend Server)
 npm install
-
-# Mobile App
-cd mobile
-npm install
+cp .env.example .env   # fill in real values; never commit .env
 ```
 
-### 2. Startup Server & Client
-Execute the concurrent developer workspace boot command:
+**Production** (what Vercel runs):
+
 ```bash
-npm run dev
+npm run build          # builds the frontend into dist/
+npm start              # node server.js — serves app + API on $PORT (default 3000)
 ```
-- Frontend starts on: `http://localhost:5173/`
-- Backend API starts on: `http://localhost:5000/`
 
----
+**Development**: run the API and the Vite dev server separately. Both default to
+port 3000, so give one of them a different port, e.g.:
 
-## Sharing Your Project (Local Tunnels)
-To share a temporary live view of your local environment to external test users, run:
 ```bash
-node bin/tunnel.js
+PORT=5000 npm run dev:server     # API on :5000 (nodemon)
+npx vite --port 5173             # frontend on :5173
 ```
-This spawns a secure proxy forwarding `http://localhost:5173` to a public shareable HTTPS link.
 
-Alternatively, execute `localtunnel` or `ngrok` manually:
+## Quality gates
+
 ```bash
-# Using Localtunnel
-npx localtunnel --port 5173
-
-# Using ngrok
-ngrok http 5173
+npm run lint   # ESLint — must have 0 errors
+npm test       # node:test suite in tests/ (money paths, db registry, grades, PINs, B2B keys)
+npm run build  # must pass
 ```
 
----
+GitHub Actions (`.github/workflows/ci.yml`) runs all three on push/PR.
 
-## Phase 6 Integration Highlights
-1. **Multilingual System**: Select Swahili or French adjacent to the top-bar currency selectors.
-2. **School B2B API Suite**: API access key control center resides in the Admin portal tab. Integration endpoints are queryable under `/api/b2b/schools/*`.
-3. **Affiliate portals**: Parents can access referral stats, conversion listings, and commissions from their parent panel.
-4. **Mobile app**: Expo React Native scaffold inside `/mobile` folder.
+## Key product systems
+
+- **Teacher Grades** — one shared module (`src/utils/teacherGrade.js`) drives the
+  badges in the directory, marketplace, public profiles, teacher dashboard and
+  admin vetting. Grade A/B require admin-verified ID, degree and CV, a video and
+  photo that meet the published standards; Freemium is provisional and is never
+  labelled verified.
+- **Media standards** — intro video ≈ 1 minute (45–75s) of the teacher actually
+  teaching, clean background, landscape; profile photo minimum 800×800. Enforced
+  at upload; documents/videos are stored as hosted URLs only (never temporary
+  `blob:` links, which admin could not open).
+- **Money safety** — prices are always computed server-side from the teacher's
+  rate; wallet top-ups credit only after a verified Paystack payment; bookings
+  support idempotency keys; escrow auto-release runs via Vercel Cron
+  (`/api/cron/escrow-release`, protected by `CRON_SECRET`) and, when self-hosted,
+  an in-process interval.
+- **B2B schools API** — API keys are stored hashed (SHA-256) and compared in
+  constant time; see `server/routes/b2b.js`.
+
+## Language
+
+The product UI is **English**. A partial i18n scaffolding exists in the codebase
+but full French/Swahili translations are **not** shipped — do not market the
+platform as multilingual until they are.
+
+## Licence
+
+MIT — see `LICENSE`.
