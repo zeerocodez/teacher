@@ -7,64 +7,15 @@ import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
+import { createAuthenticateToken } from '../lib/auth.js';
+import { verifyStripeSignature, generateArrivalPin, computeBookingTotal } from '../lib/security.js';
 
 dotenv.config();
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'eduvista_jwt_secret_2026';
 
-function authenticateToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-  if (!token) return res.status(401).json({ error: "Access token required." });
-
-  // If Firebase Admin is initialized, verify via Firebase Auth
-  if (getApps().length > 0) {
-    getAuth().verifyIdToken(token)
-      .then((decodedToken) => {
-        const uid = decodedToken.uid;
-        // Lookup user profile in database cache
-        const user = db.findOne('users', u => u.uid === uid);
-        if (user) {
-          req.user = {
-            uid: user.uid,
-            role: user.role,
-            email: user.email,
-            displayName: user.displayName
-          };
-        } else {
-          // If profile sync hasn't occurred yet, build basic request context
-          req.user = {
-            uid: uid,
-            role: decodedToken.role || 'Parent',
-            email: decodedToken.email
-          };
-        }
-        next();
-      })
-      .catch((err) => {
-        // Fallback to local JWT verification
-        jwt.verify(token, JWT_SECRET, (jwtErr, user) => {
-          if (jwtErr) {
-            console.warn("JWT verification error (Firebase catch in payments):", jwtErr.message);
-            return res.status(403).json({ error: "Invalid or expired token." });
-          }
-          req.user = user;
-          next();
-        });
-      });
-  } else {
-    // Normal local JWT fallback
-    jwt.verify(token, JWT_SECRET, (err, user) => {
-      if (err) {
-        console.warn("JWT verification error (No Firebase in payments):", err.message);
-        return res.status(403).json({ error: "Invalid or expired token." });
-      }
-      req.user = user;
-      next();
-    });
-  }
-}
+const authenticateToken = createAuthenticateToken(JWT_SECRET);
 
 const checkoutRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -78,10 +29,26 @@ const checkoutRateLimiter = rateLimit({
  * Simulate or Live Payment Processor Checkout (Paystack / Stripe)
  */
 router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res) => {
-  const { parentId, amount, currency, provider } = req.body;
+  const { parentId, currency, provider } = req.body;
+  let { amount } = req.body;
 
   if (!parentId || !amount || !currency) {
     return res.status(400).json({ error: "Missing required payment fields." });
+  }
+  // For session bookings the amount is recomputed from the teacher's server
+  // record — a client-supplied amount is never trusted for what was bought.
+  if (req.body.paymentType === 'session_booking' && req.body.teacherId && Array.isArray(req.body.slots) && req.body.slots.length > 0) {
+    const teacher = db.findOne('teachers', t => t.uid === req.body.teacherId || t.id === req.body.teacherId);
+    const pricing = teacher ? computeBookingTotal(teacher, req.body.slots) : null;
+    if (!pricing) return res.status(400).json({ error: "Teacher or slots are invalid for pricing." });
+    amount = pricing.totalCost;
+  }
+  amount = Math.round(Number(amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
+    return res.status(400).json({ error: "Invalid payment amount." });
+  }
+  if (!['NGN','USD','GBP','EUR','GHS','CAD'].includes(String(currency).toUpperCase())) {
+    return res.status(400).json({ error: "Unsupported currency." });
   }
 
   // Verify that the requested parentId matches the authenticated user's uid
@@ -102,10 +69,9 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
       // Paystack expects amount as integer.
       const paystackAmount = Math.round(amount);
 
-      // Define callback url
-      const callbackUrl = req.headers.origin 
-        ? `${req.headers.origin}/#dashboard` 
-        : `${process.env.CLIENT_ORIGIN || (process.env.VERCEL ? 'https://eduvistar.com' : 'http://localhost:5173')}/#dashboard`;
+      // Callback URL comes from server configuration — NEVER req.headers.origin.
+      const appBase = (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'https://eduvistar.com').replace(/\/$/, '');
+      const callbackUrl = `${appBase}/#dashboard`;
 
       console.log(`[PAYMENTS] Initializing live Paystack checkout for ${email}, amount: ${paystackAmount} ${currency}`);
 
@@ -163,29 +129,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   });
 });
 
-function verifyStripeWebhook(rawBody, signatureHeader, webhookSecret) {
-  if (!signatureHeader || !webhookSecret) return false;
-  try {
-    const parts = signatureHeader.split(',');
-    const tPart = parts.find(p => p.startsWith('t='));
-    const v1Part = parts.find(p => p.startsWith('v1='));
-
-    if (!tPart || !v1Part) return false;
-
-    const timestamp = tPart.substring(2);
-    const signature = v1Part.substring(3);
-
-    const payload = `${timestamp}.${rawBody}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(payload)
-      .digest('hex');
-
-    return crypto.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSignature, 'hex'));
-  } catch (e) {
-    return false;
-  }
-}
+const verifyStripeWebhook = (rawBody, sig, secret) => verifyStripeSignature(rawBody, sig, secret, 300);
 
 function verifyPaystackWebhook(rawBody, signatureHeader, paystackSecret) {
   if (!signatureHeader || !paystackSecret) return false;
@@ -330,10 +274,14 @@ router.post('/webhook', async (req, res) => {
         });
       }
 
-      // Create session booking records
+      // Create session booking records. Cost per session is recomputed from
+      // the teacher record; the verified paid amount must cover it.
       if (Array.isArray(slots) && slots.length > 0) {
+        const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+        const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
+        const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
         for (const slot of slots) {
-          const sessionId = 'sess_' + Math.random().toString(36).substr(2, 9);
+          const sessionId = 'sess_' + crypto.randomUUID();
           await db.insert('sessions', {
             id: sessionId,
             parentId,
@@ -347,7 +295,11 @@ router.post('/webhook', async (req, res) => {
             status: 'Scheduled',
             classLink: '',
             recordingUrl: '',
-            cost: Math.floor(amountNgnMinor / slots.length),
+            cost: costPerSession,
+            arrivalPin: generateArrivalPin(),
+            handshakeVerified: false,
+            clockedIn: false,
+            clockLog: [],
             createdAt: new Date().toISOString()
           });
         }

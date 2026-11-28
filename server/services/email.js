@@ -180,31 +180,38 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     const verificationUrl = `${APP_URL}/verify-email?token=${crypto.randomBytes(16).toString('hex')}`;
     
     if (templateData.role === 'Teacher') {
-      body = `Welcome to EduVista Africa, ${templateData.displayName}!\n\nYour profile as a professional educator is now ready for onboarding.\n\nNext Steps:\n1. Verify Email: ${verificationUrl}\n2. Complete Profile: List subjects, curriculum, and hourly rates.\n3. Set Availability: Choose slots for parent booking.\n\nBest regards,\nEduVista Africa Support`;
+      const teacherSteps = [
+        ['1. Verify your email', 'Use the button below to activate your account.'],
+        ['2. Complete your profile', 'Add your bio, subjects, curriculum (WAEC, Cambridge, etc.), years of experience, and at least one active social or professional profile — LinkedIn, Instagram, X, Facebook, TikTok or YouTube.'],
+        ['3. Upload your vetting documents', 'Government ID, degree certificate and CV. Upload the actual files and wait for each upload to finish — our admin team opens and checks every document, and temporary browser files cannot be reviewed.'],
+        ['4. Record your 1-minute intro video', 'About 1 minute (45–75 seconds) of you actually teaching one concept, in landscape, with a clean, beautiful background, good light and clear audio. Parents watch this before they book you.'],
+        ['5. Add a high-quality photo', 'A clear headshot, good light, plain background, at least 800×800 pixels.'],
+        ['6. Set your rate and availability', 'Set your hourly rate and the slots parents can book.'],
+        ['7. Understand your Teacher Grade', 'Every teacher carries a grade shown publicly with the reasons behind it. Freemium (Provisional) means vetting is incomplete. Grade B (Verified Professional) needs ID, degree and CV verified, video and photo to standard, and a complete approved profile. Grade A (Elite Verified) adds a verified background check, Elite Teachers Academy certification, and either 5+ years of experience or a 4.8+ rating from 10+ parent reviews. Your dashboard shows exactly what is still missing for the next grade.'],
+        ['8. Join the Elite Teachers Academy', 'Academy certification is how you reach Grade A — enrol from your dashboard.'],
+        ['9. How bookings and payment work', 'A parent books and pays into escrow first. You confirm the lesson, teach it, and the parent signs off (or 24 hours pass) — then payment is released to you minus the 15% platform commission. For home lessons, the parent gives you their arrival PIN to clock in.'],
+        ['10. After EVERY lesson: the Communication Book', 'This is required, not optional. After each lesson, record in the Communication Book / lesson notes what you taught, how the student did, and the homework you set. Parents read this after every lesson — it is how they see progress and why they keep booking you.'],
+      ];
+      body = `Welcome to EduVistar, ${templateData.displayName}!\n\nYour educator account is ready. Here is everything you need to begin:\n\n${teacherSteps.map(([t, d]) => `${t}: ${d}`).join('\n')}\n\nVerify Email: ${verificationUrl}\n\nBest regards,\nEduVistar Support`;
       htmlBody = getHtmlWrapper(subject, `
         <div style="text-align: center; margin-bottom: 25px;">
           <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Educator Portal</span>
         </div>
-        <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Empower the Next Generation of Minds.</h2>
-        <p>Welcome to EduVista Africa, <strong>${templateData.displayName}</strong>. Your profile as a professional educator is now ready for onboarding.</p>
-        
+        <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Welcome aboard — here is everything you need to begin.</h2>
+        <p>Welcome to EduVistar, <strong>${templateData.displayName}</strong>. Your educator account is ready. Work through this checklist and our vetting team will review you for your first grade.</p>
         <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
-          <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Next Steps to Live Status:</h3>
+          <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Your getting-started guide:</h3>
           <ol style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
-            <li style="margin-bottom: 8px;"><strong>Verify Email:</strong> Activate your secure authentication session using the button below.</li>
-            <li style="margin-bottom: 8px;"><strong>Complete Profile:</strong> List your subjects, select the school curriculum you specialize in, and set your hourly rate.</li>
-            <li style="margin-bottom: 0;"><strong>Set Availability:</strong> Block out times on your weekly schedule to allow parents to book sessions.</li>
+            ${teacherSteps.map(([t, d]) => `<li style="margin-bottom: 10px;"><strong>${t.replace(/^\d+\.\s*/, '')}:</strong> ${d}</li>`).join('')}
           </ol>
         </div>
-
-        <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; font-style: italic; margin-bottom: 30px;">
-          Our automated escrow engine ensures your tutoring sessions are paid instantly and protected from booking disputes. Welcome to the future of elite tutoring.
+        <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+          Parents can see your grade and exactly why you hold it — completing every step above is how you climb from Freemium to Grade B, and then to Grade A.
         </p>
-        
         <div style="text-align: center;">
-          <a class="button" href="${verificationUrl}">Verify Account & Log In</a>
+          <a class="button" href="${verificationUrl}">Verify Account & Start Onboarding</a>
         </div>
-        <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVista Team</p>
+        <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
       `);
     } else {
       body = `Welcome to EduVista Africa, ${templateData.displayName}!\n\nYour parental hub has been successfully created.\n\nNext Steps:\n1. Verify Email: ${verificationUrl}\n2. Browse vetted tutors based on subject and curriculum.\n3. Schedule secure lessons backed by our timed escrow protection.\n\nBest regards,\nEduVista Africa Support`;

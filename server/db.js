@@ -53,7 +53,7 @@ let isMongo = false;
 let isFirestore = false;
 let firestoreDb = null;
 
-const collections = [
+export const collections = [
   'platform_config',
   'teachers',
   'users',
@@ -66,8 +66,25 @@ const collections = [
   'disputes',
   'reviews',
   'b2b_schools',
-  'tutor_requests'
+  'tutor_requests',
+  // Previously used by the app but NEVER registered — their data was lost on
+  // every restart/cold start. Registered 28 Nov 2026 (premium fix phase).
+  'messages',
+  'notifications',
+  'waitlist',
+  'payout_requests',
+  'academy_forum',
+  'communication_books',
+  'sent_emails'
 ];
+
+// Startup assertion: fail loudly if code ever uses an unregistered collection.
+export function assertCollectionRegistered(collection) {
+  if (!collections.includes(collection)) {
+    throw new Error(`Database collection '${collection}' is not registered in server/db.js — register it in the collections list or data will be lost on restart.`);
+  }
+  return true;
+}
 
 // Schema-free dynamic collection models
 const collectionSchema = new mongoose.Schema({}, { strict: false, timestamps: true });
@@ -78,10 +95,17 @@ const getModel = (collectionName) => {
 
 // Encryption parameters
 const algorithm = 'aes-256-cbc';
-let encryptionKeyString = process.env.DB_ENCRYPTION_KEY || process.env.JWT_SECRET;
+let encryptionKeyString = process.env.DB_ENCRYPTION_KEY;
+if (!encryptionKeyString && process.env.JWT_SECRET) {
+  // Back-compat ONLY: existing data files were encrypted with a key derived
+  // from JWT_SECRET. Warn loudly — rotating JWT_SECRET will make those files
+  // unreadable. Set DB_ENCRYPTION_KEY explicitly to uncouple them.
+  console.warn("DB SECURITY WARNING: DB_ENCRYPTION_KEY is not set — falling back to JWT_SECRET for data-file encryption. Rotating JWT_SECRET will make existing data files unreadable. Set a dedicated DB_ENCRYPTION_KEY.");
+  encryptionKeyString = process.env.JWT_SECRET;
+}
 if (!encryptionKeyString) {
   if (process.env.NODE_ENV === 'production') {
-    console.error("FATAL SECURITY ERROR: DB_ENCRYPTION_KEY or JWT_SECRET is required in production. Startup halted.");
+    console.error("FATAL SECURITY ERROR: DB_ENCRYPTION_KEY is required in production. Startup halted.");
     process.exit(1);
   } else {
     encryptionKeyString = 'eduvista_dev_local_ephemeral_key_2026';
@@ -144,14 +168,19 @@ function loadFromJsonFiles() {
           writeCollectionToFile(col); // Converts to encrypted format on disk
         }
       } catch (err) {
-        console.error(`Database Migration: Error reading fallback collection ${col}:`, err);
-        CACHE[col] = col === 'teachers' ? [...SEED_TEACHERS] : [];
+        // NEVER silently substitute seed/empty data for a file that failed to
+        // decrypt or parse — that made real data appear to vanish after a key
+        // rotation. Start empty for this collection, log loudly, and keep the
+        // original file untouched on disk for recovery.
+        console.error(`DATABASE ALERT: Could not read collection '${col}' (${err.message}). Starting with an EMPTY in-memory copy — the file on disk was NOT overwritten by this load. Check DB_ENCRYPTION_KEY before writing new data.`);
+        CACHE[col] = [];
       }
     }
   }
 
-  // Guarantee teachers collection is never empty
-  if (!Array.isArray(CACHE['teachers']) || CACHE['teachers'].length === 0) {
+  // Seed teachers are a dev/demo convenience only — never inject them into a
+  // production cache just because the real collection is empty.
+  if ((!Array.isArray(CACHE['teachers']) || CACHE['teachers'].length === 0) && process.env.NODE_ENV !== 'production') {
     CACHE['teachers'] = [...SEED_TEACHERS];
   }
 }
@@ -378,21 +407,27 @@ export function writeCollection(collection, data) {
   CACHE[collection] = data;
   if (isFirestore) {
     const colRef = firestoreDb.collection(collection);
-    colRef.get().then(snapshot => {
-      const batch = firestoreDb.batch();
-      snapshot.docs.forEach(doc => {
-        batch.delete(doc.ref);
-      });
+    (async () => {
+      const snapshot = await colRef.get();
+      const ops = [];
+      snapshot.docs.forEach(doc => ops.push({ type: 'delete', ref: doc.ref }));
       data.forEach(item => {
         const docId = item.id || item.uid || crypto.randomUUID();
-        batch.set(colRef.doc(docId), item);
+        ops.push({ type: 'set', ref: colRef.doc(docId), data: item });
       });
-      return batch.commit();
-    }).then(() => {
-      console.log(`Database Migration: Overwrote Firestore collection ${collection} successfully.`);
-    }).catch(err => {
-      console.error(`Database Migration: Error overwriting Firestore collection ${collection}:`, err);
-    });
+      // Firestore batches cap at 500 writes — commit in chunks. NOTE: this is
+      // still a full-collection rewrite (delete-all + re-insert); readers can
+      // briefly see a partial collection mid-rewrite. A true fix is
+      // per-document writes (persistDocument*) — see PREMIUM_FIX_REPORT.
+      for (let i = 0; i < ops.length; i += 450) {
+        const batch = firestoreDb.batch();
+        for (const op of ops.slice(i, i + 450)) {
+          if (op.type === 'delete') batch.delete(op.ref); else batch.set(op.ref, op.data);
+        }
+        await batch.commit();
+      }
+      console.log(`Database Migration: Overwrote Firestore collection ${collection} in chunked batches.`);
+    })().catch(err => console.error(`Database Migration: Error overwriting Firestore collection ${collection}:`, err));
   } else if (isMongo) {
     const Model = getModel(collection);
     Model.deleteMany({})
@@ -413,16 +448,19 @@ export function writeCollection(collection, data) {
 // Database Actions
 export const db = {
   find: (collection, filterFn = () => true) => {
+    assertCollectionRegistered(collection);
     const data = readCollection(collection);
     return data.filter(filterFn);
   },
 
   findOne: (collection, filterFn) => {
+    assertCollectionRegistered(collection);
     const data = readCollection(collection);
     return data.find(filterFn) || null;
   },
 
   insert: async (collection, doc) => {
+    assertCollectionRegistered(collection);
     const data = readCollection(collection);
     const newDoc = {
       id: doc.id || doc.uid || crypto.randomUUID(),
@@ -436,6 +474,10 @@ export const db = {
   },
 
   update: async (collection, id, updates) => {
+    assertCollectionRegistered(collection);
+    if (typeof id === 'function' || id === undefined || id === null) {
+      throw new Error(`db.update('${collection}') requires a record id string — passing a predicate function silently updated nothing (this was P0-3). Use db.findOne first, then pass record.id.`);
+    }
     const data = readCollection(collection);
     const index = data.findIndex(item => item.id === id || item.uid === id);
     if (index === -1) return null;
@@ -451,6 +493,7 @@ export const db = {
   },
 
   delete: async (collection, id) => {
+    assertCollectionRegistered(collection);
     const data = readCollection(collection);
     const index = data.findIndex(item => item.id === id || item.uid === id);
     if (index === -1) return false;
@@ -464,7 +507,9 @@ export const db = {
 // Seed initial data if database is empty
 // Seed initial data for live site
 export async function seedDatabase() {
-  // Force reset data directories and files to 0 metrics for live site
+  // Only ever called when the users collection is empty. In Firestore/Mongo
+  // mode the file writes below are inert (the cloud store is authoritative);
+  // the cache resets only affect collections that are empty at first boot.
   const collectionsToWipe = ['sessions', 'assignments', 'transactions', 'disputes', 'reviews'];
   for (const col of collectionsToWipe) {
     CACHE[col] = [];

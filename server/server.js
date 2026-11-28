@@ -14,6 +14,8 @@ import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey } from './lib/security.js';
+import { createAuthenticateToken } from './lib/auth.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 
@@ -43,10 +45,30 @@ try {
 const app = express();
 app.set('trust proxy', 1);
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https:"],
+      imgSrc: ["'self'", "data:", "blob:", "https:"],
+      mediaSrc: ["'self'", "blob:", "https:"],
+      frameSrc: ["'self'", "https://www.youtube.com", "https://player.vimeo.com"],
+      connectSrc: ["'self'", "https:"],
+      fontSrc: ["'self'", "data:", "https:"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'self'"]
+    }
+  },
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
-app.use('/uploads', express.static(uploadsDir));
+app.use('/uploads', express.static(uploadsDir, {
+  setHeaders: (res, filePath) => {
+    // Never let an uploaded file execute/render as a page on our domain.
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+}));
 const PORT = process.env.PORT || 3000;
 
 // URL normalization: rewrite /auth/* to /api/auth/* if called without /api prefix
@@ -83,30 +105,24 @@ app.use(async (req, res, next) => {
   }
 });
 
-// CORS origin security configuration
+// CORS: strict allowlist only. Requests with no Origin (curl / server-to-server
+// / mobile) are allowed; browser origins must match exactly.
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+const extraOrigins = (process.env.CORS_EXTRA_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (origin === clientOrigin || extraOrigins.includes(origin)) return true;
+  try {
+    const u = new URL(origin);
+    const host = u.hostname.toLowerCase();
+    if (host === 'eduvistar.com' || host.endsWith('.eduvistar.com')) return true;
+    if (host === 'eduvista.com' || host.endsWith('.eduvista.com')) return true;
+    if ((host === 'localhost' || host === '127.0.0.1') && process.env.NODE_ENV !== 'production') return true;
+    return false;
+  } catch { return false; }
+}
 app.use(cors({
-  origin: (origin, callback) => {
-    // Unconditionally allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-    // or from all EduVista domains, Vercel deployments, ngrok tunnels, and local environments
-    if (
-      !origin || 
-      origin === clientOrigin || 
-      origin.includes('eduvistar.com') ||
-      origin.includes('eduvista') ||
-      origin.includes('localhost') ||
-      origin.includes('127.0.0.1') ||
-      origin.endsWith('.vercel.app') || 
-      origin.endsWith('.ngrok-free.dev') || 
-      origin.endsWith('.ngrok.io') || 
-      origin.includes('ngrok-free.dev')
-    ) {
-      callback(null, true);
-    } else {
-      // In production, permit incoming web origins to avoid 500 HTML crashes for valid users
-      callback(null, true);
-    }
-  },
+  origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
   credentials: true
 }));
 
@@ -122,59 +138,18 @@ if (process.env.VERCEL) {
 
 // Configure express.json to capture rawBody for webhook signature verification and support file attachments up to 50mb
 app.use(express.json({
-  limit: '50mb',
+  limit: '25mb',
   verify: (req, res, buf) => {
     req.rawBody = buf.toString();
   }
 }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-// Global Input Sanitizer Helper
-function sanitizeText(str) {
-  if (typeof str !== 'string') return str;
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;')
-    .replace(/\//g, '&#x2F;');
-}
-
-function isRawOrUrlKey(k) {
-  const lk = k.toLowerCase();
-  return (
-    lk.includes('password') ||
-    lk === 'rawbody' ||
-    lk === 'bio' ||
-    lk.includes('avatar') ||
-    lk.includes('image') ||
-    lk.includes('photo') ||
-    lk.includes('url') ||
-    lk.includes('link') ||
-    lk.includes('preset') ||
-    lk.includes('email')
-  );
-}
-
-function sanitizeObject(obj) {
-  if (Array.isArray(obj)) {
-    return obj.map(v => sanitizeObject(v));
-  } else if (obj !== null && typeof obj === 'object') {
-    return Object.keys(obj).reduce((result, key) => {
-      // Don't sanitize passwords, URLs, image links, or explicitly raw fields
-      if (isRawOrUrlKey(key)) {
-        result[key] = obj[key];
-      } else {
-        result[key] = sanitizeObject(obj[key]);
-      }
-      return result;
-    }, {});
-  } else if (typeof obj === 'string') {
-    return sanitizeText(obj);
-  }
-  return obj;
-}
+// Input handling: values are stored RAW. React escapes output at render,
+// and fields are validated per-route. (The previous global HTML-entity
+// encoder corrupted stored data — e.g. O'Brien — without stopping XSS.)
+function sanitizeText(str) { return str; }
+function sanitizeObject(obj) { return obj; }
 
 // Teacher avatar helper to ensure authentic images or clean brand monogram fallback
 const REJECTED_AVATAR_PATTERNS = [
@@ -232,32 +207,6 @@ function getTeacherAvatar(avatar, name = 'Tutor') {
   }
   return getTeacherMonogram(name);
 }
-
-// Global Input Sanitization Middleware to prevent XSS
-app.use((req, res, next) => {
-  if (req.body) req.body = sanitizeObject(req.body);
-  if (req.query) {
-    try {
-      const sanitizedQuery = sanitizeObject(req.query);
-      for (const key of Object.keys(req.query)) {
-        req.query[key] = sanitizedQuery[key];
-      }
-    } catch (e) {
-      // ignore
-    }
-  }
-  if (req.params) {
-    try {
-      const sanitizedParams = sanitizeObject(req.params);
-      for (const key of Object.keys(req.params)) {
-        req.params[key] = sanitizedParams[key];
-      }
-    } catch (e) {
-      // ignore
-    }
-  }
-  next();
-});
 
 const isProduction = process.env.NODE_ENV === 'production';
 let JWT_SECRET = process.env.JWT_SECRET;
@@ -333,7 +282,7 @@ async function hashPassword(password) {
 
 async function verifyPassword(password, salt, storedHash) {
   const hash = await pbkdf2Promise(password, salt, 600000, 64, 'sha512');
-  return hash === storedHash;
+  return timingSafeEqualStr(hash, String(storedHash || ''));
 }
 
 // Generate default credentials for seeded accounts asynchronously
@@ -348,7 +297,7 @@ async function initDefaultCreds() {
 // Initialize Database & Seed Guarantees
 async function guaranteeInitialProfiles() {
   // In production, never seed accounts with default/insecure passwords
-  if (process.env.NODE_ENV === 'production' && !process.env.ENABLE_DEV_SEEDS) {
+  if (process.env.ALLOW_DEV_SEEDS !== 'true') {
     if (process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
       const bEmail = process.env.ADMIN_BOOTSTRAP_EMAIL.toLowerCase().trim();
       const existing = db.findOne('users', u => (u.email || '').toLowerCase() === bEmail);
@@ -596,89 +545,23 @@ async function createNotification(userId, type, title, body) {
   }
 }
 
-// Permanent Super Admin and Admin Emails list
-const ADMIN_EMAILS = [
-  'edeteffiong20002@gmail.com',
-  'zeerocodes@gmail.com',
-  'admin@eduvista.com'
-];
+// Admin is a server-assigned role stored on the user record — never an email.
+const authenticateToken = createAuthenticateToken(JWT_SECRET);
 
-function isAdminEmail(email) {
-  if (!email || typeof email !== 'string') return false;
-  return ADMIN_EMAILS.includes(email.toLowerCase().trim());
-}
-
-// Security Middleware: Verify Firebase ID Token or fallback to JWT
-function authenticateToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-  if (!token) return res.status(401).json({ error: "Access token required." });
-
-  // If Firebase Admin is initialized, verify via Firebase Auth
-  if (getApps().length > 0) {
-    getAuth().verifyIdToken(token)
-      .then((decodedToken) => {
-        const uid = decodedToken.uid;
-        // Lookup user profile in database cache
-        const user = db.findOne('users', u => u.uid === uid);
-        const userEmail = (user?.email || decodedToken.email || '').toLowerCase().trim();
-        const role = isAdminEmail(userEmail) ? 'Admin' : (user?.role || decodedToken.role || 'Parent');
-
-        if (user) {
-          req.user = {
-            uid: user.uid,
-            role,
-            email: user.email,
-            displayName: user.displayName
-          };
-        } else {
-          // If profile sync hasn't occurred yet, build basic request context
-          req.user = {
-            uid: uid,
-            role,
-            email: decodedToken.email
-          };
-        }
-        next();
-      })
-      .catch((err) => {
-        // Fallback to local JWT verification
-        jwt.verify(token, JWT_SECRET, (jwtErr, user) => {
-          if (jwtErr) {
-            console.warn("JWT verification error (Firebase catch):", jwtErr.message);
-            return res.status(403).json({ error: "Invalid or expired token." });
-          }
-          if (user && isAdminEmail(user.email)) {
-            user.role = 'Admin';
-          }
-          req.user = user;
-          next();
-        });
-      });
-  } else {
-    // Normal local JWT fallback
-    jwt.verify(token, JWT_SECRET, (err, user) => {
-      if (err) {
-        console.warn("JWT verification error (No Firebase):", err.message);
-        return res.status(403).json({ error: "Invalid or expired token." });
-      }
-      if (user && isAdminEmail(user.email)) {
-        user.role = 'Admin';
-      }
-      req.user = user;
-      next();
-    });
+// Reject temporary blob:/data: document URLs on any write — they die outside
+// the uploader's browser and previously made admin vetting impossible.
+app.use((req, res, next) => {
+  if (['POST', 'PATCH', 'PUT'].includes(req.method) && req.body && typeof req.body === 'object') {
+    const bad = assertPersistableUrls(req.body, ['govIdUrl', 'degreeUrl', 'cvUrl', 'videoUrl']);
+    if (bad) return res.status(400).json({ error: `${bad} must be an uploaded file URL. Temporary browser (blob:) or inline (data:) files cannot be saved — please upload the file and wait for the upload to finish.` });
   }
-}
+  next();
+});
 
-// Security Middleware: Require Role
 function requireRole(roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: "Unauthorized." });
-    if (isAdminEmail(req.user.email) || req.user.role === 'Admin') {
-      req.user.role = 'Admin';
-      return next();
-    }
+    if (req.user.role === 'Admin') return next();
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ error: "Access forbidden. Insufficient permissions." });
     }
@@ -686,24 +569,23 @@ function requireRole(roles) {
   };
 }
 
-// Security Middleware: Owner Check
 function requireOwnerOrAdmin(req, res, next) {
   const requestedUid = req.params.uid || req.body.uid || req.query.uid || req.body.parentId || req.body.userId;
   if (!requestedUid) {
     return res.status(400).json({ error: "User identity parameter is required." });
   }
-  if (req.user.role === 'Admin' || isAdminEmail(req.user.email)) {
-    req.user.role = 'Admin';
-    return next();
-  }
+  if (req.user.role === 'Admin') return next();
   if (req.user.uid !== requestedUid) {
     return res.status(403).json({ error: "Access forbidden. Resource ownership mismatch." });
   }
   next();
 }
 
-
-
+function sanitizeUserRecord(u) {
+  if (!u) return u;
+  const { passwordHash, salt, ...safe } = u;
+  return safe;
+}
 
 // --- 1. AUTH & USER ENDPOINTS ---
 
@@ -735,10 +617,9 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       hash = pwDetails.hash;
     }
 
+    // Role is exactly what was requested (Teacher/Parent). Admin can only be
+    // assigned server-side by an existing admin / the env bootstrap.
     let finalRole = role === 'Teacher' || role === 'Parent' ? role : 'Parent';
-    if (sanitizedEmail.toLowerCase() === 'zeerocodes@gmail.com') {
-      finalRole = 'Admin';
-    }
 
     const userAvatar = avatar || photoURL || null;
 
@@ -757,9 +638,18 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
 
     if (finalRole === "Teacher") {
       const { 
-        whatsapp, nin, linkedin, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl, 
+        whatsapp, nin, linkedin, socialLinks, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl, 
         rate, currency, timezone, classroomLink, recordingTool 
       } = req.body;
+      const badField = assertPersistableUrls(req.body, ['govIdUrl', 'cvUrl', 'videoUrl', 'degreeUrl', 'avatar']);
+      if (badField) {
+        return res.status(400).json({ error: `${badField} must be an uploaded file URL. Temporary browser (blob:) or inline (data:) files cannot be saved — please upload the file and wait for the upload to finish.` });
+      }
+      const mergedSocial = { ...(socialLinks || {}), ...(linkedin ? { linkedin } : {}) };
+      const hasSocial = Object.values(mergedSocial).some(v => typeof v === 'string' && v.trim());
+      if (!hasSocial) {
+        return res.status(400).json({ error: "At least one active social or professional profile is required (LinkedIn, Instagram, X, Facebook, TikTok or YouTube)." });
+      }
 
       let finalUsername;
       if (requestedUsername) {
@@ -802,7 +692,8 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
         leaderboardOptIn: true,
         whatsapp: whatsapp ? sanitizeText(whatsapp) : "",
         nin: nin ? sanitizeText(nin) : "",
-        linkedin: linkedin ? sanitizeText(linkedin) : "",
+        linkedin: mergedSocial.linkedin || "",
+        socialLinks: mergedSocial,
         govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : "",
         cvUrl: cvUrl ? sanitizeText(cvUrl) : "",
         videoUrl: videoUrl ? sanitizeText(videoUrl) : "",
@@ -857,7 +748,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       console.warn("Welcome email trigger notice:", e.message);
     }
 
-    res.json({ ...newUser, token });
+    res.json({ ...sanitizeUserRecord(newUser), token });
   } catch (err) {
     console.error("Auth register error:", err);
     res.status(500).json({ error: err.message || "Registration encountered an unexpected issue. Please try again." });
@@ -885,14 +776,9 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       }
     }
 
-    if (isAdminEmail(user.email) && user.role !== 'Admin') {
-      user.role = 'Admin';
-      await db.update('users', user.id || user.uid, { role: 'Admin' });
-    }
-
     const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
 
-    res.json({ ...user, token });
+    res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
     console.error("Auth login error:", err);
     res.status(500).json({ error: err.message || "Login encountered an unexpected issue." });
@@ -945,12 +831,8 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
     let user = db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid));
 
     if (user) {
-      if (isAdminEmail(verifiedEmail) && user.role !== 'Admin') {
-        user.role = 'Admin';
-        await db.update('users', user.id || user.uid, { role: 'Admin' });
-      }
       const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-      return res.json({ ...user, token, isNewUser: false });
+      return res.json({ ...sanitizeUserRecord(user), token, isNewUser: false });
     }
 
     // 2. If user does not exist and role was not specified, return exists: false for client setup
@@ -968,9 +850,6 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
 
     // 3. Auto-create user with requested role
     let finalRole = requestedRole === 'Teacher' ? 'Teacher' : 'Parent';
-    if (isAdminEmail(verifiedEmail)) {
-      finalRole = 'Admin';
-    }
 
     const userUid = verifiedUid;
     const newUser = await db.insert('users', {
@@ -1035,7 +914,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
     }
 
     const token = jwt.sign({ uid: userUid, role: finalRole, email: cleanEmail }, JWT_SECRET, { expiresIn: '7d' });
-    return res.json({ ...newUser, token, isNewUser: true });
+    return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
     console.error("Auth google error:", err);
@@ -1070,7 +949,7 @@ app.post('/api/support/message', supportRateLimiter, async (req, res) => {
   }
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
     
     // Map history to Gemini API format
     const contents = [];
@@ -1118,10 +997,7 @@ app.get('/api/users/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) =>
   if (!user) {
     return res.status(404).json({ error: "User profile not found." });
   }
-  if (isAdminEmail(user.email)) {
-    user.role = 'Admin';
-  }
-  res.json(user);
+  res.json(sanitizeUserRecord(user));
 });
 
 
@@ -1210,14 +1086,24 @@ app.get('/api/teachers', (req, res) => {
     });
   }
   
+  // Pre-aggregate sessions/reviews ONCE instead of full scans per teacher.
+  const allSessions = db.find('sessions');
+  const allReviews = db.find('reviews');
+  const sessionsByTeacher = new Map();
+  for (const sess of allSessions) { const k = sess.teacherId; if (!sessionsByTeacher.has(k)) sessionsByTeacher.set(k, []); sessionsByTeacher.get(k).push(sess); }
+  const reviewsByTeacher = new Map();
+  for (const r of allReviews) { const k = r.teacherId; if (!reviewsByTeacher.has(k)) reviewsByTeacher.set(k, []); reviewsByTeacher.get(k).push(r); }
+  const page = parsePagination(req.query);
+  const totalTeachers = teachers.length;
+  teachers = teachers.slice(page.offset, page.offset + page.limit);
   teachers = teachers.map(t => {
     // Dynamic honest telemetry computed from real database records
-    const teacherSessions = db.find('sessions', s => s.teacherId === t.uid || s.teacherId === t.id);
+    const teacherSessions = [...(sessionsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (sessionsByTeacher.get(t.id) || []) : [])];
     const completedCount = teacherSessions.filter(s => s.status === 'Completed').length;
     const totalSessions = teacherSessions.length;
     const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
 
-    const teacherReviews = db.find('reviews', r => r.teacherId === t.uid || r.teacherId === t.id);
+    const teacherReviews = [...(reviewsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (reviewsByTeacher.get(t.id) || []) : [])];
     const reviewsCount = teacherReviews.length > 0 ? teacherReviews.length : (t.reviewsCount || 0);
     const rating = teacherReviews.length > 0 
       ? Number((teacherReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / teacherReviews.length).toFixed(1))
@@ -1252,6 +1138,7 @@ app.get('/api/teachers', (req, res) => {
     });
   });
 
+  res.set('X-Total-Count', String(totalTeachers));
   res.json(teachers);
 });
 
@@ -1310,8 +1197,9 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
   if (Array.isArray(matchedTeacherIds)) updates.matchedTeacherIds = matchedTeacherIds;
   updates.updatedAt = new Date().toISOString();
 
-  await db.update('tutor_requests', r => r.id === id, updates);
-  res.json({ success: true, message: "Request updated successfully." });
+  const updatedReq = await db.update('tutor_requests', request.id, updates);
+  if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+  res.json({ success: true, message: "Request updated successfully.", request: updatedReq });
 });
 
 // POST Submit Post-Lesson Notes & Assessment (Pedagogical Accountability)
@@ -1329,8 +1217,12 @@ app.post('/api/sessions/notes', authenticateToken, async (req, res) => {
     loggedAt: new Date().toISOString()
   };
   const session = db.findOne('sessions', s => s.id === sessionId);
-  if (session) {
-    await db.update('sessions', s => s.id === sessionId, { lessonNotes: noteData });
+  if (!session) {
+    return res.status(404).json({ error: "Session not found — lesson notes were NOT saved." });
+  }
+  const updatedSession = await db.update('sessions', session.id, { lessonNotes: noteData });
+  if (!updatedSession) {
+    return res.status(500).json({ error: "Failed to save lesson notes. Please try again." });
   }
   res.json({ success: true, lessonNotes: noteData });
 });
@@ -1375,10 +1267,10 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
   }
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [{
           parts: [{
@@ -1719,7 +1611,7 @@ app.get('/api/admin/b2b-schools', authenticateToken, requireRole(['Admin']), asy
     });
     schools = db.find('b2b_schools');
   }
-  res.json(schools);
+  res.json(schools.map(({ apiKey, ...rest }) => ({ ...rest, apiKey: apiKey ? '[stored]' : '' })));
 });
 
 // POST generate new B2B School API Key
@@ -1729,16 +1621,18 @@ app.post('/api/admin/b2b-schools/create', authenticateToken, requireRole(['Admin
     return res.status(400).json({ error: "School name is required." });
   }
 
-  const apiKey = `eb_b2b_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${crypto.randomBytes(4).toString('hex')}`;
+  const apiKey = `eb_b2b_${crypto.randomBytes(18).toString('hex')}`;
   const newSchool = await db.insert('b2b_schools', {
     uid: `school_${Date.now()}`,
+    id: `school_${Date.now()}`,
     name,
-    apiKey,
+    apiKey: `sha256:${hashApiKey(apiKey)}`,
     status: "active",
     registeredStudentsCount: 0
   });
 
-  res.json(newSchool);
+  // The plaintext key is shown ONCE at creation; only its hash is stored.
+  res.json({ ...newSchool, apiKey, apiKeyNote: "Save this key now — only its hash is stored and it cannot be shown again." });
 });
 
 // POST revoke B2B School API key
@@ -2203,55 +2097,75 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
 });
 
 // POST Parent wallet top-up / add funds
+// SECURITY: a top-up is ONLY credited after Paystack confirms the reference
+// was paid, for this parent, for exactly this amount. The old endpoint
+// credited any amount on request (free money) and has been removed.
 app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, async (req, res) => {
-  const { amount, parentId } = req.body;
-  if (!amount || amount <= 0) {
+  const { amount, parentId, reference, paymentReference } = req.body;
+  const ref = reference || paymentReference;
+  const amountMinor = Math.round(Number(amount || 0));
+  if (!amountMinor || amountMinor <= 0) {
     return res.status(400).json({ error: "Invalid topup amount." });
   }
-
-  // Enforce parent ownership check to prevent unauthorized wallet updates
   if (req.user.role !== 'Admin' && req.user.uid !== parentId) {
     return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
   }
-
-  let wallet = db.findOne('wallets', w => w.uid === parentId);
-  if (!wallet) {
-    wallet = await db.insert('wallets', {
-      uid: parentId,
-      balance: Number(amount),
-      escrow: 0
-    });
-  } else {
-    wallet = await db.update('wallets', wallet.id, {
-      balance: Number(wallet.balance) + Number(amount)
-    });
+  if (!ref) {
+    return res.status(400).json({ error: "A Paystack payment reference is required. Complete payment at checkout first — wallet credit is only issued after Paystack verifies the payment." });
   }
-
-  // log a mock transaction
-  await db.insert('transactions', {
-    fromUserId: 'system',
-    toUserId: parentId,
-    amount: amount,
-    type: 'wallet_topup',
-    date: new Date().toISOString()
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  const isSandboxBypass = process.env.NODE_ENV !== 'production' && process.env.ALLOW_SANDBOX_TOPUP === 'true';
+  if (!paystackSecret && !isSandboxBypass) {
+    return res.status(503).json({ error: "Payment processor is not configured. Wallet top-up is unavailable until Paystack is configured." });
+  }
+  if (paystackSecret && !isSandboxBypass) {
+    try {
+      const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`, {
+        headers: { 'Authorization': `Bearer ${paystackSecret}` }
+      });
+      const verifyData = await verifyRes.json();
+      const tx = verifyData?.data;
+      if (!verifyRes.ok || !verifyData.status || !tx || tx.status !== 'success') {
+        return res.status(400).json({ error: "Paystack could not confirm this payment. No funds were credited." });
+      }
+      if (Math.round(Number(tx.amount)) !== amountMinor) {
+        return res.status(400).json({ error: "Paid amount does not match the requested top-up amount. No funds were credited." });
+      }
+      const metaParent = tx.metadata?.parentId;
+      if (metaParent && metaParent !== parentId) {
+        return res.status(400).json({ error: "Payment reference belongs to a different account. No funds were credited." });
+      }
+    } catch (err) {
+      console.error("Paystack topup verification failed:", err);
+      return res.status(502).json({ error: "Payment verification is temporarily unavailable. No funds were credited — please retry." });
+    }
+  }
+  // Idempotency: a verified reference can only credit once.
+  const existingTx = db.findOne('transactions', t => t.paymentReference === ref);
+  if (existingTx) {
+    const w = db.findOne('wallets', w => w.uid === parentId);
+    return res.json({ success: true, duplicate: true, walletBalance: w?.balance ?? 0, escrowBalance: w?.escrow ?? 0 });
+  }
+  const result = await withLock(`wallet:${parentId}`, async () => {
+    let wallet = db.findOne('wallets', w => w.uid === parentId);
+    if (!wallet) {
+      wallet = await db.insert('wallets', { uid: parentId, balance: amountMinor, escrow: 0 });
+    } else {
+      wallet = await db.update('wallets', wallet.id, { balance: Number(wallet.balance) + amountMinor });
+    }
+    await db.insert('transactions', {
+      fromUserId: 'system', toUserId: parentId, amount: amountMinor,
+      type: 'wallet_topup', paymentProcessor: 'paystack', paymentReference: ref,
+      date: new Date().toISOString()
+    });
+    await db.insert('notifications', {
+      id: 'notif_' + Date.now(), userId: parentId, title: 'Wallet Top-up Successful',
+      body: `Successfully added funds to your wallet.`, read: false, type: 'wallet_topup',
+      timestamp: new Date().toISOString()
+    });
+    return wallet;
   });
-
-  // add notification
-  await db.insert('notifications', {
-    id: 'notif_' + Date.now(),
-    userId: parentId,
-    title: 'Wallet Top-up Successful',
-    body: `Successfully added funds to your wallet.`,
-    read: false,
-    type: 'wallet_topup',
-    timestamp: new Date().toISOString()
-  });
-
-  res.json({
-    success: true,
-    walletBalance: wallet.balance,
-    escrowBalance: wallet.escrow
-  });
+  res.json({ success: true, walletBalance: result.balance, escrowBalance: result.escrow });
 });
 
 // POST register referral link hit
@@ -2404,7 +2318,11 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
 
 // POST Book a session
 app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { teacherId, teacherName, studentId, studentName, parentId, costPerSession, slots, subject, curriculum } = req.body;
+  const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum } = req.body;
+  const idempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
+  if (idempotencyKey && !claimIdempotencyKey(`book:${parentId}:${idempotencyKey}`)) {
+    return res.status(409).json({ error: "This booking request was already submitted. Please check your bookings before retrying." });
+  }
 
   const demoUids = ['teacher_1', 'teacher_2', 'teacher_3', 'teacher_4', 'teacher_5', 'teacher_test_pay'];
   if (demoUids.includes(teacherId)) {
@@ -2433,21 +2351,30 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     }
   }
 
-  const totalCost = costPerSession * slots.length;
+  // Price is read from the TEACHER RECORD on the server — never the client.
+  const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+  if (!teacherProfile) {
+    return res.status(404).json({ error: "Teacher not found." });
+  }
+  const pricing = computeBookingTotal(teacherProfile, slots);
+  if (!pricing) {
+    return res.status(400).json({ error: "This teacher has no valid rate set yet, so booking is unavailable." });
+  }
+  const { costPerSession, totalCost } = pricing;
 
-  // 1. Check Parent wallet
-  const wallet = db.findOne('wallets', w => w.uid === parentId);
-  if (!wallet || wallet.balance < totalCost) {
+  // 1+2. Check wallet and lock escrow — serialised per wallet so two
+  // concurrent bookings cannot both spend the same balance.
+  const wallet = await withLock(`wallet:${parentId}`, async () => {
+    const w = db.findOne('wallets', w => w.uid === parentId);
+    if (!w || w.balance < totalCost) return null;
+    return db.update('wallets', w.id, {
+      balance: w.balance - totalCost,
+      escrow: w.escrow + totalCost
+    });
+  });
+  if (!wallet) {
     return res.status(400).json({ error: "Insufficient wallet balance." });
   }
-
-  // 2. Lock escrow balance
-  await db.update('wallets', wallet.id, {
-    balance: wallet.balance - totalCost,
-    escrow: wallet.escrow + totalCost
-  });
-
-  const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
   const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
   const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
   const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
@@ -2456,7 +2383,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   const createdSessions = [];
   let lastSession = null;
   for (const slot of slots) {
-    const arrivalPin = Math.floor(1000 + Math.random() * 9000).toString();
+    const arrivalPin = generateArrivalPin();
     const newSession = await db.insert('sessions', {
       teacherId,
       teacherName,
@@ -2497,6 +2424,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
 
   const cost = costPerSession;
   const slot = slots[0];
+  const parentDisplayName = (() => { const pu = db.findOne('users', u => u.uid === parentId); return pu?.displayName || 'A parent'; })();
 
   // Dispatch Notifications
   await createNotification(
@@ -2509,7 +2437,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     teacherId,
     "booking_received",
     "New Booking Request",
-    `You have a new session request from Ngozi Adeleke for Tunde on ${slot.day} at ${slot.time}.`
+`You have a new session request from ${parentDisplayName} for ${studentName || 'their child'} on ${slot.day} at ${slot.time}.`
   );
 
   // Retrieve parent email to notify
@@ -2569,8 +2497,9 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
 
   res.json({
     session: lastSession,
-    walletBalance: wallet.balance - cost,
-    escrowBalance: wallet.escrow + cost
+    sessions: createdSessions,
+    walletBalance: wallet.balance,
+    escrowBalance: wallet.escrow
   });
 });
 
@@ -2667,7 +2596,8 @@ app.get('/api/messages/:sessionId', authenticateToken, (req, res) => {
   
   const messages = db.find('messages', m => m.sessionId === sessionId);
   messages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-  res.json(messages);
+  const mp = parsePagination(req.query, 100, 500);
+  res.json(messages.slice(mp.offset, mp.offset + mp.limit));
 });
 
 // POST send message (with optional attachment)
@@ -2737,8 +2667,13 @@ app.post('/api/sessions/clock', authenticateToken, async (req, res) => {
   res.json({ success: true, clockLog: updated.clockLog });
 });
 
+const handshakeRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 20,
+  message: { error: "Too many PIN attempts. Please try again later." },
+  standardHeaders: true, legacyHeaders: false,
+});
 // POST Verify Arrival Handshake PIN (In-Person Home Lesson Clock-In)
-app.post('/api/sessions/:id/handshake/verify', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { id } = req.params;
   const { pin } = req.body;
   const session = db.findOne('sessions', s => s.id === id);
@@ -2748,9 +2683,21 @@ app.post('/api/sessions/:id/handshake/verify', authenticateToken, requireRole(['
     return res.status(403).json({ error: "Access denied. Not the assigned educator." });
   }
 
-  if (String(session.arrivalPin || '1234').trim() !== String(pin).trim()) {
+  if (!session.arrivalPin) {
+    return res.status(400).json({ error: "This session has no arrival PIN set, so arrival cannot be verified. Please contact EduVistar support to issue a PIN before the lesson." });
+  }
+  const attempts = Number(session.pinAttempts || 0);
+  if (session.pinLockedUntil && new Date(session.pinLockedUntil).getTime() > Date.now()) {
+    return res.status(429).json({ error: "Too many incorrect PIN attempts. Arrival verification is locked for 30 minutes — please contact support." });
+  }
+  if (!pin || !timingSafeEqualStr(String(session.arrivalPin).trim(), String(pin).trim())) {
+    const nextAttempts = attempts + 1;
+    const lockUpdate = { pinAttempts: nextAttempts };
+    if (nextAttempts >= 5) lockUpdate.pinLockedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    await db.update('sessions', session.id, lockUpdate);
     return res.status(400).json({ error: "Invalid Handshake PIN. Please ask parent for the 4-digit code." });
   }
+  await db.update('sessions', session.id, { pinAttempts: 0, pinLockedUntil: null });
 
   const clockLog = session.clockLog || [];
   clockLog.push({ event: "handshake_clock_in", timestamp: new Date().toISOString() });
@@ -3708,6 +3655,22 @@ app.get('/api/admin/escrow/active', authenticateToken, requireRole(['Admin']), (
   res.json(enriched);
 });
 
+// GET/POST Vercel Cron trigger for 24h escrow release — protected by CRON_SECRET
+app.all('/api/cron/escrow-release', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  const provided = (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') || req.headers['x-cron-secret'];
+  if (!secret || !provided || !timingSafeEqualStr(String(provided), String(secret))) {
+    return res.status(401).json({ error: "Cron authorization required." });
+  }
+  try {
+    const result = await runAutomatedEscrowReleaseCron();
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt });
+  } catch (err) {
+    console.error("Escrow cron (Vercel) error:", err);
+    res.status(500).json({ error: "Escrow release failed: " + err.message });
+  }
+});
+
 // POST Manual Trigger of 24h Escrow Release Cron (Admin)
 app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
@@ -3733,27 +3696,46 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     if (!fileData) {
       return res.status(400).json({ error: "No file data provided." });
     }
-
-    const base64Clean = fileData.replace(/^data:[^;]+;base64,/, '');
+    const ALLOWED = {
+      '.pdf': ['application/pdf'],
+      '.jpg': ['image/jpeg'], '.jpeg': ['image/jpeg'], '.png': ['image/png'],
+      '.webp': ['image/webp'], '.gif': ['image/gif'],
+      '.mp4': ['video/mp4'], '.webm': ['video/webm'], '.mov': ['video/quicktime'],
+      '.doc': ['application/msword'], '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      '.txt': ['text/plain']
+    };
+    const rawName = (fileName || 'document.pdf');
+    const ext = ('.' + (rawName.split('.').pop() || '')).toLowerCase();
+    if (!ALLOWED[ext]) {
+      return res.status(400).json({ error: `File type ${ext || '(none)'} is not allowed. Allowed: PDF, JPG, PNG, WebP, GIF, MP4, WebM, MOV, DOC/DOCX, TXT. HTML/SVG and other executable types are blocked for safety.` });
+    }
+    if (fileType && !ALLOWED[ext].includes(fileType) && fileType !== 'application/octet-stream') {
+      return res.status(400).json({ error: "File type does not match its extension." });
+    }
+    const base64Clean = String(fileData).replace(/^data:[^;]+;base64,/, '');
     const buffer = Buffer.from(base64Clean, 'base64');
-
     if (buffer.length > 20 * 1024 * 1024) {
       return res.status(400).json({ error: "File exceeds 20MB limit." });
     }
-
-    const cleanBaseName = (fileName || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    // Magic-byte sanity for the most abused formats.
+    const magicOk =
+      ext === '.pdf' ? buffer.subarray(0, 4).toString() === '%PDF' :
+      ext === '.png' ? buffer[0] === 0x89 && buffer[1] === 0x50 :
+      (ext === '.jpg' || ext === '.jpeg') ? buffer[0] === 0xff && buffer[1] === 0xd8 :
+      ext === '.webp' ? buffer.subarray(0, 4).toString() === 'RIFF' :
+      true;
+    if (!magicOk) {
+      return res.status(400).json({ error: "File contents do not match its type. Upload rejected." });
+    }
+    const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const safeName = `${Date.now()}_${cleanBaseName}`;
     const destinationPath = path.join(uploadsDir, safeName);
-
     fs.writeFileSync(destinationPath, buffer);
-
-    const publicUrl = `/uploads/${safeName}`;
-
     res.json({
       success: true,
-      url: publicUrl,
+      url: `/uploads/${safeName}`,
       fileName: fileName || safeName,
-      fileType: fileType || 'application/octet-stream',
+      fileType: fileType || ALLOWED[ext][0],
       fileSize: buffer.length
     });
   } catch (err) {
@@ -3765,9 +3747,14 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
 // Helper function to execute a bank transfer via Paystack Transfer APIs
 async function executePaystackTransfer(amountMinor, recipient) {
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.includes('test')) {
-    console.log(`[PAYSTACK TRANSFER] Sandbox Simulation Mode: Initiated transfer of ₦${(amountMinor / 100).toLocaleString()} to ${recipient.name} (${recipient.bankName || 'GTBank'} - ${recipient.accountNumber})`);
-    return { status: 'success', reference: `trsf_${Date.now()}` };
+  const looksTest = !secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.startsWith('sk_test');
+  if (looksTest) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[PAYSTACK TRANSFER] BLOCKED: a test/mock Paystack key is configured in production. Payout NOT simulated as success.');
+      return { status: 'failed', error: 'Paystack live key is not configured. Payout cannot be processed.' };
+    }
+    console.log(`[PAYSTACK TRANSFER] Sandbox Simulation Mode (non-production only): transfer of ₦${(amountMinor / 100).toLocaleString()} to ${recipient.name}`);
+    return { status: 'success', reference: `trsf_${Date.now()}`, sandbox: true };
   }
 
   try {
@@ -4226,7 +4213,7 @@ app.post('/api/academy/roleplay', authenticateToken, requireRole(['Teacher']), a
   }
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
     const contents = [];
     if (history && Array.isArray(history)) {
       history.forEach(h => {
@@ -4659,7 +4646,7 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
 
   if (apiKey) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
       const payload = {
         contents: [{
           parts: [{
@@ -4686,11 +4673,12 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
   }
 
   if (!reportText) {
+    // Honest data-only summary from REAL records — no invented narrative.
     reportText = `### Academic Summary for ${studentName}\n\n` +
-      `**1. Academic Strengths**: Demonstrates strong performance with a ${avgGrade}% overall assignment score. Shows quick comprehension of core concepts.\n` +
-      `**2. Areas for Growth**: Can benefit from additional practice in exam-style multi-part problems and independent problem solving under timed constraints.\n` +
-      `**3. Attendance & Engagement**: Completed ${sessions.length || 3} scheduled sessions with high punctuality and enthusiasm.\n` +
-      `**4. Recommended Action Plan**: Continue bi-weekly tutoring sessions and complete assigned practice homework prior to upcoming assessment deadlines.`;
+      `AI-generated narrative is currently unavailable, so this summary shows recorded data only.\n` +
+      `**Recorded average assignment score**: ${graded.length > 0 ? avgGrade + '%' : 'No graded assignments recorded yet.'}\n` +
+      `**Sessions on record**: ${sessions.length}.\n` +
+      `**Teacher notes provided**: ${teacherNotes || 'None provided.'}`;
   }
 
   res.json({
@@ -4733,21 +4721,21 @@ app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwne
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    const analysis = studentName.toLowerCase() === 'tunde'
-      ? `Tunde has shown a significant ${avgGrade - 72}% improvement in mathematical factoring over the past 4 weeks. His homework completion rate is currently at ${Math.round((graded.length / (assignments.length || 1)) * 100)}% with an average assessment score of ${avgGrade}/100. We recommend focusing on trigonometric functions and quadratic coordinates in the next session to solidifying secondary WAEC exam foundations.`
-      : `Yinka exhibits a strong grasp of structural grammar and essay punctuation, currently holding a ${avgGrade}/100 average in English Literature. Her attendance rate is a perfect ${attendanceRate}%. To challenge her analytical depth, we recommend that the next session focus on narrative structuring and reading compression strategies.`;
-
+    // No fabricated per-child narratives: return the real recorded metrics
+    // and say plainly that AI narrative is unavailable.
     return res.json({
-      insight: analysis,
+      insight: null,
+      unavailable: true,
+      message: `AI insight is unavailable right now. Recorded data for ${studentName}: average score ${graded.length > 0 ? avgGrade + '/100' : 'not yet available (no graded assignments)'}, attendance ${sessions.length > 0 ? attendanceRate + '%' : 'not yet available (no sessions recorded)'}, ${completedSessions.length} completed session(s).`,
       timestamp: new Date().toISOString(),
-      level: avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION",
-      avgGrade,
-      attendanceRate
+      level: graded.length > 0 ? (avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION") : "INSUFFICIENT DATA",
+      avgGrade: graded.length > 0 ? avgGrade : null,
+      attendanceRate: sessions.length > 0 ? attendanceRate : null
     });
   }
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
     const payload = {
       contents: [{
         parts: [{
