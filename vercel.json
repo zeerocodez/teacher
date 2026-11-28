@@ -21,7 +21,7 @@
   "crons": [
     {
       "path": "/api/cron/escrow-release",
-      "schedule": "*/30 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }
