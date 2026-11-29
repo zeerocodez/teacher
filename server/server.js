@@ -4791,11 +4791,11 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
 app.get('/api/communication-books', authenticateToken, async (req, res) => {
   try {
     const userUid = req.user.uid;
-    let entries = db.findAll('communication_books', cb => 
+    let entries = db.find('communication_books', cb =>
       cb.parentId === userUid || cb.teacherId === userUid || req.user.role === 'Admin'
     );
     // Also include any sessions with communicationBook that might not be in standalone table
-    const sessionsWithNotes = db.findAll('sessions', s => 
+    const sessionsWithNotes = db.find('sessions', s =>
       (s.parentId === userUid || s.teacherId === userUid || req.user.role === 'Admin') && s.communicationBook
     );
     for (const s of sessionsWithNotes) {
