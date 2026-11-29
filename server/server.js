@@ -768,12 +768,16 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Account not found. Please register." });
     }
 
-    // Securely verify password
-    if (user.passwordHash && user.salt) {
-      const isMatch = await verifyPassword(password, user.salt, user.passwordHash);
-      if (!isMatch) {
-        return res.status(401).json({ error: "Invalid password credentials." });
-      }
+    // Securely verify password. An account with NO stored password credential
+    // (e.g. created via Google sign-in) must NEVER be let in through password
+    // login — previously the check was skipped entirely for such accounts, so
+    // anyone who knew the email could sign in with any password (F-01).
+    if (!user.passwordHash || !user.salt) {
+      return res.status(401).json({ error: "This account does not use password sign-in. Please sign in with Google instead." });
+    }
+    const isMatch = await verifyPassword(password, user.salt, user.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ error: "Invalid password credentials." });
     }
 
     const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
@@ -2757,25 +2761,22 @@ app.post('/api/sessions/:id/departure/signoff', authenticateToken, requireRole([
     clockLog
   });
 
-  // Release escrow from parent wallet to teacher wallet
-  const cost = session.cost || 0;
-  const parentWallet = db.findOne('wallets', w => w.uid === session.parentId);
-  if (parentWallet && parentWallet.escrow >= cost) {
-    await db.update('wallets', parentWallet.id, {
-      escrow: Math.max(0, parentWallet.escrow - cost)
-    });
-  }
+  // Release escrow ONLY through the guarded helper. The previous inline
+  // release never checked or set `escrowReleased`, so every repeat sign-off
+  // call credited the teacher again (F-02, money creation). The helper
+  // claims the flag atomically before moving money; a repeat call is a
+  // harmless no-op that still records the sign-off above.
+  const freshSession = db.findOne('sessions', s => s.id === id);
+  const release = await releaseSessionEscrow(freshSession, 'parent_departure_signoff');
+  const finalSession = db.findOne('sessions', s => s.id === id);
 
-  const teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
-  const commission = Math.round(cost * 0.15); // 15% platform fee
-  const teacherShare = cost - commission;
-  if (teacherWallet) {
-    await db.update('wallets', teacherWallet.id, {
-      balance: teacherWallet.balance + teacherShare
-    });
-  }
-
-  res.json({ success: true, message: "Lesson signed off successfully! Escrow released to educator.", session: updated });
+  res.json({
+    success: true,
+    message: release.success
+      ? "Lesson signed off successfully! Escrow released to educator."
+      : "Lesson signed off successfully! Escrow was already released for this session.",
+    session: finalSession || updated
+  });
 });
 
 // POST Update session class link
@@ -2801,12 +2802,28 @@ app.post('/api/sessions/link', authenticateToken, requireRole(['Teacher']), asyn
   res.json(updated);
 });
 
-// Helper function: Release escrow funds for a completed session
+// Helper function: Release escrow funds for a completed session.
+// Idempotency (F-02): calls are serialised per session and the
+// `escrowReleased` flag is claimed (check-and-set) BEFORE any wallet moves.
+// A repeat or concurrent call — sign-off retry, cron + manual approval
+// racing — observes the claimed flag and credits nothing.
 async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
-  if (session.escrowReleased) {
-    return { success: false, message: "Escrow funds have already been released." };
-  }
+  return withLock(`escrow-release:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (fresh.escrowReleased) {
+      return { success: false, message: "Escrow funds have already been released." };
+    }
+    await db.update('sessions', fresh.id, {
+      escrowReleased: true,
+      escrowReleasedAt: new Date().toISOString(),
+      escrowReleaseReason: reason,
+      disputeStatus: fresh.disputeStatus || null
+    });
+    return releaseSessionEscrowClaimed(fresh, reason);
+  });
+}
 
+async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h') {
   const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
   const commissionRate = config.commissionRate || 15;
   const commission = Math.round(session.cost * (commissionRate / 100));
@@ -2862,13 +2879,8 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
     }
   }
 
-  // Update session record
-  await db.update('sessions', session.id, {
-    escrowReleased: true,
-    escrowReleasedAt: new Date().toISOString(),
-    escrowReleaseReason: reason,
-    disputeStatus: session.disputeStatus || null
-  });
+  // (The session record's escrowReleased flag was already claimed by
+  // releaseSessionEscrow before any money moved — see above.)
 
   // Log transaction
   await db.insert('transactions', {
