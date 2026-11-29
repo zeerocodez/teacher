@@ -916,6 +916,9 @@ export default function ParentDashboard({
             </button>
           )}
         </div>
+        <p className="px-5 py-2 font-sans text-[10px] text-brand-charcoal/45 bg-brand-cream/40 border-b border-brand-moss/5">
+          Your weekly progress digest arrives here every Monday.
+        </p>
         {notifications.length === 0 ? (
           <p className="px-5 py-4 font-sans text-xs text-brand-charcoal/50">
             No notifications yet — lesson updates, reschedule responses and dispute outcomes will appear here.
@@ -938,11 +941,52 @@ export default function ParentDashboard({
                     {String(notif.type || '').replace('_', ' ')}
                   </span>
                 </span>
-                {notif.body && (
+                {notif.type === 'weekly_digest' && notif.digest ? (
+                  <span className="block mt-1 space-y-3">
+                    {(notif.digest.children || []).map(child => (
+                      <span key={child.studentId || child.studentName} className="block bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3.5 py-3">
+                        <span className="font-heading font-bold text-xs text-brand-moss block">{child.studentName}</span>
+                        <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-1">
+                          📚 {child.sessionsCompleted} lesson{child.sessionsCompleted === 1 ? '' : 's'} completed
+                          {child.subjects?.length > 0 && <> — {child.subjects.join(', ')}</>}
+                          {child.teachers?.length > 0 && <> with {child.teachers.join(', ')}</>}
+                        </span>
+                        <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
+                          {child.attendance?.cancelled > 0
+                            ? `✅ Attendance: ${child.attendance.completed} of ${child.attendance.total} lessons took place (${child.attendance.cancelled} cancelled)`
+                            : `✅ Attendance: all ${child.attendance?.completed ?? child.sessionsCompleted} lesson${(child.attendance?.completed ?? child.sessionsCompleted) === 1 ? '' : 's'} took place`}
+                        </span>
+                        {child.reportEntries?.length > 0 && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
+                            📖 {child.reportEntries.length} lesson report{child.reportEntries.length === 1 ? '' : 's'} written
+                            {child.reportEntries.map(e => e.topicsCovered).filter(Boolean).length > 0 &&
+                              <> — {child.reportEntries.map(e => e.topicsCovered).filter(Boolean).join('; ')}</>}
+                          </span>
+                        )}
+                        {child.reportsPending > 0 && (
+                          <span className="font-sans text-[11px] text-brand-clay font-semibold leading-relaxed block mt-0.5">
+                            ⏳ {child.reportsPending} lesson report{child.reportsPending === 1 ? ' is' : 's are'} still pending from the teacher
+                          </span>
+                        )}
+                        {child.graded?.length > 0 && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
+                            📝 Graded work: {child.graded.map(g => `${g.title} — ${g.score}`).join('; ')}
+                            {child.averageScore != null && <>. Average: {child.averageScore}</>}
+                          </span>
+                        )}
+                        {child.narrative && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed block mt-1.5 italic">
+                            {child.narrative}
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </span>
+                ) : notif.body ? (
                   <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
                     {notif.body}
                   </span>
-                )}
+                ) : null}
               </button>
             ))}
           </div>
