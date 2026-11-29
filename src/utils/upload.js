@@ -42,7 +42,7 @@ function cloudinaryUpload(file, resourceType, onProgress) {
   });
 }
 
-export async function uploadFileHosted(file, { type = 'auto', onProgress } = {}) {
+export async function uploadFileHosted(file, { type = 'auto', purpose, onProgress } = {}) {
   if (!file) throw new Error('No file selected.');
   const resourceType = type === 'video' ? 'video' : (type === 'raw' ? 'raw' : 'auto');
   const viaCloudinary = cloudinaryUpload(file, resourceType, onProgress);
@@ -57,7 +57,9 @@ export async function uploadFileHosted(file, { type = 'auto', onProgress } = {})
   const res = await fetch('/api/upload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type })
+    // 'raw' uploads are identity documents (gov ID / CV / degree): flag
+    // them so the server stores them as protected, owner-only files.
+    body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type, purpose: purpose || (type === 'raw' ? 'document' : undefined) })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.url) {

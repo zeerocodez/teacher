@@ -13,7 +13,17 @@ import { verifyStripeSignature, generateArrivalPin, computeBookingTotal } from '
 dotenv.config();
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'eduvista_jwt_secret_2026';
+// Fail closed exactly like server/server.js (F-13): the previous
+// hardcoded fallback secret was public, and would have verified tokens
+// in any context that mounted this router without the main check.
+let JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error("FATAL SECURITY ERROR: JWT_SECRET environment variable is missing in production. Startup halted.");
+    process.exit(1);
+  }
+  JWT_SECRET = 'eduvista_dev_fallback_key_strictly_non_production';
+}
 
 const authenticateToken = createAuthenticateToken(JWT_SECRET);
 
@@ -89,7 +99,10 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
           metadata: {
             parentId,
             paymentType: req.body.paymentType || 'wallet_topup',
-            amountNgnMinor: req.body.amountNgnMinor || (currency === 'NGN' ? paystackAmount : null)
+            // Server-computed charge amount only — a client-supplied
+            // amountNgnMinor is never echoed into metadata (F-02b), and
+            // the webhook ignores metadata amounts regardless.
+            amountNgnMinor: currency === 'NGN' ? paystackAmount : null
           }
         })
       });
@@ -192,13 +205,14 @@ router.post('/webhook', async (req, res) => {
   const parentId = dataMetadata.parentId || payload.parentId;
   const paymentType = dataMetadata.paymentType || payload.paymentType || 'wallet_topup';
   
-  // Get amount. If Paystack, we can use metadata.amountNgnMinor or fall back to payload.amount
-  let amountNgnMinor = dataMetadata.amountNgnMinor || (isPaystackEvent ? payload.data.amount : payload.amount);
-  
-  // If amountNgnMinor is still not found but amount is in USD/GHS/etc., we can do conversion
-  if (!amountNgnMinor && isPaystackEvent) {
-    const currency = payload.data.currency;
-    const chargeAmount = payload.data.amount;
+  // The credited amount is ALWAYS the amount actually charged, read from
+  // the signature-verified event payload — never from metadata. The
+  // metadata amountNgnMinor is populated from client input at checkout, so
+  // trusting it let a payer be credited far more than they paid (F-02b).
+  let amountNgnMinor;
+  if (isPaystackEvent) {
+    const chargeAmount = Math.round(Number(payload.data.amount || 0));
+    const currency = payload.data.currency || 'NGN';
     if (currency === 'NGN') {
       amountNgnMinor = chargeAmount;
     } else {
@@ -208,6 +222,10 @@ router.post('/webhook', async (req, res) => {
       const rate = rates[rateKey] || 1;
       amountNgnMinor = Math.round(chargeAmount / rate);
     }
+  } else {
+    // Non-Paystack sandbox/direct payloads only (signature-verified
+    // production traffic is always a Paystack/Stripe event shape).
+    amountNgnMinor = payload.amount;
   }
 
   // Ensure amount is parsed as integer

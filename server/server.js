@@ -14,8 +14,9 @@ import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey } from './lib/security.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 
@@ -62,13 +63,11 @@ app.use(helmet({
   },
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
-app.use('/uploads', express.static(uploadsDir, {
-  setHeaders: (res, filePath) => {
-    // Never let an uploaded file execute/render as a page on our domain.
-    if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-  }
-}));
+// NOTE: /uploads is NOT mounted here. Uploaded identity documents must not
+// be publicly fetchable (F-08), so the static mount lives further down,
+// behind a guard that requires Admin/owner auth for document files while
+// keeping public media (avatars, photos, videos) open. Search for
+// "uploadsGuard" below.
 const PORT = process.env.PORT || 3000;
 
 // URL normalization: rewrite /auth/* to /api/auth/* if called without /api prefix
@@ -606,8 +605,22 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       return res.status(400).json({ error: "User with this email already exists." });
     }
 
-    // Use clientUid from Firebase if available, otherwise fallback to mock
-    const uid = clientUid || `user_${Date.now()}`;
+    // A client-supplied uid is honoured ONLY when it is proven by a
+    // verified Firebase ID token for that same uid (F-11): both real
+    // registration flows send the token. Otherwise the server generates
+    // the uid — an unverified client-chosen uid would let an attacker
+    // squat on someone else's Firebase uid.
+    let uid = `user_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    if (clientUid) {
+      const authHeader = req.headers['authorization'];
+      const idToken = authHeader && authHeader.split(' ')[1];
+      if (idToken && getApps().length > 0) {
+        try {
+          const decoded = await getAuth().verifyIdToken(idToken);
+          if (decoded.uid === clientUid) uid = clientUid;
+        } catch { /* unverified uid — keep the server-generated one */ }
+      }
+    }
     let salt = "";
     let hash = "";
 
@@ -676,7 +689,11 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
         rate: rate ? Math.round(Number(rate) * 100) : 0,
         rating: 5.0,
         reviewsCount: 0,
-        badges: eliteCertificate ? ["badge-ai-cert"] : [],
+        // Certification badges are NEVER granted from client-supplied
+        // claims (F-07): a client-provided `eliteCertificate` flag used to
+        // mint badge-ai-cert at registration. The badge is earned only via
+        // server-verified academy completion (see /api/academy/submit-quiz).
+        badges: [],
         bio: "",
         avatar: avatar || "",
         coverImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=600&auto=format&fit=crop",
@@ -768,12 +785,16 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Account not found. Please register." });
     }
 
-    // Securely verify password
-    if (user.passwordHash && user.salt) {
-      const isMatch = await verifyPassword(password, user.salt, user.passwordHash);
-      if (!isMatch) {
-        return res.status(401).json({ error: "Invalid password credentials." });
-      }
+    // Securely verify password. An account with NO stored password credential
+    // (e.g. created via Google sign-in) must NEVER be let in through password
+    // login — previously the check was skipped entirely for such accounts, so
+    // anyone who knew the email could sign in with any password (F-01).
+    if (!user.passwordHash || !user.salt) {
+      return res.status(401).json({ error: "This account does not use password sign-in. Please sign in with Google instead." });
+    }
+    const isMatch = await verifyPassword(password, user.salt, user.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ error: "Invalid password credentials." });
     }
 
     const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
@@ -866,7 +887,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
 
     if (finalRole === 'Teacher') {
       const sanitizedUsername = req.body.username ? sanitizeText(req.body.username).toLowerCase().replace(/[^a-z0-9-]+/g, '').replace(/(^-|-$)/g, '') : '';
-      let baseUsername = sanitizedUsername || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
+      let baseUsername = sanitizedUsername || verifiedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
       let finalUsername = baseUsername;
       let counter = 1;
       while (db.findOne('teachers', t => t.username === finalUsername)) {
@@ -877,7 +898,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('teachers', {
         uid: userUid,
         username: finalUsername,
-        name: cleanName,
+        name: verifiedName,
         location: "Nigeria",
         subjects: [],
         curricula: [],
@@ -913,7 +934,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     }
 
-    const token = jwt.sign({ uid: userUid, role: finalRole, email: cleanEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
@@ -1018,12 +1039,31 @@ function sanitizePublicTeacher(t, extra = {}) {
     classroomLink,
     passwordHash,
     salt,
+    // Government-issued identity numbers must NEVER reach public callers
+    // (F-04): the NIN collected at registration was previously returned by
+    // every public teacher route.
+    nin,
+    bvn,
+    passportNumber,
+    nationalId,
     ...publicFields
   } = t;
   return {
     ...publicFields,
     ...extra
   };
+}
+
+// The directory's approval gate, shared by the single-profile public routes
+// so pending/rejected/onboarding teachers are not publicly readable by
+// uid/username either (F-04 aggravator).
+function isApprovedTeacher(t) {
+  if (!t) return false;
+  return (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
+    t.status !== 'pending_approval' &&
+    t.status !== 'onboarding' &&
+    t.status !== 'rejected' &&
+    t.status !== 'needs_revision';
 }
 
 // GET vetted teachers list with filter supports
@@ -1220,6 +1260,12 @@ app.post('/api/sessions/notes', authenticateToken, async (req, res) => {
   if (!session) {
     return res.status(404).json({ error: "Session not found — lesson notes were NOT saved." });
   }
+  // IDOR guard (F-06): previously ANY authenticated account could
+  // overwrite ANY session's lesson notes. Only the session's own teacher
+  // or parent (its participants), or an Admin, may write them.
+  if (req.user.role !== 'Admin' && session.teacherId !== req.user.uid && session.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not a participant of this session." });
+  }
   const updatedSession = await db.update('sessions', session.id, { lessonNotes: noteData });
   if (!updatedSession) {
     return res.status(500).json({ error: "Failed to save lesson notes. Please try again." });
@@ -1235,6 +1281,11 @@ app.get('/api/teachers/:uid', (req, res) => {
     teacher = SEED_TEACHERS.find(t => t.uid === uid || t.id === uid || String(t.id) === uid);
   }
   if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  // Same approval gate as the public directory (F-04): pending/rejected
+  // profiles are not publicly readable by direct uid either.
+  if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   res.json(sanitizePublicTeacher(teacher, {
@@ -1610,18 +1661,13 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
 
 // GET all B2B Schools list
 app.get('/api/admin/b2b-schools', authenticateToken, requireRole(['Admin']), async (req, res) => {
-  let schools = db.find('b2b_schools');
-  if (schools.length === 0) {
-    // Seed default B2B school
-    await db.insert('b2b_schools', {
-      uid: "school_greenwood",
-      name: "Greenwood Hall Academy",
-      apiKey: "eb_b2b_greenwood_key_2026",
-      status: "active",
-      registeredStudentsCount: 2
-    });
-    schools = db.find('b2b_schools');
-  }
+  // NO auto-seeding here. This handler previously inserted a default
+  // school with a hardcoded, publicly known plaintext API key whenever
+  // the collection was empty, which handed anyone full B2B API access as
+  // that school (F-03). Schools are created only via
+  // POST /api/admin/b2b-schools/create, which stores a SHA-256 hash of a
+  // random key and shows the plaintext once.
+  const schools = db.find('b2b_schools');
   res.json(schools.map(({ apiKey, ...rest }) => ({ ...rest, apiKey: apiKey ? '[stored]' : '' })));
 });
 
@@ -1882,6 +1928,10 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
   }
 
   if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  // Same approval gate as the public directory (F-04).
+  if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   res.json(sanitizePublicTeacher(teacher, {
@@ -2757,25 +2807,22 @@ app.post('/api/sessions/:id/departure/signoff', authenticateToken, requireRole([
     clockLog
   });
 
-  // Release escrow from parent wallet to teacher wallet
-  const cost = session.cost || 0;
-  const parentWallet = db.findOne('wallets', w => w.uid === session.parentId);
-  if (parentWallet && parentWallet.escrow >= cost) {
-    await db.update('wallets', parentWallet.id, {
-      escrow: Math.max(0, parentWallet.escrow - cost)
-    });
-  }
+  // Release escrow ONLY through the guarded helper. The previous inline
+  // release never checked or set `escrowReleased`, so every repeat sign-off
+  // call credited the teacher again (F-02, money creation). The helper
+  // claims the flag atomically before moving money; a repeat call is a
+  // harmless no-op that still records the sign-off above.
+  const freshSession = db.findOne('sessions', s => s.id === id);
+  const release = await releaseSessionEscrow(freshSession, 'parent_departure_signoff');
+  const finalSession = db.findOne('sessions', s => s.id === id);
 
-  const teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
-  const commission = Math.round(cost * 0.15); // 15% platform fee
-  const teacherShare = cost - commission;
-  if (teacherWallet) {
-    await db.update('wallets', teacherWallet.id, {
-      balance: teacherWallet.balance + teacherShare
-    });
-  }
-
-  res.json({ success: true, message: "Lesson signed off successfully! Escrow released to educator.", session: updated });
+  res.json({
+    success: true,
+    message: release.success
+      ? "Lesson signed off successfully! Escrow released to educator."
+      : "Lesson signed off successfully! Escrow was already released for this session.",
+    session: finalSession || updated
+  });
 });
 
 // POST Update session class link
@@ -2801,12 +2848,28 @@ app.post('/api/sessions/link', authenticateToken, requireRole(['Teacher']), asyn
   res.json(updated);
 });
 
-// Helper function: Release escrow funds for a completed session
+// Helper function: Release escrow funds for a completed session.
+// Idempotency (F-02): calls are serialised per session and the
+// `escrowReleased` flag is claimed (check-and-set) BEFORE any wallet moves.
+// A repeat or concurrent call — sign-off retry, cron + manual approval
+// racing — observes the claimed flag and credits nothing.
 async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
-  if (session.escrowReleased) {
-    return { success: false, message: "Escrow funds have already been released." };
-  }
+  return withLock(`escrow-release:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (fresh.escrowReleased) {
+      return { success: false, message: "Escrow funds have already been released." };
+    }
+    await db.update('sessions', fresh.id, {
+      escrowReleased: true,
+      escrowReleasedAt: new Date().toISOString(),
+      escrowReleaseReason: reason,
+      disputeStatus: fresh.disputeStatus || null
+    });
+    return releaseSessionEscrowClaimed(fresh, reason);
+  });
+}
 
+async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h') {
   const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
   const commissionRate = config.commissionRate || 15;
   const commission = Math.round(session.cost * (commissionRate / 100));
@@ -2816,7 +2879,7 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
 
   if (parentWallet && Number(parentWallet.escrow) >= session.cost) {
     // Booked via Parent Wallet: release parent escrow, credit platform commission to admin, and credit teacher payout
-    await db.update('wallets', parentWallet.id, {
+    await db.update('wallets', parentWallet.id || parentWallet.uid, {
       escrow: Math.max(0, Number(parentWallet.escrow) - session.cost)
     });
 
@@ -2828,7 +2891,7 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
         escrow: 0
       });
     } else {
-      await db.update('wallets', teacherWallet.id, {
+      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
         balance: Number(teacherWallet.balance) + payout
       });
     }
@@ -2841,7 +2904,7 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
         escrow: 0
       });
     } else {
-      await db.update('wallets', adminWallet.id, {
+      await db.update('wallets', adminWallet.id || adminWallet.uid, {
         balance: Number(adminWallet.balance) + commission
       });
     }
@@ -2849,7 +2912,7 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
     // Booked via Card checkout: payout was held in teacher's escrow; release it to teacher balance
     let teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
     if (teacherWallet) {
-      await db.update('wallets', teacherWallet.id, {
+      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
         escrow: Math.max(0, Number(teacherWallet.escrow) - payout),
         balance: Number(teacherWallet.balance) + payout
       });
@@ -2862,13 +2925,8 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
     }
   }
 
-  // Update session record
-  await db.update('sessions', session.id, {
-    escrowReleased: true,
-    escrowReleasedAt: new Date().toISOString(),
-    escrowReleaseReason: reason,
-    disputeStatus: session.disputeStatus || null
-  });
+  // (The session record's escrowReleased flag was already claimed by
+  // releaseSessionEscrow before any money moved — see above.)
 
   // Log transaction
   await db.insert('transactions', {
@@ -3739,7 +3797,13 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: "File contents do not match its type. Upload rejected." });
     }
     const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const safeName = `${Date.now()}_${cleanBaseName}`;
+    // Identity documents (gov ID, CV, degree — uploaded with
+    // purpose: 'document') get an owner-bound protected name; the serving
+    // guard below only releases such files to the owner or an Admin (F-08).
+    const isDocumentUpload = req.body.purpose === 'document';
+    const safeName = isDocumentUpload
+      ? `doc-${req.user.uid}-${Date.now()}-${cleanBaseName}`
+      : `${Date.now()}_${cleanBaseName}`;
     const destinationPath = path.join(uploadsDir, safeName);
     fs.writeFileSync(destinationPath, buffer);
     res.json({
@@ -3754,6 +3818,63 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     res.status(500).json({ error: "Failed to process upload: " + err.message });
   }
 });
+
+// --- Uploaded files serving (F-08) ---
+// Public media (avatars, photos, lesson videos, homework) stays publicly
+// readable so <img>/<video> tags and shared links keep working. IDENTITY
+// DOCUMENTS do not: a file is protected when it was uploaded as a document
+// (owner-bound `doc-<uid>-...` name) or when a teacher record references
+// it from a vetting field (govId / degree / CV). Protected files are only
+// served to an Admin or the owning teacher, authenticated via the normal
+// Authorization header or a `?token=` query parameter (so the admin
+// dashboard's View/Download links, which navigate the browser directly,
+// still work).
+const DOCUMENT_REF_FIELDS = ['govIdUrl', 'govId', 'degreeUrl', 'degree', 'cvUrl'];
+
+function protectedUploadOwnerUid(fileName) {
+  if (fileName.startsWith('doc-')) {
+    // doc-<uid>-<timestamp>-<name>; uids never contain '-'.
+    const owner = fileName.slice(4).split('-')[0];
+    if (owner) return owner;
+  }
+  const suffix = `/uploads/${fileName}`;
+  const teacher = db.findOne('teachers', t =>
+    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)));
+  return teacher ? (teacher.uid || teacher.id) : null;
+}
+
+function isProtectedUpload(fileName) {
+  if (!fileName) return false;
+  if (fileName.startsWith('doc-')) return true;
+  return protectedUploadOwnerUid(fileName) !== null;
+}
+
+function uploadsGuard(req, res, next) {
+  let fileName = '';
+  try { fileName = decodeURIComponent((req.path || '').replace(/^\/+/, '')); } catch { fileName = ''; }
+  if (!fileName || fileName.includes('/')) {
+    return res.status(404).json({ error: "File not found." });
+  }
+  if (!isProtectedUpload(fileName)) return next();
+  // Authenticate (header, or ?token= for direct browser navigation).
+  if (!req.headers['authorization'] && req.query.token) {
+    req.headers['authorization'] = `Bearer ${req.query.token}`;
+  }
+  return authenticateToken(req, res, () => {
+    if (req.user.role === 'Admin') return next();
+    const ownerUid = protectedUploadOwnerUid(fileName);
+    if (ownerUid && String(ownerUid) === String(req.user.uid)) return next();
+    return res.status(403).json({ error: "Access denied. This document is private." });
+  });
+}
+
+app.use('/uploads', uploadsGuard, express.static(uploadsDir, {
+  setHeaders: (res, filePath) => {
+    // Never let an uploaded file execute/render as a page on our domain.
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+}));
 
 // Helper function to execute a bank transfer via Paystack Transfer APIs
 async function executePaystackTransfer(amountMinor, recipient) {
@@ -4088,7 +4209,7 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
 
 // POST Submit module quiz
 app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
-  const { userId, moduleId, answer } = req.body;
+  const { userId, moduleId, answerText } = req.body;
 
   if (userId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
@@ -4103,8 +4224,15 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
     return res.status(403).json({ error: "Enrollment required to access course content." });
   }
 
-  // Verification Logic: Option A (0) is the correct answer
-  const isCorrect = (parseInt(answer, 10) === 0);
+  // Verification (F-07): the answer is graded server-side against the
+  // answer key in server/lib/academy.js. The client shuffles the options
+  // and submits the selected answer's TEXT. The old contract — a bare
+  // option index where 0 was always correct — is rejected outright, so
+  // the certification badge can no longer be minted blind.
+  if (typeof answerText !== 'string' || !answerText.trim()) {
+    return res.status(400).json({ error: "answerText (the selected answer's text) is required." });
+  }
+  const isCorrect = isCorrectAcademyAnswer(moduleId, answerText);
 
   if (!isCorrect) {
     return res.json({ success: false, message: "Incorrect answer. Review module content and try again." });
@@ -4122,10 +4250,12 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
     });
   }
 
-  // Update teacher badges & stats
+  // Update teacher badges & stats. Certification is gated on the server's
+  // own verified completion records for ALL academy modules (F-07) —
+  // duplicate or unknown-module records cannot inflate the count.
   const allProgress = db.find('academy_progress', p => p.userId === userId && p.status === 'Completed');
-  const modulesCompletedCount = allProgress.length;
-  const isAllCompleted = modulesCompletedCount >= 6;
+  const modulesCompletedCount = countVerifiedCompletedModules(allProgress);
+  const isAllCompleted = isAcademyCertified(allProgress);
 
   let badges = [...(teacher.badges || [])];
   if (isAllCompleted) {
@@ -4136,7 +4266,7 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
   await db.update('teachers', teacher.id, {
     badges,
     academyCompleted: isAllCompleted,
-    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / 6) * 100),
+    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / ACADEMY_TOTAL_MODULES) * 100),
     academyCompletedAt: isAllCompleted ? (teacher.academyCompletedAt || new Date().toISOString()) : null
   });
 
@@ -4342,8 +4472,10 @@ app.post('/api/notifications/read-all/:uid', authenticateToken, requireOwnerOrAd
 
 // GET all users (Admin only)
 app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res) => {
+  // Never return credential material — this previously sent every user's
+  // passwordHash + salt to any admin session (F-05).
   const users = db.find('users');
-  res.json(users);
+  res.json(users.map(sanitizeUserRecord));
 });
 
 // GET all sent emails (Admin only)
@@ -4647,6 +4779,19 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
   const assignments = db.find('assignments', a => a.studentName?.toLowerCase() === studentName.toLowerCase());
   const sessions = db.find('sessions', s => s.studentName?.toLowerCase() === studentName.toLowerCase());
 
+  // Ownership guard (F-06b): previously ANY authenticated account could
+  // pull ANY child's grades by name. Mirror the /ai-insight route's
+  // ownership pattern: the caller must be an Admin, the parent of a
+  // student with this name, or a teacher with sessions/assignments
+  // for this student.
+  const callerUid = req.user.uid;
+  const studentRecord = db.findOne('students', s => s.name?.toLowerCase() === studentName.toLowerCase());
+  const isParentOfStudent = Boolean(studentRecord && studentRecord.parentUid === callerUid);
+  const isTeacherOfStudent = sessions.some(s => s.teacherId === callerUid) || assignments.some(a => a.teacherId === callerUid);
+  if (req.user.role !== 'Admin' && !isParentOfStudent && !isTeacherOfStudent) {
+    return res.status(403).json({ error: "Access forbidden. Student is not associated with your account." });
+  }
+
   const graded = assignments.filter(a => a.status === 'Graded');
   const avgGrade = graded.length > 0
     ? Math.round(graded.reduce((sum, g) => sum + (g.grade?.score || 0), 0) / graded.length)
@@ -4816,7 +4961,7 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
     <html lang="en">
     <head>
       <meta charset="UTF-8">
-      <title>EduVista Progress Report - ${student.name}</title>
+      <title>EduVista Progress Report - ${escapeHtml(student.name)}</title>
       <style>
         body { font-family: 'Inter', system-ui, sans-serif; background: #FAF8F5; color: #1A1A1A; padding: 40px; margin: 0; }
         .card { max-width: 800px; margin: 0 auto; background: #FFF; border: 1px solid #2E4036; border-radius: 24px; padding: 40px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
@@ -4851,11 +4996,11 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
         <div class="meta-grid">
           <div class="meta-item">
             <div class="meta-label">STUDENT NAME</div>
-            <div class="meta-value">${student.name}</div>
+            <div class="meta-value">${escapeHtml(student.name)}</div>
           </div>
           <div class="meta-item">
             <div class="meta-label">PARENT / GUARDIAN</div>
-            <div class="meta-value">${parentUser ? parentUser.displayName : "Ngozi Adeleke"}</div>
+            <div class="meta-value">${parentUser ? escapeHtml(parentUser.displayName) : "Ngozi Adeleke"}</div>
           </div>
         </div>
 
@@ -4869,7 +5014,7 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
             <div class="stat-lbl">Attendance Rate</div>
           </div>
           <div class="stat-card">
-            <div class="stat-val">${student.xp}</div>
+            <div class="stat-val">${escapeHtml(student.xp)}</div>
             <div class="stat-lbl">Earned Student XP</div>
           </div>
         </div>
@@ -4878,16 +5023,16 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
         ${graded.map(g => `
           <div class="grade-row">
             <div>
-              <div style="font-weight: bold; font-size: 13px;">${g.title}</div>
-              <div style="font-size: 11px; color: #666; font-style: italic; margin-top: 3px;">"${g.grade?.feedback || ''}"</div>
+              <div style="font-weight: bold; font-size: 13px;">${escapeHtml(g.title)}</div>
+              <div style="font-size: 11px; color: #666; font-style: italic; margin-top: 3px;">"${escapeHtml(g.grade?.feedback || '')}"</div>
             </div>
-            <div class="grade-score">${g.grade?.score}/100</div>
+            <div class="grade-score">${escapeHtml(g.grade?.score)}/100</div>
           </div>
         `).join('')}
 
         <div class="section-title">AI Academic Insights</div>
         <div style="background: #F2F0E9; border-left: 4px solid #CC5833; padding: 15px; font-size: 13px; line-height: 1.6; border-radius: 0 12px 12px 0; font-style: italic;">
-          "${student.name} exhibits excellent comprehension marks with ${avgScore}% overall assessment quality. They demonstrate high aptitude in logic parameters and structured completion rates. Recommended next curriculum topics: Advanced exercises and comprehensive reviews."
+          "${escapeHtml(student.name)} exhibits excellent comprehension marks with ${avgScore}% overall assessment quality. They demonstrate high aptitude in logic parameters and structured completion rates. Recommended next curriculum topics: Advanced exercises and comprehensive reviews."
         </div>
 
         <div class="footer">

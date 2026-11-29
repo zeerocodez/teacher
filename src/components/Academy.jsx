@@ -142,6 +142,20 @@ export default function Academy({
     }
   ];
 
+  // Quiz options are SHUFFLED for display and the selection is tracked by
+  // answer TEXT. The server grades the submitted text against its own
+  // answer key (server/lib/academy.js), so there is no fixed "correct
+  // position" to exploit — previously option 0 was always correct.
+  const [shuffledOptions, setShuffledOptions] = useState([]);
+  useEffect(() => {
+    const opts = [...(modules[activeModule - 1]?.options || [])];
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    setShuffledOptions(opts);
+  }, [activeModule]);
+
   const getAuthHeaders = () => {
     const token = localStorage.getItem('eduvista_token');
     return {
@@ -327,7 +341,10 @@ export default function Academy({
     if (quizAnswer === null) return;
     setQuizSubmitted(true);
 
-    const isCorrect = (quizAnswer === 0);
+    // Local instant feedback only: the correct answer is the module's
+    // first source option (display order is shuffled). The server
+    // independently re-grades the submitted answer text.
+    const isCorrect = (quizAnswer === modules[activeModule - 1].options[0]);
     setQuizResult(isCorrect);
 
     if (isCorrect) {
@@ -338,7 +355,7 @@ export default function Academy({
           body: JSON.stringify({
             userId: currentUser.uid,
             moduleId: activeModule,
-            answer: quizAnswer
+            answerText: quizAnswer
           })
         });
         
@@ -1037,14 +1054,14 @@ export default function Academy({
                       </div>
 
                       <form onSubmit={handleQuizSubmit} className="space-y-3 font-sans text-xs">
-                        {modules[activeModule - 1].options.map((opt, idx) => {
-                          const isSelected = quizAnswer === idx;
+                        {shuffledOptions.map((opt, idx) => {
+                          const isSelected = quizAnswer === opt;
                           return (
                             <button
                               key={idx}
                               type="button"
                               disabled={quizSubmitted}
-                              onClick={() => setQuizAnswer(idx)}
+                              onClick={() => setQuizAnswer(opt)}
                               className={`w-full p-4 rounded-xl border text-left leading-normal transition-all duration-300 ${
                                 isSelected
                                   ? 'border-brand-clay bg-brand-clay/10 text-white font-semibold'
