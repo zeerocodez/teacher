@@ -1221,7 +1221,12 @@ function findRequesterAccount(request) {
 }
 
 // POST Submit a Concierge Tutor Request (for Parents)
-app.post('/api/tutor-requests', async (req, res) => {
+// Public concierge intake — unauthenticated by design, so it sits behind
+// the same dedicated public-action limiter as /api/waitlist and
+// /api/parents/referral/hit (F-10): it stores parent names and phone
+// numbers, and the 150/15-min global limiter alone was too weak a
+// flooding/spam guard for a PII-collecting endpoint.
+app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
