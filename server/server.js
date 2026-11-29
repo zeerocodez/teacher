@@ -16,6 +16,7 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 
@@ -676,7 +677,11 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
         rate: rate ? Math.round(Number(rate) * 100) : 0,
         rating: 5.0,
         reviewsCount: 0,
-        badges: eliteCertificate ? ["badge-ai-cert"] : [],
+        // Certification badges are NEVER granted from client-supplied
+        // claims (F-07): a client-provided `eliteCertificate` flag used to
+        // mint badge-ai-cert at registration. The badge is earned only via
+        // server-verified academy completion (see /api/academy/submit-quiz).
+        badges: [],
         bio: "",
         avatar: avatar || "",
         coverImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=600&auto=format&fit=crop",
@@ -4129,7 +4134,7 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
 
 // POST Submit module quiz
 app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
-  const { userId, moduleId, answer } = req.body;
+  const { userId, moduleId, answerText } = req.body;
 
   if (userId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
@@ -4144,8 +4149,15 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
     return res.status(403).json({ error: "Enrollment required to access course content." });
   }
 
-  // Verification Logic: Option A (0) is the correct answer
-  const isCorrect = (parseInt(answer, 10) === 0);
+  // Verification (F-07): the answer is graded server-side against the
+  // answer key in server/lib/academy.js. The client shuffles the options
+  // and submits the selected answer's TEXT. The old contract — a bare
+  // option index where 0 was always correct — is rejected outright, so
+  // the certification badge can no longer be minted blind.
+  if (typeof answerText !== 'string' || !answerText.trim()) {
+    return res.status(400).json({ error: "answerText (the selected answer's text) is required." });
+  }
+  const isCorrect = isCorrectAcademyAnswer(moduleId, answerText);
 
   if (!isCorrect) {
     return res.json({ success: false, message: "Incorrect answer. Review module content and try again." });
@@ -4163,10 +4175,12 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
     });
   }
 
-  // Update teacher badges & stats
+  // Update teacher badges & stats. Certification is gated on the server's
+  // own verified completion records for ALL academy modules (F-07) —
+  // duplicate or unknown-module records cannot inflate the count.
   const allProgress = db.find('academy_progress', p => p.userId === userId && p.status === 'Completed');
-  const modulesCompletedCount = allProgress.length;
-  const isAllCompleted = modulesCompletedCount >= 6;
+  const modulesCompletedCount = countVerifiedCompletedModules(allProgress);
+  const isAllCompleted = isAcademyCertified(allProgress);
 
   let badges = [...(teacher.badges || [])];
   if (isAllCompleted) {
@@ -4177,7 +4191,7 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
   await db.update('teachers', teacher.id, {
     badges,
     academyCompleted: isAllCompleted,
-    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / 6) * 100),
+    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / ACADEMY_TOTAL_MODULES) * 100),
     academyCompletedAt: isAllCompleted ? (teacher.academyCompletedAt || new Date().toISOString()) : null
   });
 
