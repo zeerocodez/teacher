@@ -2,6 +2,21 @@
 // Pure functions only — safe to import from routes and from unit tests.
 import crypto from 'crypto';
 
+// The teacher approval gate, shared by every booking path (the wallet
+// booking route in server.js — which keeps its own identical local
+// isApprovedTeacher — and the paid checkout/webhook flow in
+// routes/payments.js). A teacher is bookable only when admin-approved:
+// status verified/active (or the verified flag) and not pending,
+// onboarding, rejected or needs-revision (F-15).
+export function isApprovedTeacherRecord(t) {
+  if (!t) return false;
+  return (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
+    t.status !== 'pending_approval' &&
+    t.status !== 'onboarding' &&
+    t.status !== 'rejected' &&
+    t.status !== 'needs_revision';
+}
+
 export function generateArrivalPin() {
   // 4-digit PIN from a CSPRNG (1000–9999, never a constant fallback).
   return String(crypto.randomInt(1000, 10000));
