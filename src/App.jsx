@@ -1772,40 +1772,29 @@ export default function App() {
           </p>
 
           <div className="hero-fade flex flex-col sm:flex-row gap-3.5 justify-start md:justify-end w-full">
-            <a
+            <a 
               href="#directory"
               onClick={scrollToSection('directory')}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-7 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Find a Tutor</span>
+              <span>Find Verified Tutors</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
-            <a
-              href="#protocol"
-              onClick={scrollToSection('protocol')}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
-            >
-              <ShieldCheck className="w-4 h-4 text-brand-clay" />
-              <span>See How It Works</span>
-            </a>
-          </div>
-
-          <div className="hero-fade flex flex-wrap items-center gap-x-6 gap-y-2 justify-start md:justify-end w-full mt-5 font-sans text-sm text-brand-cream/85">
             <button
               type="button"
               onClick={() => setIsRequestTutorOpen(true)}
-              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
             >
               <BookOpen className="w-4 h-4 text-brand-clay" />
-              <span>Can't find the right fit? Request a Tutor</span>
+              <span>Request a Tutor (Matched in 4h)</span>
             </button>
-            <button
+            <button 
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-cream/10 backdrop-blur-sm text-brand-cream border border-brand-cream/30 hover:bg-brand-cream hover:text-brand-charcoal px-6 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
             >
               <Sparkles className="w-4 h-4 text-brand-clay" />
-              <span>Teach on EduVistar</span>
+              <span>Become a Tutor</span>
             </button>
           </div>
 
