@@ -63,13 +63,11 @@ app.use(helmet({
   },
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
-app.use('/uploads', express.static(uploadsDir, {
-  setHeaders: (res, filePath) => {
-    // Never let an uploaded file execute/render as a page on our domain.
-    if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-  }
-}));
+// NOTE: /uploads is NOT mounted here. Uploaded identity documents must not
+// be publicly fetchable (F-08), so the static mount lives further down,
+// behind a guard that requires Admin/owner auth for document files while
+// keeping public media (avatars, photos, videos) open. Search for
+// "uploadsGuard" below.
 const PORT = process.env.PORT || 3000;
 
 // URL normalization: rewrite /auth/* to /api/auth/* if called without /api prefix
@@ -3785,7 +3783,13 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: "File contents do not match its type. Upload rejected." });
     }
     const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const safeName = `${Date.now()}_${cleanBaseName}`;
+    // Identity documents (gov ID, CV, degree — uploaded with
+    // purpose: 'document') get an owner-bound protected name; the serving
+    // guard below only releases such files to the owner or an Admin (F-08).
+    const isDocumentUpload = req.body.purpose === 'document';
+    const safeName = isDocumentUpload
+      ? `doc-${req.user.uid}-${Date.now()}-${cleanBaseName}`
+      : `${Date.now()}_${cleanBaseName}`;
     const destinationPath = path.join(uploadsDir, safeName);
     fs.writeFileSync(destinationPath, buffer);
     res.json({
@@ -3800,6 +3804,63 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     res.status(500).json({ error: "Failed to process upload: " + err.message });
   }
 });
+
+// --- Uploaded files serving (F-08) ---
+// Public media (avatars, photos, lesson videos, homework) stays publicly
+// readable so <img>/<video> tags and shared links keep working. IDENTITY
+// DOCUMENTS do not: a file is protected when it was uploaded as a document
+// (owner-bound `doc-<uid>-...` name) or when a teacher record references
+// it from a vetting field (govId / degree / CV). Protected files are only
+// served to an Admin or the owning teacher, authenticated via the normal
+// Authorization header or a `?token=` query parameter (so the admin
+// dashboard's View/Download links, which navigate the browser directly,
+// still work).
+const DOCUMENT_REF_FIELDS = ['govIdUrl', 'govId', 'degreeUrl', 'degree', 'cvUrl'];
+
+function protectedUploadOwnerUid(fileName) {
+  if (fileName.startsWith('doc-')) {
+    // doc-<uid>-<timestamp>-<name>; uids never contain '-'.
+    const owner = fileName.slice(4).split('-')[0];
+    if (owner) return owner;
+  }
+  const suffix = `/uploads/${fileName}`;
+  const teacher = db.findOne('teachers', t =>
+    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)));
+  return teacher ? (teacher.uid || teacher.id) : null;
+}
+
+function isProtectedUpload(fileName) {
+  if (!fileName) return false;
+  if (fileName.startsWith('doc-')) return true;
+  return protectedUploadOwnerUid(fileName) !== null;
+}
+
+function uploadsGuard(req, res, next) {
+  let fileName = '';
+  try { fileName = decodeURIComponent((req.path || '').replace(/^\/+/, '')); } catch { fileName = ''; }
+  if (!fileName || fileName.includes('/')) {
+    return res.status(404).json({ error: "File not found." });
+  }
+  if (!isProtectedUpload(fileName)) return next();
+  // Authenticate (header, or ?token= for direct browser navigation).
+  if (!req.headers['authorization'] && req.query.token) {
+    req.headers['authorization'] = `Bearer ${req.query.token}`;
+  }
+  return authenticateToken(req, res, () => {
+    if (req.user.role === 'Admin') return next();
+    const ownerUid = protectedUploadOwnerUid(fileName);
+    if (ownerUid && String(ownerUid) === String(req.user.uid)) return next();
+    return res.status(403).json({ error: "Access denied. This document is private." });
+  });
+}
+
+app.use('/uploads', uploadsGuard, express.static(uploadsDir, {
+  setHeaders: (res, filePath) => {
+    // Never let an uploaded file execute/render as a page on our domain.
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+}));
 
 // Helper function to execute a bank transfer via Paystack Transfer APIs
 async function executePaystackTransfer(amountMinor, recipient) {

@@ -2474,15 +2474,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               { label: 'CV / Resume', url: selectedApp.cvUrl },
                             ].map((doc) => {
                               const usable = doc.url && (String(doc.url).startsWith('http') || String(doc.url).startsWith('/uploads/'));
+                              // Protected document files under /uploads require
+                              // auth; direct browser navigation carries no
+                              // header, so pass the session token as ?token=.
+                              const docHref = usable && String(doc.url).startsWith('/uploads/')
+                                ? `${doc.url}${String(doc.url).includes('?') ? '&' : '?'}token=${encodeURIComponent(localStorage.getItem('eduvista_token') || '')}`
+                                : doc.url;
                               return (
                                 <div key={doc.label} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/10 rounded-lg px-3 py-2">
                                   <span className="font-sans text-[11px] font-bold text-brand-charcoal">{doc.label}</span>
                                   {usable ? (
                                     <span className="flex items-center gap-2">
-                                      <a href={doc.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
+                                      <a href={docHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
                                         <Eye className="w-3.5 h-3.5" /> View / Open ↗
                                       </a>
-                                      <a href={doc.url} download target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
+                                      <a href={docHref} download target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
                                         <Download className="w-3.5 h-3.5" /> Download
                                       </a>
                                     </span>
