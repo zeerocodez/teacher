@@ -309,29 +309,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         console.warn("Backend login fallback failed:", backendErr);
       }
 
-      // Fallback login / register so users are never blocked
-      if (activeTab === 'login') {
-        const lowerEmail = email.toLowerCase();
-        if (lowerEmail.includes('parent')) {
-          onSuccess({ uid: 'parent_1', displayName: 'Ngozi Adeleke', role: 'Parent', email, country: 'Nigeria' });
-          onClose();
-        } else if (lowerEmail.includes('teacher')) {
-          onSuccess({ uid: 'teacher_1', displayName: 'Mr. Adebayo Okafor', role: 'Teacher', email, country: 'Nigeria' });
-          onClose();
-        } else if (lowerEmail.includes('student')) {
-          onSuccess({ uid: 'student_1', displayName: 'Tunde Okafor', role: 'Student', email });
-          onClose();
-        } else if (lowerEmail === 'zeerocodes@gmail.com' || lowerEmail.includes('admin')) {
-          onSuccess({ uid: 'admin_1', displayName: 'System Admin', role: 'Admin', email });
-          onClose();
-        } else {
-          setError(formatAuthError(err));
-        }
-      } else {
-        const mockUid = firebaseUser?.uid || `user_${Date.now()}`;
-        onSuccess({ uid: mockUid, displayName: name, role, email, country, token: token || `token_${Date.now()}` });
-        onClose();
-      }
+      // No fabricated fallback. If Firebase and the backend both reject the
+      // attempt, the user sees the real error — never a minted local
+      // identity. (A previous version fabricated demo users here, including
+      // an Admin session for any email containing "admin", and its register
+      // branch referenced undefined variables and crashed.)
+      setError(formatAuthError(err));
     } finally {
       setLoading(false);
     }
