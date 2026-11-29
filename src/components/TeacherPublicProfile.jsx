@@ -24,7 +24,7 @@ import {
   ArrowRight,
   X
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo, isRealTeacherCover } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
 import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
@@ -585,7 +585,7 @@ export default function TeacherPublicProfile({
       
       {/* Cover Image Banner */}
       <div className="h-44 sm:h-64 md:h-80 w-full relative overflow-hidden">
-        {teacher.coverImage ? (
+        {isRealTeacherCover(teacher.coverImage) ? (
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: `url(${teacher.coverImage})` }}

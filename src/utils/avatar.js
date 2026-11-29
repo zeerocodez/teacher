@@ -115,6 +115,53 @@ export function getPlayableVideoSource(videoUrl) {
 }
 
 /**
+ * Checks whether a stored cover image is the teacher's own uploaded media
+ * (not a stock/placeholder URL seeded or pasted onto the record).
+ */
+export function isRealTeacherCover(coverImage) {
+  if (!coverImage || typeof coverImage !== 'string') return false;
+  const clean = coverImage.trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  // blob: URLs only exist in the uploader's own browser — never a real cover.
+  if (lower.startsWith('blob:')) return false;
+  for (const pattern of REJECTED_PATTERNS) {
+    if (lower.includes(pattern.toLowerCase())) return false;
+  }
+  return true;
+}
+
+/**
+ * Resolves what a teacher card cover should show, from the teacher's OWN
+ * media only — never stock photography:
+ *   1. their real intro video (direct file -> <video> first frame;
+ *      YouTube -> the video's own thumbnail; Vimeo has no static
+ *      thumbnail, so it falls through to the photo),
+ *   2. their real uploaded photo/avatar,
+ *   3. the branded gradient placeholder (kind: 'gradient').
+ * Returns { kind: 'video' | 'video-thumbnail' | 'photo' | 'gradient', src? }.
+ */
+export function getTeacherCardCover(teacher) {
+  const t = teacher || {};
+  const playable = getPlayableVideoSource(t.videoUrl);
+  if (playable) {
+    if (playable.kind === 'file') {
+      // '#t=0.1' nudges browsers to paint the first frame as the cover.
+      const src = playable.src.includes('#') ? playable.src : `${playable.src}#t=0.1`;
+      return { kind: 'video', src };
+    }
+    if (playable.kind === 'youtube') {
+      const m = playable.src.match(/embed\/([A-Za-z0-9_-]{6,})/);
+      if (m) return { kind: 'video-thumbnail', src: `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` };
+    }
+    // Vimeo: no own-media still available — fall through to photo/gradient.
+  }
+  const photo = [t.avatar, t.photoURL, t.photo].find(a => isRealTeacherAvatar(a));
+  if (photo) return { kind: 'photo', src: photo.trim() };
+  return { kind: 'gradient' };
+}
+
+/**
  * Image onError handler to cleanly fallback to brand monogram.
  */
 export const handleAvatarError = (name = 'Tutor') => (e) => {
