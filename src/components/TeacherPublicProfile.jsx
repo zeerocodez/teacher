@@ -1,4 +1,3 @@
-import { SEED_TEACHERS } from '../data/seedTeachers';
 import React, { useEffect, useState } from 'react';
 import { 
   Star, 
@@ -28,7 +27,7 @@ import {
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
-import { getTeacherGrade } from '../utils/teacherGrade';
+import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 
 export default function TeacherPublicProfile({ 
@@ -91,6 +90,8 @@ export default function TeacherPublicProfile({
     return new Date(d.getFullYear(), d.getMonth(), 1).getDay();
   };
 
+  // Availability is REAL only: a date is bookable solely when the teacher's
+  // own availability data covers it. No invented open dates, no invented slots.
   const isTeacherAvailableOnDate = (d) => {
     // Past dates are not available
     const today = new Date();
@@ -99,35 +100,31 @@ export default function TeacherPublicProfile({
     checkDate.setHours(0,0,0,0);
     if (checkDate < today) return false;
 
-    // If teacher has explicit custom availability days, check them
-    if (teacher && teacher.availability && Object.keys(teacher.availability).length > 0) {
-      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      const dayOfWeek = dayNames[d.getDay()];
-      const oneDayMs = 24 * 60 * 60 * 1000;
-      const isTomorrow = checkDate.getTime() - today.getTime() === oneDayMs;
-
-      if (isTomorrow && (teacher.availability['Tomorrow'] || teacher.availability['tomorrow'])) {
-        return true;
-      }
-      const availableDays = Object.keys(teacher.availability).map(k => k.toLowerCase());
-      if (availableDays.includes(dayOfWeek.toLowerCase())) {
-        return true;
-      }
+    if (!teacher || !teacher.availability || Object.keys(teacher.availability).length === 0) {
+      return false;
     }
 
-    // By default all upcoming dates are open for booking!
-    return true;
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dayOfWeek = dayNames[d.getDay()];
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    const isTomorrow = checkDate.getTime() - today.getTime() === oneDayMs;
+
+    if (isTomorrow && (teacher.availability['Tomorrow'] || teacher.availability['tomorrow'])) {
+      const slots = teacher.availability['Tomorrow'] || teacher.availability['tomorrow'];
+      return Array.isArray(slots) && slots.length > 0;
+    }
+    const matchedKey = Object.keys(teacher.availability).find(k => k.toLowerCase() === dayOfWeek.toLowerCase());
+    return Boolean(matchedKey && Array.isArray(teacher.availability[matchedKey]) && teacher.availability[matchedKey].length > 0);
   };
 
   const getSlotsForDate = (d) => {
-    const defaultDailySlots = ['9:00 AM', '11:00 AM', '2:00 PM', '4:00 PM', '6:00 PM'];
     if (!teacher || !teacher.availability || Object.keys(teacher.availability).length === 0) {
-      return defaultDailySlots;
+      return [];
     }
-    
+
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const dayOfWeek = dayNames[d.getDay()];
-    
+
     // Check tomorrow first
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -138,7 +135,7 @@ export default function TeacherPublicProfile({
 
     if (isTomorrow && (teacher.availability['Tomorrow'] || teacher.availability['tomorrow'])) {
       const slots = teacher.availability['Tomorrow'] || teacher.availability['tomorrow'];
-      return (Array.isArray(slots) && slots.length > 0) ? slots : defaultDailySlots;
+      return Array.isArray(slots) ? slots : [];
     }
 
     // Match weekday
@@ -146,7 +143,7 @@ export default function TeacherPublicProfile({
     if (matchedKey && Array.isArray(teacher.availability[matchedKey]) && teacher.availability[matchedKey].length > 0) {
       return teacher.availability[matchedKey];
     }
-    return defaultDailySlots;
+    return [];
   };
 
   const handleSlotToggle = (time) => {
@@ -187,7 +184,6 @@ export default function TeacherPublicProfile({
       }
 
       const cleanUsername = decodeURIComponent(username).replace(/^@/, '').trim();
-      const usernameLower = cleanUsername.toLowerCase();
       setLoading(true);
       setError('');
 
@@ -214,44 +210,13 @@ export default function TeacherPublicProfile({
           const subjects = Array.isArray(data.subjects) ? data.subjects.join(', ') : 'subjects';
           metaDesc.setAttribute('content', `Book premium online home tutoring and private lessons with ${data.name || 'this tutor'} on EduVista. Specializes in ${subjects}. Vetted credentials, secure escrow payment protection.`);
         } else {
-          const seedMatch = SEED_TEACHERS.find(t => 
-            (t.username && t.username.toLowerCase().replace(/^@/, '') === usernameLower) ||
-            (t.uid && t.uid.toLowerCase() === usernameLower) ||
-            (t.id && String(t.id).toLowerCase() === usernameLower) ||
-            (t.name && t.name.toLowerCase() === usernameLower)
-          );
-          if (seedMatch) {
-            setTeacher({
-              ...seedMatch,
-              avatar: getTeacherAvatar(seedMatch.avatar, seedMatch.name)
-            });
-            setError('');
-            document.title = `${seedMatch.name} | Online Home Tutoring & Lessons | EduVista`;
-            return;
-          }
+          // No demo/seed fallback: a missing teacher is an honest not-found.
           const errData = await response.json().catch(() => ({}));
           setError(errData.error || 'Tutor public profile page not found.');
         }
       } catch (err) {
-        console.warn("API offline, falling back to seed search for username:", cleanUsername);
-        
-        const seedMatch = SEED_TEACHERS.find(t => 
-          (t.username && t.username.toLowerCase().replace(/^@/, '') === usernameLower) ||
-          (t.uid && t.uid.toLowerCase() === usernameLower) ||
-          (t.id && String(t.id).toLowerCase() === usernameLower) ||
-          (t.name && t.name.toLowerCase() === usernameLower)
-        );
-        if (seedMatch) {
-          setTeacher({
-            ...seedMatch,
-            avatar: getTeacherAvatar(seedMatch.avatar, seedMatch.name)
-          });
-          setError('');
-          document.title = `${seedMatch.name} | Online Home Tutoring & Lessons | EduVista`;
-          return;
-        }
-        
-        setError('Tutor profile not found.');
+        console.warn("Failed to load tutor profile for username:", cleanUsername, err);
+        setError('This tutor profile could not be loaded. Please check your connection and try again.');
       } finally {
         setLoading(false);
       }
@@ -266,10 +231,12 @@ export default function TeacherPublicProfile({
       .then(res => res.json())
       .then(data => {
         if (data.reviews && data.reviews.length > 0) {
+          // Real reviews only — missing fields stay missing, never dressed
+          // up as a glowing 5-star "verified" review.
           setReviews(data.reviews.map(r => ({
-            parent: r.parentName || 'Verified Parent',
-            text: r.comment || 'Great session!',
-            score: r.rating || 5,
+            parent: r.parentName || 'Parent',
+            text: r.comment || '',
+            score: (r.rating != null && Number.isFinite(Number(r.rating))) ? Number(r.rating) : null,
             date: r.date,
             dimensions: r.dimensions
           })));
@@ -346,6 +313,10 @@ export default function TeacherPublicProfile({
   // Teacher avatar helper
   const teacherAvatarSrc = getTeacherAvatar(teacher.avatar, teacher.name);
 
+  // ALL trust wording on this page derives from the teacher's grade —
+  // Grade A/B may be called verified; Freemium is provisional, never verified.
+  const trust = getTrustDisplay(teacher);
+
   // Render the Booking and Classes component block
   const renderBookingAndClasses = () => (
     <div id="booking-calendar-card" className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-lg space-y-6">
@@ -409,8 +380,8 @@ export default function TeacherPublicProfile({
             </div>
             <div className="flex justify-between text-brand-charcoal/70 py-1">
               <span>Vetting Status:</span>
-              <span className="font-bold text-emerald-700 flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" /> Verified Profile
+              <span className={`font-bold flex items-center gap-1 ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <ShieldCheck className="w-3.5 h-3.5" /> {trust.vettingStatus}
               </span>
             </div>
           </div>
@@ -566,12 +537,15 @@ export default function TeacherPublicProfile({
                 if (selectedSlots.length > 0) {
                   onBookClick(teacher, null, selectedSlots);
                 } else {
+                  // Only ever book a slot the teacher actually offers — no
+                  // invented fallback time. The slots panel above already
+                  // tells the parent to pick another date when none exist.
                   const targetDate = selectedDate || new Date();
                   const available = getSlotsForDate(targetDate);
-                  const firstSlotTime = available[0] || '10:00 AM';
+                  if (!available[0]) return;
                   const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
                   const dateString = targetDate.toISOString().split('T')[0];
-                  onBookClick(teacher, null, [{ day: dayName, time: firstSlotTime, dateString }]);
+                  onBookClick(teacher, null, [{ day: dayName, time: available[0], dateString }]);
                 }
               }}
               className="btn-magnetic w-full py-4 font-heading font-bold text-xs uppercase tracking-wider rounded-2xl shadow-lg flex items-center justify-center gap-2 bg-brand-clay hover:bg-brand-clay/95 text-white shadow-brand-clay/20 transition-all cursor-pointer"
@@ -604,10 +578,16 @@ export default function TeacherPublicProfile({
       
       {/* Cover Image Banner */}
       <div className="h-44 sm:h-64 md:h-80 w-full relative overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${teacher.coverImage || 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=1200&auto=format&fit=crop'})` }}
-        />
+        {teacher.coverImage ? (
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${teacher.coverImage})` }}
+          />
+        ) : (
+          // Neutral branded placeholder — never a stock photo presented as
+          // the teacher's own classroom.
+          <div className="absolute inset-0 bg-gradient-to-br from-brand-moss via-brand-moss/85 to-brand-clay/70" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-brand-cream via-brand-moss/40 to-black/30" />
         
         {/* Back navigation button */}
@@ -632,7 +612,7 @@ export default function TeacherPublicProfile({
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl sm:rounded-[2rem] object-cover border-4 border-white shadow-md mx-auto sm:mx-0"
                 onError={handleAvatarError(teacher.name)}
               />
-              <span className="absolute -bottom-1 -right-1 bg-emerald-500 w-5 h-5 rounded-full border-2 border-white shadow-xs" title="Verified & Active" />
+              <span className={`absolute -bottom-1 -right-1 ${trust.verified ? 'bg-emerald-500' : 'bg-amber-400'} w-5 h-5 rounded-full border-2 border-white shadow-xs`} title={trust.activityLabel} />
             </div>
 
             {/* Tutor Details */}
@@ -641,7 +621,7 @@ export default function TeacherPublicProfile({
                 <h1 className="font-heading font-bold text-xl sm:text-3xl text-brand-moss leading-tight tracking-tight">
                   {teacher.name}
                 </h1>
-                <Award className="w-5 h-5 text-brand-clay" title="Verified Tutor Profile" />
+                <Award className="w-5 h-5 text-brand-clay" title={trust.label} />
               </div>
               <p className="font-drama italic text-sm text-brand-clay font-medium">
                 Professional Instructor in {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 ? teacher.subjects.join(' · ') : (teacher.subjects || 'Private Lessons')}
@@ -655,19 +635,19 @@ export default function TeacherPublicProfile({
                 {(reviews.length > 0 || (teacher.reviewsCount || 0) > 0) ? (
                   <div className="flex items-center gap-1">
                     <Star className="w-3.5 h-3.5 fill-current text-brand-clay" />
-                    <span className="font-bold text-brand-moss">{teacher.rating || 5.0}</span>
+                    <span className="font-bold text-brand-moss">{teacher.rating ? Number(teacher.rating).toFixed(1) : 'New'}</span>
                     <span className="text-brand-charcoal/50">({reviews.length || teacher.reviewsCount} reviews)</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1 text-emerald-700 font-bold">
+                  <div className={`flex items-center gap-1 font-bold ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Verified Educator</span>
+                    <span>{trust.educatorLabel}</span>
                   </div>
                 )}
                 <span className="text-brand-charcoal/20">|</span>
-                <div className="flex items-center gap-1 text-emerald-700 font-bold">
+                <div className={`flex items-center gap-1 font-bold ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
                   <Award className="w-3.5 h-3.5" />
-                  <span>Vetted Credentials</span>
+                  <span>{trust.credentialsLabel}</span>
                 </div>
               </div>
 
@@ -695,7 +675,7 @@ export default function TeacherPublicProfile({
 
           {/* Badges checklist */}
           <div className="flex gap-2 flex-wrap justify-center md:justify-end w-full md:w-auto">
-            {(teacher.badges || ['badge-verified']).filter(Boolean).map(badge => (
+            {(teacher.badges || []).filter(Boolean).map(badge => (
               <span key={badge} className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
                 badge === 'badge-bg-checked'
                   ? 'bg-amber-50 border-brand-clay/30 text-brand-clay'
@@ -796,11 +776,11 @@ export default function TeacherPublicProfile({
                       <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors flex items-center gap-2">
                         <span>Video Introduction</span>
                         <span className="font-mono text-[9px] uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
-                          Verified Video
+                          Intro Video
                         </span>
                       </h3>
                       <span className="font-sans text-xs text-brand-charcoal/50 block">
-                        Watch {teacher.name}'s short teaching preview and classroom methodology
+                        Watch {teacher.name}'s short teaching preview
                       </span>
                     </div>
                   </div>
@@ -815,9 +795,8 @@ export default function TeacherPublicProfile({
 
                     <div className="flex items-center justify-between text-[11px] font-sans text-brand-charcoal/60 px-1 pt-1">
                       <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Authentic Vetted Educator Video
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {teacher.name}'s own introduction video
                       </span>
-                      <span>Recorded for EduVista Parents</span>
                     </div>
 
                     {/* Book for Classes CTA button immediately under video */}
@@ -830,10 +809,17 @@ export default function TeacherPublicProfile({
                           } else {
                             const targetDate = selectedDate || new Date();
                             const available = getSlotsForDate(targetDate);
-                            const firstSlotTime = available[0] || '10:00 AM';
+                            if (!available[0]) {
+                              // No real slot to book — send the parent to the
+                              // availability calendar instead of inventing one.
+                              setOpenSections(prev => ({ ...prev, booking: true }));
+                              const bookingEl = document.getElementById('booking-calendar-card');
+                              if (bookingEl) bookingEl.scrollIntoView({ behavior: 'smooth' });
+                              return;
+                            }
                             const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
                             const dateString = targetDate.toISOString().split('T')[0];
-                            onBookClick(teacher, null, [{ day: dayName, time: firstSlotTime, dateString }]);
+                            onBookClick(teacher, null, [{ day: dayName, time: available[0], dateString }]);
                           }
                         }}
                         className="btn-magnetic w-full py-3.5 px-6 rounded-2xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
@@ -848,7 +834,10 @@ export default function TeacherPublicProfile({
               </div>
             )}
 
-            {/* Dropdown 1: About Tutor */}
+            {/* Dropdown 1: About Tutor — strictly profile-sourced: the whole
+                section is omitted when the teacher has no bio. No fallback
+                copy stands in for the teacher's own words. */}
+            {teacher.bio && teacher.bio.trim() && (
             <div className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
               <button
                 type="button"
@@ -864,7 +853,7 @@ export default function TeacherPublicProfile({
                       About
                     </h3>
                     <span className="font-sans text-xs text-brand-charcoal/50 block">
-                      Teacher bio, background, and teaching methodology
+                      Teacher bio and background, in their own words
                     </span>
                   </div>
                 </div>
@@ -876,51 +865,44 @@ export default function TeacherPublicProfile({
               {openSections.about && (
                 <div className="pt-3 border-t border-brand-moss/5 space-y-5 animate-fade-in">
                   <p className="font-sans text-brand-charcoal/80 text-sm leading-relaxed whitespace-pre-line">
-                    {teacher.bio ? (
-                      teacher.bio
-                    ) : (
-                      <span className="text-brand-charcoal/50 italic">
-                        This educator has not yet published an extended bio. Verified credentials, qualifications, and curriculum background are managed via EduVista registry.
-                      </span>
-                    )}
+                    {teacher.bio}
                   </p>
 
-                  {/* Subjects & Curricula tags */}
+                  {/* Subjects & Curricula tags — only what the profile holds */}
+                  {((Array.isArray(teacher.subjects) && teacher.subjects.length > 0) || (Array.isArray(teacher.curricula) && teacher.curricula.length > 0)) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 && (
                     <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Specialized Subjects</span>
                       <div className="flex gap-1.5 flex-wrap">
-                        {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 ? (
-                          teacher.subjects.map(subj => (
-                            <span key={subj} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-moss border border-brand-moss/10">
-                              {subj}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-xs text-brand-charcoal/40 italic">General Lessons (Specializations pending)</span>
-                        )}
+                        {teacher.subjects.map(subj => (
+                          <span key={subj} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-moss border border-brand-moss/10">
+                            {subj}
+                          </span>
+                        ))}
                       </div>
                     </div>
+                    )}
+                    {Array.isArray(teacher.curricula) && teacher.curricula.length > 0 && (
                     <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Curriculum Standards</span>
                       <div className="flex gap-1.5 flex-wrap">
-                        {Array.isArray(teacher.curricula) && teacher.curricula.length > 0 ? (
-                          teacher.curricula.map(curr => (
-                            <span key={curr} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-clay border border-brand-clay/10">
-                              {curr}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-xs text-brand-charcoal/40 italic">National Curriculum Standards</span>
-                        )}
+                        {teacher.curricula.map(curr => (
+                          <span key={curr} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-clay border border-brand-clay/10">
+                            {curr}
+                          </span>
+                        ))}
                       </div>
                     </div>
+                    )}
                   </div>
+                  )}
 
 
                 </div>
               )}
             </div>
+            )}
 
             {/* Mobile Booking Dropdown: Show right here when in 'all' view on small screens */}
             <div className="block lg:hidden">
@@ -987,7 +969,7 @@ export default function TeacherPublicProfile({
                       Parent Assessment Reviews
                     </h3>
                     <span className="font-sans text-xs text-brand-charcoal/50 block">
-                      {reviews.length} verified ratings & feedback
+                      {reviews.length} parent ratings & feedback
                     </span>
                   </div>
                 </div>
@@ -1000,7 +982,7 @@ export default function TeacherPublicProfile({
                 <div className="pt-3 border-t border-brand-moss/5 space-y-4 animate-fade-in">
                   {(!reviews || reviews.length === 0) ? (
                     <div className="py-6 text-center font-sans text-brand-charcoal/50 text-xs">
-                      No reviews logged yet. Active reviews display once tutoring sessions conclude.
+                      No reviews yet — reviews appear here after a parent rates a completed lesson.
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -1008,12 +990,18 @@ export default function TeacherPublicProfile({
                         <div key={rev.id || index} className="bg-brand-cream/15 border border-brand-moss/5 rounded-2xl p-4 sm:p-5 space-y-3">
                           <div className="flex justify-between items-start">
                             <div>
-                              <h4 className="font-heading font-bold text-brand-moss text-sm">{rev.parentName || rev.parent || 'Verified Parent'}</h4>
-                              <div className="flex gap-0.5 text-brand-clay mt-1">
-                                {Array.from({ length: Math.max(0, Math.min(5, Math.round(Number(rev.overallRating || rev.score || 5)) || 5)) }).map((_, i) => (
-                                  <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                                ))}
-                              </div>
+                              <h4 className="font-heading font-bold text-brand-moss text-sm">{rev.parentName || rev.parent || 'Parent'}</h4>
+                              {(() => {
+                                const revScore = Number(rev.overallRating ?? rev.score);
+                                if (!Number.isFinite(revScore) || revScore <= 0) return null;
+                                return (
+                                  <div className="flex gap-0.5 text-brand-clay mt-1">
+                                    {Array.from({ length: Math.max(0, Math.min(5, Math.round(revScore))) }).map((_, i) => (
+                                      <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                             </div>
                             <span className="font-mono text-[9px] text-brand-charcoal/40 uppercase">
                               {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString() : rev.date || 'Recent'}
@@ -1037,9 +1025,11 @@ export default function TeacherPublicProfile({
                             </div>
                           )}
                           
-                          <p className="font-sans text-xs text-brand-charcoal/80 leading-relaxed italic bg-white p-3 rounded-xl border border-brand-moss/5 shadow-xs">
-                            "{rev.comment || rev.text}"
-                          </p>
+                          {(rev.comment || rev.text) && (
+                            <p className="font-sans text-xs text-brand-charcoal/80 leading-relaxed italic bg-white p-3 rounded-xl border border-brand-moss/5 shadow-xs">
+                              "{rev.comment || rev.text}"
+                            </p>
+                          )}
 
                           {rev.reply && (
                             <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-xl p-3 ml-4 mt-2">

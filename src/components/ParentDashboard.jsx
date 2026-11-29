@@ -73,6 +73,7 @@ export default function ParentDashboard({
   const [aiInsight, setAiInsight] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
+  const [notifications, setNotifications] = useState([]);
   const [submissionText, setSubmissionText] = useState({});
   const [submissionMessage, setSubmissionMessage] = useState('');
 
@@ -330,8 +331,47 @@ export default function ParentDashboard({
       } catch (e) {
         console.warn("Communication books endpoint failed, using session records fallback:", e);
       }
+
+      // Fetch notifications — the same API the header bell uses, surfaced
+      // inside the dashboard so responses aren't missed.
+      try {
+        const notifRes = await fetch(`${API_BASE}/notifications/${parentUid}`, { headers: getAuthHeaders() });
+        if (notifRes.ok) {
+          const notifData = await notifRes.json();
+          if (Array.isArray(notifData)) {
+            setNotifications(notifData);
+          }
+        }
+      } catch (e) {
+        console.warn("Notifications fetch failed:", e);
+      }
     } catch (err) {
       console.warn("Failed to fetch live parent dashboard:", err);
+    }
+  };
+
+  const handleMarkNotificationRead = async (id) => {
+    // Optimistic local update; the bell in App polls the same endpoint.
+    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
+    try {
+      await fetch(`${API_BASE}/notifications/${id}/read`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+    } catch (err) {
+      console.warn("Failed to mark notification read:", err);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    try {
+      await fetch(`${API_BASE}/notifications/read-all/${parentUid}`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+    } catch (err) {
+      console.warn("Failed to mark all notifications read:", err);
     }
   };
 
@@ -510,14 +550,26 @@ export default function ParentDashboard({
     badges: []
   };
 
-  const studentSessions = (dashboardData?.sessions || parentBookedSessions || []).filter(s => {
-    if (!s) return false;
-    const sNameLower = s.studentName ? String(s.studentName).toLowerCase() : '';
+  // Child matching: prefer the stable student ID whenever both the record
+  // and the selected child carry one (sessions/assignments created through
+  // the booking flow do). Name matching remains only as the fallback for
+  // legacy records that have no studentId.
+  const activeChildId = activeStudent?.uid || activeStudent?.id || null;
+  const matchesActiveChild = (recordStudentId, recordStudentName) => {
+    if (recordStudentId && activeChildId) {
+      return recordStudentId === activeChildId;
+    }
+    const nameLower = recordStudentName ? String(recordStudentName).toLowerCase() : '';
     const activeNameLower = activeStudent?.name ? String(activeStudent.name).toLowerCase() : '';
     const selectedChildLower = typeof selectedChild === 'string' ? selectedChild.toLowerCase() : '';
-    return Boolean(sNameLower && (sNameLower === activeNameLower || sNameLower === selectedChildLower));
+    return Boolean(nameLower && (nameLower === activeNameLower || nameLower === selectedChildLower));
+  };
+
+  const studentSessions = (dashboardData?.sessions || parentBookedSessions || []).filter(s => {
+    if (!s) return false;
+    return matchesActiveChild(s.studentId, s.studentName);
   });
-  
+
   const totalBooked = studentSessions.length;
   const totalAttended = studentSessions.filter(s => s && s.status === 'Completed').length;
   const attendanceRate = totalBooked > 0 ? Math.round((totalAttended / totalBooked) * 100) : 0;
@@ -525,18 +577,12 @@ export default function ParentDashboard({
   // Assignments filter per student
   const studentGrades = (dashboardData?.gradesLog || parentGradesLog || []).filter(g => {
     if (!g) return false;
-    const gNameLower = g.student ? String(g.student).toLowerCase() : '';
-    const activeNameLower = activeStudent?.name ? String(activeStudent.name).toLowerCase() : '';
-    const selectedChildLower = typeof selectedChild === 'string' ? selectedChild.toLowerCase() : '';
-    return Boolean(gNameLower && (gNameLower === activeNameLower || gNameLower === selectedChildLower));
+    return matchesActiveChild(g.studentId, g.student);
   });
 
   const studentPending = (dashboardData?.pendingAssignments || parentPendingAssignments || []).filter(p => {
     if (!p) return false;
-    const pNameLower = p.studentName ? String(p.studentName).toLowerCase() : '';
-    const activeNameLower = activeStudent?.name ? String(activeStudent.name).toLowerCase() : '';
-    const selectedChildLower = typeof selectedChild === 'string' ? selectedChild.toLowerCase() : '';
-    return Boolean(pNameLower && (pNameLower === activeNameLower || pNameLower === selectedChildLower));
+    return matchesActiveChild(p.studentId, p.studentName);
   });
 
   const avgGrade = studentGrades.length > 0
@@ -549,21 +595,61 @@ export default function ParentDashboard({
     .filter(t => t.type === 'escrow_release' || t.type === 'payment')
     .reduce((sum, t) => sum + t.amount, 0);
 
-  // Calculate Breakdown by Teacher
+  // Calculate Breakdown by Teacher — unmatched transactions get an honest
+  // generic label, never an invented tutor name.
   const spendByTeacher = {};
   parentTransactions.forEach(t => {
     const matchedSession = (dashboardData?.sessions || []).find(s => s.id === t.sessionId);
-    const name = matchedSession ? matchedSession.teacherName : "Vetted Tutor";
+    const name = matchedSession ? matchedSession.teacherName : "Lesson payment";
     spendByTeacher[name] = (spendByTeacher[name] || 0) + t.amount;
   });
 
-  // Calculate Breakdown by Subject
+  // Calculate Breakdown by Subject — same rule: no invented subjects.
   const spendBySubject = {};
   parentTransactions.forEach(t => {
     const matchedSession = (dashboardData?.sessions || []).find(s => s.id === t.sessionId);
-    const subject = matchedSession ? matchedSession.subject : "Mathematics Prep";
+    const subject = matchedSession ? matchedSession.subject : "Lesson payment";
     spendBySubject[subject] = (spendBySubject[subject] || 0) + t.amount;
   });
+
+  // "Your Tutors" — distinct tutors derived from this parent's OWN session
+  // history (all children), newest first, for one-tap rebooking.
+  const yourTutors = (() => {
+    const byTutor = new Map();
+    (dashboardData?.sessions || parentBookedSessions || []).forEach(s => {
+      if (!s || (!s.teacherId && !s.teacherName)) return;
+      const key = s.teacherId || s.teacherName;
+      const entry = byTutor.get(key) || {
+        teacherId: s.teacherId || null,
+        teacherName: s.teacherName || 'Tutor',
+        subjects: [],
+        sessionCount: 0,
+        lastSessionTs: 0,
+        lastSessionLabel: ''
+      };
+      entry.sessionCount += 1;
+      if (s.subject && !entry.subjects.includes(s.subject)) entry.subjects.push(s.subject);
+      const rawDate = s.slot?.dateString || s.slot?.day || s.createdAt || s.date || '';
+      const ts = rawDate ? new Date(rawDate).getTime() : NaN;
+      if (Number.isFinite(ts) && ts > entry.lastSessionTs) {
+        entry.lastSessionTs = ts;
+        entry.lastSessionLabel = new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      byTutor.set(key, entry);
+    });
+    return [...byTutor.values()].sort((a, b) => b.lastSessionTs - a.lastSessionTs);
+  })();
+
+  const handleRebookTutor = (tutorEntry) => {
+    // Rebook through the exact same path as Find & Book Tutors: the full
+    // teacher record (from the teachers prop) + the active child.
+    const record = (teachers || []).find(t => t && ((t.uid || t.id) === tutorEntry.teacherId || t.id === tutorEntry.teacherId));
+    if (record && onBookClick) {
+      onBookClick(record, activeStudent);
+    } else if (onTeacherSelect && tutorEntry.teacherId) {
+      onTeacherSelect(tutorEntry.teacherId);
+    }
+  };
 
   // Level thresholds (e.g. level equals base 200 XP)
   const studentLevel = Math.floor(activeStudent.xp / 200) + 1;
@@ -783,6 +869,61 @@ export default function ParentDashboard({
             })}
           </div>
         </nav>
+      </div>
+
+      {/* Notifications — in-dashboard surface for the same notifications the
+          header bell shows (reschedule responses, lesson updates, disputes) */}
+      <div className="mb-8 bg-white border border-brand-moss/10 rounded-[1.5rem] shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-brand-moss/5">
+          <span className="font-heading font-bold text-sm text-brand-moss flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-brand-clay" /> Notifications
+            {notifications.filter(n => !n.read).length > 0 && (
+              <span className="bg-brand-clay text-white font-mono text-[9px] font-bold px-2 py-0.5 rounded-full">
+                {notifications.filter(n => !n.read).length} new
+              </span>
+            )}
+          </span>
+          {notifications.some(n => !n.read) && (
+            <button
+              type="button"
+              onClick={handleMarkAllNotificationsRead}
+              className="font-sans font-bold text-[10px] uppercase tracking-wider text-brand-clay hover:underline cursor-pointer"
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+        {notifications.length === 0 ? (
+          <p className="px-5 py-4 font-sans text-xs text-brand-charcoal/50">
+            No notifications yet — lesson updates, reschedule responses and dispute outcomes will appear here.
+          </p>
+        ) : (
+          <div className="max-h-64 overflow-y-auto divide-y divide-brand-moss/5">
+            {notifications.map(notif => (
+              <button
+                key={notif.id}
+                type="button"
+                onClick={() => handleMarkNotificationRead(notif.id)}
+                className={`w-full text-left px-5 py-3 transition-colors cursor-pointer ${notif.read ? 'bg-white hover:bg-brand-cream/30' : 'bg-brand-moss/5 hover:bg-brand-moss/10'}`}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-heading font-bold text-xs text-brand-moss flex items-center gap-2">
+                    {!notif.read && <span className="w-2 h-2 rounded-full bg-brand-clay shrink-0" />}
+                    {notif.title}
+                  </span>
+                  <span className="font-mono text-[8px] text-brand-charcoal/40 uppercase shrink-0">
+                    {String(notif.type || '').replace('_', ' ')}
+                  </span>
+                </span>
+                {notif.body && (
+                  <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
+                    {notif.body}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ACTIVE SECTION: ACADEMIC PROGRESS */}
@@ -1587,7 +1728,7 @@ export default function ParentDashboard({
                           </p>
                         )}
                         <span className="font-mono text-[9px] text-brand-charcoal/40 block uppercase">
-                          {grade.grade?.date || '3 days ago'} · Graded by Vetted Tutor
+                          {grade.grade?.date || '3 days ago'} · Graded by {grade.teacherName || 'your tutor'}
                         </span>
                       </div>
 
@@ -1829,17 +1970,20 @@ export default function ParentDashboard({
                 }
               });
 
-              // Filter by selected child if specified
+              // Filter by selected child if specified. ID match wins where
+              // the entry carries a studentId; otherwise name matching.
+              // There is deliberately NO fallback to showing every child:
+              // a mismatch shows this child's (empty) book instead.
               if (selectedChild) {
                 const activeChildName = (activeStudent?.name || '').toLowerCase();
-                const childMatches = allEntries.filter(e => {
+                allEntries = allEntries.filter(e => {
                   if (!e) return false;
+                  if (e.studentId && activeChildId) {
+                    return e.studentId === activeChildId;
+                  }
                   const sName = (e.studentName || '').toLowerCase();
                   return Boolean(activeChildName && (sName === activeChildName || sName.includes(activeChildName)));
                 });
-                if (childMatches.length > 0) {
-                  allEntries = childMatches;
-                }
               }
 
               if (allEntries.length === 0) {
@@ -1977,6 +2121,56 @@ export default function ParentDashboard({
       {/* ACTIVE SECTION: TUTOR DIRECTORY & MARKETPLACE */}
       {activeTab === 'marketplace' && (
         <div className="space-y-6 animate-fade-up">
+          {/* Your Tutors — from this parent's own lesson history, with
+              one-tap rebooking through the normal booking flow */}
+          {yourTutors.length > 0 && (
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-brand-clay" /> Your Tutors
+                </h3>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/45 font-bold">
+                  From your lesson history
+                </span>
+              </div>
+              <p className="font-sans text-xs text-brand-charcoal/60 mb-4">
+                Tutors who have already taught your children — rebook a familiar face in one tap.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {yourTutors.map(tutorEntry => {
+                  const record = (teachers || []).find(t => t && ((t.uid || t.id) === tutorEntry.teacherId || t.id === tutorEntry.teacherId));
+                  return (
+                    <div key={tutorEntry.teacherId || tutorEntry.teacherName} className="flex items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
+                      <img
+                        src={getTeacherAvatar(record?.avatar, tutorEntry.teacherName)}
+                        alt={tutorEntry.teacherName}
+                        className="w-11 h-11 rounded-full object-cover border border-white shadow-xs shrink-0"
+                        onError={handleAvatarError(tutorEntry.teacherName)}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <span className="font-heading font-bold text-sm text-brand-moss block truncate">{tutorEntry.teacherName}</span>
+                        <span className="font-sans text-[11px] text-brand-charcoal/60 block truncate">
+                          {tutorEntry.subjects.length > 0 ? tutorEntry.subjects.join(' · ') : 'Lessons'}
+                        </span>
+                        <span className="font-mono text-[9px] text-brand-charcoal/45 block mt-0.5">
+                          {tutorEntry.sessionCount} session{tutorEntry.sessionCount === 1 ? '' : 's'}
+                          {tutorEntry.lastSessionLabel ? ` · Last: ${tutorEntry.lastSessionLabel}` : ''}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRebookTutor(tutorEntry)}
+                        className="shrink-0 py-2 px-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                      >
+                        Rebook
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Sub-view switcher: Directory Search & Filters vs Rotating Leaderboard */}
           <div className="flex items-center justify-between bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-xs">
             <div className="flex items-center gap-2">
@@ -2332,7 +2526,7 @@ export default function ParentDashboard({
               ) : (
                 dashboardData.disputes.map(d => {
                   const session = (dashboardData?.sessions || parentBookedSessions || []).find(s => s.id === d.sessionId);
-                  const teacherName = session ? session.teacherName : "Vetted Tutor";
+                  const teacherName = session ? session.teacherName : "Tutor";
                   return (
                     <div key={d.id} className="border border-brand-moss/10 rounded-2xl p-4 flex justify-between items-center bg-brand-cream/10">
                       <div>

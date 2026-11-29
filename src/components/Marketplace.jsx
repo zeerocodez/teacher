@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
-import { SEED_TEACHERS } from '../data/seedTeachers';
+import { isBioValid } from '../utils/bioRule';
 
 export default function Marketplace({ 
   teachers = [], 
@@ -20,29 +20,38 @@ export default function Marketplace({
   const [leaderboard, setLeaderboard] = useState([]);
   const [rotationIndex, setRotationIndex] = useState(0);
   const [countdownSeconds, setCountdownSeconds] = useState(60);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
+  // Loads the leaderboard from the API, falling back only to the REAL
+  // teacher records passed in as props — never to seed/demo teachers.
+  const loadLeaderboard = useCallback(() => {
+    setLoadFailed(false);
     fetch('/api/leaderboard')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
-          const valid = data.filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0);
+          const valid = data.filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0);
           setLeaderboard(valid);
         } else {
-          // Fallback to complete verified teachers
-          const pool = (Array.isArray(teachers) && teachers.length > 0) ? teachers : SEED_TEACHERS;
+          // Fall back to complete verified teachers from the props pool
+          const pool = Array.isArray(teachers) ? teachers : [];
           const sorted = [...pool]
-            .filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active'))
-            .sort((a, b) => (b.rating || 5) - (a.rating || 5));
+            .filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active'))
+            .sort((a, b) => (b.rating || 0) - (a.rating || 0));
           setLeaderboard(sorted);
         }
       })
       .catch(err => {
-        console.warn("Failed to fetch leaderboard, falling back to seed teachers:", err);
-        const pool = (Array.isArray(teachers) && teachers.length > 0) ? teachers : SEED_TEACHERS;
-        setLeaderboard(pool.filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active')));
+        console.warn("Failed to fetch leaderboard:", err);
+        setLoadFailed(true);
+        const pool = Array.isArray(teachers) ? teachers : [];
+        setLeaderboard(pool.filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active')));
       });
   }, [teachers]);
+
+  useEffect(() => {
+    loadLeaderboard();
+  }, [loadLeaderboard]);
 
   // 1-minute (60 seconds) automatic rotation timer
   useEffect(() => {
@@ -90,13 +99,14 @@ export default function Marketplace({
     return batch;
   }, [leaderboard, rotationIndex]);
 
-  // Filter teachers based on real completeness and active filter criteria
-  const basePool = (Array.isArray(teachers) && teachers.length > 0) ? teachers : SEED_TEACHERS;
+  // Filter teachers based on real completeness and active filter criteria.
+  // Real prop records only — no seed fallback.
+  const basePool = Array.isArray(teachers) ? teachers : [];
   const filteredTeachers = basePool.filter(t => {
     if (!t) return false;
     // Strict completeness gate: only show genuine educators with complete information
     const hasName = t.name && t.name.trim().length >= 3;
-    const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
+    const hasBio = isBioValid(t.bio) && t.bio.trim().toLowerCase() !== 'move';
     const hasSubjects = Array.isArray(t.subjects) && t.subjects.length > 0;
     const hasRate = Number(t.rate) > 0;
     if (!hasName || !hasBio || !hasSubjects || !hasRate) return false;
@@ -240,7 +250,7 @@ export default function Marketplace({
                     {teacher.reviews && teacher.reviews.length > 0 ? (
                       <div className="flex items-center text-brand-clay mt-1">
                         <Star className="w-3.5 h-3.5 fill-current shrink-0" />
-                        <span className="font-heading font-bold text-xs ml-1 text-white">{teacher.rating || '5.0'}</span>
+                        <span className="font-heading font-bold text-xs ml-1 text-white">{teacher.rating ? Number(teacher.rating).toFixed(1) : 'New'}</span>
                         <span className="text-xs text-brand-cream/60 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                       </div>
                     ) : (
@@ -359,10 +369,28 @@ export default function Marketplace({
           <div className="w-16 h-16 bg-brand-cream/50 rounded-full flex items-center justify-center mx-auto border border-brand-moss/5">
             <Search className="w-8 h-8 text-brand-clay animate-pulse" />
           </div>
-          <h3 className="font-heading font-bold text-xl text-brand-moss">No Vetted Tutors Available</h3>
-          <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed">
-            We are preparing for our launch. All instructors are currently undergoing vetting and credentials verification. Please check back shortly or register on the waitlist below!
-          </p>
+          {loadFailed ? (
+            <>
+              <h3 className="font-heading font-bold text-xl text-brand-moss">Couldn't Load Tutors</h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed">
+                We couldn't reach the tutor directory just now. Check your connection and try again — we never fill this space with placeholder tutors.
+              </p>
+              <button
+                type="button"
+                onClick={loadLeaderboard}
+                className="py-2.5 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <h3 className="font-heading font-bold text-xl text-brand-moss">No Vetted Tutors Available</h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed">
+                We are preparing for our launch. All instructors are currently undergoing vetting and credentials verification. Please check back shortly or register on the waitlist below!
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

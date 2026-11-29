@@ -19,6 +19,7 @@ import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
+import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
 
 dotenv.config();
 
@@ -1429,6 +1430,12 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
   const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
+  }
+  // Shared bio rule (src/utils/bioRule.js): the About/bio is mandatory and
+  // must meet the same minimum the marketplace uses to list a teacher, so
+  // nobody can complete onboarding yet be invisible.
+  if (!isBioValid(bio)) {
+    return res.status(400).json({ error: `A teacher bio of at least ${MIN_BIO_CHARS} characters is required — parents read it on your profile, and shorter bios are not listed in the marketplace.` });
   }
 
   const teacher = db.findOne('teachers', t => t.uid === uid);

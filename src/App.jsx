@@ -2269,9 +2269,9 @@ export default function App() {
       {/* Tutor Directory Discovery Engine (Pillars 1, 2, 3, 4, 7) */}
       <div id="marketplace" className="scroll-mt-24">
         <Suspense fallback={<LoadingFallback />}>
-          <TutorDirectory 
-            teachers={teachers} 
-            selectedCurrency={selectedCurrency} 
+          <TutorDirectory
+            teachers={teachers}
+            selectedCurrency={selectedCurrency}
             onBookClick={handleBookClick}
             formatCurrency={formatCurrency}
             convertMinor={convertMinor}
@@ -2281,6 +2281,21 @@ export default function App() {
           />
         </Suspense>
       </div>
+
+      {/* Marketplace — Featured Leaderboard (previously only reachable
+          nested inside the parent dashboard; the public site linked to
+          #marketplace but this component never rendered here) */}
+      <Suspense fallback={<LoadingFallback />}>
+        <Marketplace
+          teachers={teachers}
+          selectedCurrency={selectedCurrency}
+          onBookClick={handleBookClick}
+          formatCurrency={formatCurrency}
+          convertMinor={convertMinor}
+          onTeacherSelect={handleTutorProfileSelect}
+          onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
+        />
+      </Suspense>
 
       {/* AI Academy */}
       <Suspense fallback={<LoadingFallback />}>

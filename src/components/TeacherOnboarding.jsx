@@ -5,6 +5,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
+import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [step, setStep] = useState(1);
@@ -124,8 +125,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const handleNext = () => {
     setError('');
     if (step === 1) {
-      if (!name || !bio) {
-        setError('Please fill out your display name and short bio.');
+      if (!name) {
+        setError('Please fill out your display name.');
+        return;
+      }
+      if (!isBioValid(bio)) {
+        setError(bioErrorMessage(bio));
         return;
       }
       if (!whatsapp) {
@@ -376,14 +381,23 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Tutor Biography (Bio)</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Tutor Biography (Bio) — About You</label>
                 <textarea
                   required
+                  minLength={MIN_BIO_CHARS}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Describe your qualifications, teaching methodology, and tutoring experiences..."
                   className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-28 resize-none text-sm leading-relaxed"
                 />
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="font-sans text-[11px] text-brand-charcoal/55">
+                    Parents read this on your public profile. Bios under {MIN_BIO_CHARS} characters are not listed in the marketplace.
+                  </span>
+                  <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                    {bioLength(bio)}/{MIN_BIO_CHARS}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

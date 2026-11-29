@@ -4,6 +4,7 @@ import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../uti
 import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
 import { getTeacherGrade } from '../utils/teacherGrade';
+import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 
@@ -353,6 +354,10 @@ Conclusion: Educational progression actively monitored.`);
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setProfileMessage('');
+    if (!isBioValid(bio)) {
+      setProfileMessage(`⚠️ ${bioErrorMessage(bio)}`);
+      return;
+    }
     setLoading(true);
 
     const payload = {
@@ -1802,9 +1807,18 @@ Conclusion: Educational progression actively monitored.`);
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Short Bio description</label>
                   <textarea
                     value={bio}
+                    minLength={MIN_BIO_CHARS}
                     onChange={(e) => setBio(e.target.value)}
                     className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-28 resize-none text-sm leading-relaxed"
                   />
+                  <div className="flex items-center justify-between mt-1.5">
+                    <span className="font-sans text-[11px] text-brand-charcoal/55">
+                      Shown to parents on your profile. Minimum {MIN_BIO_CHARS} characters — shorter bios are not listed.
+                    </span>
+                    <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                      {bioLength(bio)}/{MIN_BIO_CHARS}
+                    </span>
+                  </div>
                 </div>
 
                 <button

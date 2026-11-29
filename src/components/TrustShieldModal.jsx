@@ -1,38 +1,64 @@
 import React from 'react';
 import { X, ShieldCheck, CheckCircle2, UserCheck, GraduationCap, Home, Video } from 'lucide-react';
+import { getTeacherGrade, isVideoStandardMet } from '../utils/teacherGrade';
 
 export default function TrustShieldModal({ isOpen, onClose, tutor }) {
   if (!isOpen || !tutor) return null;
 
   const isHomeTutor = Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home');
 
+  // Every status below is DERIVED from this tutor's actual record — the
+  // shared grade module's criteria (which read the trustShield flags, real
+  // document signals and admin approval). A check that has not happened is
+  // shown honestly as "Not yet verified", never as passed.
+  const criteria = Object.fromEntries(getTeacherGrade(tutor).criteria.map(c => [c.key, c.met]));
+  const NOT_YET = 'Not yet verified';
+  const notYetDesc = 'This check has not been completed for this tutor yet.';
+  const statusFor = (met, okText) => (met ? okText : NOT_YET);
+  const badgeFor = (met) => (met ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+
   const trustTiers = [
     {
       icon: UserCheck,
       title: "Government ID & NIN Verification",
-      status: "Verified ✓",
-      desc: "Identity verified against the Nigerian National Identity Management Commission (NIMC) or international passport with biometric face-match."
+      met: criteria.identity === true,
+      status: statusFor(criteria.identity, "Verified ✓"),
+      badgeColor: badgeFor(criteria.identity),
+      desc: criteria.identity
+        ? "Identity verified against the Nigerian National Identity Management Commission (NIMC) or international passport with biometric face-match."
+        : notYetDesc
     },
     {
       icon: GraduationCap,
       title: "Academic Degrees & Certifications",
-      status: "Audited ✓",
-      desc: "University transcripts, B.Sc / B.Ed certificates, and teaching credentials have been independently checked by EduVista administrators."
+      met: criteria.degree === true,
+      status: statusFor(criteria.degree, "Audited ✓"),
+      badgeColor: badgeFor(criteria.degree),
+      desc: criteria.degree
+        ? "University transcripts, B.Sc / B.Ed certificates, and teaching credentials have been independently checked by EduVista administrators."
+        : notYetDesc
     },
     {
       icon: Home,
       title: "Home Lesson Clearance & Guarantors",
-      status: isHomeTutor ? "Cleared ✓" : "N/A (Online Only)",
-      badgeColor: isHomeTutor ? "bg-emerald-100 text-emerald-800" : "bg-brand-moss/10 text-brand-moss",
-      desc: isHomeTutor 
+      met: isHomeTutor ? criteria.background === true : null,
+      status: isHomeTutor ? statusFor(criteria.background, "Cleared ✓") : "N/A (Online Only)",
+      badgeColor: isHomeTutor ? badgeFor(criteria.background) : "bg-brand-moss/10 text-brand-moss",
+      desc: !isHomeTutor
+        ? "Educator teaches exclusively online. In-person home visits are disabled, and physical address clearance is not required for online-only delivery."
+        : criteria.background
         ? "Physical residential address confirmed along with 2 verified professional/community guarantors on file for child safety in in-person home tutoring."
-        : "Educator teaches exclusively online. In-person home visits are disabled, and physical address clearance is not required for online-only delivery."
+        : notYetDesc
     },
     {
       icon: Video,
       title: "Pedagogy & Teaching Audition",
-      status: "Passed ✓",
-      desc: "Assessed for clarity of communication, patience, curriculum mastery (WAEC, British, American), and engagement style."
+      met: isVideoStandardMet(tutor),
+      status: statusFor(isVideoStandardMet(tutor), "Passed ✓"),
+      badgeColor: badgeFor(isVideoStandardMet(tutor)),
+      desc: isVideoStandardMet(tutor)
+        ? "Assessed for clarity of communication, patience, curriculum mastery (WAEC, British, American), and engagement style."
+        : notYetDesc
     }
   ];
 
@@ -59,7 +85,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
             {tutor.name}'s Trust Shield
           </h3>
           <p className="text-[11px] text-brand-charcoal/65 mt-1">
-            Every tutor on EduVista undergoes our 4-tier security audit before tutoring students.
+            Each row shows the live status of that check for this tutor — nothing is marked passed until it has actually been verified.
           </p>
         </div>
 
@@ -70,7 +96,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
               <div key={idx} className="bg-white border border-brand-moss/10 rounded-2xl p-3.5 space-y-1 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
+                    <div className={`p-1.5 rounded-lg ${tier.met ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-moss/5 text-brand-charcoal/60'}`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <span className="font-heading font-bold text-xs text-brand-moss">{tier.title}</span>
