@@ -141,6 +141,25 @@ export function getTeacherGrade(teacher) {
   return { grade, label, colour, criteria, nextGrade, missingForNext, derivedGrade: derived, adminOverride, verified: grade !== 'Freemium' };
 }
 
+// ── Provisional sublabel, derived from the REAL unmet criteria ─────────────
+// A provisional teacher's gap is named only when exactly ONE group of
+// Grade-B criteria is unmet; otherwise the label stays honestly generic.
+// (Before this, every provisional teacher was labelled "Credentials Pending"
+// even when their ID/degree/CV were verified and the actual gap was the
+// photo, the profile, or admin approval.)
+const PROVISIONAL_GAP_GROUPS = [
+  { keys: ['identity', 'degree', 'cv'], label: 'Credentials Pending' },
+  { keys: ['photo'], label: 'Photo Pending' },
+  { keys: ['profile'], label: 'Profile Incomplete' },
+  { keys: ['status'], label: 'Awaiting Admin Approval' },
+];
+export function getProvisionalSublabel(missingForNext) {
+  const unmetKeys = new Set((missingForNext || []).filter(c => !c.met).map(c => c.key));
+  const unmetGroups = PROVISIONAL_GAP_GROUPS.filter(gr => gr.keys.some(k => unmetKeys.has(k)));
+  if (unmetGroups.length === 1) return `Provisional — ${unmetGroups[0].label}`;
+  return 'Provisional — Vetting Incomplete';
+}
+
 // ── Trust display wording, derived from the grade ───────────────────────────
 // The ONLY source of "verified" wording for profile surfaces. Grade A/B
 // teachers are verified; Freemium teachers are provisional and must never be
@@ -149,13 +168,15 @@ export function getTeacherGrade(teacher) {
 export function getTrustDisplay(teacher) {
   const g = getTeacherGrade(teacher);
   const verified = g.verified;
+  const provisionalSublabel = verified ? null : getProvisionalSublabel(g.missingForNext);
   return {
     grade: g.grade,
     label: g.label,
     verified,
+    provisionalSublabel,
     vettingStatus: verified ? 'Verified Profile' : 'Provisional — Vetting in Progress',
     educatorLabel: verified ? 'Verified Educator' : 'Provisional Educator',
-    credentialsLabel: verified ? 'Vetted Credentials' : 'Provisional — Credentials Pending',
+    credentialsLabel: verified ? 'Vetted Credentials' : provisionalSublabel,
     activityLabel: verified ? 'Verified & Active' : 'Provisional — Vetting in Progress',
   };
 }
