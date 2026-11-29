@@ -9,8 +9,8 @@ import {
   Clock, 
   Calendar, 
   X, 
-  RotateCcw, 
-  Video, 
+  RotateCcw,
+  Play,
   LayoutGrid,
   List,
   BookOpen,
@@ -20,7 +20,7 @@ import {
   MapPin,
   Sparkles
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
@@ -945,15 +945,16 @@ export default function TutorDirectory({
                     View Profile
                   </button>
 
-                  {tutor.videoUrl && (
+                  {isRealTeacherVideo(tutor.videoUrl) && (
                     <button
                       type="button"
                       onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="p-2.5 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss transition-colors cursor-pointer"
-                      title="Watch Introduction Video"
-                      aria-label="Watch Introduction Video"
+                      className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+                      title="View teacher's intro video"
+                      aria-label="View teacher's intro video"
                     >
-                      <Video className="w-4 h-4" />
+                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span>View teacher's intro video</span>
                     </button>
                   )}
                 </div>
