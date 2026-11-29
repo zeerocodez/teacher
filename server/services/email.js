@@ -113,7 +113,7 @@ function getHtmlWrapper(title, contentHtml) {
             ${contentHtml}
           </div>
           <div class="footer">
-            <p>SYSTEM ACTIVE // ESCROW PROTECTED // SECURED BY GEMINI AI</p>
+            <p>SYSTEM ACTIVE // ESCROW PROTECTED</p>
             <p>© 2026 EduVista Africa. A product of Zeerocodes Automation Limited. All rights reserved.</p>
           </div>
         </div>

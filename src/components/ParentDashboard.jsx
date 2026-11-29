@@ -1362,7 +1362,7 @@ export default function ParentDashboard({
 
               <div>
                 <span className="font-mono text-2xs uppercase tracking-widest text-brand-cream/50 block mb-2">AI COGNITIVE MONITOR</span>
-                <h3 className="font-heading font-bold text-xl text-white mb-4">Weekly Learning Insight Summary</h3>
+                <h3 className="font-heading font-bold text-xl text-white mb-4">Learning Insight Summary</h3>
                 
                 {aiLoading ? (
                   <div className="animate-pulse space-y-2 py-4">
@@ -1380,7 +1380,7 @@ export default function ParentDashboard({
                         🤖 AI-Generated
                       </span>
                       <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
-                        📅 Every Monday Morning
+                        🔄 Generated on demand — refreshes each time you open this dashboard
                       </span>
                       <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
                         🎯 Specific to your child
