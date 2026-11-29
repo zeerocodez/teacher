@@ -18,6 +18,7 @@ import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSaf
 import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
+import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -4579,8 +4580,39 @@ app.post('/api/academy/forum', authenticateToken, async (req, res) => {
 // --- 7. NOTIFICATION, DISPUTE & REPORT ENDPOINTS ---
 
 // GET notifications list
-app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) => {
+app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
   const { uid } = req.params;
+
+  // Placeholder nudge (L4-3): when a teacher loads their notifications,
+  // surface Communication Book placeholders older than 24h — one
+  // notification per entry, fired once. `placeholderNudgedAt` is stamped
+  // on the entry (standalone record + the session's embedded copy) BEFORE
+  // notifying, so repeat loads never re-notify.
+  try {
+    const targetUser = db.findOne('users', u => u.uid === uid || u.id === uid);
+    if (targetUser?.role === 'Teacher') {
+      const stale = findStalePlaceholders(db, uid);
+      for (const entry of stale) {
+        const nudgedAt = new Date().toISOString();
+        await db.update('communication_books', entry.id, { placeholderNudgedAt: nudgedAt });
+        const session = db.findOne('sessions', s => s.id === entry.sessionId);
+        if (session?.communicationBook) {
+          await db.update('sessions', session.id, {
+            communicationBook: { ...session.communicationBook, placeholderNudgedAt: nudgedAt }
+          });
+        }
+        await createNotification(
+          uid,
+          'commbook_report_pending',
+          'Lesson Report Still Pending',
+          `The Communication Book report for your ${entry.subject || 'lesson'} lesson with ${entry.studentName || 'your student'} is still unwritten, over a day after the session. Open the session and tap "Draft with AI" to start from your lesson notes.`
+        );
+      }
+    }
+  } catch (err) {
+    console.error("Placeholder nudge sweep failed:", err);
+  }
+
   const list = db.find('notifications', n => n.userId === uid);
   list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   res.json(list);
@@ -4883,6 +4915,45 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
+});
+
+// POST Generate a Communication Book DRAFT for the teacher to review (L4-3)
+// The draft is returned to the entry form only — it is NEVER saved or sent
+// here. The teacher edits it and saves through the existing save routes,
+// which is also what clears the entry's placeholder flag.
+app.post('/api/ai/commbook-draft', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+  const { sessionId, entryId } = req.body || {};
+  let session = null;
+  if (entryId) {
+    const entry = db.findOne('communication_books', cb => cb.id === entryId);
+    if (!entry) return res.status(404).json({ error: "Communication Book entry not found." });
+    session = db.findOne('sessions', s => s.id === entry.sessionId);
+  } else if (sessionId) {
+    session = db.findOne('sessions', s => s.id === sessionId);
+  }
+  if (!session) {
+    return res.status(404).json({ error: "Session not found." });
+  }
+  if (session.teacherId !== req.user.uid && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied. Not the assigned tutor." });
+  }
+
+  try {
+    const { draft, aiGenerated, source } = await generateCommBookDraft({ db, session });
+    res.json({
+      success: true,
+      sessionId: session.id,
+      draft,
+      aiGenerated,
+      source,
+      note: aiGenerated
+        ? 'AI draft — review and edit before saving.'
+        : 'Template draft built from the session record — not AI. Review and edit before saving.'
+    });
+  } catch (err) {
+    console.error("CommBook draft generation error:", err);
+    res.status(500).json({ error: "Failed to generate a draft. Please write the entry manually." });
+  }
 });
 
 // POST Submit Parent Review for Teacher
