@@ -1315,7 +1315,7 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
   if (!apiKey) {
     // Honest no-key path: return the teacher's bio UNCHANGED and say plainly
     // that AI optimization is unavailable. Never re-badge the teacher's own
-    // words as "[AI Optimized]" or invent strengths they never wrote.
+    // words as AI-optimized or invent strengths they never wrote.
     return res.json({
       optimized: bio,
       aiAvailable: false,
