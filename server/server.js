@@ -937,6 +937,20 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     }
 
+    // First-ever Google sign-in just created this account — send the
+    // same welcome email the email/password registration path sends.
+    // (Previously this path created Teacher/Parent accounts silently
+    // and no welcome email ever fired.) Best-effort: a mail failure
+    // must never break sign-in.
+    try {
+      sendTransactionalEmail(verifiedEmail, "Welcome to EduVista Africa!", "welcome", {
+        displayName: verifiedName,
+        role: finalRole
+      });
+    } catch (e) {
+      console.warn("Welcome email trigger notice (google):", e.message);
+    }
+
     const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 

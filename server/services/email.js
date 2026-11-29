@@ -58,6 +58,16 @@ function writeSentEmails(emails) {
   }
 }
 
+/**
+ * Is any real mail provider configured? Zeptomail needs its API key;
+ * the SMTP fallback needs at least a password (SMTP_PASS). Without
+ * one of these, no email can leave the building — callers and logs
+ * must say so honestly instead of recording a pretend "sent".
+ */
+export function isMailConfigured() {
+  return Boolean(process.env.ZEPTOMAIL_API_KEY || process.env.SMTP_PASS);
+}
+
 let transporter = null;
 
 function getTransporter() {
@@ -214,31 +224,35 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
         <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
       `);
     } else {
-      body = `Welcome to EduVista Africa, ${templateData.displayName}!\n\nYour parental hub has been successfully created.\n\nNext Steps:\n1. Verify Email: ${verificationUrl}\n2. Browse vetted tutors based on subject and curriculum.\n3. Schedule secure lessons backed by our timed escrow protection.\n\nBest regards,\nEduVista Africa Support`;
+      const parentSteps = [
+        ['1. Browse teachers — and check their grade', 'Every teacher on EduVistar carries a public grade shown with the checklist behind it: Grade A (Elite Verified), Grade B (Verified Professional), or Freemium (Provisional). Provisional means that teacher\'s vetting is not finished yet — the profile shows exactly what is still missing, so you can judge for yourself.'],
+        ['2. Watch the intro video before you book', 'Teachers post a short video of themselves actually teaching. Watch it — it tells you more than any profile text.'],
+        ['3. Add your children', 'From your dashboard, add each child and the subjects they need help with.'],
+        ['4. How payment and escrow work', 'You pay for a lesson into escrow first. The money stays in escrow until the lesson happens: it is released to the teacher when you sign off after the lesson, or automatically 24 hours later. For home lessons, you will receive an arrival PIN — the lesson clock starts when the teacher enters it at your door.'],
+        ['5. After EVERY lesson: the Communication Book', 'Your teacher records what was taught, how your child did, and the homework set — after every single lesson, in your dashboard. If a report has not been written yet it shows as "report pending"; we never fill it in with generic text.'],
+        ['6. Your weekly digest', 'Once lessons are underway, a weekly progress digest arrives in your dashboard notifications every Monday, built from your child\'s actual lessons and reports.'],
+        ['7. Can\'t find the right teacher?', 'Submit a tutor request with the subject, curriculum and area you need. Your request is matched against teachers automatically and our team is notified — you will see how many teachers matched.'],
+      ];
+      body = `Welcome to EduVistar, ${templateData.displayName}!\n\nYour parent account is ready. EduVistar connects you with private tutors for online and home lessons — here is how it works:\n\n${parentSteps.map(([t, d]) => `${t}: ${d}`).join('\n')}\n\nOpen your dashboard: ${APP_URL}/\n\nWarm regards,\nThe EduVistar Team`;
       htmlBody = getHtmlWrapper(subject, `
         <div style="text-align: center; margin-bottom: 25px;">
-          <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Parental Hub</span>
+          <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Parent Portal</span>
         </div>
-        <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Unlocking Academic Excellence.</h2>
-        <p>Welcome to EduVista Africa, <strong>${templateData.displayName}</strong>. Your family portal has been successfully created.</p>
-        
+        <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Welcome aboard — here is how EduVistar works.</h2>
+        <p>Welcome to EduVistar, <strong>${templateData.displayName}</strong>. Your parent account is ready. EduVistar connects you with private tutors for online and home lessons:</p>
         <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
-          <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Get Started in Minutes:</h3>
+          <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Getting started:</h3>
           <ol style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
-            <li style="margin-bottom: 8px;"><strong>Verify Email:</strong> Secure your account credentials by verifying your email below.</li>
-            <li style="margin-bottom: 8px;"><strong>Discover Educators:</strong> Browse and filter vetted tutors based on subject, curriculum, and rate.</li>
-            <li style="margin-bottom: 0;"><strong>Book Lessons:</strong> Fund and schedule interactive 1-on-1 virtual sessions under our timed-escrow protection scheme.</li>
+            ${parentSteps.map(([t, d]) => `<li style="margin-bottom: 10px;"><strong>${t.replace(/^\d+\.\s*/, '')}:</strong> ${d}</li>`).join('')}
           </ol>
         </div>
-
-        <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; font-style: italic; margin-bottom: 30px;">
-          Every lesson is backed by the EduVista Escrow System — funds are only released to the tutor once the classroom timer records a successful lesson completion.
+        <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+          Two protections are built into every booking: your payment is held in escrow until the lesson actually happens, and every teacher's grade — with the reasons behind it — is public on their profile.
         </p>
-        
         <div style="text-align: center;">
-          <a class="button" href="${verificationUrl}">Verify Account & Explore Tutors</a>
+          <a class="button" href="${APP_URL}/">Open Your Dashboard</a>
         </div>
-        <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVista Team</p>
+        <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
       `);
     }
   } else if (templateName === 'booking_secured') {
@@ -447,7 +461,24 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
 └────────────────────────────────────────────────────────────┘
   `);
 
-  // 3. Send email via Zeptomail API or SMTP
+  // 3. Send email via Zeptomail API or SMTP — only when a provider is
+  // actually configured. With no keys set, say so plainly (console +
+  // the log record's status) instead of attempting a doomed send with
+  // empty credentials or leaving the record looking "sent".
+  if (!isMailConfigured()) {
+    console.warn(`[EMAIL] No mail provider configured (set ZEPTOMAIL_API_KEY, or SMTP_PASS for the SMTP fallback) — email to ${to} ("${subject}") was NOT sent. Recorded as not_sent_no_provider.`);
+    const currentEmails = readSentEmails();
+    const idx = currentEmails.findIndex(e => e.id === emailId);
+    if (idx !== -1) {
+      currentEmails[idx].status = 'not_sent_no_provider';
+      currentEmails[idx].provider = 'none';
+      writeSentEmails(currentEmails);
+    }
+    emailRecord.status = 'not_sent_no_provider';
+    emailRecord.provider = 'none';
+    return emailRecord;
+  }
+
   if (process.env.ZEPTOMAIL_API_KEY) {
     // A. Send via Zeptomail REST API
     sendViaZeptomailAPI(to, subject, body, htmlBody)
