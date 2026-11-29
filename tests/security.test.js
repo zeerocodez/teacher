@@ -22,10 +22,15 @@ test('arrival PINs are 4-digit, non-constant, CSPRNG-shaped', () => {
   for (let i = 0; i < 200; i++) {
     const pin = generateArrivalPin();
     assert.match(pin, /^\d{4}$/);
-    assert.notEqual(pin, '1234');
     pins.add(pin);
   }
   assert.ok(pins.size > 100, 'PINs should vary');
+  // The old bug was a CONSTANT '1234' fallback. A single '1234' drawn
+  // from a real CSPRNG is legitimate (p = 1/10000 per draw), so the
+  // guarantee to pin down is non-constancy — already proven by the set
+  // size above — not the absence of one particular value. (Asserting
+  // per-draw !== '1234' made this test fail ~2% of runs at random.)
+  assert.ok([...pins].some(p => p !== '1234'), 'PINs must not be the constant 1234 fallback');
 });
 
 test('stripe signature: valid passes, stale timestamp is rejected (replay protection)', () => {
