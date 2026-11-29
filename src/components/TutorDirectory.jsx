@@ -24,7 +24,6 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
-import { SEED_TEACHERS } from '../data/seedTeachers';
 
 /**
  * Normalizes and extracts experience level from teacher record.
@@ -84,7 +83,7 @@ export default function TutorDirectory({
   onRequestTutor,
   isNested = false
 }) {
-  const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : SEED_TEACHERS);
+  const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : []);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState('');
 
@@ -144,27 +143,31 @@ export default function TutorDirectory({
               subjects: t.subjects || [],
               curricula: t.curricula || t.curriculums || [],
               rate: Number(t.rate) > 0 ? Number(t.rate) : 400000,
-              rating: t.rating || 5.0,
+              // Unrated stays unrated (null) — never defaulted to 5 stars.
+              rating: (t.rating != null && Number.isFinite(Number(t.rating))) ? Number(t.rating) : null,
               reviewsCount: t.reviewsCount || 0
             }));
             setTeachers(normalized);
           } else if (Array.isArray(initialTeachers) && initialTeachers.length > 0) {
             setTeachers(initialTeachers);
           } else {
-            setTeachers(SEED_TEACHERS);
+            // Honest empty state — never seed/demo tutors presented as real.
+            setTeachers([]);
+            setFetchError('No tutors are available right now. Please retry shortly.');
           }
         }
       } else {
         throw new Error('Failed to load tutors from database');
       }
     } catch (err) {
-      console.warn('TutorDirectory database fetch notice, using fallback:', err);
+      console.warn('TutorDirectory database fetch failed:', err);
       if (Array.isArray(initialTeachers) && initialTeachers.length > 0) {
         setTeachers(initialTeachers);
+        setFetchError('Unable to refresh the live tutor list. Displaying the records already loaded.');
       } else {
-        setTeachers(SEED_TEACHERS);
+        setTeachers([]);
+        setFetchError('Unable to load the tutor list. Please check your connection and retry.');
       }
-      setFetchError('Unable to refresh live tutor list. Displaying cached records.');
     } finally {
       setLoading(false);
     }
@@ -201,7 +204,7 @@ export default function TutorDirectory({
 
   // Filtering and Sorting Pipeline
   const filteredAndSortedTutors = useMemo(() => {
-    let list = [...((teachers && teachers.length > 0) ? teachers : SEED_TEACHERS)];
+    let list = [...(teachers || [])];
 
     // STRICT VETTING & ADMIN APPROVAL GATE:
     // Teachers must be approved by admin before appearing on cards.
@@ -337,7 +340,8 @@ export default function TutorDirectory({
         return (b.rate || 0) - (a.rate || 0);
       }
       if (sortBy === 'rating') {
-        return (b.rating || 5) - (a.rating || 5);
+        // Missing rating sorts as 0/unrated — never as a fabricated 5.
+        return (b.rating || 0) - (a.rating || 0);
       }
       if (sortBy === 'experience') {
         const expA = getTutorExperience(a);
@@ -346,8 +350,8 @@ export default function TutorDirectory({
         return (weight[expB.level] || 1) - (weight[expA.level] || 1);
       }
       // 'recommended': prioritize verified status, then rating, then reviews count
-      const scoreA = (a.verified ? 100 : 0) + (a.rating || 5) * 10 + (a.reviewsCount || 0);
-      const scoreB = (b.verified ? 100 : 0) + (b.rating || 5) * 10 + (b.reviewsCount || 0);
+      const scoreA = (a.verified ? 100 : 0) + (a.rating || 0) * 10 + (a.reviewsCount || 0);
+      const scoreB = (b.verified ? 100 : 0) + (b.rating || 0) * 10 + (b.reviewsCount || 0);
       return scoreB - scoreA;
     });
 
@@ -851,7 +855,7 @@ export default function TutorDirectory({
                   <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans">
                     <span className="flex items-center gap-1 text-amber-700 font-bold">
                       <Star className="w-3.5 h-3.5 fill-current" />
-                      {(tutor.rating || 5.0).toFixed(1)}
+                      {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
                     </span>
                     <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                     <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
@@ -1003,7 +1007,7 @@ export default function TutorDirectory({
                     <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans flex-wrap">
                       <span className="flex items-center gap-1 text-amber-700 font-bold">
                         <Star className="w-3.5 h-3.5 fill-current" />
-                        {(tutor.rating || 5.0).toFixed(1)}
+                        {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
                       </span>
                       <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                       <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
