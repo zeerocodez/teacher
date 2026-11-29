@@ -4774,6 +4774,25 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
 });
 
 // POST Complete Session & Trigger Escrow Release Countdown + Communication Book Note
+// Best-effort start datetime for a booked slot. Slots carry an ISO
+// dateString ("2026-01-12") and a 12h time ("4:00 PM"). Returns null
+// when the slot has no parseable date (legacy records) — callers must
+// treat null as "unknown", never as "in the future".
+function sessionStartDate(slot) {
+  if (!slot || !slot.dateString) return null;
+  const datePart = String(slot.dateString).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+  let timePart = '00:00';
+  const m = String(slot.time || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (m) {
+    let h = Number(m[1]) % 12;
+    if (m[3] && m[3].toUpperCase() === 'PM') h += 12;
+    timePart = `${String(h).padStart(2, '0')}:${m[2]}`;
+  }
+  const d = new Date(`${datePart}T${timePart}:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { classSummary, homework, topicsCovered, studentEngagement, nextFocus } = req.body || {};
@@ -4782,8 +4801,44 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     return res.status(404).json({ error: "Session not found." });
   }
 
-  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid && req.user.role !== 'Admin') {
+  // Who may complete (F-16): this route is the TEACHER's completion and
+  // Communication Book path — its only caller in the product is
+  // TeacherDashboard. Parents complete through their own flows
+  // (/api/sessions/end, departure sign-off), which move escrow only via
+  // the guarded releaseSessionEscrow helper. Previously ANY participant
+  // could complete a session in ANY status.
+  if (session.teacherId !== req.user.uid && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access forbidden. Not authorized to complete this session." });
+  }
+
+  // Idempotent re-complete: a repeat call must not reset the 24-hour
+  // auto-release clock or duplicate the Communication Book entry.
+  if (session.status === 'Completed') {
+    const existingBook = session.communicationBook
+      || db.findOne('communication_books', cb => cb.sessionId === session.id);
+    return res.json({
+      success: true,
+      alreadyCompleted: true,
+      message: "Session was already completed. No changes were made.",
+      communicationBook: existingBook || null,
+      autoReleaseAt: session.autoReleaseAt || null
+    });
+  }
+
+  // State-machine guard (F-16): a booking that was never confirmed, or
+  // sits in a terminal/disputed state, has no delivered lesson to
+  // complete — completing it would start the payout clock for a lesson
+  // that never happened.
+  const NON_COMPLETABLE_STATUSES = ['Pending Confirmation', 'Cancelled', 'Rejected', 'Refunded', 'Disputed'];
+  if (NON_COMPLETABLE_STATUSES.includes(session.status)) {
+    return res.status(409).json({ error: `This session cannot be completed while it is "${session.status}".` });
+  }
+
+  // A lesson whose scheduled start is still in the future has not been
+  // delivered yet, so it cannot be completed by anyone.
+  const startsAt = sessionStartDate(session.slot);
+  if (startsAt && startsAt.getTime() > Date.now()) {
+    return res.status(409).json({ error: "This lesson has not taken place yet, so it cannot be completed." });
   }
 
   const now = new Date();
