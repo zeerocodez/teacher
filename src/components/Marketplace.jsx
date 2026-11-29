@@ -3,6 +3,7 @@ import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, 
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { isBioValid } from '../utils/bioRule';
+import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
 
 export default function Marketplace({ 
   teachers = [], 
@@ -33,7 +34,7 @@ export default function Marketplace({
           const valid = data.filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0);
           setLeaderboard(valid);
         } else {
-          // Fall back to complete verified teachers from the props pool
+          // Fall back to complete, active teachers from the props pool
           const pool = Array.isArray(teachers) ? teachers : [];
           const sorted = [...pool]
             .filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active'))
@@ -166,10 +167,10 @@ export default function Marketplace({
       <div className="text-center max-w-3xl mx-auto mb-12">
         <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">EduVista Marketplace</span>
         <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
-          Find Your Perfect Verified Instructor
+          Find Your Perfect Instructor
         </h2>
         <p className="font-sans text-sm text-brand-charcoal/70 mt-3 max-w-xl mx-auto">
-          Every educator is identity-verified, credential-checked, and committed to personalized student excellence.
+          Every educator is publicly graded — Grade A, Grade B or Provisional — and the full vetting checklist is visible on each profile, so you can see exactly what has been checked before you book.
         </p>
       </div>
 
@@ -189,7 +190,7 @@ export default function Marketplace({
                 )}
               </div>
               <p className="font-sans text-xs text-brand-charcoal/60 mt-1">
-                Rotates every 1 minute highlighting top-rated African educators by verified parent achievements.
+                Rotates every 1 minute highlighting top-rated African educators, ranked by real parent reviews.
               </p>
             </div>
 
@@ -225,6 +226,7 @@ export default function Marketplace({
             {currentFeaturedBatch.map((teacher, idx) => {
               const teacherId = teacher.username || teacher.uid || teacher.id;
               const displayRank = teacher.rank || (idx + 1);
+              const trust = getTrustDisplay(teacher);
               return (
                 <div 
                   key={teacher.id || teacher.uid || idx}
@@ -235,17 +237,17 @@ export default function Marketplace({
                     {displayRank}
                   </div>
                   <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-brand-clay bg-brand-moss z-10 shrink-0 shadow-md">
-                    <img 
-                      src={getTeacherAvatar(teacher.avatar, teacher.name)} 
-                      alt={teacher.name || 'Verified Tutor'} 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={getTeacherAvatar(teacher.avatar, teacher.name)}
+                      alt={teacher.name || 'Tutor'}
+                      className="w-full h-full object-cover"
                       onError={handleAvatarError(teacher.name)}
                     />
                   </div>
                   <div className="z-10 min-w-0 flex-1">
                     <h4 className="font-heading font-bold text-lg text-white flex items-center gap-1.5 truncate">
                       <span className="truncate">{teacher.name || 'Elite Tutor'}</span>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      {trust.verified && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
                     </h4>
                     {teacher.reviews && teacher.reviews.length > 0 ? (
                       <div className="flex items-center text-brand-clay mt-1">
@@ -254,8 +256,8 @@ export default function Marketplace({
                         <span className="text-xs text-brand-cream/60 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                       </div>
                     ) : (
-                      <div className="flex items-center text-emerald-300 mt-1">
-                        <span className="font-sans text-[11px] font-medium text-white/80">Verified Educator</span>
+                      <div className={`flex items-center mt-1 ${trust.verified ? 'text-emerald-300' : 'text-amber-300'}`}>
+                        <span className="font-sans text-[11px] font-medium text-white/80">{trust.educatorLabel}</span>
                       </div>
                     )}
                     {teacher.subjects && teacher.subjects.length > 0 && (
@@ -287,7 +289,7 @@ export default function Marketplace({
           </div>
 
           <div className="text-xs text-brand-charcoal/60 font-mono font-bold">
-            SHOWING {filteredTeachers.length} VERIFIED EDUCATORS
+            SHOWING {filteredTeachers.length} EDUCATORS
           </div>
         </div>
 
@@ -408,7 +410,9 @@ export default function Marketplace({
           const convertedStandardRate = convertMinor(standardRateVal, selectedCurrency);
           const formattedStandardRate = formatCurrency(convertedStandardRate, selectedCurrency);
           const teacherId = teacher.username || teacher.uid || teacher.id;
-          
+          const trust = getTrustDisplay(teacher);
+          const backgroundMet = getTeacherGrade(teacher).criteria.find(c => c.key === 'background')?.met === true;
+
           return (
             <div 
               key={teacher.id || teacher.uid} 
@@ -467,14 +471,14 @@ export default function Marketplace({
                             </span>
                           );
                         }
-                        if (badge === 'badge-verified') {
+                        if (badge === 'badge-verified' && trust.verified) {
                           return (
                             <span key={badge} className="bg-blue-50 text-blue-800 font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-blue-200 shadow-sm flex items-center gap-1 whitespace-nowrap">
                               <ShieldCheck className="w-2.5 h-2.5" /> VERIFIED
                             </span>
                           );
                         }
-                        if (badge === 'badge-bg-checked') {
+                        if (badge === 'badge-bg-checked' && backgroundMet) {
                           return (
                             <span key={badge} className="bg-amber-50/80 border border-brand-clay/30 text-brand-clay font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full shadow-sm flex items-center gap-1 whitespace-nowrap">
                               <ShieldCheck className="w-2.5 h-2.5 text-brand-clay fill-brand-clay/10" /> BACKGROUND CHECKED
@@ -493,20 +497,20 @@ export default function Marketplace({
                     onClick={() => onTeacherSelect && onTeacherSelect(teacherId)}
                     className="w-14 h-14 rounded-full overflow-hidden border border-brand-moss/10 bg-brand-moss/5 cursor-pointer"
                   >
-                    <img 
-                      src={getTeacherAvatar(teacher.avatar, teacher.name)} 
-                      alt={teacher.name || 'Verified Tutor'} 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={getTeacherAvatar(teacher.avatar, teacher.name)}
+                      alt={teacher.name || 'Tutor'}
+                      className="w-full h-full object-cover"
                       onError={handleAvatarError(teacher.name)}
                     />
                   </div>
                   <div>
-                    <h3 
+                    <h3
                       onClick={() => onTeacherSelect && onTeacherSelect(teacherId)}
                       className="font-heading font-bold text-lg text-brand-moss flex items-center gap-1.5 cursor-pointer hover:underline"
                     >
-                      {teacher.name || 'Verified Educator'}
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 fill-emerald-50" />
+                      {teacher.name || 'EduVistar Educator'}
+                      {trust.verified && <CheckCircle2 className="w-4 h-4 text-emerald-600 fill-emerald-50" />}
                     </h3>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       {teacher.reviews && teacher.reviews.length > 0 ? (
@@ -516,8 +520,8 @@ export default function Marketplace({
                           <span className="text-xs text-brand-charcoal/50 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                         </div>
                       ) : (
-                        <div className="flex items-center text-emerald-700">
-                          <span className="text-xs font-sans font-medium text-brand-moss/80">Verified Educator</span>
+                        <div className={`flex items-center ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          <span className="text-xs font-sans font-medium text-brand-moss/80">{trust.educatorLabel}</span>
                         </div>
                       )}
                       {isRealTeacherVideo(teacher.videoUrl) && (
