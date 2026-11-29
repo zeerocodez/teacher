@@ -2276,7 +2276,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               )}
                               {selectedApp.username && (
                                 <a
-                                  href={`/tutors/${selectedApp.username}`}
+                                  href={`/teacher/${selectedApp.username}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 border border-brand-moss/10 px-2 py-0.5 rounded-full transition-colors"
@@ -2871,7 +2871,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               )}
                               {teacher.username && (
                                 <a
-                                  href={`/tutors/${teacher.username}`}
+                                  href={`/teacher/${teacher.username}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 border border-brand-moss/10 px-2 py-0.5 rounded-full transition-colors"
@@ -3063,13 +3063,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <div>
                           <span className="text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/40 block">Parent claim justification</span>
                           <p className="text-brand-charcoal/80 italic">"{dispute.description}"</p>
-                          <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href="#evidence" className="underline font-bold text-brand-clay">{dispute.evidenceUrl}</a></span>
+                          <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href={dispute.evidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-brand-clay">{dispute.evidenceUrl}</a></span>
                         </div>
                         <div className="border-l border-brand-moss/5 pl-4">
                           <span className="text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/40 block">Teacher response defense</span>
                           <p className="text-brand-charcoal/80 italic">"{dispute.teacherResponse || 'Awaiting tutor formal response.'}"</p>
                           {dispute.teacherEvidenceUrl && (
-                            <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href="#evidence" className="underline font-bold text-brand-clay">{dispute.teacherEvidenceUrl}</a></span>
+                            <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href={dispute.teacherEvidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-brand-clay">{dispute.teacherEvidenceUrl}</a></span>
                           )}
                         </div>
                       </div>

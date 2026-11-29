@@ -1101,7 +1101,7 @@ export default function TutorDirectory({
         </div>
 
         <a
-          href="#how-it-works"
+          href="#protocol"
           className="shrink-0 font-heading font-bold text-xs uppercase tracking-wider text-white border border-white/20 hover:border-white px-5 py-2.5 rounded-full transition-all"
         >
           How It Works →
