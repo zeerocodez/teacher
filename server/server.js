@@ -4733,8 +4733,10 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   // Send WhatsApp to Parent
+  // WhatsApp only when there is a real teacher note to send — for a
+  // placeholder the template would substitute its own filler wording.
   const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (parentUser && (parentUser.phone || parentUser.whatsapp)) {
+  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
     try {
       sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
         parentName: parentUser.displayName || 'Parent',
