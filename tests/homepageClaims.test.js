@@ -47,7 +47,10 @@ const BANNED_PHRASES = [
   '2340000000000',
   'Ngozi A.',
   'Damilola S.',
-  'Matched in 4h',
+  // NOTE: 'Matched in 4h' was delisted deliberately — Emmanuel explicitly
+  // restored the pre-L5 hero (fix/restore-old-hero), whose CTA carries that
+  // promise ("Request a Tutor (Matched in 4h)"). It is his product promise
+  // to keep, not a fabricated claim. Do not re-add while the old hero stands.
   'under 5 minutes',
   "Africa's Best Teachers",
   'First lesson money-back',
@@ -73,10 +76,23 @@ test('homepage: grade explainer renders the canonical wording from teacherGrade.
   assert.ok(appJsx.includes("from './utils/teacherGrade'"), 'App.jsx must import the shared grade module');
 });
 
-test('homepage: hero speaks the USP — vetting visible, escrow, written report', () => {
-  assert.ok(i18n.includes('Know who is teaching your child.'), 'hero headline missing from i18n');
-  assert.ok(i18n.includes('escrow'), 'hero subhead must name the escrow mechanism');
-  assert.ok(i18n.includes('written report'), 'hero subhead must name the lesson report');
+test('homepage: hero is the restored pre-L5 hero (Emmanuel: "keep our old hero")', () => {
+  // Headline + subhead come from i18n; pinned to the c812b5b (pre-L5) strings.
+  assert.ok(i18n.includes('Find trusted private tutors'), 'old hero headline line 1 missing from i18n');
+  assert.ok(i18n.includes('for online and home lessons'), 'old hero headline line 2 missing from i18n');
+  assert.ok(
+    i18n.includes('Secure payments, lesson tracking, and real-time progress updates for parents.'),
+    'old hero subhead missing from i18n'
+  );
+  // The old hero's three CTAs, exactly as they were.
+  assert.ok(appJsx.includes('Find Verified Tutors'), 'old hero CTA "Find Verified Tutors" missing');
+  assert.ok(appJsx.includes('Request a Tutor (Matched in 4h)'), 'old hero CTA "Request a Tutor (Matched in 4h)" missing');
+  assert.ok(appJsx.includes('Become a Tutor'), 'old hero CTA "Become a Tutor" missing');
+  // The L5 replacement hero headline must not come back. (Its CTA wording
+  // legitimately survives in the kept manifesto section, so only the
+  // headline/subhead strings are pinned negatively.)
+  assert.ok(!i18n.includes('Know who is teaching your child.'), 'L5 hero headline is back in i18n');
+  assert.ok(!i18n.includes('And get proof of every lesson.'), 'L5 hero headline line 2 is back in i18n');
 });
 
 test('homepage: FAQ answers the real parent objections', () => {
