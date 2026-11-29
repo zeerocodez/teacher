@@ -38,6 +38,7 @@ import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import BrandLogo from './components/BrandLogo';
 import { getTeacherAvatar } from './utils/avatar';
+import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
 import { SEED_TEACHERS } from './data/seedTeachers';
@@ -2109,55 +2110,62 @@ export default function App() {
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">THE EDUVISTA STANDARD</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">THE EDUVISTAR TEACHER GRADE</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight leading-tight">
-              Vetted Private Tutors for <br className="hidden sm:inline" />
-              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">Online & Home Lessons.</span>
+              Every tutor has a grade. <br className="hidden sm:inline" />
+              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">And you can see exactly why.</span>
             </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-6 max-w-xl mx-auto text-base leading-relaxed">
-              We screen and onboard only the top 20% of tutor applicants. Rest easy knowing your child is learning from a verified professional.
+            <p className="font-sans text-brand-charcoal/70 mt-6 max-w-2xl mx-auto text-base leading-relaxed">
+              Most platforms call every tutor "verified" and leave it at that. We publish the grade — and the checklist behind it — on every profile. Before you book, open the profile and see, item by item, what our admin team has checked and what is still outstanding. This is the same wording you will see on every tutor profile:
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Identity Verified */}
-            <div className="bg-brand-cream/30 border border-brand-moss/5 rounded-[2.5rem] p-8 shadow-sm flex items-start gap-5 hover-lift">
-              <div className="w-12 h-12 rounded-2xl bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center shrink-0 text-brand-moss">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Vetted Private Tutors</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Government-issued ID and background clearance confirmed before any tutor listing goes live.
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+            {GRADE_EXPLAINER.map((g) => (
+              <div
+                key={g.grade}
+                className={`border rounded-[2.5rem] p-8 shadow-sm hover-lift ${
+                  g.grade === 'Grade A'
+                    ? 'bg-amber-50/70 border-amber-300/60'
+                    : g.grade === 'Grade B'
+                      ? 'bg-emerald-50/60 border-emerald-300/50'
+                      : 'bg-brand-cream/30 border-brand-moss/10'
+                }`}
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                    g.grade === 'Grade A'
+                      ? 'bg-amber-400/20 text-amber-600'
+                      : g.grade === 'Grade B'
+                        ? 'bg-emerald-500/15 text-emerald-600'
+                        : 'bg-brand-moss/5 text-brand-charcoal/60'
+                  }`}>
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss leading-snug">{g.label}</h3>
+                </div>
+                <p className="font-sans text-brand-charcoal/75 text-sm leading-relaxed">
+                  {g.text}
                 </p>
               </div>
-            </div>
-
-            {/* Credentials Checked */}
-            <div className="bg-brand-cream/30 border border-brand-moss/5 rounded-[2.5rem] p-8 shadow-sm flex items-start gap-5 hover-lift">
-              <div className="w-12 h-12 rounded-2xl bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center shrink-0 text-brand-moss">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Academic Board Verified</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Degree certificates, qualifications, and curriculum instruction capabilities verified manually.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
+
+          <p className="font-sans text-center text-brand-charcoal/70 text-sm max-w-2xl mx-auto mt-10 leading-relaxed">
+            A tutor whose vetting is incomplete is labelled <strong className="text-brand-moss">Provisional</strong> — never "verified" — and the items still missing are listed on their profile, in the open. That honesty is the point: you decide what you're comfortable with, with the full picture in front of you.
+          </p>
 
           {/* Educator Recruitment Banner (Register as a Tutor) */}
           <div className="mt-14 bg-gradient-to-br from-brand-moss via-brand-moss/95 to-brand-charcoal text-white rounded-[2.5rem] p-8 sm:p-10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl border border-brand-cream/10">
             <div className="space-y-2 text-center sm:text-left">
               <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block">
-                JOIN OUR VERIFIED TEACHER NETWORK
+                JOIN OUR TEACHER NETWORK
               </span>
               <h3 className="font-heading font-bold text-2xl sm:text-3xl text-white">
                 Are you an experienced educator?
               </h3>
               <p className="font-sans text-xs text-white/80 max-w-md leading-relaxed">
-                Teach students across Nigeria and abroad. Set your own hourly rates, choose your schedule, and receive guaranteed 100% escrow payouts.
+                Teach students across Nigeria and abroad. Set your own hourly rates, choose your schedule, complete our vetting, and get paid from escrow after each delivered lesson.
               </p>
             </div>
             <button
@@ -2173,69 +2181,80 @@ export default function App() {
         </div>
       </section>
 
-      {/* Parent Stories Section */}
+      {/* Subjects & Exams Section */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream/30 border-b border-brand-moss/10">
         <div className="max-w-5xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">PARENT STORIES</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">SUBJECTS &amp; EXAMS</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
-              What parents say after the first month.
+              Whatever your child is facing this term.
             </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 text-base leading-relaxed">
+              From primary school foundations to the exams that decide what comes next — find a tutor who teaches your child's exact subject and syllabus, at home in Lagos or online from anywhere.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Story 1 */}
-            <div className="bg-white border border-emerald-500/20 rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift relative overflow-hidden">
-              {/* Giant quote mark icon in background */}
-              <div className="absolute top-4 right-6 text-brand-moss/5 font-serif text-9xl leading-none pointer-events-none select-none">“</div>
-              <div className="space-y-6 relative z-10">
-                <div className="flex gap-0.5 text-brand-clay">
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                </div>
-                <p className="font-sans italic text-sm sm:text-base text-brand-charcoal/85 leading-relaxed">
-                  "I have tried two other platforms and three Facebook tutors. EduVista is the only one where I actually feel in control. The dashboard shows me everything. I do not have to chase the teacher for updates."
-                </p>
-                <div className="flex items-center gap-3 pt-4 border-t border-brand-moss/5">
-                  <div className="w-10 h-10 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-xs">
-                    NA
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-sm">Ngozi A.</h4>
-                    <p className="font-sans text-brand-charcoal/55 text-xs">Lagos - JSS3 Maths</p>
-                  </div>
-                </div>
-              </div>
+          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm mb-8">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-5">Subjects our tutors teach</h3>
+            <div className="flex flex-wrap gap-2.5">
+              {[
+                'Mathematics',
+                'Further Mathematics',
+                'Physics',
+                'Chemistry',
+                'Biology',
+                'English Language',
+                'English Phonics',
+                'Literature-in-English',
+                'Coding & Robotics',
+                'Economics',
+                'Commerce',
+                'Government',
+                'Basic Science',
+                'Quantitative Reasoning'
+              ].map((subject) => (
+                <a
+                  key={subject}
+                  href="#directory"
+                  onClick={scrollToSection('directory')}
+                  className="font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
+                >
+                  {subject}
+                </a>
+              ))}
             </div>
+          </div>
 
-            {/* Story 2 */}
-            <div className="bg-white border border-emerald-500/20 rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift relative overflow-hidden">
-              <div className="absolute top-4 right-6 text-brand-moss/5 font-serif text-9xl leading-none pointer-events-none select-none">“</div>
-              <div className="space-y-6 relative z-10">
-                <div className="flex gap-0.5 text-brand-clay">
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                </div>
-                <p className="font-sans italic text-sm sm:text-base text-brand-charcoal/85 leading-relaxed">
-                  "My daughter moved from D to B in IGCSE Chemistry in 8 weeks. But what I value most is the trust. I know who is teaching her, I see how long, I see the homework. EduVista gave me that transparency."
-                </p>
-                <div className="flex items-center gap-3 pt-4 border-t border-brand-moss/5">
-                  <div className="w-10 h-10 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-xs">
-                    DS
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-sm">Damilola S.</h4>
-                    <p className="font-sans text-brand-charcoal/55 text-xs">London - IGCSE Chemistry</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {[
+              { label: 'WAEC', detail: 'Senior school certificate preparation' },
+              { label: 'JAMB', detail: 'UTME preparation and practice' },
+              { label: 'Cambridge IGCSE', detail: 'International curriculum support' },
+              { label: 'IB Diploma', detail: 'International Baccalaureate prep' },
+              { label: 'Primary', detail: 'Ages 6–11 — foundations that stick' },
+              { label: 'Middle & High School', detail: 'Ages 12–18 — subject mastery' }
+            ].map((exam) => (
+              <a
+                key={exam.label}
+                href="#directory"
+                onClick={scrollToSection('directory')}
+                className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm hover-lift block cursor-pointer"
+              >
+                <span className="font-heading font-bold text-brand-moss text-base block">{exam.label}</span>
+                <span className="font-sans text-brand-charcoal/60 text-xs block mt-1">{exam.detail}</span>
+              </a>
+            ))}
+          </div>
+
+          <div className="text-center mt-10">
+            <a
+              href="#directory"
+              onClick={scrollToSection('directory')}
+              className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 inline-flex items-center justify-center gap-2 hover:bg-brand-clay/90"
+            >
+              <span>Browse Tutors by Subject</span>
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            </a>
           </div>
         </div>
       </section>
