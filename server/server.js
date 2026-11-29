@@ -1243,6 +1243,12 @@ app.post('/api/sessions/notes', authenticateToken, async (req, res) => {
   if (!session) {
     return res.status(404).json({ error: "Session not found — lesson notes were NOT saved." });
   }
+  // IDOR guard (F-06): previously ANY authenticated account could
+  // overwrite ANY session's lesson notes. Only the session's own teacher
+  // or parent (its participants), or an Admin, may write them.
+  if (req.user.role !== 'Admin' && session.teacherId !== req.user.uid && session.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not a participant of this session." });
+  }
   const updatedSession = await db.update('sessions', session.id, { lessonNotes: noteData });
   if (!updatedSession) {
     return res.status(500).json({ error: "Failed to save lesson notes. Please try again." });
@@ -4683,6 +4689,19 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
 
   const assignments = db.find('assignments', a => a.studentName?.toLowerCase() === studentName.toLowerCase());
   const sessions = db.find('sessions', s => s.studentName?.toLowerCase() === studentName.toLowerCase());
+
+  // Ownership guard (F-06b): previously ANY authenticated account could
+  // pull ANY child's grades by name. Mirror the /ai-insight route's
+  // ownership pattern: the caller must be an Admin, the parent of a
+  // student with this name, or a teacher with sessions/assignments
+  // for this student.
+  const callerUid = req.user.uid;
+  const studentRecord = db.findOne('students', s => s.name?.toLowerCase() === studentName.toLowerCase());
+  const isParentOfStudent = Boolean(studentRecord && studentRecord.parentUid === callerUid);
+  const isTeacherOfStudent = sessions.some(s => s.teacherId === callerUid) || assignments.some(a => a.teacherId === callerUid);
+  if (req.user.role !== 'Admin' && !isParentOfStudent && !isTeacherOfStudent) {
+    return res.status(403).json({ error: "Access forbidden. Student is not associated with your account." });
+  }
 
   const graded = assignments.filter(a => a.status === 'Graded');
   const avgGrade = graded.length > 0
