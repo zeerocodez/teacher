@@ -48,6 +48,7 @@ export default function Academy({
   const [quizAnswer, setQuizAnswer] = useState(null);
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
+  const [quizError, setQuizError] = useState(null);
   
   // Roleplay simulator states
   const [selectedScenario, setSelectedScenario] = useState('classroom_distraction');
@@ -66,95 +67,49 @@ export default function Academy({
   const API_BASE = '/api';
   const chatEndRef = useRef(null);
 
-  // Elite Academy training curriculum modules
-  const modules = [
-    { 
-      id: 1, 
-      title: "Digital Classroom Setup", 
-      tools: "Google Classroom, Zoom, Notion", 
-      desc: "Master layout setups to orchestrate your workspace cleanly. Synchronize class documents, schedule live sessions, and structure curriculum dashboards for parent accountability.",
-      question: "What is the primary benefit of linking Notion databases directly with Google Classroom assignments?",
-      options: [
-        "Ensures parents and students have a single source of truth for syllabi, live lesson links, and grades.",
-        "Speeds up internet latency during live Zoom video conferencing sessions.",
-        "Automatically deletes old student messages from public servers after 24 hours."
-      ]
-    },
-    { 
-      id: 2, 
-      title: "AI-Powered Lesson Planning", 
-      tools: "Gemini, ChatGPT, Canva AI", 
-      desc: "Write optimized system prompt frameworks to generate detailed 10-week syllabus matrices. Learn to build customized slide decks and automated exercise worksheets.",
-      question: "Which technique yields the best lesson planning templates using ChatGPT or Gemini?",
-      options: [
-        "Supplying specific curriculum criteria (like WAEC codes), student grade levels, and structured grading rubrics.",
-        "Asking the AI to generate a random 10-week schedule without subject details.",
-        "Injecting multiple unrelated questions in a single prompt to save processing time."
-      ]
-    },
-    { 
-      id: 3, 
-      title: "Video Content for Teachers", 
-      tools: "Loom, CapCut, HeyGen", 
-      desc: "Produce bite-sized educational video bytes. Learn screen-recording, digital pacing, basic transitions, and AI avatars to drive student engagement outside standard hours.",
-      question: "When record-syncing classroom lessons via Loom or HeyGen, what is the best pedagogical setup?",
-      options: [
-        "Keeping lectures under 5 minutes, focusing on single core concepts, and attaching interactive pre-tests.",
-        "Recording uninterrupted 2-hour long lectures to increase video views.",
-        "Using dynamic filters and background noise to look informal."
-      ]
-    },
-    { 
-      id: 4, 
-      title: "Online Communication & Professionalism", 
-      tools: "Email etiquette, video presence", 
-      desc: "Ensure elite positioning by formatting transactional email updates correctly. Master lighting, audio clarity, micro-expressions, and resolving delicate disputes.",
-      question: "To maintain professional online communication with parents, what standard is recommended?",
-      options: [
-        "Sending structured weekly summaries, maintaining good video lighting/eye-contact, and resolving disputes calmly.",
-        "Discussing student performance issues on public social media groups.",
-        "Ignoring emails for more than 5 business days to establish demand limits."
-      ]
-    },
-    { 
-      id: 5, 
-      title: "Pricing & Positioning Globally", 
-      tools: "Rate setting, profile optimization", 
-      desc: "Price your skills competitively on the global stage. Structure your hourly billing against verified certifications, specialities, and review trust marks.",
-      question: "Which factor is most critical when positioning your tutoring rates globally?",
-      options: [
-        "Aligning rates with high-status certifications, highlighting specialized curriculum expertise, and displaying verified parent reviews.",
-        "Undercutting every other educator to trigger a price war.",
-        "Refusing to list rates publicly and negotiating custom pricing with each client."
-      ]
-    },
-    { 
-      id: 6, 
-      title: "Growing Your Student Base", 
-      tools: "SEO profiles, referrals, social proof", 
-      desc: "Leverage marketplace search algorithms to maximize page views. Implement programmatic referral code structures and translate feedback into social proof assets.",
-      question: "What is the most sustainable way to grow your student base on the platform?",
-      options: [
-        "Optimising profile SEO keywords, sharing copyable parent referral links, and building high-trust verified reviews.",
-        "Creating multiple fake accounts to post self-reviews.",
-        "Placing large advertising banners on unrelated websites."
-      ]
-    }
+  // Public curriculum overview — titles, tools and descriptions only.
+  // The quiz content itself (question + options) is NOT shipped in this
+  // bundle any more: it is served by GET /api/academy/modules to
+  // enrolled teachers, with options shuffled server-side and no
+  // correctness markers, and answers are graded only by the server
+  // (server/lib/academy.js). Previously the questions sat here with the
+  // correct answer as option 0, which published the answer key.
+  const MODULE_OVERVIEW = [
+    { id: 1, title: "Digital Classroom Setup", tools: "Google Classroom, Zoom, Notion", desc: "Master layout setups to orchestrate your workspace cleanly. Synchronize class documents, schedule live sessions, and structure curriculum dashboards for parent accountability." },
+    { id: 2, title: "AI-Powered Lesson Planning", tools: "Gemini, ChatGPT, Canva AI", desc: "Write optimized system prompt frameworks to generate detailed 10-week syllabus matrices. Learn to build customized slide decks and automated exercise worksheets." },
+    { id: 3, title: "Video Content for Teachers", tools: "Loom, CapCut, HeyGen", desc: "Produce bite-sized educational video bytes. Learn screen-recording, digital pacing, basic transitions, and AI avatars to drive student engagement outside standard hours." },
+    { id: 4, title: "Online Communication & Professionalism", tools: "Email etiquette, video presence", desc: "Ensure elite positioning by formatting transactional email updates correctly. Master lighting, audio clarity, micro-expressions, and resolving delicate disputes." },
+    { id: 5, title: "Pricing & Positioning Globally", tools: "Rate setting, profile optimization", desc: "Price your skills competitively on the global stage. Structure your hourly billing against verified certifications, specialities, and review trust marks." },
+    { id: 6, title: "Growing Your Student Base", tools: "SEO profiles, referrals, social proof", desc: "Leverage marketplace search algorithms to maximize page views. Implement programmatic referral code structures and translate feedback into social proof assets." }
   ];
+  const modules = MODULE_OVERVIEW;
 
-  // Quiz options are SHUFFLED for display and the selection is tracked by
-  // answer TEXT. The server grades the submitted text against its own
-  // answer key (server/lib/academy.js), so there is no fixed "correct
-  // position" to exploit — previously option 0 was always correct.
+  // Quiz content fetched from the API once the teacher is enrolled:
+  // { [moduleId]: { question, options } } — options arrive pre-shuffled
+  // from the server; the client never learns which one is correct.
+  const [quizByModule, setQuizByModule] = useState({});
+  useEffect(() => {
+    if (!enrolled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/academy/modules`, { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.modules)) {
+          const map = {};
+          for (const m of data.modules) map[m.id] = { question: m.question, options: m.options };
+          setQuizByModule(map);
+        }
+      } catch { /* the quiz area shows an unavailable note until content loads */ }
+    })();
+    return () => { cancelled = true; };
+  }, [enrolled]);
+
   const [shuffledOptions, setShuffledOptions] = useState([]);
   useEffect(() => {
-    const opts = [...(modules[activeModule - 1]?.options || [])];
-    for (let i = opts.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [opts[i], opts[j]] = [opts[j], opts[i]];
-    }
-    setShuffledOptions(opts);
-  }, [activeModule]);
+    setShuffledOptions([...(quizByModule[activeModule]?.options || [])]);
+  }, [activeModule, quizByModule]);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('eduvista_token');
@@ -335,59 +290,43 @@ export default function Academy({
     }, 500);
   };
 
-  // Submit Quiz answer
+  // Submit Quiz answer. The client holds NO answer key: the selected
+  // answer's text goes to the server, which grades it against its own
+  // key and returns the verdict. A network failure therefore completes
+  // nothing — the old local fallback that marked modules complete (and
+  // unlocked the badge) entirely client-side is gone.
   const handleQuizSubmit = async (e) => {
     e.preventDefault();
     if (quizAnswer === null) return;
-    setQuizSubmitted(true);
-
-    // Local instant feedback only: the correct answer is the module's
-    // first source option (display order is shuffled). The server
-    // independently re-grades the submitted answer text.
-    const isCorrect = (quizAnswer === modules[activeModule - 1].options[0]);
-    setQuizResult(isCorrect);
-
-    if (isCorrect) {
-      try {
-        const res = await fetch(`${API_BASE}/academy/submit-quiz`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            userId: currentUser.uid,
-            moduleId: activeModule,
-            answerText: quizAnswer
-          })
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          if (!completedModules.includes(activeModule)) {
-            setCompletedModules(prev => [...prev, activeModule]);
-            setXp(prev => prev + 200);
-          }
-          if (data.completedCount >= 6 || completedModules.length + 1 >= 6) {
-            onUnlockBadge('badge-ai-cert');
-          }
-        }
-      } catch (err) {
-        // Fallback local
+    setQuizError(null);
+    try {
+      const res = await fetch(`${API_BASE}/academy/submit-quiz`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          userId: currentUser.uid,
+          moduleId: activeModule,
+          answerText: quizAnswer
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setQuizError(data?.error || 'Could not submit your answer. Please try again.');
+        return;
+      }
+      setQuizSubmitted(true);
+      setQuizResult(Boolean(data.success));
+      if (data.success) {
         if (!completedModules.includes(activeModule)) {
           setCompletedModules(prev => [...prev, activeModule]);
           setXp(prev => prev + 200);
         }
-        if (completedModules.length + 1 >= 6) {
+        if (data.academyCompleted || data.completedCount >= 6) {
           onUnlockBadge('badge-ai-cert');
         }
-        // Save locally
-        const localCache = localStorage.getItem(`academy_progress_${currentUser.uid}`) || '{}';
-        const parsed = JSON.parse(localCache);
-        const updated = {
-          enrolled: true,
-          completedModules: [...new Set([...(parsed.completedModules || []), activeModule])],
-          xp: (parsed.xp || 0) + (parsed.completedModules?.includes(activeModule) ? 0 : 200)
-        };
-        localStorage.setItem(`academy_progress_${currentUser.uid}`, JSON.stringify(updated));
       }
+    } catch (err) {
+      setQuizError('Connection error: your answer was not submitted. Please retry.');
     }
   };
 
@@ -395,6 +334,7 @@ export default function Academy({
     setQuizAnswer(null);
     setQuizSubmitted(false);
     setQuizResult(null);
+    setQuizError(null);
     setActiveModule(prev => Math.min(prev + 1, 6));
   };
 
@@ -1049,7 +989,7 @@ export default function Academy({
 
                       <div className="bg-brand-cream/5 border border-brand-cream/10 p-4 rounded-2xl">
                         <p className="font-sans text-xs text-white leading-relaxed font-semibold">
-                          {modules[activeModule - 1].question}
+                          {quizByModule[activeModule]?.question || 'Validation exam content is loading — if this message persists, please reload the page.'}
                         </p>
                       </div>
 
@@ -1073,6 +1013,12 @@ export default function Academy({
                             </button>
                           );
                         })}
+
+                        {quizError && (
+                          <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                            ⚠️ {quizError}
+                          </div>
+                        )}
 
                         {/* Submit actions */}
                         {!quizSubmitted ? (
@@ -1111,7 +1057,7 @@ export default function Academy({
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => { setQuizSubmitted(false); setQuizAnswer(null); setQuizResult(null); }}
+                                  onClick={() => { setQuizSubmitted(false); setQuizAnswer(null); setQuizResult(null); setQuizError(null); }}
                                   className="flex-1 py-3 bg-brand-clay/10 border border-brand-clay/30 hover:bg-brand-clay/15 text-brand-clay font-bold uppercase tracking-wider text-xs rounded-full"
                                 >
                                   Try Assessment Quiz Again

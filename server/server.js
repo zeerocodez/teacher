@@ -16,7 +16,7 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
@@ -4438,6 +4438,23 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
 });
 
 // POST Submit module quiz
+// GET Academy module content (question + shuffled options) for an
+// enrolled teacher. The client bundle no longer ships the quiz data:
+// previously the questions sat in Academy.jsx with the correct answer
+// as option 0, so the "server-side" grading key was public. This
+// payload carries NO correctness markers — grading happens only in
+// /api/academy/submit-quiz against the server's hash key.
+app.get('/api/academy/modules', authenticateToken, requireRole(['Teacher']), (req, res) => {
+  const teacher = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  if (!teacher.academyEnrolled) {
+    return res.status(403).json({ error: "Enrollment required to access course content." });
+  }
+  res.json({ modules: getAcademyModulesForClient() });
+});
+
 app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { userId, moduleId, answerText } = req.body;
 
