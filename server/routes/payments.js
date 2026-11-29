@@ -122,7 +122,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
       }
     } catch (err) {
       console.error("[PAYMENTS] Live Paystack checkout error:", err);
-      return res.status(500).json({ error: err.message || "Internal payment gateway error." });
+      return res.status(500).json({ error: "Internal payment gateway error." });
     }
   }
 

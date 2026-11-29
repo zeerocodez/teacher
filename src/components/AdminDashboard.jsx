@@ -337,7 +337,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     try {
       const res = await fetch(`${API_BASE}/admin/parents/clear`, {
         method: 'POST',
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
+        // The server requires this explicit confirmation phrase (F-14)
+        // and only removes test-pattern parent records.
+        body: JSON.stringify({ confirm: 'CLEAR_PARENT_TEST_DATA' })
       });
       if (res.ok) {
         triggerToast("✓ Test parent data cleared.");

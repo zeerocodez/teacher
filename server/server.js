@@ -623,15 +623,31 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
     // the uid — an unverified client-chosen uid would let an attacker
     // squat on someone else's Firebase uid.
     let uid = `user_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    let uidProvenByFirebase = false;
     if (clientUid) {
       const authHeader = req.headers['authorization'];
       const idToken = authHeader && authHeader.split(' ')[1];
       if (idToken && getApps().length > 0) {
         try {
           const decoded = await getAuth().verifyIdToken(idToken);
-          if (decoded.uid === clientUid) uid = clientUid;
+          if (decoded.uid === clientUid) {
+            uid = clientUid;
+            uidProvenByFirebase = true;
+          }
         } catch { /* unverified uid — keep the server-generated one */ }
       }
+    }
+    // Password policy (F-11 remainder): a local account must set a real
+    // password. Passwordless local accounts are exactly what the F-01
+    // login bypass exploited, and their owners could never sign in
+    // again. The single exception is a registration whose uid was just
+    // proven by a verified Firebase ID token above — that account's
+    // credential lives in Firebase (the Google sign-up completion flow).
+    if (!uidProvenByFirebase && (typeof password !== 'string' || password.length < 8)) {
+      return res.status(400).json({ error: "A password of at least 8 characters is required to create an account." });
+    }
+    if (uidProvenByFirebase && password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 8)) {
+      return res.status(400).json({ error: "Password must be at least 8 characters." });
     }
     let salt = "";
     let hash = "";
@@ -780,7 +796,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
     res.json({ ...sanitizeUserRecord(newUser), token });
   } catch (err) {
     console.error("Auth register error:", err);
-    res.status(500).json({ error: err.message || "Registration encountered an unexpected issue. Please try again." });
+    res.status(500).json({ error: "Registration encountered an unexpected issue. Please try again." });
   }
 });
 
@@ -814,7 +830,7 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
     res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
     console.error("Auth login error:", err);
-    res.status(500).json({ error: err.message || "Login encountered an unexpected issue." });
+    res.status(500).json({ error: "Login encountered an unexpected issue." });
   }
 });
 
@@ -965,7 +981,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
 
   } catch (err) {
     console.error("Auth google error:", err);
-    res.status(500).json({ error: err.message || "Google sign-in encountered an unexpected issue." });
+    res.status(500).json({ error: "Google sign-in encountered an unexpected issue." });
   }
 });
 
@@ -1760,10 +1776,31 @@ app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), (req, r
 // POST clear mock/test parent accounts
 app.post('/api/admin/parents/clear', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
-    db.remove('parents', () => true);
-    db.remove('students', s => s.parentUid?.startsWith('parent_') || s.uid?.startsWith('student_') || s.name === 'Tunde');
-    db.remove('users', u => u.role === 'Parent' && (u.uid?.startsWith('parent_') || u.email?.includes('test') || u.email?.includes('demo')));
-    res.json({ success: true, message: "Parent test data cleared successfully." });
+    // Destructive-action guard (F-14): this endpoint's stated purpose is
+    // clearing mock/test data, but it previously attempted to delete
+    // EVERY parent record on a bare POST (and silently failed — it
+    // called a db.remove() that does not exist, so it only ever 500'd).
+    // It now requires an explicit confirmation phrase in the body and
+    // removes ONLY test-pattern records, via the real db.delete().
+    if (req.body?.confirm !== 'CLEAR_PARENT_TEST_DATA') {
+      return res.status(400).json({ error: "Confirmation required: send { \"confirm\": \"CLEAR_PARENT_TEST_DATA\" } to clear parent test data." });
+    }
+    const isTestParentUser = (u) => u && u.role === 'Parent' && (u.uid?.startsWith('parent_') || u.email?.includes('test') || u.email?.includes('demo'));
+    const testUserUids = new Set(db.find('users', isTestParentUser).map(u => u.uid));
+
+    let removedParents = 0;
+    for (const p of db.find('parents', p => p.uid?.startsWith('parent_') || testUserUids.has(p.uid))) {
+      if (await db.delete('parents', p.id || p.uid)) removedParents++;
+    }
+    let removedStudents = 0;
+    for (const s of db.find('students', s => s.parentUid?.startsWith('parent_') || s.uid?.startsWith('student_') || s.name === 'Tunde')) {
+      if (await db.delete('students', s.id || s.uid)) removedStudents++;
+    }
+    let removedUsers = 0;
+    for (const u of db.find('users', isTestParentUser)) {
+      if (await db.delete('users', u.id || u.uid)) removedUsers++;
+    }
+    res.json({ success: true, message: "Parent test data cleared successfully.", removed: { parents: removedParents, students: removedStudents, users: removedUsers } });
   } catch (err) {
     console.error("Error clearing parents:", err);
     res.status(500).json({ error: "Failed to clear parent data." });
@@ -3975,7 +4012,7 @@ app.all('/api/cron/escrow-release', async (req, res) => {
     res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
-    res.status(500).json({ error: "Escrow release failed: " + err.message });
+    res.status(500).json({ error: "Escrow release failed." });
   }
 });
 
@@ -3991,7 +4028,7 @@ app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admi
     });
   } catch (err) {
     console.error("Escrow auto-release error:", err);
-    res.status(500).json({ error: "Failed to run escrow auto-release: " + err.message });
+    res.status(500).json({ error: "Failed to run escrow auto-release." });
   }
 });
 
@@ -4054,7 +4091,7 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     });
   } catch (err) {
     console.error("Upload error:", err);
-    res.status(500).json({ error: "Failed to process upload: " + err.message });
+    res.status(500).json({ error: "Failed to process upload." });
   }
 });
 
@@ -4757,7 +4794,7 @@ app.post('/api/admin/emails/send-welcome', authenticateToken, requireRole(['Admi
     });
     res.json({ success: true, email: record });
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to send welcome email." });
+    res.status(500).json({ error: "Failed to send welcome email." });
   }
 });
 
@@ -4795,7 +4832,7 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
 
     res.json({ success: true, sentCount: targets.length });
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to broadcast notification." });
+    res.status(500).json({ error: "Failed to broadcast notification." });
   }
 });
 
@@ -5103,10 +5140,14 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
 app.get('/api/teachers/:teacherId/reviews', async (req, res) => {
   const { teacherId } = req.params;
   const reviews = db.find('reviews', r => r.teacherId === teacherId)
-    .map(r => ({
-      ...r,
-      parentName: r.parentName || 'Verified Parent'
-    }))
+    .map(r => {
+      // Public payload: never expose the parent's account uid.
+      const { parentId, ...publicReview } = r;
+      return {
+        ...publicReview,
+        parentName: r.parentName || 'Verified Parent'
+      };
+    })
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   res.json({ success: true, reviews });
 });
@@ -5417,7 +5458,11 @@ app.use((err, req, res, next) => {
 // Global API error handler (prevents Express HTML crash pages)
 app.use((err, req, res, next) => {
   console.error("Global API Error caught:", err);
-  res.status(err.status || 500).json({ error: err.message || "An unexpected server error occurred." });
+  // Verbose-error hygiene (F-13): internal error details are logged
+  // server-side only. Client-facing 5xx responses get a generic
+  // message; deliberate 4xx errors keep their (safe, intentional) text.
+  const status = err.status || 500;
+  res.status(status).json({ error: status >= 500 ? "An unexpected server error occurred." : (err.message || "Request failed.") });
 });
 
 // Start Server conditionally (only when run directly as standalone script)
