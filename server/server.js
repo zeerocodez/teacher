@@ -4572,7 +4572,13 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const now = new Date();
   const autoReleaseAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
-  // Create Communication Book Diary Entry
+  // Create Communication Book Diary Entry.
+  // Only the teacher's own words may appear as a lesson report. When the
+  // teacher wrote nothing (the plain "mark complete" path sends no body),
+  // the entry is created as a clearly flagged system PLACEHOLDER with empty
+  // fields — never generic filler text dressed up as the teacher's report.
+  const hasText = (v) => typeof v === 'string' && v.trim().length > 0;
+  const teacherWroteNote = hasText(classSummary) || hasText(homework) || hasText(topicsCovered) || hasText(nextFocus);
   const communicationBook = {
     id: `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     sessionId: session.id,
@@ -4582,11 +4588,12 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     studentName: session.studentName || 'Student',
     subject: session.subject || 'Class',
     slot: session.slot,
-    classSummary: classSummary ? sanitizeText(classSummary) : 'Class completed successfully. Good participation and curriculum focus.',
-    homework: homework ? sanitizeText(homework) : '',
-    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (session.subject || 'Standard curriculum'),
-    studentEngagement: studentEngagement || 'Attentive & Engaged',
-    nextFocus: nextFocus ? sanitizeText(nextFocus) : '',
+    isPlaceholder: !teacherWroteNote,
+    classSummary: hasText(classSummary) ? sanitizeText(classSummary) : '',
+    homework: hasText(homework) ? sanitizeText(homework) : '',
+    topicsCovered: hasText(topicsCovered) ? sanitizeText(topicsCovered) : '',
+    studentEngagement: hasText(studentEngagement) ? studentEngagement : '',
+    nextFocus: hasText(nextFocus) ? sanitizeText(nextFocus) : '',
     createdAt: now.toISOString()
   };
 
@@ -4604,9 +4611,11 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     console.warn("Could not insert communication_books record:", e);
   }
 
-  // Notify Parent on WhatsApp with full Communication Book details
+  // Notify Parent on WhatsApp with full Communication Book details.
+  // Skipped for placeholder entries: there is no teacher note to send, and
+  // the WhatsApp template would substitute its own filler wording.
   const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (parentUser && (parentUser.phone || parentUser.whatsapp)) {
+  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
     try {
       sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
         parentName: parentUser.displayName || 'Parent',
@@ -4623,13 +4632,23 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     }
   }
 
-  // Notify Parent in-app to rate, review, and view Communication Book
-  await createNotification(
-    session.parentId,
-    "session_completed",
-    "Session Completed & Communication Book Note Logged",
-    `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher logged today's Communication Book note & homework. Tap to view!`
-  );
+  // Notify Parent in-app to rate, review, and view Communication Book.
+  // The wording must match reality: a placeholder means no note was logged.
+  if (communicationBook.isPlaceholder) {
+    await createNotification(
+      session.parentId,
+      "session_completed",
+      "Session Completed — Lesson Report Pending",
+      `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher has not written the Communication Book report for this lesson yet — it will appear in your diary as soon as they do.`
+    );
+  } else {
+    await createNotification(
+      session.parentId,
+      "session_completed",
+      "Session Completed & Communication Book Note Logged",
+      `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher logged today's Communication Book note & homework. Tap to view!`
+    );
+  }
 
   res.json({ 
     success: true, 
@@ -4675,9 +4694,18 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   const now = new Date();
+  // Preserve only REAL prior content: a previous placeholder (or a legacy
+  // entry carrying the old auto-filler sentence) contributes nothing, so a
+  // teacher's first real write replaces it cleanly instead of inheriting
+  // filler. The entry stops being a placeholder once a real summary exists.
+  const LEGACY_CB_FILLER = 'Class completed successfully. Good participation and curriculum focus.';
+  const prevBook = session.communicationBook || {};
+  const prevIsPlaceholder = prevBook.isPlaceholder === true || prevBook.classSummary === LEGACY_CB_FILLER;
+  const prevSummary = prevIsPlaceholder ? '' : (prevBook.classSummary || '');
+  const finalSummary = classSummary ? sanitizeText(classSummary) : prevSummary;
   const communicationBook = {
-    ...(session.communicationBook || {}),
-    id: session.communicationBook?.id || `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    ...prevBook,
+    id: prevBook.id || `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     sessionId: session.id,
     parentId: session.parentId,
     teacherId: session.teacherId,
@@ -4685,13 +4713,14 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
     studentName: session.studentName || 'Student',
     subject: session.subject || 'Class',
     slot: session.slot,
-    classSummary: classSummary ? sanitizeText(classSummary) : (session.communicationBook?.classSummary || 'Class conducted successfully.'),
-    homework: homework !== undefined ? sanitizeText(homework) : (session.communicationBook?.homework || ''),
-    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (session.communicationBook?.topicsCovered || session.subject || 'Curriculum topics'),
-    studentEngagement: studentEngagement || session.communicationBook?.studentEngagement || 'Attentive & Engaged',
-    nextFocus: nextFocus !== undefined ? sanitizeText(nextFocus) : (session.communicationBook?.nextFocus || ''),
+    isPlaceholder: !finalSummary,
+    classSummary: finalSummary,
+    homework: homework !== undefined ? sanitizeText(homework) : (prevIsPlaceholder ? '' : (prevBook.homework || '')),
+    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (prevIsPlaceholder ? '' : (prevBook.topicsCovered || '')),
+    studentEngagement: studentEngagement || (prevIsPlaceholder ? '' : (prevBook.studentEngagement || '')),
+    nextFocus: nextFocus !== undefined ? sanitizeText(nextFocus) : (prevBook.nextFocus || ''),
     updatedAt: now.toISOString(),
-    createdAt: session.communicationBook?.createdAt || now.toISOString()
+    createdAt: prevBook.createdAt || now.toISOString()
   };
 
   await db.update('sessions', session.id, { communicationBook });
