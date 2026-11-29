@@ -12,7 +12,7 @@ export const translations = {
     exploreMarketplace: "🔍 Find Private Tutors Now",
     simulateLiveClass: "🎓 Join Elite Academy",
     fearsTitle: "🛡️ Safe & Protected Lessons",
-    fearsSubText: "We remove all hesitations from booking private home lessons online. Here is how our zero-risk escrow system protects your family.",
+    fearsSubText: "We remove all hesitations from booking private home lessons online. Here is how our escrow system protects your family: your money is released only when the lesson happens.",
     supportTitle: "🤖 AI Lesson Support",
     supportSub: "Ask about tutors, payouts, escrow, or custom lesson plans",
     supportPlaceholder: "Type your query...",
