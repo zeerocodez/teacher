@@ -1022,12 +1022,31 @@ function sanitizePublicTeacher(t, extra = {}) {
     classroomLink,
     passwordHash,
     salt,
+    // Government-issued identity numbers must NEVER reach public callers
+    // (F-04): the NIN collected at registration was previously returned by
+    // every public teacher route.
+    nin,
+    bvn,
+    passportNumber,
+    nationalId,
     ...publicFields
   } = t;
   return {
     ...publicFields,
     ...extra
   };
+}
+
+// The directory's approval gate, shared by the single-profile public routes
+// so pending/rejected/onboarding teachers are not publicly readable by
+// uid/username either (F-04 aggravator).
+function isApprovedTeacher(t) {
+  if (!t) return false;
+  return (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
+    t.status !== 'pending_approval' &&
+    t.status !== 'onboarding' &&
+    t.status !== 'rejected' &&
+    t.status !== 'needs_revision';
 }
 
 // GET vetted teachers list with filter supports
@@ -1239,6 +1258,11 @@ app.get('/api/teachers/:uid', (req, res) => {
     teacher = SEED_TEACHERS.find(t => t.uid === uid || t.id === uid || String(t.id) === uid);
   }
   if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  // Same approval gate as the public directory (F-04): pending/rejected
+  // profiles are not publicly readable by direct uid either.
+  if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   res.json(sanitizePublicTeacher(teacher, {
@@ -1614,18 +1638,13 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
 
 // GET all B2B Schools list
 app.get('/api/admin/b2b-schools', authenticateToken, requireRole(['Admin']), async (req, res) => {
-  let schools = db.find('b2b_schools');
-  if (schools.length === 0) {
-    // Seed default B2B school
-    await db.insert('b2b_schools', {
-      uid: "school_greenwood",
-      name: "Greenwood Hall Academy",
-      apiKey: "eb_b2b_greenwood_key_2026",
-      status: "active",
-      registeredStudentsCount: 2
-    });
-    schools = db.find('b2b_schools');
-  }
+  // NO auto-seeding here. This handler previously inserted a default school
+  // with a hardcoded, publicly known plaintext API key
+  // ("eb_b2b_greenwood_key_2026") whenever the collection was empty, which
+  // handed anyone full B2B API access as that school (F-03). Schools are
+  // created only via POST /api/admin/b2b-schools/create, which stores a
+  // SHA-256 hash of a random key and shows the plaintext once.
+  const schools = db.find('b2b_schools');
   res.json(schools.map(({ apiKey, ...rest }) => ({ ...rest, apiKey: apiKey ? '[stored]' : '' })));
 });
 
@@ -1886,6 +1905,10 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
   }
 
   if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  // Same approval gate as the public directory (F-04).
+  if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   res.json(sanitizePublicTeacher(teacher, {
@@ -4354,8 +4377,10 @@ app.post('/api/notifications/read-all/:uid', authenticateToken, requireOwnerOrAd
 
 // GET all users (Admin only)
 app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res) => {
+  // Never return credential material — this previously sent every user's
+  // passwordHash + salt to any admin session (F-05).
   const users = db.find('users');
-  res.json(users);
+  res.json(users.map(sanitizeUserRecord));
 });
 
 // GET all sent emails (Admin only)
