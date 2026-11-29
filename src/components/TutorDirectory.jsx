@@ -21,7 +21,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
-import { getTeacherGrade } from '../utils/teacherGrade';
+import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
 
@@ -62,12 +62,17 @@ function getTutorExperience(tutor) {
     }
   }
 
-  // Fallback based on tier or verification accreditation
-  if (tutor.tier === 'Grade A' || (tutor.rating >= 4.9 && (tutor.reviewsCount || 0) > 10)) {
-    return { label: '5+ Years Experience (Grade A)', level: 'senior', tier: 'Senior / Master' };
+  // Fallback based on tier or verification accreditation. Experience only —
+  // a grade is NEVER inferred here (not from rating, not from plan tier):
+  // the canonical grade comes from getTeacherGrade and is displayed by
+  // TeacherGradeBadge. A previous version appended a grade name to these
+  // labels using a 4.9-rating rule the actual grader does not have, so a
+  // card could claim a grade the teacher does not hold.
+  if (tutor.tier === 'Grade A') {
+    return { label: '5+ Years Experience', level: 'senior', tier: 'Senior / Master' };
   }
   if (tutor.tier === 'Grade B' || tutor.verified) {
-    return { label: '3-5 Years Experience (Grade B)', level: 'intermediate', tier: 'Senior Educator' };
+    return { label: '3-5 Years Experience', level: 'intermediate', tier: 'Senior Educator' };
   }
   return { label: '1-2 Years Experience', level: 'foundation', tier: 'Foundation Tutor' };
 }
@@ -81,7 +86,8 @@ export default function TutorDirectory({
   onTeacherSelect,
   onWatchVideo,
   onRequestTutor,
-  isNested = false
+  isNested = false,
+  showGradesExplainer = true
 }) {
   const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : []);
   const [loading, setLoading] = useState(false);
@@ -617,9 +623,11 @@ export default function TutorDirectory({
               className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">All Grades</option>
-              <option value="Grade A">★ Grade A — Elite Verified</option>
-              <option value="Grade B">✓ Grade B — Verified Professional</option>
-              <option value="Freemium">◐ Freemium — Provisional</option>
+              {GRADE_EXPLAINER.map(e => (
+                <option key={e.grade} value={e.grade}>
+                  {e.grade === 'Grade A' ? '★' : e.grade === 'Grade B' ? '✓' : '◐'} {e.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -1113,8 +1121,13 @@ export default function TutorDirectory({
       </div>
 
       {/* EduVista Trust Shield Modal */}
-      {/* How grades work — visible to every parent browsing */}
-      <div className="mt-8"><HowGradesWork /></div>
+      {/* How grades work — visible to every parent browsing. Suppressed
+          where the host page already renders the same canonical explainer
+          (the public homepage's Teacher Grade section renders
+          GRADE_EXPLAINER directly), so a page never shows it twice. */}
+      {showGradesExplainer && (
+        <div className="mt-8"><HowGradesWork /></div>
+      )}
 
       {trustModalTutor && (
         <TrustShieldModal

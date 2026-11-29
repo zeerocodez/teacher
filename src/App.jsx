@@ -2271,6 +2271,7 @@ export default function App() {
             onTeacherSelect={handleTutorProfileSelect}
             onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
             onRequestTutor={() => setIsRequestTutorOpen(true)}
+            showGradesExplainer={false}
           />
         </Suspense>
       </div>
