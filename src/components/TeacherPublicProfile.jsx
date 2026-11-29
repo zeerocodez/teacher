@@ -317,6 +317,13 @@ export default function TeacherPublicProfile({
   // Grade A/B may be called verified; Freemium is provisional, never verified.
   const trust = getTrustDisplay(teacher);
 
+  // Badge pills derive from the grade too, never from the raw badges array
+  // alone: a record can carry a stale 'badge-verified' while the teacher is
+  // still Provisional, and that pill must never render as VERIFIED for them.
+  const displayBadges = (teacher.badges || []).filter(Boolean).map(badge =>
+    badge === 'badge-verified' && !trust.verified ? 'badge-provisional' : badge
+  );
+
   // Render the Booking and Classes component block
   const renderBookingAndClasses = () => (
     <div id="booking-calendar-card" className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-lg space-y-6">
@@ -675,9 +682,11 @@ export default function TeacherPublicProfile({
 
           {/* Badges checklist */}
           <div className="flex gap-2 flex-wrap justify-center md:justify-end w-full md:w-auto">
-            {(teacher.badges || []).filter(Boolean).map(badge => (
+            {displayBadges.map(badge => (
               <span key={badge} className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
-                badge === 'badge-bg-checked'
+                badge === 'badge-provisional'
+                  ? 'bg-gray-100 border-gray-300 text-gray-600'
+                  : badge === 'badge-bg-checked'
                   ? 'bg-amber-50 border-brand-clay/30 text-brand-clay'
                   : badge === 'badge-verified'
                   ? 'bg-blue-50 border-blue-200 text-blue-800'
@@ -937,11 +946,12 @@ export default function TeacherPublicProfile({
 
                 {openSections.trophies && (
                   <div className="pt-3 border-t border-brand-moss/5 flex gap-3 flex-wrap animate-fade-in">
-                    {(teacher.badges || []).filter(Boolean).map(badge => (
+                    {displayBadges.map(badge => (
                       <div key={badge} className="flex flex-col items-center justify-center p-4 border border-brand-moss/10 rounded-2xl bg-brand-cream/30 min-w-[110px] flex-1">
                         {badge === 'badge-top-rated' && <Star className="w-8 h-8 text-[#92400E] mb-2 fill-current" />}
                         {badge === 'badge-ai-cert' && <Zap className="w-8 h-8 text-emerald-600 mb-2 fill-current" />}
                         {badge === 'badge-verified' && <ShieldCheck className="w-8 h-8 text-blue-600 mb-2" />}
+                        {badge === 'badge-provisional' && <Clock className="w-8 h-8 text-gray-400 mb-2" />}
                         {badge === 'badge-bg-checked' && <ShieldCheck className="w-8 h-8 text-brand-clay mb-2 fill-brand-clay/10 animate-pulse" />}
                         <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-charcoal text-center">
                           {String(badge).replace('badge-', '').replace('-', ' ')}
