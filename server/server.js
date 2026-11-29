@@ -3663,6 +3663,14 @@ app.post('/api/admin/disputes/:id/update', authenticateToken, requireRole(['Admi
   const dispute = db.findOne('disputes', d => d.id === id || d.ticketRef === id);
   if (!dispute) return res.status(404).json({ error: "Dispute not found." });
 
+  // A resolved dispute is final (F-09): its settlement has already moved
+  // money, so it must not be moved back to an open status — from there,
+  // /api/disputes/resolve would pay out a second time. Notes, priority
+  // and corrections between resolved labels remain editable.
+  if (status && typeof dispute.status === 'string' && dispute.status.startsWith('Resolved') && !String(status).startsWith('Resolved')) {
+    return res.status(409).json({ error: "This dispute is already resolved and cannot be reopened — its settlement has already been applied." });
+  }
+
   const timeline = dispute.timeline || [];
   if (newTimelineEvent) {
     timeline.push({
@@ -3703,15 +3711,28 @@ app.post('/api/admin/disputes/:id/update', authenticateToken, requireRole(['Admi
   res.json({ success: true, dispute: { ...dispute, ...updates } });
 });
 
-// POST Resolve dispute (Admin)
-app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), async (req, res) => {
+// POST Resolve dispute (Admin) — the handler is registered below, wrapped
+// in a per-dispute lock. Resolution moves money, so it must be idempotent
+// (F-09): the already-resolved guard inside, plus serialisation per
+// dispute, makes a retried or double-clicked resolve a safe no-op.
+async function handleDisputeResolve(req, res) {
   const { disputeId, action, resolutionNotes } = req.body;
   if (!disputeId || !action) {
     return res.status(400).json({ error: "Dispute ID and action are required." });
   }
 
   const dispute = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
-  const session = dispute ? db.findOne('sessions', s => s.id === dispute.sessionId) : null;
+  if (!dispute) {
+    return res.status(404).json({ error: "Dispute not found." });
+  }
+  if (typeof dispute.status === 'string' && dispute.status.startsWith('Resolved')) {
+    return res.status(409).json({
+      error: "This dispute has already been resolved. No further action was taken.",
+      alreadyResolved: true,
+      status: dispute.status
+    });
+  }
+  const session = db.findOne('sessions', s => s.id === dispute.sessionId);
 
   const isParentFavor = action === 'refund_parent' || action === 'Ruled in favor of Parent';
   const isTeacherFavor = action === 'pay_teacher' || action === 'release_teacher' || action === 'Ruled in favor of Teacher';
@@ -3857,6 +3878,18 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
   }
 
   res.json({ success: true, message: statusMsg });
+}
+
+app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { disputeId } = req.body || {};
+  if (!disputeId) return handleDisputeResolve(req, res); // 400 validation lives in the handler
+  const peek = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
+  if (!peek) {
+    return res.status(404).json({ error: "Dispute not found." });
+  }
+  // Serialise resolutions of the same dispute so a concurrent retry
+  // observes the already-resolved guard instead of racing it.
+  return withLock(`dispute-resolve:${peek.id}`, () => handleDisputeResolve(req, res));
 });
 
 // GET Active Escrow Holds (Admin)
