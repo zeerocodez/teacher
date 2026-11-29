@@ -64,6 +64,57 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     };
   };
 
+  const [docError, setDocError] = useState('');
+
+  // Vetting documents are served by the authenticated /uploads guard
+  // (Admin or owning teacher only). A plain <a href> navigation cannot
+  // carry the Authorization header — and on Vercel, /uploads requests
+  // previously never reached the server at all (the SPA catch-all
+  // rewrite served index.html, so clicking a document link bounced the
+  // admin back to the home page). Fetch the file WITH the session
+  // token, then view/download the resulting blob locally. Errors are
+  // shown inline instead of silently redirecting anywhere.
+  const openVettingDocument = async (url, { download = false } = {}) => {
+    setDocError('');
+    try {
+      if (!String(url).startsWith('/uploads/')) {
+        // Externally hosted document (e.g. a Drive/Dropbox link the
+        // teacher supplied) — open as before.
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const token = localStorage.getItem('eduvista_token');
+      const res = await fetch(url, {
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+      });
+      if (!res.ok) {
+        let message = `Could not open this document (server returned ${res.status}).`;
+        try {
+          const body = await res.json();
+          if (body && body.error) message = body.error;
+        } catch { /* keep the default message */ }
+        setDocError(message);
+        return;
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const fileName = decodeURIComponent(String(url).split('?')[0].split('/').pop() || 'document');
+      if (download) {
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      }
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch {
+      setDocError('Could not open this document — network error. Please try again.');
+    }
+  };
+
   // Active sub-section view
   const [activeSubSection, setActiveSubSection] = useState('financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
   const [b2bSubTab, setB2bSubTab] = useState('accounts'); // 'accounts' | 'api_manager'
@@ -2547,23 +2598,17 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               { label: 'CV / Resume', url: selectedApp.cvUrl },
                             ].map((doc) => {
                               const usable = doc.url && (String(doc.url).startsWith('http') || String(doc.url).startsWith('/uploads/'));
-                              // Protected document files under /uploads require
-                              // auth; direct browser navigation carries no
-                              // header, so pass the session token as ?token=.
-                              const docHref = usable && String(doc.url).startsWith('/uploads/')
-                                ? `${doc.url}${String(doc.url).includes('?') ? '&' : '?'}token=${encodeURIComponent(localStorage.getItem('eduvista_token') || '')}`
-                                : doc.url;
                               return (
                                 <div key={doc.label} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/10 rounded-lg px-3 py-2">
                                   <span className="font-sans text-[11px] font-bold text-brand-charcoal">{doc.label}</span>
                                   {usable ? (
                                     <span className="flex items-center gap-2">
-                                      <a href={docHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
+                                      <button type="button" onClick={() => openVettingDocument(doc.url)} className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
                                         <Eye className="w-3.5 h-3.5" /> View / Open ↗
-                                      </a>
-                                      <a href={docHref} download target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
+                                      </button>
+                                      <button type="button" onClick={() => openVettingDocument(doc.url, { download: true })} className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
                                         <Download className="w-3.5 h-3.5" /> Download
-                                      </a>
+                                      </button>
                                     </span>
                                   ) : (
                                     <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">
@@ -2574,6 +2619,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               );
                             })}
                           </div>
+                          {docError && (
+                            <p role="alert" className="font-sans text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                              {docError}
+                            </p>
+                          )}
                           {/* Social / professional profiles for vetting */}
                           <div className="pt-1">
                             <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1">Social / Professional Profiles</span>
