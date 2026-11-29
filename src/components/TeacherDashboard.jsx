@@ -46,6 +46,8 @@ export default function TeacherDashboard({
   const [commNextFocus, setCommNextFocus] = useState('');
   const [commSubmitting, setCommSubmitting] = useState(false);
   const [commSuccessMsg, setCommSuccessMsg] = useState('');
+  const [commDrafting, setCommDrafting] = useState(false);
+  const [commDraftNote, setCommDraftNote] = useState('');
 
   // Tab State
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
@@ -530,7 +532,43 @@ export default function TeacherDashboard({
     setCommEngagement(session.communicationBook?.studentEngagement || 'Attentive & Cooperative');
     setCommNextFocus(session.communicationBook?.nextFocus || '');
     setCommSuccessMsg('');
+    setCommDraftNote('');
     setIsCommBookModalOpen(true);
+  };
+
+  // Draft with AI (L4-3): fills the form from the session record for the
+  // teacher to review and edit. The draft is NEVER saved or sent by this
+  // action — only the normal Save button persists it.
+  const handleDraftWithAi = async () => {
+    if (!commSession || commDrafting) return;
+    setCommDrafting(true);
+    setCommDraftNote('');
+    try {
+      const res = await fetch(`${API_BASE}/ai/commbook-draft`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ sessionId: commSession.id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.draft) {
+        alert(data.error || 'Could not generate a draft. Please write the entry manually.');
+        return;
+      }
+      const d = data.draft;
+      if (d.classSummary) setCommClassSummary(d.classSummary);
+      if (d.topicsCovered) setCommTopics(d.topicsCovered);
+      if (d.homework) setCommHomework(d.homework);
+      if (d.studentEngagement) setCommEngagement(d.studentEngagement);
+      if (d.nextFocus) setCommNextFocus(d.nextFocus);
+      setCommDraftNote(data.aiGenerated
+        ? '🤖 AI draft — review before saving. Check every line: it is based only on your lesson notes and past entries.'
+        : '📋 Template draft from session notes — not AI. Review and personalise before saving.');
+    } catch (err) {
+      console.error(err);
+      alert('⚠️ Network error: Could not generate a draft. Please write the entry manually.');
+    } finally {
+      setCommDrafting(false);
+    }
   };
 
   const handleSaveCommBook = async (e) => {
@@ -2963,6 +3001,22 @@ export default function TeacherDashboard({
                 {commSuccessMsg}
               </div>
             )}
+
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleDraftWithAi}
+                disabled={commDrafting || commSubmitting}
+                className="w-full py-2.5 px-4 rounded-full border border-brand-clay/40 bg-brand-clay/10 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider cursor-pointer hover:bg-brand-clay/20 transition-all disabled:opacity-50"
+              >
+                {commDrafting ? 'Drafting from your lesson notes…' : '🤖 Draft with AI'}
+              </button>
+              {commDraftNote && (
+                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl text-xs font-bold mt-3 animate-fade-in">
+                  {commDraftNote}
+                </div>
+              )}
+            </div>
 
             <form onSubmit={handleSaveCommBook} className="space-y-4 font-sans text-xs">
               <div>
