@@ -35,6 +35,14 @@ import TutorDirectory from './TutorDirectory';
 import { translations } from '../locales/i18n';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 
+// Communication Book entries auto-created when a session is marked complete
+// WITHOUT the teacher writing anything are system placeholders — they must
+// never read as the teacher's words. Entries created before placeholders
+// were flagged carry one known auto-filler sentence; treat those as
+// placeholders too.
+const LEGACY_CB_FILLER = 'Class completed successfully. Good participation and curriculum focus.';
+const isPlaceholderCbEntry = (entry) => !!entry && (entry.isPlaceholder === true || entry.classSummary === LEGACY_CB_FILLER);
+
 export default function ParentDashboard({ 
   currentUser,
   lang = 'en',
@@ -74,6 +82,7 @@ export default function ParentDashboard({
   const [aiLoading, setAiLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [myTutorRequests, setMyTutorRequests] = useState([]);
   const [submissionText, setSubmissionText] = useState({});
   const [submissionMessage, setSubmissionMessage] = useState('');
 
@@ -344,6 +353,20 @@ export default function ParentDashboard({
         }
       } catch (e) {
         console.warn("Notifications fetch failed:", e);
+      }
+
+      // Fetch this parent's concierge tutor requests (matched to the
+      // account server-side by email/phone) for the status tracker.
+      try {
+        const reqRes = await fetch(`${API_BASE}/tutor-requests/mine`, { headers: getAuthHeaders() });
+        if (reqRes.ok) {
+          const reqData = await reqRes.json();
+          if (Array.isArray(reqData)) {
+            setMyTutorRequests(reqData);
+          }
+        }
+      } catch (e) {
+        console.warn("Tutor requests fetch failed:", e);
       }
     } catch (err) {
       console.warn("Failed to fetch live parent dashboard:", err);
@@ -1354,7 +1377,7 @@ export default function ParentDashboard({
 
               <div>
                 <span className="font-mono text-2xs uppercase tracking-widest text-brand-cream/50 block mb-2">AI COGNITIVE MONITOR</span>
-                <h3 className="font-heading font-bold text-xl text-white mb-4">Weekly Learning Insight Summary</h3>
+                <h3 className="font-heading font-bold text-xl text-white mb-4">Learning Insight Summary</h3>
                 
                 {aiLoading ? (
                   <div className="animate-pulse space-y-2 py-4">
@@ -1372,7 +1395,7 @@ export default function ParentDashboard({
                         🤖 AI-Generated
                       </span>
                       <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
-                        📅 Every Monday Morning
+                        🔄 Generated on demand — refreshes each time you open this dashboard
                       </span>
                       <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
                         🎯 Specific to your child
@@ -1689,9 +1712,15 @@ export default function ParentDashboard({
                           <span className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss flex items-center gap-1">
                             <BookOpen className="w-3 h-3 text-brand-clay" /> Communication Book Note
                           </span>
-                          <p className="text-2xs text-brand-charcoal/80 italic leading-snug">
-                            "{session.communicationBook.classSummary}"
-                          </p>
+                          {isPlaceholderCbEntry(session.communicationBook) ? (
+                            <p className="text-2xs text-brand-charcoal/60 italic leading-snug">
+                              ⏳ Lesson report pending — the teacher hasn't written this note yet. This entry was created automatically when the session was marked complete.
+                            </p>
+                          ) : (
+                            <p className="text-2xs text-brand-charcoal/80 italic leading-snug">
+                              "{session.communicationBook.classSummary}"
+                            </p>
+                          )}
                           {session.communicationBook.homework && (
                             <p className="text-[10px] text-amber-900 bg-amber-50/90 border border-amber-200/80 rounded-lg p-1.5 font-medium mt-1">
                               ✍️ <b>Extra Work:</b> {session.communicationBook.homework}
@@ -2010,10 +2039,11 @@ export default function ParentDashboard({
               }
 
               return allEntries.map((entry, idx) => {
+                const entryIsPlaceholder = isPlaceholderCbEntry(entry);
                 const shareText = encodeURIComponent(
                   `📖 EduVista Daily Communication Book Note for ${entry.studentName || 'Student'}:\n\n` +
                   `• Subject: ${entry.subject || 'Lesson'}\n` +
-                  `• How Class Went: ${entry.classSummary || 'Completed'}\n` +
+                  `• How Class Went: ${entryIsPlaceholder ? 'Lesson report pending — the teacher has not written it yet' : (entry.classSummary || 'Completed')}\n` +
                   (entry.homework ? `• ✍️ Homework: ${entry.homework}\n` : '') +
                   (entry.topicsCovered ? `• Topics: ${entry.topicsCovered}\n` : '') +
                   (entry.nextFocus ? `• Next Focus: ${entry.nextFocus}\n` : '') +
@@ -2041,7 +2071,7 @@ export default function ParentDashboard({
                       </div>
 
                       <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
-                        {entry.studentEngagement && (
+                        {entry.studentEngagement && !entryIsPlaceholder && (
                           <span className="py-1 px-3 rounded-full text-[11px] font-bold bg-brand-moss/5 text-brand-moss border border-brand-moss/15">
                             {entry.studentEngagement}
                           </span>
@@ -2058,9 +2088,15 @@ export default function ParentDashboard({
                         <MessageSquare className="w-3.5 h-3.5 text-brand-clay" />
                         How the Class Went (Teacher's Lesson Summary):
                       </span>
-                      <div className="p-3.5 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl text-xs text-brand-charcoal leading-relaxed italic">
-                        "{entry.classSummary || 'Class completed successfully.'}"
-                      </div>
+                      {entryIsPlaceholder ? (
+                        <div className="p-3.5 bg-brand-moss/5 border border-dashed border-brand-moss/25 rounded-2xl text-xs text-brand-charcoal/70 leading-relaxed">
+                          ⏳ <b>Report pending.</b> This entry was created automatically when the lesson was marked complete — {entry.teacherName || 'the teacher'} hasn't written the lesson report yet. It will appear here as soon as they do.
+                        </div>
+                      ) : (
+                        <div className="p-3.5 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl text-xs text-brand-charcoal leading-relaxed italic">
+                          "{entry.classSummary || 'Completed.'}"
+                        </div>
+                      )}
                     </div>
 
                     {/* Topics Covered */}
@@ -2121,6 +2157,62 @@ export default function ParentDashboard({
       {/* ACTIVE SECTION: TUTOR DIRECTORY & MARKETPLACE */}
       {activeTab === 'marketplace' && (
         <div className="space-y-6 animate-fade-up">
+          {/* My Tutor Requests — concierge requests this parent submitted,
+              with an honest status derived from the request record:
+              Received → Matching (smart shortlist found) → Tutor Assigned. */}
+          {myTutorRequests.length > 0 && (
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-2">
+                  <Clipboard className="w-5 h-5 text-brand-clay" /> My Tutor Requests
+                </h3>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/45 font-bold">
+                  Concierge matching
+                </span>
+              </div>
+              <p className="font-sans text-xs text-brand-charcoal/60 mb-4">
+                Requests you sent our concierge team, and where each one stands.
+              </p>
+              <div className="space-y-2.5">
+                {myTutorRequests.map(r => {
+                  const stage = r.status === 'Closed'
+                    ? { label: 'Closed', cls: 'bg-gray-100 text-gray-600 border-gray-300' }
+                    : r.assignedTeacherId
+                      ? { label: 'Tutor Assigned', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+                      : (r.matchCount || 0) > 0
+                        ? { label: 'Matching — tutors found', cls: 'bg-blue-50 text-blue-800 border-blue-300' }
+                        : { label: 'Received', cls: 'bg-amber-50 text-amber-800 border-amber-300' };
+                  return (
+                    <div key={r.id} className="flex flex-wrap items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-heading font-bold text-sm text-brand-moss block truncate">
+                          {(r.subjects || []).join(', ') || 'Tutoring'} · {r.studentClass}
+                        </span>
+                        <span className="font-sans text-[11px] text-brand-charcoal/60 block">
+                          {r.lessonMode}{r.locationCity ? ` · ${r.locationCity}` : ''}
+                          {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                        </span>
+                        {r.assignedTeacherId && (
+                          <span className="font-sans text-[11px] text-emerald-700 font-bold block mt-0.5">
+                            Assigned tutor: {r.assignedTeacherName || 'Confirmed by the EduVista team'}
+                          </span>
+                        )}
+                        {!r.assignedTeacherId && (r.matchCount || 0) > 0 && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/55 block mt-0.5">
+                            {r.matchCount} tutor{r.matchCount === 1 ? '' : 's'} matched your criteria — an advisor is reviewing them now.
+                          </span>
+                        )}
+                      </div>
+                      <span className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${stage.cls}`}>
+                        {stage.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Your Tutors — from this parent's own lesson history, with
               one-tap rebooking through the normal booking flow */}
           {yourTutors.length > 0 && (

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo, getTeacherCardCover } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { isBioValid } from '../utils/bioRule';
 import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
@@ -412,6 +412,7 @@ export default function Marketplace({
           const teacherId = teacher.username || teacher.uid || teacher.id;
           const trust = getTrustDisplay(teacher);
           const backgroundMet = getTeacherGrade(teacher).criteria.find(c => c.key === 'background')?.met === true;
+          const cover = getTeacherCardCover(teacher);
 
           return (
             <div 
@@ -424,24 +425,42 @@ export default function Marketplace({
                   onClick={() => onTeacherSelect && onTeacherSelect(teacherId)}
                   className="relative h-44 bg-brand-charcoal rounded-2xl overflow-hidden mb-6 group cursor-pointer border border-brand-moss/10"
                 >
-                  <img 
-                    src={teacher.coverImage || 'https://images.unsplash.com/photo-1544717305-2782549b5136?q=80&w=600&auto=format&fit=crop'} 
-                    alt={teacher.name} 
-                    className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700" 
-                  />
+                  {/* Cover: the teacher's OWN media only — intro video first
+                      frame, else their real photo, else the branded gradient.
+                      Never a shared stock photo. */}
+                  {cover.kind === 'video' ? (
+                    <video
+                      src={cover.src}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
+                    />
+                  ) : cover.kind === 'video-thumbnail' || cover.kind === 'photo' ? (
+                    <img
+                      src={cover.src}
+                      alt={teacher.name}
+                      className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-brand-moss via-brand-moss/85 to-brand-clay/70" />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-brand-charcoal via-transparent to-transparent opacity-60" />
-                  
-                  {/* Glassmorphic Play Button Overlay */}
-                  {teacher.videoUrl && (
+
+                  {/* Labelled Play Button Overlay — only for a real intro video */}
+                  {isRealTeacherVideo(teacher.videoUrl) && (
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         if (onWatchVideo) onWatchVideo(teacher);
                       }}
-                      className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-white/25 hover:bg-white/40 backdrop-blur-md border border-white/30 flex items-center justify-center text-white scale-100 hover:scale-110 active:scale-95 transition-all duration-300 shadow-xl z-20"
-                      title="Watch Intro Video"
+                      className="absolute inset-0 m-auto w-fit h-fit rounded-full bg-white/25 hover:bg-white/40 backdrop-blur-md border border-white/30 flex items-center gap-2 px-4 py-2.5 text-white scale-100 hover:scale-105 active:scale-95 transition-all duration-300 shadow-xl z-20 cursor-pointer"
+                      title="View teacher's intro video"
+                      aria-label="View teacher's intro video"
                     >
-                      <Play className="w-5 h-5 fill-current translate-x-0.5" />
+                      <Play className="w-4 h-4 fill-current translate-x-0.5 shrink-0" />
+                      <span className="font-heading font-bold text-xs tracking-wide whitespace-nowrap">View teacher's intro video</span>
                     </button>
                   )}
                   

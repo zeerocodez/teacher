@@ -23,6 +23,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [matchCount, setMatchCount] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Form Data
@@ -109,6 +110,8 @@ export default function RequestTutorModal({ isOpen, onClose }) {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (typeof data.matchCount === 'number') setMatchCount(data.matchCount);
         setSubmitted(true);
       } else {
         const data = await res.json().catch(() => ({}));
@@ -168,6 +171,16 @@ export default function RequestTutorModal({ isOpen, onClose }) {
               <p className="font-sans text-xs text-brand-charcoal/70 mt-2 max-w-sm mx-auto leading-relaxed">
                 Thank you, <b className="text-brand-moss">{parentName}</b>. Our academic concierge team is auditing our roster of verified educators matching your criteria.
               </p>
+              {matchCount !== null && matchCount > 0 && (
+                <p className="font-sans text-xs text-emerald-700 font-bold mt-2 max-w-sm mx-auto leading-relaxed">
+                  Good news — our matching already found {matchCount} tutor{matchCount === 1 ? '' : 's'} who fit your criteria. An advisor will review them and contact you shortly.
+                </p>
+              )}
+              {matchCount === 0 && (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-2 max-w-sm mx-auto leading-relaxed">
+                  No tutor matches every criterion just yet — an advisor will search the wider roster for you.
+                </p>
+              )}
             </div>
 
             {/* Request Summary Card */}

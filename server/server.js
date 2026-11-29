@@ -17,6 +17,7 @@ import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
+import { matchTutorsForRequest } from './lib/matching.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -1183,6 +1184,27 @@ app.get('/api/teachers', (req, res) => {
   res.json(teachers);
 });
 
+// Find a registered account for a concierge requester. The intake modal is
+// anonymous (name + phone + optional email), so identity is matched on the
+// email they supplied, falling back to phone digits. Returns null when the
+// requester has no account — in-app notifications are then skipped and the
+// POST response itself is the acknowledgement.
+function findRequesterAccount(request) {
+  const email = (request.email || '').toLowerCase();
+  if (email) {
+    const byEmail = db.findOne('users', u => (u.email || '').toLowerCase() === email);
+    if (byEmail) return byEmail;
+  }
+  const phoneDigits = String(request.phone || '').replace(/\D/g, '');
+  if (phoneDigits.length >= 7) {
+    return db.findOne('users', u => {
+      const p = String(u.phone || u.whatsapp || '').replace(/\D/g, '');
+      return p.length >= 7 && (p === phoneDigits || p.slice(-10) === phoneDigits.slice(-10));
+    });
+  }
+  return null;
+}
+
 // POST Submit a Concierge Tutor Request (for Parents)
 app.post('/api/tutor-requests', async (req, res) => {
   const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes } = req.body;
@@ -1191,6 +1213,7 @@ app.post('/api/tutor-requests', async (req, res) => {
   }
 
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const nowIso = new Date().toISOString();
   const cleanRequest = {
     id: requestId,
     parentName: sanitizeText(parentName),
@@ -1205,17 +1228,97 @@ app.post('/api/tutor-requests', async (req, res) => {
     budget: budget ? sanitizeText(budget) : 'Standard',
     notes: notes ? sanitizeText(notes) : '',
     status: 'Pending Match',
-    createdAt: new Date().toISOString()
+    createdAt: nowIso,
+    submittedAt: nowIso
   };
+
+  // L4-2 smart matching: rank the roster against this request NOW, at
+  // submission, and persist the shortlist on the record. Matching is
+  // best-effort — a matcher failure must never lose the parent's request.
+  let matches = [];
+  try {
+    matches = matchTutorsForRequest(cleanRequest, db.find('teachers'), { limit: 5 });
+  } catch (matchErr) {
+    console.error('[CONCIERGE] Smart matching failed (request still saved):', matchErr);
+  }
+  cleanRequest.matches = matches;
+  cleanRequest.matchedTeacherIds = matches.map(m => m.teacherId);
+  cleanRequest.matchCount = matches.length;
+  cleanRequest.matchedAt = matches.length > 0 ? new Date().toISOString() : null;
 
   try {
     await db.insert('tutor_requests', cleanRequest);
-    console.log(`[CONCIERGE] New tutor request ${requestId} logged for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode}`);
-    res.json({ success: true, requestId, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
+    console.log(`[CONCIERGE] New tutor request ${requestId} logged for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode} — ${matches.length} smart match(es)`);
+
+    // Notify every Admin in-app (previously this request only hit a
+    // console.log — nobody was ever told it existed).
+    const subjectsLabel = cleanRequest.subjects.join(', ') || 'tutoring';
+    const topMatch = matches[0];
+    const adminBody = `${cleanRequest.parentName} requested ${subjectsLabel} (${cleanRequest.studentClass}, ${cleanRequest.lessonMode}) in ${cleanRequest.locationCity}.`
+      + (topMatch
+        ? ` Smart matching found ${matches.length} tutor${matches.length === 1 ? '' : 's'} — top match: ${topMatch.name} (${topMatch.gradeLabel}).`
+        : ' Smart matching found no eligible tutors yet — manual matching needed.');
+    const admins = db.find('users', u => u.role === 'Admin');
+    for (const admin of admins) {
+      await createNotification(admin.uid, 'tutor_request', 'New Tutor Request', adminBody);
+    }
+
+    // Acknowledge the parent in-app when their request details match a
+    // registered account. Wording is honest: an advisor still reviews the
+    // shortlist before anyone is assigned.
+    const parentAccount = findRequesterAccount(cleanRequest);
+    if (parentAccount) {
+      await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Request Received',
+        `We received your request for ${subjectsLabel} (${cleanRequest.studentClass}). `
+        + (matches.length > 0
+          ? `Our matching already found ${matches.length} tutor${matches.length === 1 ? '' : 's'} who fit your criteria — an EduVista advisor will review them and contact you shortly.`
+          : 'An EduVista advisor will review your request and contact you shortly.'));
+    }
+
+    res.json({ success: true, requestId, matchCount: matches.length, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
   } catch (err) {
     console.error("Failed to save tutor request:", err);
     res.status(500).json({ error: "Failed to submit request. Please try again or reach out on WhatsApp." });
   }
+});
+
+// GET a parent's own Concierge Tutor Requests (matched to their account by
+// email / phone — the intake modal is anonymous, so there is no uid on the
+// record). Returns a parent-safe shape: no admin notes, no phone numbers.
+app.get('/api/tutor-requests/mine', authenticateToken, (req, res) => {
+  const account = db.findOne('users', u => u.uid === req.user.uid) || req.user;
+  const probe = { email: account.email || req.user.email || '', phone: account.phone || account.whatsapp || '' };
+  const email = (probe.email || '').toLowerCase();
+  const phoneDigits = String(probe.phone || '').replace(/\D/g, '');
+  const mine = db.find('tutor_requests', r => {
+    if (email && (r.email || '').toLowerCase() === email) return true;
+    if (phoneDigits.length >= 7) {
+      const rp = String(r.phone || '').replace(/\D/g, '');
+      if (rp && rp.slice(-10) === phoneDigits.slice(-10)) return true;
+    }
+    return false;
+  });
+  const shaped = mine
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .map(r => {
+      const assignedTeacher = r.assignedTeacherId
+        ? db.findOne('teachers', t => (t.uid || t.id) === r.assignedTeacherId)
+        : null;
+      return {
+        id: r.id,
+        subjects: r.subjects || [],
+        studentClass: r.studentClass || '',
+        lessonMode: r.lessonMode || '',
+        locationCity: r.locationCity || '',
+        status: r.status || 'Pending Match',
+        createdAt: r.createdAt,
+        matchCount: r.matchCount ?? (Array.isArray(r.matches) ? r.matches.length : 0),
+        assignedTeacherId: r.assignedTeacherId || null,
+        assignedTeacherName: assignedTeacher ? assignedTeacher.name : null,
+        assignedAt: r.assignedAt || null
+      };
+    });
+  res.json(shaped);
 });
 
 // GET View Concierge Tutor Requests (for Admin)
@@ -1227,7 +1330,7 @@ app.get('/api/tutor-requests', authenticateToken, requireRole(['Admin']), (req, 
 // PATCH Update Concierge Tutor Request Status / Match
 app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), async (req, res) => {
   const { id } = req.params;
-  const { status, adminNotes, matchedTeacherIds } = req.body;
+  const { status, adminNotes, matchedTeacherIds, assignedTeacherId } = req.body;
   const request = db.findOne('tutor_requests', r => r.id === id);
   if (!request) {
     return res.status(404).json({ error: "Tutor request not found." });
@@ -1236,10 +1339,36 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
   if (status) updates.status = sanitizeText(status);
   if (adminNotes !== undefined) updates.adminNotes = sanitizeText(adminNotes);
   if (Array.isArray(matchedTeacherIds)) updates.matchedTeacherIds = matchedTeacherIds;
+  const isNewAssignment = assignedTeacherId && assignedTeacherId !== request.assignedTeacherId;
+  if (assignedTeacherId) {
+    updates.assignedTeacherId = sanitizeText(assignedTeacherId);
+    updates.assignedAt = new Date().toISOString();
+    // Assigning a tutor IS the match — move the request to the status the
+    // existing admin UI understands when the caller didn't set one.
+    if (!status) updates.status = 'Matched';
+  }
   updates.updatedAt = new Date().toISOString();
 
   const updatedReq = await db.update('tutor_requests', request.id, updates);
   if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+
+  // Tell the assigned teacher and the parent (when they have an account).
+  // Best-effort: notification failures never fail the assignment.
+  if (isNewAssignment) {
+    try {
+      const teacher = db.findOne('teachers', t => (t.uid || t.id) === updates.assignedTeacherId);
+      const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
+      await createNotification(updates.assignedTeacherId, 'tutor_request', 'New Tutor Assignment',
+        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}. The EduVista team will introduce you to the parent.`);
+      const parentAccount = findRequesterAccount(request);
+      if (parentAccount) {
+        await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
+          `Good news — ${teacher ? teacher.name : 'a tutor'} has been assigned to your request for ${subjectsLabel}. The EduVista team will contact you to arrange the first lesson.`);
+      }
+    } catch (notifErr) {
+      console.error('[CONCIERGE] Assignment notifications failed:', notifErr);
+    }
+  }
   res.json({ success: true, message: "Request updated successfully.", request: updatedReq });
 });
 
@@ -1313,9 +1442,14 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    // Elegant mock response if no API Key is set
-    const optimized = `[AI Optimized] Elite Pedagogical Instructor:\n\n${bio}\n\nKey Strengths:\n• Active, student-centric focus mapped to WAEC standards.\n• Emphasizes speed calculations & algebraic logic.\n• Expert in WAEC exam strategies.`;
-    return res.json({ optimized });
+    // Honest no-key path: return the teacher's bio UNCHANGED and say plainly
+    // that AI optimization is unavailable. Never re-badge the teacher's own
+    // words as AI-optimized or invent strengths they never wrote.
+    return res.json({
+      optimized: bio,
+      aiAvailable: false,
+      message: "AI bio optimization is currently unavailable, so your bio is unchanged."
+    });
   }
 
   try {
@@ -1652,10 +1786,11 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         cvUrl: t.cvUrl || '',
         videoUrl: t.videoUrl || '',
         slaHoursElapsed: hoursElapsed,
-        submittedTime: `${hoursElapsed}h ago`,
-        geminiBioScore: typeof t.geminiBioScore === 'number' ? t.geminiBioScore : null,
-        idMatch: t.idMatch || "Not checked",
-        duplicateCheck: t.duplicateCheck || "Not checked"
+        submittedTime: `${hoursElapsed}h ago`
+        // NOTE: geminiBioScore / idMatch / duplicateCheck were removed —
+        // no code ever computed them, yet the admin panel displayed them
+        // as automated pre-check results. The panel now computes real
+        // checks client-side (src/utils/vettingPrechecks.js).
       };
     });
 
@@ -4566,7 +4701,13 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const now = new Date();
   const autoReleaseAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
-  // Create Communication Book Diary Entry
+  // Create Communication Book Diary Entry.
+  // Only the teacher's own words may appear as a lesson report. When the
+  // teacher wrote nothing (the plain "mark complete" path sends no body),
+  // the entry is created as a clearly flagged system PLACEHOLDER with empty
+  // fields — never generic filler text dressed up as the teacher's report.
+  const hasText = (v) => typeof v === 'string' && v.trim().length > 0;
+  const teacherWroteNote = hasText(classSummary) || hasText(homework) || hasText(topicsCovered) || hasText(nextFocus);
   const communicationBook = {
     id: `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     sessionId: session.id,
@@ -4576,11 +4717,12 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     studentName: session.studentName || 'Student',
     subject: session.subject || 'Class',
     slot: session.slot,
-    classSummary: classSummary ? sanitizeText(classSummary) : 'Class completed successfully. Good participation and curriculum focus.',
-    homework: homework ? sanitizeText(homework) : '',
-    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (session.subject || 'Standard curriculum'),
-    studentEngagement: studentEngagement || 'Attentive & Engaged',
-    nextFocus: nextFocus ? sanitizeText(nextFocus) : '',
+    isPlaceholder: !teacherWroteNote,
+    classSummary: hasText(classSummary) ? sanitizeText(classSummary) : '',
+    homework: hasText(homework) ? sanitizeText(homework) : '',
+    topicsCovered: hasText(topicsCovered) ? sanitizeText(topicsCovered) : '',
+    studentEngagement: hasText(studentEngagement) ? studentEngagement : '',
+    nextFocus: hasText(nextFocus) ? sanitizeText(nextFocus) : '',
     createdAt: now.toISOString()
   };
 
@@ -4598,9 +4740,11 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     console.warn("Could not insert communication_books record:", e);
   }
 
-  // Notify Parent on WhatsApp with full Communication Book details
+  // Notify Parent on WhatsApp with full Communication Book details.
+  // Skipped for placeholder entries: there is no teacher note to send, and
+  // the WhatsApp template would substitute its own filler wording.
   const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (parentUser && (parentUser.phone || parentUser.whatsapp)) {
+  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
     try {
       sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
         parentName: parentUser.displayName || 'Parent',
@@ -4617,13 +4761,23 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     }
   }
 
-  // Notify Parent in-app to rate, review, and view Communication Book
-  await createNotification(
-    session.parentId,
-    "session_completed",
-    "Session Completed & Communication Book Note Logged",
-    `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher logged today's Communication Book note & homework. Tap to view!`
-  );
+  // Notify Parent in-app to rate, review, and view Communication Book.
+  // The wording must match reality: a placeholder means no note was logged.
+  if (communicationBook.isPlaceholder) {
+    await createNotification(
+      session.parentId,
+      "session_completed",
+      "Session Completed — Lesson Report Pending",
+      `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher has not written the Communication Book report for this lesson yet — it will appear in your diary as soon as they do.`
+    );
+  } else {
+    await createNotification(
+      session.parentId,
+      "session_completed",
+      "Session Completed & Communication Book Note Logged",
+      `Your session with ${session.teacherName || 'your tutor'} is complete. The teacher logged today's Communication Book note & homework. Tap to view!`
+    );
+  }
 
   res.json({ 
     success: true, 
@@ -4669,9 +4823,18 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   const now = new Date();
+  // Preserve only REAL prior content: a previous placeholder (or a legacy
+  // entry carrying the old auto-filler sentence) contributes nothing, so a
+  // teacher's first real write replaces it cleanly instead of inheriting
+  // filler. The entry stops being a placeholder once a real summary exists.
+  const LEGACY_CB_FILLER = 'Class completed successfully. Good participation and curriculum focus.';
+  const prevBook = session.communicationBook || {};
+  const prevIsPlaceholder = prevBook.isPlaceholder === true || prevBook.classSummary === LEGACY_CB_FILLER;
+  const prevSummary = prevIsPlaceholder ? '' : (prevBook.classSummary || '');
+  const finalSummary = classSummary ? sanitizeText(classSummary) : prevSummary;
   const communicationBook = {
-    ...(session.communicationBook || {}),
-    id: session.communicationBook?.id || `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    ...prevBook,
+    id: prevBook.id || `cb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     sessionId: session.id,
     parentId: session.parentId,
     teacherId: session.teacherId,
@@ -4679,13 +4842,14 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
     studentName: session.studentName || 'Student',
     subject: session.subject || 'Class',
     slot: session.slot,
-    classSummary: classSummary ? sanitizeText(classSummary) : (session.communicationBook?.classSummary || 'Class conducted successfully.'),
-    homework: homework !== undefined ? sanitizeText(homework) : (session.communicationBook?.homework || ''),
-    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (session.communicationBook?.topicsCovered || session.subject || 'Curriculum topics'),
-    studentEngagement: studentEngagement || session.communicationBook?.studentEngagement || 'Attentive & Engaged',
-    nextFocus: nextFocus !== undefined ? sanitizeText(nextFocus) : (session.communicationBook?.nextFocus || ''),
+    isPlaceholder: !finalSummary,
+    classSummary: finalSummary,
+    homework: homework !== undefined ? sanitizeText(homework) : (prevIsPlaceholder ? '' : (prevBook.homework || '')),
+    topicsCovered: topicsCovered ? sanitizeText(topicsCovered) : (prevIsPlaceholder ? '' : (prevBook.topicsCovered || '')),
+    studentEngagement: studentEngagement || (prevIsPlaceholder ? '' : (prevBook.studentEngagement || '')),
+    nextFocus: nextFocus !== undefined ? sanitizeText(nextFocus) : (prevBook.nextFocus || ''),
     updatedAt: now.toISOString(),
-    createdAt: session.communicationBook?.createdAt || now.toISOString()
+    createdAt: prevBook.createdAt || now.toISOString()
   };
 
   await db.update('sessions', session.id, { communicationBook });
@@ -4698,8 +4862,10 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   // Send WhatsApp to Parent
+  // WhatsApp only when there is a real teacher note to send — for a
+  // placeholder the template would substitute its own filler wording.
   const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (parentUser && (parentUser.phone || parentUser.whatsapp)) {
+  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
     try {
       sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
         parentName: parentUser.displayName || 'Parent',

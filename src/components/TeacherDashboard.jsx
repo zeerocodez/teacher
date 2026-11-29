@@ -145,28 +145,17 @@ export default function TeacherDashboard({
   const [selectedBankCode, setSelectedBankCode] = useState('058');
   const [selectedBankName, setSelectedBankName] = useState('Guaranty Trust Bank (GTBank)');
 
-  const handleGeminiSuggest = () => {
-    const suggestions = [
+  // Starter assignment templates — plain built-in examples a teacher can
+  // load and edit. These are NOT AI-generated and are never labelled as such.
+  const handleTemplateSuggest = () => {
+    const templates = [
       { title: "Algebraic quadratic factorisation worksheet", desc: "Solve all factoring polynomials on Page 54. Factor both standard and complex coefficients." },
       { title: "WAEC Wave Mechanics physics equations", desc: "Calculate the amplitude, speed, and frequency metrics for the wave graph uploaded in the classroom." },
       { title: "IGCSE Chemistry stoichiometry problems", desc: "Balance the stoichiometric equations sheet and explain molar mass conversions." }
     ];
-    const item = suggestions[Math.floor(Math.random() * suggestions.length)];
+    const item = templates[Math.floor(Math.random() * templates.length)];
     setAssignTitle(item.title);
     setAssignDesc(item.desc);
-  };
-
-  const handleGenerateReport = (studentName) => {
-    setActiveReportStudent(studentName);
-    setAiReportLoading(true);
-    setTimeout(() => {
-      setAiReportContent(`[AI Generated Report - ${studentName}]
-Assessment Track: Initial curriculum diagnosis active.
-Engagement: Consistent attendance during live scheduled lessons.
-Recommendations: Continue weekly assignment drills and homework practice.
-Conclusion: Educational progression actively monitored.`);
-      setAiReportLoading(false);
-    }, 1200);
   };
 
   const API_BASE = '/api';
@@ -664,7 +653,8 @@ Conclusion: Educational progression actively monitored.`);
       }
     } catch (err) {
       console.error(err);
-      setAiReportContent(`### Progress Report for ${studentName}\n\n- **Academic Strengths**: Excellent comprehension & active session participation.\n- **Growth Areas**: Practice timed examination questions.\n- **Recommended Plan**: Continue regular tutoring schedule.`);
+      // Honest failure: show an error, never a fabricated "report".
+      setAiReportContent("⚠️ Could not generate the report — the AI service could not be reached. Nothing was generated; please check your connection and try again.");
     } finally {
       setAiReportLoading(false);
     }
@@ -2177,10 +2167,10 @@ Conclusion: Educational progression actively monitored.`);
                   </div>
                   <button
                     type="button"
-                    onClick={handleGeminiSuggest}
+                    onClick={handleTemplateSuggest}
                     className="bg-brand-clay text-white border border-brand-clay/35 py-1 px-3 rounded-full font-mono text-[8px] uppercase tracking-wider font-bold hover:scale-[1.03] transition-all cursor-pointer"
                   >
-                    🪄 Gemini Suggestion
+                    📋 Suggested Template
                   </button>
                 </div>
 
@@ -2263,7 +2253,7 @@ Conclusion: Educational progression actively monitored.`);
               <button
                 type="button"
                 disabled={roster.length === 0}
-                onClick={() => handleGenerateReport(roster[0]?.name || 'Student')}
+                onClick={() => handleGenerateAiReport(roster[0]?.name || 'Student')}
                 className="w-full py-3 bg-brand-moss hover:bg-brand-clay text-white rounded-full font-heading font-bold uppercase text-[10px] tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Sparkles className="w-4 h-4 text-brand-clay animate-pulse" /> 
