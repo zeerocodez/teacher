@@ -2579,6 +2579,14 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   if (!teacherProfile) {
     return res.status(404).json({ error: "Teacher not found." });
   }
+  // Approval gate (F-15): existence is not enough — a pending, rejected,
+  // onboarding or needs-revision teacher must not be bookable, or escrow
+  // could be locked to an unvetted teacher by anyone who knows their uid,
+  // bypassing the directory's approval gate. Uses the same canonical
+  // isApprovedTeacher() check as the public directory/profile routes.
+  if (!isApprovedTeacher(teacherProfile)) {
+    return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
+  }
   const pricing = computeBookingTotal(teacherProfile, slots);
   if (!pricing) {
     return res.status(400).json({ error: "This teacher has no valid rate set yet, so booking is unavailable." });
