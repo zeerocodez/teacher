@@ -11,6 +11,8 @@
 // No criterion is ever fabricated: every `met` flag is derived from fields
 // actually present on the teacher record.
 
+import { MIN_BIO_CHARS } from './bioRule.js';
+
 function hasUrl(v) {
   return typeof v === 'string' && v.trim().length > 0 && !v.startsWith('blob:') && !v.startsWith('data:');
 }
@@ -56,7 +58,7 @@ export function getTeacherGrade(teacher) {
   const backgroundOk = t.backgroundCheckVerified === true || t.backgroundVerified === true || shield.homeLessonCleared === true;
   const profileComplete = Boolean(
     (t.name && String(t.name).trim().length >= 3) &&
-    (t.bio && String(t.bio).trim().length >= 25) &&
+    (t.bio && String(t.bio).trim().length >= MIN_BIO_CHARS) &&
     Array.isArray(t.subjects) && t.subjects.length > 0 &&
     Number(t.rate) > 0
   );
@@ -137,6 +139,25 @@ export function getTeacherGrade(teacher) {
   }
 
   return { grade, label, colour, criteria, nextGrade, missingForNext, derivedGrade: derived, adminOverride, verified: grade !== 'Freemium' };
+}
+
+// ── Trust display wording, derived from the grade ───────────────────────────
+// The ONLY source of "verified" wording for profile surfaces. Grade A/B
+// teachers are verified; Freemium teachers are provisional and must never be
+// labelled verified anywhere. Components render these strings instead of
+// hard-coding their own trust claims.
+export function getTrustDisplay(teacher) {
+  const g = getTeacherGrade(teacher);
+  const verified = g.verified;
+  return {
+    grade: g.grade,
+    label: g.label,
+    verified,
+    vettingStatus: verified ? 'Verified Profile' : 'Provisional — Vetting in Progress',
+    educatorLabel: verified ? 'Verified Educator' : 'Provisional Educator',
+    credentialsLabel: verified ? 'Vetted Credentials' : 'Credentials — Vetting in Progress',
+    activityLabel: verified ? 'Verified & Active' : 'Provisional — Vetting in Progress',
+  };
 }
 
 export const GRADE_EXPLAINER = [

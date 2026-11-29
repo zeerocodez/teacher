@@ -3,6 +3,7 @@ import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, 
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { SEED_TEACHERS } from '../data/seedTeachers';
+import { isBioValid } from '../utils/bioRule';
 
 export default function Marketplace({ 
   teachers = [], 
@@ -26,13 +27,13 @@ export default function Marketplace({
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data) && data.length > 0) {
-          const valid = data.filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0);
+          const valid = data.filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0);
           setLeaderboard(valid);
         } else {
           // Fallback to complete verified teachers
           const pool = (Array.isArray(teachers) && teachers.length > 0) ? teachers : SEED_TEACHERS;
           const sorted = [...pool]
-            .filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active'))
+            .filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active'))
             .sort((a, b) => (b.rating || 5) - (a.rating || 5));
           setLeaderboard(sorted);
         }
@@ -40,7 +41,7 @@ export default function Marketplace({
       .catch(err => {
         console.warn("Failed to fetch leaderboard, falling back to seed teachers:", err);
         const pool = (Array.isArray(teachers) && teachers.length > 0) ? teachers : SEED_TEACHERS;
-        setLeaderboard(pool.filter(t => t.name && t.name.trim().length >= 3 && t.bio && t.bio.trim().length >= 25 && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active')));
+        setLeaderboard(pool.filter(t => t.name && t.name.trim().length >= 3 && isBioValid(t.bio) && Array.isArray(t.subjects) && t.subjects.length > 0 && (!t.status || t.status === 'verified' || t.status === 'active')));
       });
   }, [teachers]);
 
@@ -96,7 +97,7 @@ export default function Marketplace({
     if (!t) return false;
     // Strict completeness gate: only show genuine educators with complete information
     const hasName = t.name && t.name.trim().length >= 3;
-    const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
+    const hasBio = isBioValid(t.bio) && t.bio.trim().toLowerCase() !== 'move';
     const hasSubjects = Array.isArray(t.subjects) && t.subjects.length > 0;
     const hasRate = Number(t.rate) > 0;
     if (!hasName || !hasBio || !hasSubjects || !hasRate) return false;
