@@ -155,7 +155,7 @@ export function getTrustDisplay(teacher) {
     verified,
     vettingStatus: verified ? 'Verified Profile' : 'Provisional — Vetting in Progress',
     educatorLabel: verified ? 'Verified Educator' : 'Provisional Educator',
-    credentialsLabel: verified ? 'Vetted Credentials' : 'Credentials — Vetting in Progress',
+    credentialsLabel: verified ? 'Vetted Credentials' : 'Provisional — Credentials Pending',
     activityLabel: verified ? 'Verified & Active' : 'Provisional — Vetting in Progress',
   };
 }

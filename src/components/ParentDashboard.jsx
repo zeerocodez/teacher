@@ -1728,7 +1728,7 @@ export default function ParentDashboard({
                           </p>
                         )}
                         <span className="font-mono text-[9px] text-brand-charcoal/40 block uppercase">
-                          {grade.grade?.date || '3 days ago'} · Graded by Vetted Tutor
+                          {grade.grade?.date || '3 days ago'} · Graded by {grade.teacherName || 'your tutor'}
                         </span>
                       </div>
 
@@ -2526,7 +2526,7 @@ export default function ParentDashboard({
               ) : (
                 dashboardData.disputes.map(d => {
                   const session = (dashboardData?.sessions || parentBookedSessions || []).find(s => s.id === d.sessionId);
-                  const teacherName = session ? session.teacherName : "Vetted Tutor";
+                  const teacherName = session ? session.teacherName : "Tutor";
                   return (
                     <div key={d.id} className="border border-brand-moss/10 rounded-2xl p-4 flex justify-between items-center bg-brand-cream/10">
                       <div>
