@@ -410,6 +410,42 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // L4-2: assign one tutor from the persisted smart-match shortlist.
+  // The server records assignedTeacherId/assignedAt, moves the request to
+  // 'Matched', and notifies the teacher + parent.
+  const handleAssignTutor = async (requestId, teacherId) => {
+    try {
+      const res = await fetch(`${API_BASE}/tutor-requests/${requestId}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ assignedTeacherId: teacherId, status: 'Matched' })
+      });
+      if (res.ok) {
+        setTutorRequests(prev => prev.map(r => r.id === requestId
+          ? { ...r, assignedTeacherId: teacherId, assignedAt: new Date().toISOString(), status: 'Matched' }
+          : r));
+      }
+    } catch (err) {
+      console.error("Failed to assign tutor:", err);
+    }
+  };
+
+  // SLA visibility for the "Matched in 4h" promise: how long a request has
+  // been waiting, and whether it is overdue (unassigned after 4 hours).
+  const requestAge = (req) => {
+    const ts = new Date(req.submittedAt || req.createdAt).getTime();
+    if (!Number.isFinite(ts)) return { label: '', overdue: false };
+    const ms = Date.now() - ts;
+    const mins = Math.floor(ms / 60000);
+    const label = mins < 60
+      ? `${Math.max(mins, 0)}m old`
+      : mins < 60 * 24
+        ? `${Math.floor(mins / 60)}h ${mins % 60}m old`
+        : `${Math.floor(mins / (60 * 24))}d ${Math.floor((mins % (60 * 24)) / 60)}h old`;
+    const overdue = !req.assignedTeacherId && req.status !== 'Closed' && req.status !== 'Matched' && ms > 4 * 60 * 60 * 1000;
+    return { label, overdue };
+  };
+
   useEffect(() => {
     if (activeSubSection === 'emails') {
       fetchEmailData();
@@ -5165,6 +5201,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <span className="font-mono text-[9px] text-brand-charcoal/50">
                               {new Date(req.createdAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </span>
+                            {(() => {
+                              const age = requestAge(req);
+                              return age.label ? (
+                                <>
+                                  <span className="text-brand-charcoal/20">·</span>
+                                  <span className="font-mono text-[9px] text-brand-charcoal/50 flex items-center gap-1">
+                                    <Clock className="w-3 h-3" /> {age.label}
+                                  </span>
+                                  {age.overdue && (
+                                    <span className="bg-rose-100 border border-rose-300 text-rose-800 font-mono text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+                                      Overdue &gt;4h
+                                    </span>
+                                  )}
+                                </>
+                              ) : null;
+                            })()}
                           </div>
                           <h4 className="font-heading font-bold text-lg text-brand-moss mt-0.5">{req.parentName}</h4>
                           <span className="font-sans text-xs text-brand-charcoal/70 flex items-center gap-1.5 mt-0.5">
@@ -5240,6 +5292,77 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </div>
                       )}
 
+                      {/* L4-2 Smart Matches — the ranked shortlist computed
+                          server-side at submission and persisted on the
+                          request. Assigning records the assignment and
+                          notifies the teacher + parent. */}
+                      {Array.isArray(req.matches) && req.matches.length > 0 && (
+                        <div className="bg-emerald-50/60 border border-emerald-600/15 rounded-2xl p-4 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-heading font-bold text-[11px] text-brand-moss uppercase tracking-wider flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+                              Smart Matches ({req.matches.length})
+                            </span>
+                            <span className="font-mono text-[8px] text-brand-charcoal/45 uppercase tracking-wider">
+                              Ranked at submission{req.matchedAt ? ` · ${new Date(req.matchedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            {req.matches.map((m, mIdx) => {
+                              const isAssigned = req.assignedTeacherId === m.teacherId;
+                              return (
+                                <div key={m.teacherId} className={`bg-white border rounded-xl p-3 flex items-start gap-3 ${isAssigned ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-brand-moss/10'}`}>
+                                  <span className="font-mono text-[10px] font-bold text-brand-charcoal/40 mt-0.5">#{mIdx + 1}</span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-heading font-bold text-xs text-brand-moss">{m.name}</span>
+                                      <span className={`font-mono text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wide ${
+                                        m.grade === 'Grade A'
+                                          ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                          : m.grade === 'Grade B'
+                                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                            : 'bg-gray-100 text-gray-600 border border-gray-300'
+                                      }`}>
+                                        {m.gradeLabel}
+                                      </span>
+                                      {m.provisional && (
+                                        <span className="font-mono text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wide">
+                                          Provisional
+                                        </span>
+                                      )}
+                                      <span className="font-mono text-[9px] text-brand-charcoal/45">
+                                        Score {m.score}/100{m.rate ? ` · ₦${Number(m.rate).toLocaleString()}/hr` : ''}
+                                      </span>
+                                    </div>
+                                    <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5 leading-relaxed">
+                                      {(m.reasons || []).join(' · ')}
+                                    </span>
+                                  </div>
+                                  {isAssigned ? (
+                                    <span className="shrink-0 font-mono text-[9px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                                      <Check className="w-3.5 h-3.5" /> Assigned
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAssignTutor(req.id, m.teacherId)}
+                                      className="shrink-0 py-1.5 px-3 rounded-full bg-brand-moss hover:bg-brand-moss/90 text-white font-heading font-bold text-[9px] uppercase tracking-wider transition-all cursor-pointer"
+                                    >
+                                      Assign
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {req.assignedTeacherId && (
+                            <span className="font-mono text-[8px] text-brand-charcoal/45 block">
+                              Assignment recorded{req.assignedAt ? ` · ${new Date(req.assignedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {/* Actions Strip */}
                       <div className="pt-2 border-t border-brand-moss/10 flex flex-wrap items-center justify-between gap-3">
                         <button
@@ -5250,13 +5373,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               setSelectedTutorsForProposal([]);
                             } else {
                               setSelectedRequestForMatch(req);
-                              setSelectedTutorsForProposal(matchedTeachers.map(t => t.id || t.uid));
+                              // Prefer the persisted smart-match shortlist
+                              // for the proposal; fall back to the manual
+                              // subject filter when there is none.
+                              const smartIds = (Array.isArray(req.matchedTeacherIds) ? req.matchedTeacherIds : [])
+                                .filter(id => applications.some(t => (t.id || t.uid) === id));
+                              setSelectedTutorsForProposal(smartIds.length > 0 ? smartIds : matchedTeachers.map(t => t.id || t.uid));
                             }
                           }}
                           className="py-2 px-4 rounded-full bg-brand-clay text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 hover:bg-brand-clay/90 transition-all shadow-xs cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>{isMatchingThis ? 'Hide Match Panel' : '⚡ Match Vetted Tutors'}</span>
+                          <span>{isMatchingThis ? 'Hide Match Panel' : 'Manual Tutor Search'}</span>
                         </button>
 
                         <a
@@ -5277,7 +5405,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <div className="bg-brand-cream/50 border border-brand-clay/20 rounded-2xl p-4 space-y-3 animate-fade-in mt-3">
                           <div className="flex justify-between items-center">
                             <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">
-                              Recommended Verified Educators ({matchedTeachers.length})
+                              Manual Subject Matches ({matchedTeachers.length})
                             </span>
                             <span className="font-mono text-[9px] text-brand-charcoal/50">
                               Select tutors to include in proposal

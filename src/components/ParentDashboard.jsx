@@ -82,6 +82,7 @@ export default function ParentDashboard({
   const [aiLoading, setAiLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [myTutorRequests, setMyTutorRequests] = useState([]);
   const [submissionText, setSubmissionText] = useState({});
   const [submissionMessage, setSubmissionMessage] = useState('');
 
@@ -352,6 +353,20 @@ export default function ParentDashboard({
         }
       } catch (e) {
         console.warn("Notifications fetch failed:", e);
+      }
+
+      // Fetch this parent's concierge tutor requests (matched to the
+      // account server-side by email/phone) for the status tracker.
+      try {
+        const reqRes = await fetch(`${API_BASE}/tutor-requests/mine`, { headers: getAuthHeaders() });
+        if (reqRes.ok) {
+          const reqData = await reqRes.json();
+          if (Array.isArray(reqData)) {
+            setMyTutorRequests(reqData);
+          }
+        }
+      } catch (e) {
+        console.warn("Tutor requests fetch failed:", e);
       }
     } catch (err) {
       console.warn("Failed to fetch live parent dashboard:", err);
@@ -2142,6 +2157,62 @@ export default function ParentDashboard({
       {/* ACTIVE SECTION: TUTOR DIRECTORY & MARKETPLACE */}
       {activeTab === 'marketplace' && (
         <div className="space-y-6 animate-fade-up">
+          {/* My Tutor Requests — concierge requests this parent submitted,
+              with an honest status derived from the request record:
+              Received → Matching (smart shortlist found) → Tutor Assigned. */}
+          {myTutorRequests.length > 0 && (
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-2">
+                  <Clipboard className="w-5 h-5 text-brand-clay" /> My Tutor Requests
+                </h3>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/45 font-bold">
+                  Concierge matching
+                </span>
+              </div>
+              <p className="font-sans text-xs text-brand-charcoal/60 mb-4">
+                Requests you sent our concierge team, and where each one stands.
+              </p>
+              <div className="space-y-2.5">
+                {myTutorRequests.map(r => {
+                  const stage = r.status === 'Closed'
+                    ? { label: 'Closed', cls: 'bg-gray-100 text-gray-600 border-gray-300' }
+                    : r.assignedTeacherId
+                      ? { label: 'Tutor Assigned', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+                      : (r.matchCount || 0) > 0
+                        ? { label: 'Matching — tutors found', cls: 'bg-blue-50 text-blue-800 border-blue-300' }
+                        : { label: 'Received', cls: 'bg-amber-50 text-amber-800 border-amber-300' };
+                  return (
+                    <div key={r.id} className="flex flex-wrap items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
+                      <div className="min-w-0 flex-1">
+                        <span className="font-heading font-bold text-sm text-brand-moss block truncate">
+                          {(r.subjects || []).join(', ') || 'Tutoring'} · {r.studentClass}
+                        </span>
+                        <span className="font-sans text-[11px] text-brand-charcoal/60 block">
+                          {r.lessonMode}{r.locationCity ? ` · ${r.locationCity}` : ''}
+                          {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                        </span>
+                        {r.assignedTeacherId && (
+                          <span className="font-sans text-[11px] text-emerald-700 font-bold block mt-0.5">
+                            Assigned tutor: {r.assignedTeacherName || 'Confirmed by the EduVista team'}
+                          </span>
+                        )}
+                        {!r.assignedTeacherId && (r.matchCount || 0) > 0 && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/55 block mt-0.5">
+                            {r.matchCount} tutor{r.matchCount === 1 ? '' : 's'} matched your criteria — an advisor is reviewing them now.
+                          </span>
+                        )}
+                      </div>
+                      <span className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${stage.cls}`}>
+                        {stage.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Your Tutors — from this parent's own lesson history, with
               one-tap rebooking through the normal booking flow */}
           {yourTutors.length > 0 && (

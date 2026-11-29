@@ -17,6 +17,7 @@ import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
+import { matchTutorsForRequest } from './lib/matching.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -1183,6 +1184,27 @@ app.get('/api/teachers', (req, res) => {
   res.json(teachers);
 });
 
+// Find a registered account for a concierge requester. The intake modal is
+// anonymous (name + phone + optional email), so identity is matched on the
+// email they supplied, falling back to phone digits. Returns null when the
+// requester has no account — in-app notifications are then skipped and the
+// POST response itself is the acknowledgement.
+function findRequesterAccount(request) {
+  const email = (request.email || '').toLowerCase();
+  if (email) {
+    const byEmail = db.findOne('users', u => (u.email || '').toLowerCase() === email);
+    if (byEmail) return byEmail;
+  }
+  const phoneDigits = String(request.phone || '').replace(/\D/g, '');
+  if (phoneDigits.length >= 7) {
+    return db.findOne('users', u => {
+      const p = String(u.phone || u.whatsapp || '').replace(/\D/g, '');
+      return p.length >= 7 && (p === phoneDigits || p.slice(-10) === phoneDigits.slice(-10));
+    });
+  }
+  return null;
+}
+
 // POST Submit a Concierge Tutor Request (for Parents)
 app.post('/api/tutor-requests', async (req, res) => {
   const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes } = req.body;
@@ -1191,6 +1213,7 @@ app.post('/api/tutor-requests', async (req, res) => {
   }
 
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const nowIso = new Date().toISOString();
   const cleanRequest = {
     id: requestId,
     parentName: sanitizeText(parentName),
@@ -1205,17 +1228,97 @@ app.post('/api/tutor-requests', async (req, res) => {
     budget: budget ? sanitizeText(budget) : 'Standard',
     notes: notes ? sanitizeText(notes) : '',
     status: 'Pending Match',
-    createdAt: new Date().toISOString()
+    createdAt: nowIso,
+    submittedAt: nowIso
   };
+
+  // L4-2 smart matching: rank the roster against this request NOW, at
+  // submission, and persist the shortlist on the record. Matching is
+  // best-effort — a matcher failure must never lose the parent's request.
+  let matches = [];
+  try {
+    matches = matchTutorsForRequest(cleanRequest, db.find('teachers'), { limit: 5 });
+  } catch (matchErr) {
+    console.error('[CONCIERGE] Smart matching failed (request still saved):', matchErr);
+  }
+  cleanRequest.matches = matches;
+  cleanRequest.matchedTeacherIds = matches.map(m => m.teacherId);
+  cleanRequest.matchCount = matches.length;
+  cleanRequest.matchedAt = matches.length > 0 ? new Date().toISOString() : null;
 
   try {
     await db.insert('tutor_requests', cleanRequest);
-    console.log(`[CONCIERGE] New tutor request ${requestId} logged for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode}`);
-    res.json({ success: true, requestId, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
+    console.log(`[CONCIERGE] New tutor request ${requestId} logged for ${cleanRequest.studentClass} - ${cleanRequest.lessonMode} — ${matches.length} smart match(es)`);
+
+    // Notify every Admin in-app (previously this request only hit a
+    // console.log — nobody was ever told it existed).
+    const subjectsLabel = cleanRequest.subjects.join(', ') || 'tutoring';
+    const topMatch = matches[0];
+    const adminBody = `${cleanRequest.parentName} requested ${subjectsLabel} (${cleanRequest.studentClass}, ${cleanRequest.lessonMode}) in ${cleanRequest.locationCity}.`
+      + (topMatch
+        ? ` Smart matching found ${matches.length} tutor${matches.length === 1 ? '' : 's'} — top match: ${topMatch.name} (${topMatch.gradeLabel}).`
+        : ' Smart matching found no eligible tutors yet — manual matching needed.');
+    const admins = db.find('users', u => u.role === 'Admin');
+    for (const admin of admins) {
+      await createNotification(admin.uid, 'tutor_request', 'New Tutor Request', adminBody);
+    }
+
+    // Acknowledge the parent in-app when their request details match a
+    // registered account. Wording is honest: an advisor still reviews the
+    // shortlist before anyone is assigned.
+    const parentAccount = findRequesterAccount(cleanRequest);
+    if (parentAccount) {
+      await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Request Received',
+        `We received your request for ${subjectsLabel} (${cleanRequest.studentClass}). `
+        + (matches.length > 0
+          ? `Our matching already found ${matches.length} tutor${matches.length === 1 ? '' : 's'} who fit your criteria — an EduVista advisor will review them and contact you shortly.`
+          : 'An EduVista advisor will review your request and contact you shortly.'));
+    }
+
+    res.json({ success: true, requestId, matchCount: matches.length, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
   } catch (err) {
     console.error("Failed to save tutor request:", err);
     res.status(500).json({ error: "Failed to submit request. Please try again or reach out on WhatsApp." });
   }
+});
+
+// GET a parent's own Concierge Tutor Requests (matched to their account by
+// email / phone — the intake modal is anonymous, so there is no uid on the
+// record). Returns a parent-safe shape: no admin notes, no phone numbers.
+app.get('/api/tutor-requests/mine', authenticateToken, (req, res) => {
+  const account = db.findOne('users', u => u.uid === req.user.uid) || req.user;
+  const probe = { email: account.email || req.user.email || '', phone: account.phone || account.whatsapp || '' };
+  const email = (probe.email || '').toLowerCase();
+  const phoneDigits = String(probe.phone || '').replace(/\D/g, '');
+  const mine = db.find('tutor_requests', r => {
+    if (email && (r.email || '').toLowerCase() === email) return true;
+    if (phoneDigits.length >= 7) {
+      const rp = String(r.phone || '').replace(/\D/g, '');
+      if (rp && rp.slice(-10) === phoneDigits.slice(-10)) return true;
+    }
+    return false;
+  });
+  const shaped = mine
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .map(r => {
+      const assignedTeacher = r.assignedTeacherId
+        ? db.findOne('teachers', t => (t.uid || t.id) === r.assignedTeacherId)
+        : null;
+      return {
+        id: r.id,
+        subjects: r.subjects || [],
+        studentClass: r.studentClass || '',
+        lessonMode: r.lessonMode || '',
+        locationCity: r.locationCity || '',
+        status: r.status || 'Pending Match',
+        createdAt: r.createdAt,
+        matchCount: r.matchCount ?? (Array.isArray(r.matches) ? r.matches.length : 0),
+        assignedTeacherId: r.assignedTeacherId || null,
+        assignedTeacherName: assignedTeacher ? assignedTeacher.name : null,
+        assignedAt: r.assignedAt || null
+      };
+    });
+  res.json(shaped);
 });
 
 // GET View Concierge Tutor Requests (for Admin)
@@ -1227,7 +1330,7 @@ app.get('/api/tutor-requests', authenticateToken, requireRole(['Admin']), (req, 
 // PATCH Update Concierge Tutor Request Status / Match
 app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), async (req, res) => {
   const { id } = req.params;
-  const { status, adminNotes, matchedTeacherIds } = req.body;
+  const { status, adminNotes, matchedTeacherIds, assignedTeacherId } = req.body;
   const request = db.findOne('tutor_requests', r => r.id === id);
   if (!request) {
     return res.status(404).json({ error: "Tutor request not found." });
@@ -1236,10 +1339,36 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
   if (status) updates.status = sanitizeText(status);
   if (adminNotes !== undefined) updates.adminNotes = sanitizeText(adminNotes);
   if (Array.isArray(matchedTeacherIds)) updates.matchedTeacherIds = matchedTeacherIds;
+  const isNewAssignment = assignedTeacherId && assignedTeacherId !== request.assignedTeacherId;
+  if (assignedTeacherId) {
+    updates.assignedTeacherId = sanitizeText(assignedTeacherId);
+    updates.assignedAt = new Date().toISOString();
+    // Assigning a tutor IS the match — move the request to the status the
+    // existing admin UI understands when the caller didn't set one.
+    if (!status) updates.status = 'Matched';
+  }
   updates.updatedAt = new Date().toISOString();
 
   const updatedReq = await db.update('tutor_requests', request.id, updates);
   if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+
+  // Tell the assigned teacher and the parent (when they have an account).
+  // Best-effort: notification failures never fail the assignment.
+  if (isNewAssignment) {
+    try {
+      const teacher = db.findOne('teachers', t => (t.uid || t.id) === updates.assignedTeacherId);
+      const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
+      await createNotification(updates.assignedTeacherId, 'tutor_request', 'New Tutor Assignment',
+        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}. The EduVista team will introduce you to the parent.`);
+      const parentAccount = findRequesterAccount(request);
+      if (parentAccount) {
+        await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
+          `Good news — ${teacher ? teacher.name : 'a tutor'} has been assigned to your request for ${subjectsLabel}. The EduVista team will contact you to arrange the first lesson.`);
+      }
+    } catch (notifErr) {
+      console.error('[CONCIERGE] Assignment notifications failed:', notifErr);
+    }
+  }
   res.json({ success: true, message: "Request updated successfully.", request: updatedReq });
 });
 
