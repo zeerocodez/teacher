@@ -1313,9 +1313,14 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    // Elegant mock response if no API Key is set
-    const optimized = `[AI Optimized] Elite Pedagogical Instructor:\n\n${bio}\n\nKey Strengths:\n• Active, student-centric focus mapped to WAEC standards.\n• Emphasizes speed calculations & algebraic logic.\n• Expert in WAEC exam strategies.`;
-    return res.json({ optimized });
+    // Honest no-key path: return the teacher's bio UNCHANGED and say plainly
+    // that AI optimization is unavailable. Never re-badge the teacher's own
+    // words as "[AI Optimized]" or invent strengths they never wrote.
+    return res.json({
+      optimized: bio,
+      aiAvailable: false,
+      message: "AI bio optimization is currently unavailable, so your bio is unchanged."
+    });
   }
 
   try {
