@@ -14,7 +14,7 @@ import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey } from './lib/security.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
@@ -4947,7 +4947,7 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
     <html lang="en">
     <head>
       <meta charset="UTF-8">
-      <title>EduVista Progress Report - ${student.name}</title>
+      <title>EduVista Progress Report - ${escapeHtml(student.name)}</title>
       <style>
         body { font-family: 'Inter', system-ui, sans-serif; background: #FAF8F5; color: #1A1A1A; padding: 40px; margin: 0; }
         .card { max-width: 800px; margin: 0 auto; background: #FFF; border: 1px solid #2E4036; border-radius: 24px; padding: 40px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
@@ -4982,11 +4982,11 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
         <div class="meta-grid">
           <div class="meta-item">
             <div class="meta-label">STUDENT NAME</div>
-            <div class="meta-value">${student.name}</div>
+            <div class="meta-value">${escapeHtml(student.name)}</div>
           </div>
           <div class="meta-item">
             <div class="meta-label">PARENT / GUARDIAN</div>
-            <div class="meta-value">${parentUser ? parentUser.displayName : "Ngozi Adeleke"}</div>
+            <div class="meta-value">${parentUser ? escapeHtml(parentUser.displayName) : "Ngozi Adeleke"}</div>
           </div>
         </div>
 
@@ -5000,7 +5000,7 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
             <div class="stat-lbl">Attendance Rate</div>
           </div>
           <div class="stat-card">
-            <div class="stat-val">${student.xp}</div>
+            <div class="stat-val">${escapeHtml(student.xp)}</div>
             <div class="stat-lbl">Earned Student XP</div>
           </div>
         </div>
@@ -5009,16 +5009,16 @@ app.get('/api/reports/download/:studentId', authenticateToken, (req, res) => {
         ${graded.map(g => `
           <div class="grade-row">
             <div>
-              <div style="font-weight: bold; font-size: 13px;">${g.title}</div>
-              <div style="font-size: 11px; color: #666; font-style: italic; margin-top: 3px;">"${g.grade?.feedback || ''}"</div>
+              <div style="font-weight: bold; font-size: 13px;">${escapeHtml(g.title)}</div>
+              <div style="font-size: 11px; color: #666; font-style: italic; margin-top: 3px;">"${escapeHtml(g.grade?.feedback || '')}"</div>
             </div>
-            <div class="grade-score">${g.grade?.score}/100</div>
+            <div class="grade-score">${escapeHtml(g.grade?.score)}/100</div>
           </div>
         `).join('')}
 
         <div class="section-title">AI Academic Insights</div>
         <div style="background: #F2F0E9; border-left: 4px solid #CC5833; padding: 15px; font-size: 13px; line-height: 1.6; border-radius: 0 12px 12px 0; font-style: italic;">
-          "${student.name} exhibits excellent comprehension marks with ${avgScore}% overall assessment quality. They demonstrate high aptitude in logic parameters and structured completion rates. Recommended next curriculum topics: Advanced exercises and comprehensive reviews."
+          "${escapeHtml(student.name)} exhibits excellent comprehension marks with ${avgScore}% overall assessment quality. They demonstrate high aptitude in logic parameters and structured completion rates. Recommended next curriculum topics: Advanced exercises and comprehensive reviews."
         </div>
 
         <div class="footer">

@@ -22,6 +22,19 @@ export function computeBookingTotal(teacher, slots) {
   return { costPerSession: rate, totalCost: rate * slots.length };
 }
 
+// HTML-escape a value for interpolation into server-rendered HTML.
+// Stored values are kept raw (the React UI escapes at render), so any
+// hand-built HTML response MUST escape every user/teacher-controlled
+// string or it becomes a stored-XSS vector (F-08b).
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function timingSafeEqualStr(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
   const ba = Buffer.from(a);
