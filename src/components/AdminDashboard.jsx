@@ -47,6 +47,7 @@ import {
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
+import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
@@ -307,6 +308,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       (p.phone || '').toLowerCase().includes(q)
     );
   }, [parentsList, userSearchQuery]);
+
+  // Real vetting pre-checks for the selected application — computed from
+  // the application's own data plus the account lists already loaded.
+  // (Replaces the phantom geminiBioScore / idMatch / duplicateCheck fields,
+  // which no code ever computed.)
+  const selectedAppPrechecks = useMemo(() => {
+    if (!selectedApp) return null;
+    return computeVettingPrechecks(selectedApp, [...(applications || []), ...(platformUsers || [])]);
+  }, [selectedApp, applications, platformUsers]);
 
   const filteredTeachersForUserTab = useMemo(() => {
     if (!applications) return [];
@@ -576,11 +586,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             backgroundCheckVerified: app.backgroundCheckVerified === true,
             videoStandardMet: app.videoStandardMet === true,
             photoStandardMet: app.photoStandardMet === true,
-            // Honest defaults: these checks have NOT been run unless a real
-            // result is stored on the record. (Previously hard-coded "Passed".)
-            geminiBioScore: typeof app.geminiBioScore === 'number' ? app.geminiBioScore : null,
-            idMatch: app.idMatch || 'Not checked',
-            duplicateCheck: app.duplicateCheck || 'Not checked',
             slaHoursElapsed: hoursElapsed,
             submittedTime: `${hoursElapsed}h ago`,
             bio: app.bio || ''
@@ -1263,7 +1268,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   const handleVerifyBackground = (teacherId) => {
-    setBackgroundChecks(prev => prev.map(b => b.id === teacherId ? { ...b, verifiedDate: '2026-06-10', expiryDate: '2027-06-10', premiumTier: true } : b));
+    // Stamp the REAL date the admin clicked verify — never a hard-coded one.
+    const today = new Date();
+    const expiry = new Date(today);
+    expiry.setFullYear(expiry.getFullYear() + 1);
+    const isoDay = (d) => d.toISOString().slice(0, 10);
+    setBackgroundChecks(prev => prev.map(b => b.id === teacherId ? { ...b, verifiedDate: isoDay(today), expiryDate: isoDay(expiry), premiumTier: true } : b));
     triggerToast(`Academic background check verified. Verification seal attached.`);
   };
 
@@ -2408,28 +2418,55 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </form>
                       )}
 
-                      {/* Vetting System AI and compliance check indicators */}
-                      <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
-                        <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                          <Shield className="w-4 h-4 text-brand-clay" /> Automated Security Pre-checks
-                        </h5>
-                        <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
-                          <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                            <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Gemini bio Quality</span>
-                            <span className={`font-mono font-bold block mt-1 text-sm ${
-                              selectedApp.geminiBioScore >= 80 ? 'text-emerald-600' : 'text-brand-clay'
-                            }`}>{selectedApp.geminiBioScore != null ? `${selectedApp.geminiBioScore} / 100` : 'Not scored'}</span>
+                      {/* Vetting pre-checks — every value below is computed
+                          for real from this application and the account
+                          lists (see utils/vettingPrechecks.js). Checks that
+                          cannot be computed honestly are not shown at all. */}
+                      {selectedAppPrechecks && (
+                        <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
+                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Shield className="w-4 h-4 text-brand-clay" /> Application Pre-checks
+                          </h5>
+                          <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Documents Uploaded</span>
+                              <span className={`font-mono font-bold block mt-1 text-sm ${
+                                selectedAppPrechecks.documents.uploaded === 3 ? 'text-emerald-600' : 'text-brand-clay'
+                              }`}>{selectedAppPrechecks.documents.uploaded} of 3</span>
+                            </div>
+                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Bio Length</span>
+                              <span className={`font-mono font-bold block mt-1 text-sm ${
+                                selectedAppPrechecks.bio.meetsMinimum ? 'text-emerald-600' : 'text-brand-clay'
+                              }`}>{selectedAppPrechecks.bio.chars} chars</span>
+                              <span className="text-[8px] font-mono text-brand-charcoal/40 block">
+                                {selectedAppPrechecks.bio.meetsMinimum ? `Meets the ${selectedAppPrechecks.bio.minChars}-char minimum` : `Below the ${selectedAppPrechecks.bio.minChars}-char minimum`}
+                              </span>
+                            </div>
+                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Duplicate Signals</span>
+                              <span className={`font-mono font-bold block mt-1 text-sm ${
+                                selectedAppPrechecks.duplicates.length === 0 ? 'text-emerald-600' : 'text-brand-clay'
+                              }`}>{selectedAppPrechecks.duplicates.length === 0 ? 'None found' : `${selectedAppPrechecks.duplicates.length} match${selectedAppPrechecks.duplicates.length === 1 ? '' : 'es'}`}</span>
+                            </div>
                           </div>
-                          <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                            <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">ID Match Check</span>
-                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.idMatch || 'Not checked'}</span>
-                          </div>
-                          <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                            <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Duplicate Acc.</span>
-                            <span className="font-mono font-bold block mt-1 text-xs text-emerald-600">{selectedApp.duplicateCheck || 'Not checked'}</span>
-                          </div>
+                          {selectedAppPrechecks.documents.missing.length > 0 && (
+                            <p className="text-[10px] text-brand-clay font-semibold">
+                              Missing documents: {selectedAppPrechecks.documents.missing.join(', ')}
+                            </p>
+                          )}
+                          {selectedAppPrechecks.duplicates.length > 0 && (
+                            <ul className="text-[10px] text-brand-clay font-semibold space-y-0.5">
+                              {selectedAppPrechecks.duplicates.map((d, i) => (
+                                <li key={i}>⚠ {d.detail}</li>
+                              ))}
+                            </ul>
+                          )}
+                          <p className="text-[9px] text-brand-charcoal/45">
+                            Computed from this application and the loaded account lists. Document contents are never auto-verified — an admin still reviews every document by eye before approving.
+                          </p>
                         </div>
-                      </div>
+                      )}
 
                       {/* Bio & Details */}
                       <div className="space-y-4 font-sans text-xs">
@@ -5361,7 +5398,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
               <div className="space-y-1">
                 <h4 className="font-heading font-bold text-sm text-brand-moss">{viewingCredential.name}</h4>
-                <p className="font-sans text-[10px] text-brand-charcoal/65">Document Verified by Gemini AI Pedagogy Check Core</p>
+                <p className="font-sans text-[10px] text-brand-charcoal/65">Document uploaded by the teacher. Verification is a manual review by the EduVistar vetting team — no AI has verified this document.</p>
               </div>
 
               <div className="bg-white border border-brand-moss/5 rounded-xl p-4 text-[11px] font-mono inline-block text-left mx-auto space-y-1">
@@ -5372,7 +5409,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 {viewingCredential.degreeName && (
                   <div><span className="text-brand-charcoal/40">CREDENTIAL:</span> <b className="text-brand-moss">{viewingCredential.degreeName}</b></div>
                 )}
-                <div><span className="text-brand-charcoal/40">TIMESTAMP:</span> <b className="text-brand-moss">2026-06-10 Verified</b></div>
+                <div><span className="text-brand-charcoal/40">VERIFICATION:</span> <b className="text-brand-moss">{viewingCredential.verifiedAt ? `Verified ${viewingCredential.verifiedAt}${viewingCredential.verifiedBy ? ` by ${viewingCredential.verifiedBy}` : ''}` : 'Verification details not recorded'}</b></div>
               </div>
 
               {/* Decorative document mockup image */}

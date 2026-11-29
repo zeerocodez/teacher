@@ -1657,10 +1657,11 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         cvUrl: t.cvUrl || '',
         videoUrl: t.videoUrl || '',
         slaHoursElapsed: hoursElapsed,
-        submittedTime: `${hoursElapsed}h ago`,
-        geminiBioScore: typeof t.geminiBioScore === 'number' ? t.geminiBioScore : null,
-        idMatch: t.idMatch || "Not checked",
-        duplicateCheck: t.duplicateCheck || "Not checked"
+        submittedTime: `${hoursElapsed}h ago`
+        // NOTE: geminiBioScore / idMatch / duplicateCheck were removed —
+        // no code ever computed them, yet the admin panel displayed them
+        // as automated pre-check results. The panel now computes real
+        // checks client-side (src/utils/vettingPrechecks.js).
       };
     });
 
