@@ -1771,29 +1771,40 @@ export default function App() {
           </p>
 
           <div className="hero-fade flex flex-col sm:flex-row gap-3.5 justify-start md:justify-end w-full">
-            <a 
+            <a
               href="#directory"
               onClick={scrollToSection('directory')}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-7 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Find Verified Tutors</span>
+              <span>Find a Tutor</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
+            <a
+              href="#protocol"
+              onClick={scrollToSection('protocol')}
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+            >
+              <ShieldCheck className="w-4 h-4 text-brand-clay" />
+              <span>See How It Works</span>
+            </a>
+          </div>
+
+          <div className="hero-fade flex flex-wrap items-center gap-x-6 gap-y-2 justify-start md:justify-end w-full mt-5 font-sans text-sm text-brand-cream/85">
             <button
               type="button"
               onClick={() => setIsRequestTutorOpen(true)}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
             >
               <BookOpen className="w-4 h-4 text-brand-clay" />
-              <span>Request a Tutor (Matched in 4h)</span>
+              <span>Can't find the right fit? Request a Tutor</span>
             </button>
-            <button 
+            <button
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-cream/10 backdrop-blur-sm text-brand-cream border border-brand-cream/30 hover:bg-brand-cream hover:text-brand-charcoal px-6 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4 text-brand-clay" />
-              <span>Become a Tutor</span>
+              <span>Teach on EduVistar</span>
             </button>
           </div>
 
@@ -1833,14 +1844,14 @@ export default function App() {
 
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="trust-fade font-heading font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.15] tracking-tight max-w-3xl">
-            Premium private lessons & tutoring <br />
+            You can check the tutor. You control the money. <br />
             <span className="font-drama italic text-brand-clay font-light text-5xl sm:text-6xl md:text-7xl block mt-3">
-              you can trust completely.
+              And you read the report after every lesson.
             </span>
           </h2>
-          
+
           <p className="trust-fade font-sans font-light text-brand-cream/80 text-base sm:text-lg md:text-xl max-w-3xl mt-8 leading-relaxed">
-            EduVista Africa connects you with certified, background-checked private tutors for online home tutoring and lessons. Every study session is server-timed, escrow-protected, and parent-monitored so you can see exactly how your child grows.
+            Other platforms hand you a list of names and leave you to hope. EduVistar is different in three ways. Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the full vetting checklist behind it on their profile, so you see exactly what has been checked and what has not. You pay into escrow, and your money is released only when the lesson actually happens. And after every lesson, your tutor writes up what was covered in your Communication Book. You never have to guess about your child's lessons again.
           </p>
 
           <div className="trust-fade flex flex-col sm:flex-row gap-4 justify-center items-center w-full mt-10">
@@ -1849,14 +1860,14 @@ export default function App() {
               onClick={scrollToSection('marketplace')}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90"
             >
-              <span>Find a Private Tutor Now →</span>
+              <span>Browse Tutors &amp; Their Grades →</span>
             </a>
             <a 
               href="#protocol" 
               onClick={scrollToSection('protocol')}
               className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream/90 px-8 py-4 rounded-full transition-colors"
             >
-              How Online Tutoring Works
+              See How It Works
             </a>
           </div>
 
@@ -1871,7 +1882,7 @@ export default function App() {
           <div className="trust-fade flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-6 select-none font-sans text-xs sm:text-sm text-brand-cream/80">
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="font-medium text-white">100% Vetted Instructors</span>
+              <span className="font-medium text-white">Public Tutor Grades — Criteria in the Open</span>
             </div>
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
               <span className="w-2 h-2 rounded-full bg-brand-clay"></span>
@@ -1883,56 +1894,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Parent Testimonials Section */}
-          <div className="trust-fade mt-16 grid grid-cols-1 md:grid-cols-2 gap-8 text-left w-full max-w-5xl mx-auto">
-            {/* Testimonial 1 */}
-            <div className="bg-white text-brand-charcoal rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm shrink-0">
-                    NG
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-base leading-snug">Ngozi A. — Lagos, Nigeria</h4>
-                    <div className="flex gap-0.5 text-brand-clay mt-0.5">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                    </div>
-                  </div>
-                </div>
-                <p className="font-sans italic text-sm text-brand-charcoal/80 leading-relaxed">
-                  "Within two weeks I could see Timi’s algebra scores improving. For the first time I actually have proof of what’s being taught — the clock log, the assignments, the AI reports. Nothing like any other tutor I’ve used."
-                </p>
-              </div>
-            </div>
-
-            {/* Testimonial 2 */}
-            <div className="bg-white text-brand-charcoal rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-blue-800 text-white flex items-center justify-center font-heading font-extrabold text-sm shrink-0">
-                    DS
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-base leading-snug">Damilola S. — London, UK</h4>
-                    <div className="flex gap-0.5 text-brand-clay mt-0.5">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                    </div>
-                  </div>
-                </div>
-                <p className="font-sans italic text-sm text-brand-charcoal/80 leading-relaxed">
-                  "I pay in GBP from London. Zara’s teacher is in Lagos. Every session I can see the clock log — exactly how long they taught, what was covered. No other platform gives diaspora parents this level of control."
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
