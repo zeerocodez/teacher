@@ -605,8 +605,22 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       return res.status(400).json({ error: "User with this email already exists." });
     }
 
-    // Use clientUid from Firebase if available, otherwise fallback to mock
-    const uid = clientUid || `user_${Date.now()}`;
+    // A client-supplied uid is honoured ONLY when it is proven by a
+    // verified Firebase ID token for that same uid (F-11): both real
+    // registration flows send the token. Otherwise the server generates
+    // the uid — an unverified client-chosen uid would let an attacker
+    // squat on someone else's Firebase uid.
+    let uid = `user_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    if (clientUid) {
+      const authHeader = req.headers['authorization'];
+      const idToken = authHeader && authHeader.split(' ')[1];
+      if (idToken && getApps().length > 0) {
+        try {
+          const decoded = await getAuth().verifyIdToken(idToken);
+          if (decoded.uid === clientUid) uid = clientUid;
+        } catch { /* unverified uid — keep the server-generated one */ }
+      }
+    }
     let salt = "";
     let hash = "";
 
@@ -873,7 +887,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
 
     if (finalRole === 'Teacher') {
       const sanitizedUsername = req.body.username ? sanitizeText(req.body.username).toLowerCase().replace(/[^a-z0-9-]+/g, '').replace(/(^-|-$)/g, '') : '';
-      let baseUsername = sanitizedUsername || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
+      let baseUsername = sanitizedUsername || verifiedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
       let finalUsername = baseUsername;
       let counter = 1;
       while (db.findOne('teachers', t => t.username === finalUsername)) {
@@ -884,7 +898,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('teachers', {
         uid: userUid,
         username: finalUsername,
-        name: cleanName,
+        name: verifiedName,
         location: "Nigeria",
         subjects: [],
         curricula: [],
@@ -920,7 +934,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     }
 
-    const token = jwt.sign({ uid: userUid, role: finalRole, email: cleanEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {

@@ -13,7 +13,17 @@ import { verifyStripeSignature, generateArrivalPin, computeBookingTotal } from '
 dotenv.config();
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'eduvista_jwt_secret_2026';
+// Fail closed exactly like server/server.js (F-13): the previous
+// hardcoded fallback secret was public, and would have verified tokens
+// in any context that mounted this router without the main check.
+let JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error("FATAL SECURITY ERROR: JWT_SECRET environment variable is missing in production. Startup halted.");
+    process.exit(1);
+  }
+  JWT_SECRET = 'eduvista_dev_fallback_key_strictly_non_production';
+}
 
 const authenticateToken = createAuthenticateToken(JWT_SECRET);
 
