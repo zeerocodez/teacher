@@ -19,6 +19,7 @@ import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
+import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -3867,6 +3868,21 @@ app.get('/api/admin/escrow/active', authenticateToken, requireRole(['Admin']), (
   res.json(enriched);
 });
 
+// Best-effort email copy of the weekly digest (L4-5). Only attempted when a
+// mail provider is actually configured; returns false otherwise so the
+// sweep can count it. The in-app notification is the primary delivery —
+// email failure or absence never affects the digest itself.
+function sendDigestEmailCopy(parentId, digest, plainText) {
+  if (!process.env.ZEPTOMAIL_API_KEY && !process.env.SMTP_PASS) return false;
+  const parentUser = db.findOne('users', u => u.uid === parentId);
+  if (!parentUser || !parentUser.email) return false;
+  sendTransactionalEmail(parentUser.email, 'Your EduVistar Weekly Progress Digest', 'custom', {
+    displayName: parentUser.displayName || 'Parent',
+    message: plainText
+  });
+  return true;
+}
+
 // GET/POST Vercel Cron trigger for 24h escrow release — protected by CRON_SECRET
 app.all('/api/cron/escrow-release', async (req, res) => {
   const secret = process.env.CRON_SECRET;
@@ -3876,7 +3892,19 @@ app.all('/api/cron/escrow-release', async (req, res) => {
   }
   try {
     const result = await runAutomatedEscrowReleaseCron();
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt });
+    // Weekly parent digest (L4-5): piggybacks on this daily cron — on
+    // Mondays (UTC) it also generates the per-parent progress digests.
+    // Fully isolated: a digest failure must never change the escrow
+    // outcome above, so it runs after the sweep in its own try/catch and
+    // only contributes a summary field to the response.
+    let digest = { ran: false, reason: 'not_monday' };
+    try {
+      digest = await maybeRunWeeklyDigests({ db, sendEmail: sendDigestEmailCopy });
+    } catch (digestErr) {
+      console.error("Weekly digest sweep failed (escrow result unaffected):", digestErr);
+      digest = { ran: false, error: 'digest_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed: " + err.message });
@@ -4823,11 +4851,11 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
 app.get('/api/communication-books', authenticateToken, async (req, res) => {
   try {
     const userUid = req.user.uid;
-    let entries = db.findAll('communication_books', cb => 
+    let entries = db.find('communication_books', cb =>
       cb.parentId === userUid || cb.teacherId === userUid || req.user.role === 'Admin'
     );
     // Also include any sessions with communicationBook that might not be in standalone table
-    const sessionsWithNotes = db.findAll('sessions', s => 
+    const sessionsWithNotes = db.find('sessions', s =>
       (s.parentId === userUid || s.teacherId === userUid || req.user.role === 'Admin') && s.communicationBook
     );
     for (const s of sessionsWithNotes) {
