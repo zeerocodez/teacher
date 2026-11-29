@@ -38,6 +38,7 @@ import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import BrandLogo from './components/BrandLogo';
 import { getTeacherAvatar } from './utils/avatar';
+import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
 import { SEED_TEACHERS } from './data/seedTeachers';
@@ -971,7 +972,7 @@ export default function App() {
 
   // Telemetry updates handler
   const [telemetryLogs, setTelemetryLogs] = useState([
-    "Security check: standard biometric verification systems online.",
+    "Security check: escrow and vetting systems online.",
     "Database Sync: Paystack module ready."
   ]);
   const appendTelemetryLog = (logText) => {
@@ -1771,29 +1772,40 @@ export default function App() {
           </p>
 
           <div className="hero-fade flex flex-col sm:flex-row gap-3.5 justify-start md:justify-end w-full">
-            <a 
+            <a
               href="#directory"
               onClick={scrollToSection('directory')}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-7 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Find Verified Tutors</span>
+              <span>Find a Tutor</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
+            <a
+              href="#protocol"
+              onClick={scrollToSection('protocol')}
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+            >
+              <ShieldCheck className="w-4 h-4 text-brand-clay" />
+              <span>See How It Works</span>
+            </a>
+          </div>
+
+          <div className="hero-fade flex flex-wrap items-center gap-x-6 gap-y-2 justify-start md:justify-end w-full mt-5 font-sans text-sm text-brand-cream/85">
             <button
               type="button"
               onClick={() => setIsRequestTutorOpen(true)}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream px-7 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
             >
               <BookOpen className="w-4 h-4 text-brand-clay" />
-              <span>Request a Tutor (Matched in 4h)</span>
+              <span>Can't find the right fit? Request a Tutor</span>
             </button>
-            <button 
+            <button
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-cream/10 backdrop-blur-sm text-brand-cream border border-brand-cream/30 hover:bg-brand-cream hover:text-brand-charcoal px-6 py-4 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md"
+              className="inline-flex items-center gap-1.5 underline decoration-brand-clay decoration-2 underline-offset-4 hover:text-white cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4 text-brand-clay" />
-              <span>Become a Tutor</span>
+              <span>Teach on EduVistar</span>
             </button>
           </div>
 
@@ -1833,14 +1845,14 @@ export default function App() {
 
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="trust-fade font-heading font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.15] tracking-tight max-w-3xl">
-            Premium private lessons & tutoring <br />
+            You can check the tutor. You control the money. <br />
             <span className="font-drama italic text-brand-clay font-light text-5xl sm:text-6xl md:text-7xl block mt-3">
-              you can trust completely.
+              And you read the report after every lesson.
             </span>
           </h2>
-          
+
           <p className="trust-fade font-sans font-light text-brand-cream/80 text-base sm:text-lg md:text-xl max-w-3xl mt-8 leading-relaxed">
-            EduVista Africa connects you with certified, background-checked private tutors for online home tutoring and lessons. Every study session is server-timed, escrow-protected, and parent-monitored so you can see exactly how your child grows.
+            Other platforms hand you a list of names and leave you to hope. EduVistar is different in three ways. Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the full vetting checklist behind it on their profile, so you see exactly what has been checked and what has not. You pay into escrow, and your money is released only when the lesson actually happens. And after every lesson, your tutor writes up what was covered in your Communication Book. You never have to guess about your child's lessons again.
           </p>
 
           <div className="trust-fade flex flex-col sm:flex-row gap-4 justify-center items-center w-full mt-10">
@@ -1849,14 +1861,14 @@ export default function App() {
               onClick={scrollToSection('marketplace')}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90"
             >
-              <span>Find a Private Tutor Now →</span>
+              <span>Browse Tutors &amp; Their Grades →</span>
             </a>
             <a 
               href="#protocol" 
               onClick={scrollToSection('protocol')}
               className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream/90 px-8 py-4 rounded-full transition-colors"
             >
-              How Online Tutoring Works
+              See How It Works
             </a>
           </div>
 
@@ -1871,7 +1883,7 @@ export default function App() {
           <div className="trust-fade flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-6 select-none font-sans text-xs sm:text-sm text-brand-cream/80">
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="font-medium text-white">100% Vetted Instructors</span>
+              <span className="font-medium text-white">Public Tutor Grades — Criteria in the Open</span>
             </div>
             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
               <span className="w-2 h-2 rounded-full bg-brand-clay"></span>
@@ -1883,56 +1895,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Parent Testimonials Section */}
-          <div className="trust-fade mt-16 grid grid-cols-1 md:grid-cols-2 gap-8 text-left w-full max-w-5xl mx-auto">
-            {/* Testimonial 1 */}
-            <div className="bg-white text-brand-charcoal rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm shrink-0">
-                    NG
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-base leading-snug">Ngozi A. — Lagos, Nigeria</h4>
-                    <div className="flex gap-0.5 text-brand-clay mt-0.5">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                    </div>
-                  </div>
-                </div>
-                <p className="font-sans italic text-sm text-brand-charcoal/80 leading-relaxed">
-                  "Within two weeks I could see Timi’s algebra scores improving. For the first time I actually have proof of what’s being taught — the clock log, the assignments, the AI reports. Nothing like any other tutor I’ve used."
-                </p>
-              </div>
-            </div>
-
-            {/* Testimonial 2 */}
-            <div className="bg-white text-brand-charcoal rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-blue-800 text-white flex items-center justify-center font-heading font-extrabold text-sm shrink-0">
-                    DS
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-base leading-snug">Damilola S. — London, UK</h4>
-                    <div className="flex gap-0.5 text-brand-clay mt-0.5">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                    </div>
-                  </div>
-                </div>
-                <p className="font-sans italic text-sm text-brand-charcoal/80 leading-relaxed">
-                  "I pay in GBP from London. Zara’s teacher is in Lagos. Every session I can see the clock log — exactly how long they taught, what was covered. No other platform gives diaspora parents this level of control."
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -1940,27 +1902,27 @@ export default function App() {
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream/40 border-b border-brand-moss/10">
         <div className="max-w-3xl mx-auto space-y-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">Trust & Verification</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">The Problems You Know Too Well</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
-              Ensuring Quality in Online Home Tutoring
+              Sound familiar? It doesn't have to be this way.
             </h2>
             <p className="font-sans text-brand-charcoal/70 mt-3 text-sm">
-              Here is how our custom platform eliminates the risks of hiring private lesson tutors online.
+              These are the frustrations parents describe to us about finding a tutor the usual way — through WhatsApp groups, Facebook posts and word of mouth. EduVistar was built to remove every one of them.
             </p>
           </div>
 
           {/* Fear #1 */}
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm hover-lift flex flex-col md:flex-row gap-6">
             <div className="flex-1 bg-rose-50/50 border-l-4 border-rose-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">COMMON CONCERN</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">YOUR FRUSTRATION</span>
               <p className="font-sans font-bold text-brand-charcoal text-sm leading-relaxed">
-                "The online tutor disappeared after a few sessions — I had already paid in advance."
+                "I paid for the whole month upfront. Two weeks in, the tutor stopped showing up — and my money was gone."
               </p>
             </div>
             <div className="flex-1 bg-emerald-50/60 border-l-4 border-emerald-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">EDUVISTA ESCROW SECURITY</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">YOUR MONEY MOVES ONLY WHEN THE LESSON HAPPENS</span>
               <p className="font-sans text-brand-charcoal/90 text-sm leading-relaxed">
-                Payments are held in secure escrow and released to the tutor only after you confirm that the session is complete. You never pay for unheld lessons upfront.
+                You pay lesson by lesson into escrow — never a month of lessons handed to a stranger in advance. The tutor is paid only after the lesson takes place: when you sign off in your dashboard, or automatically 24 hours later. If a tutor doesn't show up, report it and the payment stays locked while a dispute ticket opens automatically. No chasing anyone for a refund.
               </p>
             </div>
           </div>
@@ -1968,15 +1930,15 @@ export default function App() {
           {/* Fear #2 */}
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm hover-lift flex flex-col md:flex-row gap-6">
             <div className="flex-1 bg-rose-50/50 border-l-4 border-rose-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">COMMON CONCERN</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">YOUR FRUSTRATION</span>
               <p className="font-sans font-bold text-brand-charcoal text-sm leading-relaxed">
-                "I have no idea if my child is actually learning anything between tutoring sessions."
+                "The lessons happen behind a closed door. Ask my child what they learned and I get a shrug. I honestly can't tell if any of it is working."
               </p>
             </div>
             <div className="flex-1 bg-emerald-50/60 border-l-4 border-emerald-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">PARENT LESSON TRACKING</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">A WRITTEN REPORT AFTER EVERY LESSON</span>
               <p className="font-sans text-brand-charcoal/90 text-sm leading-relaxed">
-                Your parent portal tracks attendance rate, graded school assignments, and lesson score trends. Get weekly student progress summaries generated by AI.
+                After each lesson, your tutor writes in your Communication Book: what was taught, how your child did, the homework set, and what the next lesson will cover. Your dashboard adds attendance, assignment scores and a weekly AI insight per child — so you see progress with your own eyes instead of hoping for it.
               </p>
             </div>
           </div>
@@ -1984,15 +1946,15 @@ export default function App() {
           {/* Fear #3 */}
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm hover-lift flex flex-col md:flex-row gap-6">
             <div className="flex-1 bg-rose-50/50 border-l-4 border-rose-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">COMMON CONCERN</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-rose-500 font-bold block mb-1">YOUR FRUSTRATION</span>
               <p className="font-sans font-bold text-brand-charcoal text-sm leading-relaxed">
-                "How do I know this lesson teacher is actually qualified and safe to instruct my child?"
+                "I found this tutor in a WhatsApp group. He seems nice — but I know nothing about him. No ID check, no qualifications, nothing."
               </p>
             </div>
             <div className="flex-1 bg-emerald-50/60 border-l-4 border-emerald-500 p-5 rounded-r-[1.5rem]">
-              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">VETTED PRIVATE TUTORS</span>
+              <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">SEE THE VETTING — NOT JUST A PROMISE OF IT</span>
               <p className="font-sans text-brand-charcoal/90 text-sm leading-relaxed">
-                Every teacher undergoes academic degree checks, ID verification, and a mandatory 4-week pedagogical instruction training before scheduling classes.
+                Every EduVistar tutor carries a grade — Grade A, Grade B, or Provisional — and their profile shows the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, background clearance. If something hasn't been checked yet, the profile says so openly. A Provisional tutor is never dressed up as verified.
               </p>
             </div>
           </div>
@@ -2006,13 +1968,13 @@ export default function App() {
           {/* Left Column: Timeline Stepper */}
           <div className="lg:col-span-5 space-y-8 lg:sticky lg:top-28">
             <div>
-              <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">FOR PARENTS</span>
+              <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">HOW EDUVISTAR WORKS</span>
               <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss leading-[1.15] tracking-tight">
-                Get started with online <br />
-                home tutoring in under 10 minutes.
+                From searching <br />
+                to certain — in four steps.
               </h2>
               <p className="font-sans text-brand-charcoal/70 mt-6 text-base leading-relaxed">
-                No agency markups. No deposits. Select certified private lesson teachers for school curriculum support, WAEC/JAMB prep, or international exam lessons.
+                No agency markups. No paying a stranger in advance. Whether your child needs WAEC or JAMB prep, IGCSE support, or primary school foundations — at home in Lagos or online from anywhere — here is exactly how it works.
               </p>
             </div>
 
@@ -2024,9 +1986,9 @@ export default function App() {
                   1
                 </div>
                 <div className="space-y-1 mt-1">
-                  <h4 className="font-heading font-bold text-brand-moss text-lg">Select Certified Tutors</h4>
+                  <h4 className="font-heading font-bold text-brand-moss text-lg">Choose with your eyes open</h4>
                   <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                    Browse our directory of top-tier tutors. Filter by subject, level, and specific syllabus (Cambridge IGCSE, WAEC/JAMB, IB). Compare rates and read verified parent reviews.
+                    Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the full vetting checklist behind it, plus reviews from real parents — so the grade tells you what has actually been checked before you ever book.
                   </p>
                 </div>
               </div>
@@ -2037,9 +1999,9 @@ export default function App() {
                   2
                 </div>
                 <div className="space-y-1 mt-1">
-                  <h4 className="font-heading font-bold text-brand-moss text-lg">Schedule 1-on-1 Tutoring Session</h4>
+                  <h4 className="font-heading font-bold text-brand-moss text-lg">Book — and your money goes into escrow</h4>
                   <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                    Book lessons with absolute safety. Payments are processed securely and held in escrow until the lesson concludes. All sessions are 100% protected by our escrow guarantee.
+                    Top up your wallet with Paystack and book the lesson. The fee is held safely in escrow — it is not handed to the tutor upfront, and it is never released for a lesson that doesn't happen.
                   </p>
                 </div>
               </div>
@@ -2050,9 +2012,22 @@ export default function App() {
                   3
                 </div>
                 <div className="space-y-1 mt-1">
-                  <h4 className="font-heading font-bold text-brand-moss text-lg">Track Academic Lessons</h4>
+                  <h4 className="font-heading font-bold text-brand-moss text-lg">The lesson happens — at home or online</h4>
                   <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                    Access your parent dashboard to view the lesson clock log, grade assignments, review teacher syllabus notes, and read weekly student reports generated by AI.
+                    Online lessons run on your tutor's class link. For home lessons, your tutor can only clock in with the arrival PIN shown on your dashboard — so you know they actually came.
+                  </p>
+                </div>
+              </div>
+
+              {/* Step 4 */}
+              <div className="flex gap-6 relative">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream border border-brand-moss/20 flex items-center justify-center font-heading font-extrabold text-sm shrink-0 z-10">
+                  4
+                </div>
+                <div className="space-y-1 mt-1">
+                  <h4 className="font-heading font-bold text-brand-moss text-lg">Read the report — then the money moves</h4>
+                  <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                    After the lesson, your tutor writes up what was covered in your Communication Book. Sign off in your dashboard and the payment is released — or it releases automatically after 24 hours. Something wrong? Raise a dispute while the money is still in escrow.
                   </p>
                 </div>
               </div>
@@ -2078,9 +2053,9 @@ export default function App() {
                 <Activity className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Automated Lesson Clock</h3>
+                <h3 className="font-heading font-bold text-xl text-brand-moss">Arrival PIN for Home Lessons</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Our built-in classroom clock logs lessons to the exact second. You pay only for time spent tutoring, preventing billing manipulation or dispute issues.
+                  When your tutor arrives at your home, they clock in with a 4-digit PIN that only you hold — it sits on your parent dashboard. No PIN, no confirmed arrival: a home lesson is never marked as held when it wasn't.
                 </p>
               </div>
             </div>
@@ -2091,9 +2066,9 @@ export default function App() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Parent Progress Portals</h3>
+                <h3 className="font-heading font-bold text-xl text-brand-moss">Your Communication Book &amp; Dashboard</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Track attendance, school tests, assignment grades, and tutor lesson notes inside a single portal. Get clear visual performance analysis and AI-curated updates weekly.
+                  Every lesson's write-up lands in your Communication Book — what was taught, homework set, next steps. Your dashboard keeps each child's attendance, assignment scores and lesson history in one place, with a weekly AI insight on what to focus on next.
                 </p>
               </div>
             </div>
@@ -2106,23 +2081,23 @@ export default function App() {
               <div className="space-y-2">
                 <h3 className="font-heading font-bold text-xl text-brand-moss">Escrow Protection for Lessons</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Funds are held in secure escrow and released to educators only after the tutoring session is finished. Your investment in your child's lessons is fully protected.
+                  Your lesson fee waits in escrow and is released to the tutor only after the lesson happens — on your sign-off, or automatically 24 hours later. If the lesson never happens, the money is never released.
                 </p>
               </div>
             </div>
 
-            {/* Money-Back Guarantee highlighted card */}
+            {/* Escrow Promise highlighted card */}
             <div className="bg-brand-moss text-brand-cream border border-brand-cream/10 rounded-[2.5rem] p-8 relative overflow-hidden shadow-lg">
               <div className="absolute top-0 right-0 w-48 h-48 bg-brand-clay/10 rounded-full blur-2xl pointer-events-none" />
               <div className="flex items-center gap-3 mb-3 text-brand-clay">
                 <Sparkles className="w-5 h-5 animate-pulse" />
-                <span className="font-mono text-2xs uppercase tracking-widest font-extrabold">EduVista Guarantee</span>
+                <span className="font-mono text-2xs uppercase tracking-widest font-extrabold">Escrow Promise</span>
               </div>
               <h3 className="font-heading font-bold text-2xl text-white mb-2 uppercase tracking-tight">
-                Money-Back Guarantee
+                No Lesson? No Release.
               </h3>
               <p className="font-sans text-brand-cream/80 text-sm leading-relaxed">
-                Not satisfied after your first online home tutoring session? Full refund, no questions asked. Your risk is zero.
+                If your tutor doesn't show up, report it from your dashboard. Escrow release is suspended on the spot, a dispute ticket opens automatically, and our team reviews it. You never pay for a lesson that didn't happen.
               </p>
             </div>
 
@@ -2135,55 +2110,62 @@ export default function App() {
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">THE EDUVISTA STANDARD</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">THE EDUVISTAR TEACHER GRADE</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight leading-tight">
-              Vetted Private Tutors for <br className="hidden sm:inline" />
-              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">Online & Home Lessons.</span>
+              Every tutor has a grade. <br className="hidden sm:inline" />
+              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">And you can see exactly why.</span>
             </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-6 max-w-xl mx-auto text-base leading-relaxed">
-              We screen and onboard only the top 20% of tutor applicants. Rest easy knowing your child is learning from a verified professional.
+            <p className="font-sans text-brand-charcoal/70 mt-6 max-w-2xl mx-auto text-base leading-relaxed">
+              Most platforms call every tutor "verified" and leave it at that. We publish the grade — and the checklist behind it — on every profile. Before you book, open the profile and see, item by item, what our admin team has checked and what is still outstanding. This is the same wording you will see on every tutor profile:
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Identity Verified */}
-            <div className="bg-brand-cream/30 border border-brand-moss/5 rounded-[2.5rem] p-8 shadow-sm flex items-start gap-5 hover-lift">
-              <div className="w-12 h-12 rounded-2xl bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center shrink-0 text-brand-moss">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Vetted Private Tutors</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Government-issued ID and background clearance confirmed before any tutor listing goes live.
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+            {GRADE_EXPLAINER.map((g) => (
+              <div
+                key={g.grade}
+                className={`border rounded-[2.5rem] p-8 shadow-sm hover-lift ${
+                  g.grade === 'Grade A'
+                    ? 'bg-amber-50/70 border-amber-300/60'
+                    : g.grade === 'Grade B'
+                      ? 'bg-emerald-50/60 border-emerald-300/50'
+                      : 'bg-brand-cream/30 border-brand-moss/10'
+                }`}
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                    g.grade === 'Grade A'
+                      ? 'bg-amber-400/20 text-amber-600'
+                      : g.grade === 'Grade B'
+                        ? 'bg-emerald-500/15 text-emerald-600'
+                        : 'bg-brand-moss/5 text-brand-charcoal/60'
+                  }`}>
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss leading-snug">{g.label}</h3>
+                </div>
+                <p className="font-sans text-brand-charcoal/75 text-sm leading-relaxed">
+                  {g.text}
                 </p>
               </div>
-            </div>
-
-            {/* Credentials Checked */}
-            <div className="bg-brand-cream/30 border border-brand-moss/5 rounded-[2.5rem] p-8 shadow-sm flex items-start gap-5 hover-lift">
-              <div className="w-12 h-12 rounded-2xl bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center shrink-0 text-brand-moss">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">Academic Board Verified</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Degree certificates, qualifications, and curriculum instruction capabilities verified manually.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
+
+          <p className="font-sans text-center text-brand-charcoal/70 text-sm max-w-2xl mx-auto mt-10 leading-relaxed">
+            A tutor whose vetting is incomplete is labelled <strong className="text-brand-moss">Provisional</strong> — never "verified" — and the items still missing are listed on their profile, in the open. That honesty is the point: you decide what you're comfortable with, with the full picture in front of you.
+          </p>
 
           {/* Educator Recruitment Banner (Register as a Tutor) */}
           <div className="mt-14 bg-gradient-to-br from-brand-moss via-brand-moss/95 to-brand-charcoal text-white rounded-[2.5rem] p-8 sm:p-10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl border border-brand-cream/10">
             <div className="space-y-2 text-center sm:text-left">
               <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block">
-                JOIN OUR VERIFIED TEACHER NETWORK
+                JOIN OUR TEACHER NETWORK
               </span>
               <h3 className="font-heading font-bold text-2xl sm:text-3xl text-white">
                 Are you an experienced educator?
               </h3>
               <p className="font-sans text-xs text-white/80 max-w-md leading-relaxed">
-                Teach students across Nigeria and abroad. Set your own hourly rates, choose your schedule, and receive guaranteed 100% escrow payouts.
+                Teach students across Nigeria and abroad. Set your own hourly rates, choose your schedule, complete our vetting, and get paid from escrow after each delivered lesson.
               </p>
             </div>
             <button
@@ -2199,69 +2181,80 @@ export default function App() {
         </div>
       </section>
 
-      {/* Parent Stories Section */}
+      {/* Subjects & Exams Section */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream/30 border-b border-brand-moss/10">
         <div className="max-w-5xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">PARENT STORIES</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">SUBJECTS &amp; EXAMS</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
-              What parents say after the first month.
+              Whatever your child is facing this term.
             </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 text-base leading-relaxed">
+              From primary school foundations to the exams that decide what comes next — find a tutor who teaches your child's exact subject and syllabus, at home in Lagos or online from anywhere.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Story 1 */}
-            <div className="bg-white border border-emerald-500/20 rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift relative overflow-hidden">
-              {/* Giant quote mark icon in background */}
-              <div className="absolute top-4 right-6 text-brand-moss/5 font-serif text-9xl leading-none pointer-events-none select-none">“</div>
-              <div className="space-y-6 relative z-10">
-                <div className="flex gap-0.5 text-brand-clay">
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                </div>
-                <p className="font-sans italic text-sm sm:text-base text-brand-charcoal/85 leading-relaxed">
-                  "I have tried two other platforms and three Facebook tutors. EduVista is the only one where I actually feel in control. The dashboard shows me everything. I do not have to chase the teacher for updates."
-                </p>
-                <div className="flex items-center gap-3 pt-4 border-t border-brand-moss/5">
-                  <div className="w-10 h-10 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-xs">
-                    NA
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-sm">Ngozi A.</h4>
-                    <p className="font-sans text-brand-charcoal/55 text-xs">Lagos - JSS3 Maths</p>
-                  </div>
-                </div>
-              </div>
+          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm mb-8">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-5">Subjects our tutors teach</h3>
+            <div className="flex flex-wrap gap-2.5">
+              {[
+                'Mathematics',
+                'Further Mathematics',
+                'Physics',
+                'Chemistry',
+                'Biology',
+                'English Language',
+                'English Phonics',
+                'Literature-in-English',
+                'Coding & Robotics',
+                'Economics',
+                'Commerce',
+                'Government',
+                'Basic Science',
+                'Quantitative Reasoning'
+              ].map((subject) => (
+                <a
+                  key={subject}
+                  href="#directory"
+                  onClick={scrollToSection('directory')}
+                  className="font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
+                >
+                  {subject}
+                </a>
+              ))}
             </div>
+          </div>
 
-            {/* Story 2 */}
-            <div className="bg-white border border-emerald-500/20 rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-between hover-lift relative overflow-hidden">
-              <div className="absolute top-4 right-6 text-brand-moss/5 font-serif text-9xl leading-none pointer-events-none select-none">“</div>
-              <div className="space-y-6 relative z-10">
-                <div className="flex gap-0.5 text-brand-clay">
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                  <Star className="w-4 h-4 fill-current" />
-                </div>
-                <p className="font-sans italic text-sm sm:text-base text-brand-charcoal/85 leading-relaxed">
-                  "My daughter moved from D to B in IGCSE Chemistry in 8 weeks. But what I value most is the trust. I know who is teaching her, I see how long, I see the homework. EduVista gave me that transparency."
-                </p>
-                <div className="flex items-center gap-3 pt-4 border-t border-brand-moss/5">
-                  <div className="w-10 h-10 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-xs">
-                    DS
-                  </div>
-                  <div>
-                    <h4 className="font-heading font-bold text-brand-moss text-sm">Damilola S.</h4>
-                    <p className="font-sans text-brand-charcoal/55 text-xs">London - IGCSE Chemistry</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {[
+              { label: 'WAEC', detail: 'Senior school certificate preparation' },
+              { label: 'JAMB', detail: 'UTME preparation and practice' },
+              { label: 'Cambridge IGCSE', detail: 'International curriculum support' },
+              { label: 'IB Diploma', detail: 'International Baccalaureate prep' },
+              { label: 'Primary', detail: 'Ages 6–11 — foundations that stick' },
+              { label: 'Middle & High School', detail: 'Ages 12–18 — subject mastery' }
+            ].map((exam) => (
+              <a
+                key={exam.label}
+                href="#directory"
+                onClick={scrollToSection('directory')}
+                className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm hover-lift block cursor-pointer"
+              >
+                <span className="font-heading font-bold text-brand-moss text-base block">{exam.label}</span>
+                <span className="font-sans text-brand-charcoal/60 text-xs block mt-1">{exam.detail}</span>
+              </a>
+            ))}
+          </div>
+
+          <div className="text-center mt-10">
+            <a
+              href="#directory"
+              onClick={scrollToSection('directory')}
+              className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 inline-flex items-center justify-center gap-2 hover:bg-brand-clay/90"
+            >
+              <span>Browse Tutors by Subject</span>
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            </a>
           </div>
         </div>
       </section>
@@ -2320,11 +2313,11 @@ export default function App() {
         />
         <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
           <p className="font-heading text-lg sm:text-2xl text-brand-cream/60 tracking-wide uppercase mb-8 sm:mb-12">
-            Most online home tutoring sites focus on: basic tutor matching.
+            Most tutoring sites hand you a list of strangers and wish you luck.
           </p>
           <div className="h-px w-24 bg-brand-cream/15 mx-auto mb-8 sm:mb-12" />
           <h2 className="font-drama italic text-3xl sm:text-5xl md:text-7xl leading-tight text-white font-light">
-            We focus on: verified <span className="text-brand-clay not-italic font-heading font-bold">instructional excellence and private lessons.</span>
+            We show you the <span className="text-brand-clay not-italic font-heading font-bold">vetting</span>, protect your money until the lesson happens, and put a <span className="text-brand-clay not-italic font-heading font-bold">written report</span> in your hands — after every single lesson.
           </h2>
         </div>
       </section>
@@ -2333,7 +2326,7 @@ export default function App() {
       <section id="protocol" className="relative bg-brand-moss text-brand-cream py-16 sm:py-20 lg:min-h-screen flex flex-col justify-between overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 w-full mb-8">
           <h2 className="font-heading font-bold text-3xl sm:text-5xl tracking-tight text-white mb-2">
-            Vetting Protocol for Home Tutoring & Lessons
+            How EduVistar Protects Your Child's Lessons
           </h2>
         </div>
 
@@ -2342,10 +2335,10 @@ export default function App() {
           <div className="protocol-stack relative lg:absolute lg:inset-0 flex items-center justify-center w-full">
             <div className="bg-brand-charcoal border border-brand-cream/10 rounded-3xl lg:rounded-[3rem] w-full p-6 sm:p-10 md:p-16 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center lg:min-h-[70vh] shadow-xl">
               <div className="space-y-6">
-                <span className="font-mono text-xs text-brand-clay tracking-widest block">01 // VERIFICATION</span>
-                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Background Vetting & ID Verification</h3>
+                <span className="font-mono text-xs text-brand-clay tracking-widest block">01 // VETTING &amp; GRADES</span>
+                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Vetting You Can Inspect Yourself</h3>
                 <p className="font-sans text-brand-cream/70 text-base leading-relaxed">
-                  Every private tutor undergoes strict ID validation, degree credential checks, and background vetting to ensure maximum safety for child home tutoring.
+                  Our admin team checks each tutor's government ID, degree and CV. The result is a public grade on every profile — Grade A, Grade B, or Provisional — with the full checklist behind it, including background and home-lesson clearance for Grade A. Nothing is hidden, and a tutor who is still being vetted is labelled Provisional, never verified.
                 </p>
               </div>
               <div className="flex items-center justify-center h-full min-h-[220px] sm:min-h-[300px]">
@@ -2368,10 +2361,10 @@ export default function App() {
           <div className="protocol-stack relative lg:absolute lg:inset-0 flex items-center justify-center w-full">
             <div className="bg-brand-charcoal border border-brand-cream/10 rounded-3xl lg:rounded-[3rem] w-full p-6 sm:p-10 md:p-16 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center lg:min-h-[70vh] shadow-xl">
               <div className="space-y-6">
-                <span className="font-mono text-xs text-brand-clay tracking-widest block">02 // INSTRUCTION</span>
-                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Pedagogical & AI Instruction Training</h3>
+                <span className="font-mono text-xs text-brand-clay tracking-widest block">02 // THE ACADEMY</span>
+                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">The Elite Teachers Academy</h3>
                 <p className="font-sans text-brand-cream/70 text-base leading-relaxed">
-                  Our educators undergo continuous training in digital class instruction, curriculum alignment, and leveraging AI tools for adaptive private lessons.
+                  Tutors can certify through our Elite Teachers Academy — modules and assessments in teaching well, online and in person. Academy certification is one of the requirements for Grade A, our highest grade, and it shows on the tutor's profile — so you can see which tutors have earned it and which have not.
                 </p>
               </div>
               <div className="flex items-center justify-center h-full min-h-[220px] sm:min-h-[300px] w-full">
@@ -2389,8 +2382,8 @@ export default function App() {
                     }}
                   />
                   <div className="relative z-10 flex justify-between items-start font-mono text-[9px] text-brand-cream/40">
-                    <span>VETTING: RUNNING</span>
-                    <span>1.5 PRO READY</span>
+                    <span>CHECKS: ID · DEGREE · CV</span>
+                    <span>GRADE: PUBLISHED</span>
                   </div>
                   <style dangerouslySetInnerHTML={{__html: `
                     @keyframes scan {
@@ -2407,10 +2400,10 @@ export default function App() {
           <div className="protocol-stack relative lg:absolute lg:inset-0 flex items-center justify-center w-full">
             <div className="bg-brand-charcoal border border-brand-cream/10 rounded-3xl lg:rounded-[3rem] w-full p-6 sm:p-10 md:p-16 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center lg:min-h-[70vh] shadow-xl">
               <div className="space-y-6">
-                <span className="font-mono text-xs text-brand-clay tracking-widest block">03 // SETTLEMENT</span>
-                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Secure Payment & Escrow Settlement</h3>
+                <span className="font-mono text-xs text-brand-clay tracking-widest block">03 // ESCROW</span>
+                <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Escrow, Released Only by a Real Lesson</h3>
                 <p className="font-sans text-brand-cream/70 text-base leading-relaxed">
-                  Escrowed funds are released safely to the tutor's account only after successful lesson delivery, ensuring absolute trust and financial safety.
+                  Your payment waits in escrow. It reaches the tutor only after the lesson happens — when you sign it off, or automatically 24 hours later. Dispute a lesson and the money stays locked while our team reviews it. That is the whole arrangement, and it never changes.
                 </p>
               </div>
               <div className="flex items-center justify-center h-full min-h-[220px] sm:min-h-[300px] w-full">
@@ -2451,15 +2444,15 @@ export default function App() {
             <div>
               <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">COMMON QUESTIONS</span>
               <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss leading-tight tracking-tight">
-                Questions About Online Home Tutoring & Private Lessons.
+                Questions every parent asks us.
               </h2>
               <p className="font-sans text-brand-charcoal/70 mt-6 text-sm leading-relaxed">
-                Still have questions? Our team is on WhatsApp — tap the button below and we will answer in under 5 minutes.
+                Still unsure about something? Message us on WhatsApp and talk to a real person on our team.
               </p>
             </div>
 
             <a 
-              href="https://wa.me/2340000000000" 
+              href="https://wa.me/2348136451607"
               target="_blank" 
               rel="noopener noreferrer"
               className="btn-magnetic bg-[#25D366] hover:bg-[#128C7E] text-white font-bold py-3 px-6 rounded-full inline-flex items-center gap-2 text-xs uppercase tracking-wider text-center"
@@ -2475,28 +2468,28 @@ export default function App() {
           <div className="lg:col-span-7 space-y-4">
             {[
               {
-                q: "What if my child is not happy with the first lesson?",
-                a: "Full refund on your first session with any teacher. No questions, no forms. Just let us know within 48 hours and your money is returned."
+                q: "What happens if the tutor doesn't show up?",
+                a: "You don't lose your money. Report the no-show from your parent dashboard and the escrow release is suspended immediately — the tutor is not paid for a lesson that never happened. A dispute ticket opens automatically and our team follows up with you."
               },
               {
-                q: "Can sessions be recorded?",
-                a: "Yes, with consent from both teacher and parent. Recordings are stored securely and accessible for 30 days. They are automatically deleted after that. Access is private — only you and the teacher can view."
+                q: "What if my child isn't improving?",
+                a: "You will know early, because you can see it. After every lesson your tutor writes what was covered and how your child did in your Communication Book, and your dashboard tracks attendance and assignment scores over time. If progress stalls, you are not stuck: you book lesson by lesson, so you can raise it with the tutor, or move to a different one. Nothing locks you in."
               },
               {
-                q: "How do I know the teacher is really qualified?",
-                a: "Every teacher on EduVista has submitted government-issued ID and qualification documents reviewed by our admin team. They have also completed our ELITE TEACHERS ACADEMY and hold a verified badge. Fewer than 1 in 5 applicants are accepted."
+                q: "Can I change my child's tutor?",
+                a: "Yes — at any time. You are never on a contract with one tutor. Simply book your next lesson with someone else, or use Request a Tutor and tell us what your child needs: our education advisors will contact you with two vetted matches within 4 hours."
               },
               {
-                q: "What happens if the teacher does not show up?",
-                a: "Your payment is in escrow and is never released if the session does not happen. You receive a full refund automatically within 24 hours, with no forms to fill."
+                q: "How do I pay?",
+                a: "Top up your EduVistar wallet using Paystack — card or bank transfer — in naira, or in USD, GBP, EUR, GHS or CAD if you are paying from abroad. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
               },
               {
-                q: "How is the teaching time tracked? Can it be manipulated?",
-                a: "The session clock is server-side — it cannot be changed by the teacher or student. It logs every second and pauses if either party disconnects. The log is available to you to review after every session."
+                q: "How do I know the tutor is really qualified?",
+                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, and for Grade A, background clearance and Elite Teachers Academy certification. Grade A and Grade B tutors have completed vetting. A tutor still being vetted is labelled Provisional, with the missing items listed openly on their profile."
               },
               {
-                q: "Can I pay in GBP, USD, or CAD?",
-                a: "Yes. Select your currency in the top navigation. We accept NGN, USD, GBP, EUR, GHS, and CAD via Paystack. Your teacher earns in their currency — you pay in yours."
+                q: "Is it safe for a tutor to come to my home?",
+                a: "Home lessons are never off the record. Your tutor can only clock in on arrival with the 4-digit PIN shown on your parent dashboard, so you always know the lesson actually started. Grade A tutors have also passed background and home-lesson clearance. And every lesson is booked, paid through escrow, and reported in your Communication Book — so there is always a trail."
               }
             ].map((item, idx) => {
               const isOpen = openFaqIdx === idx;
@@ -2538,13 +2531,13 @@ export default function App() {
               YOUR CHILD'S EDUCATION IS NOT SOMETHING TO LEAVE TO CHANCE
             </span>
             <h2 className="font-heading font-bold text-3xl sm:text-4xl md:text-5xl text-white leading-tight tracking-tight">
-              Provide the Best Online Home Tutoring & Lessons for Your Child. <br />
+              Give your child a tutor you can actually check. <br />
               <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-5xl md:text-6xl block mt-2">
-                Start with an elite private lesson today.
+                And proof of every lesson.
               </span>
             </h2>
             <p className="font-sans text-brand-cream/80 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed pt-2">
-              Join families across Nigeria and the diaspora who trust EduVista Africa for their children's private tutoring. Verified teachers. Transparent progress. Payment protection. Always.
+              You deserve to know who is teaching your child, to keep your money protected until the lesson happens, and to read afterwards what was actually taught. That is how tutoring should have worked all along — and it is how EduVistar works.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
@@ -2558,14 +2551,14 @@ export default function App() {
                 href="#marketplace" 
                 className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-transparent text-white border border-white/30 hover:bg-white/10 px-8 py-4 rounded-full"
               >
-                View Verified Teachers
+                View Tutors &amp; Their Grades
               </a>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-6 pt-8 text-[11px] text-brand-cream/60 font-medium">
-              <span className="flex items-center gap-1.5">✓ First lesson money-back guarantee</span>
-              <span className="flex items-center gap-1.5">✓ No subscription. No pre-payment.</span>
-              <span className="flex items-center gap-1.5">✓ Pay in your currency</span>
+              <span className="flex items-center gap-1.5">✓ Every tutor graded — criteria in the open</span>
+              <span className="flex items-center gap-1.5">✓ Payment held in escrow until the lesson happens</span>
+              <span className="flex items-center gap-1.5">✓ A written report after every lesson</span>
             </div>
           </div>
         </div>
@@ -2575,85 +2568,79 @@ export default function App() {
       <section id="pricing" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream text-brand-charcoal">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">HOW PRICING WORKS</span>
             <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
-              Begin Academic Acceleration
+              Simple pricing. You pay for lessons — nothing else.
             </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 max-w-xl mx-auto text-base leading-relaxed">
+              There are no packages to finish and no subscription to remember. Here is the whole pricing model, in the open — the same way we treat tutor vetting.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center max-w-6xl mx-auto">
-            {/* Trial */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 flex flex-col justify-between h-[500px] custom-card-shadow hover-lift">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto">
+            {/* Pay per lesson */}
+            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 flex flex-col justify-between custom-card-shadow hover-lift">
               <div className="space-y-6">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">Single session</span>
-                  <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Starter Session</h3>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">Pay per lesson</span>
+                  <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">The rate you see is the rate you pay</h3>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-heading text-4xl font-bold text-brand-moss">
-                    {formatCurrency(convertMinor(350000, selectedCurrency), selectedCurrency)}
-                  </span>
-                  <span className="font-mono text-xs text-brand-charcoal/50 block mt-1">/ one-time</span>
-                </div>
+                <p className="font-sans text-sm text-brand-charcoal/75 leading-relaxed">
+                  Every tutor sets their own hourly rate, shown clearly on their profile before you book. Book one lesson or twenty — you only ever pay for lessons, lesson by lesson.
+                </p>
                 <ul className="space-y-3 font-sans text-xs text-brand-charcoal/80">
-                  <li className="flex items-center gap-2">✓ 1-on-1 Private Lesson</li>
-                  <li className="flex items-center gap-2">✓ Local Escrow Protection</li>
-                  <li className="flex items-center gap-2">✓ 100% Refundable Guarantee</li>
+                  <li className="flex items-center gap-2">✓ 1-on-1 private lessons, home or online</li>
+                  <li className="flex items-center gap-2">✓ Rates shown upfront on every profile</li>
+                  <li className="flex items-center gap-2">✓ No subscription, no package to finish</li>
                 </ul>
               </div>
-              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center">
-                Book Lesson Now
+              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
+                See Tutors &amp; Rates
               </a>
             </div>
 
-            {/* Performance */}
-            <div className="bg-brand-moss border border-brand-moss rounded-[2.5rem] p-8 flex flex-col justify-between h-[540px] text-brand-cream relative shadow-2xl scale-105 z-10 border-2 border-brand-clay">
+            {/* Escrow on every lesson */}
+            <div className="bg-brand-moss border border-brand-moss rounded-[2.5rem] p-8 flex flex-col justify-between text-brand-cream relative shadow-2xl scale-105 z-10 border-2 border-brand-clay">
               <div className="absolute top-0 right-8 -translate-y-1/2 bg-brand-clay text-white font-mono text-[10px] tracking-widest uppercase font-bold py-1 px-4 rounded-full">
-                RECOMMENDED
+                EVERY LESSON
               </div>
               <div className="space-y-6">
                 <div>
-                  <span className="font-mono text-2xs text-brand-cream/50 block uppercase">8 Session Pack</span>
-                  <h3 className="font-heading font-bold text-2xl text-white mt-1 font-bold">Performance Bundle</h3>
+                  <span className="font-mono text-2xs text-brand-cream/50 block uppercase">Escrow protection</span>
+                  <h3 className="font-heading font-bold text-2xl text-white mt-1 font-bold">Your money waits until the lesson happens</h3>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-heading text-4xl font-bold text-white">
-                    {formatCurrency(convertMinor(2400000, selectedCurrency), selectedCurrency)}
-                  </span>
-                  <span className="font-mono text-xs text-brand-cream/50 block mt-1">/ month</span>
-                </div>
+                <p className="font-sans text-sm text-brand-cream/85 leading-relaxed">
+                  When you book, the lesson fee is held in escrow. It is released to your tutor only after the lesson — on your sign-off, or automatically after 24 hours. No lesson, no release.
+                </p>
                 <ul className="space-y-3 font-sans text-xs text-brand-cream/90">
-                  <li className="flex items-center gap-2">✓ 8 Live Private Classes</li>
-                  <li className="flex items-center gap-2">✓ Attendance & Score Tracking</li>
-                  <li className="flex items-center gap-2">✓ Cognitive Gemini Insights</li>
-                  <li className="flex items-center gap-2">✓ Secure Escrow Release</li>
+                  <li className="flex items-center gap-2">✓ Released on your sign-off or after 24h</li>
+                  <li className="flex items-center gap-2">✓ No-show? Report it — release is suspended</li>
+                  <li className="flex items-center gap-2">✓ Disputes keep the money locked during review</li>
                 </ul>
               </div>
-              <a href="#marketplace" className="btn-magnetic w-full py-4 px-6 rounded-full bg-brand-clay text-white font-bold hover:bg-brand-clay/90 transition-colors shadow-lg text-xs uppercase tracking-wider text-center">
-                Book Bundle
+              <a href="#protocol" className="btn-magnetic w-full py-4 px-6 rounded-full bg-brand-clay text-white font-bold hover:bg-brand-clay/90 transition-colors shadow-lg text-xs uppercase tracking-wider text-center mt-8">
+                How Escrow Works
               </a>
             </div>
 
-            {/* Academic Prep */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 flex flex-col justify-between h-[500px] custom-card-shadow hover-lift">
+            {/* Top up your way */}
+            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 flex flex-col justify-between custom-card-shadow hover-lift">
               <div className="space-y-6">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">16 Session Intensive</span>
-                  <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1 font-bold">Academic Prep</h3>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">Your wallet</span>
+                  <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Top up your way</h3>
                 </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-heading text-4xl font-bold text-brand-moss">
-                    {formatCurrency(convertMinor(4500000, selectedCurrency), selectedCurrency)}
-                  </span>
-                  <span className="font-mono text-xs text-brand-charcoal/50 block mt-1">/ month</span>
-                </div>
+                <p className="font-sans text-sm text-brand-charcoal/75 leading-relaxed">
+                  Fund your EduVistar wallet with Paystack — card or bank transfer — and book lessons for home tuition in Lagos or online from anywhere in the world.
+                </p>
                 <ul className="space-y-3 font-sans text-xs text-brand-charcoal/80">
-                  <li className="flex items-center gap-2">✓ 16 Live Private Classes</li>
-                  <li className="flex items-center gap-2">✓ Priorities Syllabus Mentorship</li>
-                  <li className="flex items-center gap-2">✓ Mock WAEC/IGCSE Practice Tests</li>
+                  <li className="flex items-center gap-2">✓ Paystack card &amp; bank transfer top-up</li>
+                  <li className="flex items-center gap-2">✓ NGN, USD, GBP, EUR, GHS &amp; CAD</li>
+                  <li className="flex items-center gap-2">✓ Full wallet history in your dashboard</li>
                 </ul>
               </div>
-              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center">
-                Book Prep
+              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
+                Find a Tutor
               </a>
             </div>
           </div>
@@ -2669,10 +2656,10 @@ export default function App() {
                   TEACH WITH EDUVISTA AFRICA
                 </span>
                 <h3 className="font-heading font-bold text-2xl text-brand-moss">
-                  Join Verified Private Educators
+                  Join EduVistar's Educators
                 </h3>
                 <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-lg leading-relaxed">
-                  Connect with motivated families seeking 1-on-1 online and home lessons. We manage invoicing, scheduling, and escrow protection so you can focus on teaching.
+                  Connect with motivated families seeking 1-on-1 online and home lessons. Complete our vetting, earn your grade, and let us handle payments, scheduling, and escrow protection so you can focus on teaching.
                 </p>
               </div>
             </div>
@@ -2756,7 +2743,7 @@ export default function App() {
           <div className="space-y-4">
             <BrandLogo light={true} className="h-11 md:h-12 lg:h-13 transition-transform duration-300 hover:scale-105" />
             <p className="font-sans text-xs text-brand-cream/60 leading-relaxed">
-              Africa's Best Teachers. The World's Best Students. Connecting local educators with international tutoring standards.
+              Tutors you can check. Money that stays protected until the lesson happens. A written report after every lesson.
             </p>
             {/* Legal Entity & Registration Badge */}
             <div className="p-3 bg-white/5 border border-white/10 rounded-2xl space-y-1">
@@ -2786,7 +2773,7 @@ export default function App() {
             <h4 className="font-heading font-semibold text-xs text-brand-clay mb-4 uppercase tracking-widest">Security</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
               <li><span className="block text-brand-cream/70">Secure Escrows</span></li>
-              <li><span className="block text-brand-cream/70">Biometric Verification</span></li>
+              <li><span className="block text-brand-cream/70">Published Tutor Grades &amp; Vetting Checklists</span></li>
               <li>
                 <button 
                   onClick={() => setIsPrivacyOpen(true)} 
@@ -2817,7 +2804,7 @@ export default function App() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
             <span className="font-mono text-[9px] uppercase tracking-wider text-brand-cream/80">
-              SYSTEM ACTIVE // ESCROW PROTECTED // SECURED BY GEMINI AI
+              ESCROW PROTECTED // TUTOR GRADES PUBLISHED // A REPORT AFTER EVERY LESSON
             </span>
           </div>
           
