@@ -52,7 +52,16 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      // script-src no longer allows 'unsafe-inline' (F-13): the built
+      // app loads all JavaScript from external bundles ('self'), and
+      // the ONE inline script in index.html is the SEO JSON-LD block —
+      // data, not executable code — which is allow-listed by its exact
+      // SHA-256 hash. If that JSON-LD block is edited, this hash must be
+      // recomputed or the block will be blocked. style-src keeps
+      // 'unsafe-inline' because React renders inline style attributes
+      // throughout the UI; styles cannot execute script in modern
+      // browsers, so the residual risk is cosmetic defacement only.
+      scriptSrc: ["'self'", "'sha256-o29Ii2G5b1FCzt0wEyyC+V4HTvSoOPccdrDHsHHZmUs='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
