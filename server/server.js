@@ -1661,12 +1661,12 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
 
 // GET all B2B Schools list
 app.get('/api/admin/b2b-schools', authenticateToken, requireRole(['Admin']), async (req, res) => {
-  // NO auto-seeding here. This handler previously inserted a default school
-  // with a hardcoded, publicly known plaintext API key
-  // ("eb_b2b_greenwood_key_2026") whenever the collection was empty, which
-  // handed anyone full B2B API access as that school (F-03). Schools are
-  // created only via POST /api/admin/b2b-schools/create, which stores a
-  // SHA-256 hash of a random key and shows the plaintext once.
+  // NO auto-seeding here. This handler previously inserted a default
+  // school with a hardcoded, publicly known plaintext API key whenever
+  // the collection was empty, which handed anyone full B2B API access as
+  // that school (F-03). Schools are created only via
+  // POST /api/admin/b2b-schools/create, which stores a SHA-256 hash of a
+  // random key and shows the plaintext once.
   const schools = db.find('b2b_schools');
   res.json(schools.map(({ apiKey, ...rest }) => ({ ...rest, apiKey: apiKey ? '[stored]' : '' })));
 });
@@ -2879,7 +2879,7 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
 
   if (parentWallet && Number(parentWallet.escrow) >= session.cost) {
     // Booked via Parent Wallet: release parent escrow, credit platform commission to admin, and credit teacher payout
-    await db.update('wallets', parentWallet.id, {
+    await db.update('wallets', parentWallet.id || parentWallet.uid, {
       escrow: Math.max(0, Number(parentWallet.escrow) - session.cost)
     });
 
@@ -2891,7 +2891,7 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
         escrow: 0
       });
     } else {
-      await db.update('wallets', teacherWallet.id, {
+      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
         balance: Number(teacherWallet.balance) + payout
       });
     }
@@ -2904,7 +2904,7 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
         escrow: 0
       });
     } else {
-      await db.update('wallets', adminWallet.id, {
+      await db.update('wallets', adminWallet.id || adminWallet.uid, {
         balance: Number(adminWallet.balance) + commission
       });
     }
@@ -2912,7 +2912,7 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
     // Booked via Card checkout: payout was held in teacher's escrow; release it to teacher balance
     let teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
     if (teacherWallet) {
-      await db.update('wallets', teacherWallet.id, {
+      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
         escrow: Math.max(0, Number(teacherWallet.escrow) - payout),
         balance: Number(teacherWallet.balance) + payout
       });
