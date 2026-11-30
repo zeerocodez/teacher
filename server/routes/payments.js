@@ -8,7 +8,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
-import { verifyStripeSignature, generateArrivalPin, computeBookingTotal } from '../lib/security.js';
+import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord } from '../lib/security.js';
 
 dotenv.config();
 
@@ -49,6 +49,11 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   // record — a client-supplied amount is never trusted for what was bought.
   if (req.body.paymentType === 'session_booking' && req.body.teacherId && Array.isArray(req.body.slots) && req.body.slots.length > 0) {
     const teacher = db.findOne('teachers', t => t.uid === req.body.teacherId || t.id === req.body.teacherId);
+    // Approval gate (F-15): never take money for a booking with a
+    // teacher who is not admin-approved — mirrors /api/sessions/book.
+    if (teacher && !isApprovedTeacherRecord(teacher)) {
+      return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
+    }
     const pricing = teacher ? computeBookingTotal(teacher, req.body.slots) : null;
     if (!pricing) return res.status(400).json({ error: "Teacher or slots are invalid for pricing." });
     amount = pricing.totalCost;
@@ -122,7 +127,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
       }
     } catch (err) {
       console.error("[PAYMENTS] Live Paystack checkout error:", err);
-      return res.status(500).json({ error: err.message || "Internal payment gateway error." });
+      return res.status(500).json({ error: "Internal payment gateway error." });
     }
   }
 
@@ -251,6 +256,28 @@ router.post('/webhook', async (req, res) => {
     if (paymentType === 'session_booking') {
       const teacherId = dataMetadata.teacherId || payload.teacherId;
       const teacherName = dataMetadata.teacherName || payload.teacherName;
+
+      // Approval gate, defense in depth (F-15): checkout already refuses
+      // unapproved teachers, but a teacher approved at checkout could be
+      // rejected/suspended before the webhook lands (or the payload was
+      // crafted outside the checkout flow). Never create sessions or
+      // escrow funds to an unapproved teacher — record the charge as
+      // flagged for manual reconciliation/refund instead.
+      const gateTeacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+      if (!gateTeacher || !isApprovedTeacherRecord(gateTeacher)) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not approved. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: parentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_unapproved_teacher',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return res.json({ success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." });
+      }
       const subject = dataMetadata.subject || payload.subject || 'General';
       const curriculum = dataMetadata.curriculum || payload.curriculum || 'Standard';
       const studentId = dataMetadata.studentId || payload.studentId || 'student_1';

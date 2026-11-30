@@ -16,7 +16,7 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
 import { createAuthenticateToken } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES } from './lib/academy.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
@@ -53,7 +53,16 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      // script-src no longer allows 'unsafe-inline' (F-13): the built
+      // app loads all JavaScript from external bundles ('self'), and
+      // the ONE inline script in index.html is the SEO JSON-LD block —
+      // data, not executable code — which is allow-listed by its exact
+      // SHA-256 hash. If that JSON-LD block is edited, this hash must be
+      // recomputed or the block will be blocked. style-src keeps
+      // 'unsafe-inline' because React renders inline style attributes
+      // throughout the UI; styles cannot execute script in modern
+      // browsers, so the residual risk is cosmetic defacement only.
+      scriptSrc: ["'self'", "'sha256-o29Ii2G5b1FCzt0wEyyC+V4HTvSoOPccdrDHsHHZmUs='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -615,15 +624,31 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
     // the uid — an unverified client-chosen uid would let an attacker
     // squat on someone else's Firebase uid.
     let uid = `user_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    let uidProvenByFirebase = false;
     if (clientUid) {
       const authHeader = req.headers['authorization'];
       const idToken = authHeader && authHeader.split(' ')[1];
       if (idToken && getApps().length > 0) {
         try {
           const decoded = await getAuth().verifyIdToken(idToken);
-          if (decoded.uid === clientUid) uid = clientUid;
+          if (decoded.uid === clientUid) {
+            uid = clientUid;
+            uidProvenByFirebase = true;
+          }
         } catch { /* unverified uid — keep the server-generated one */ }
       }
+    }
+    // Password policy (F-11 remainder): a local account must set a real
+    // password. Passwordless local accounts are exactly what the F-01
+    // login bypass exploited, and their owners could never sign in
+    // again. The single exception is a registration whose uid was just
+    // proven by a verified Firebase ID token above — that account's
+    // credential lives in Firebase (the Google sign-up completion flow).
+    if (!uidProvenByFirebase && (typeof password !== 'string' || password.length < 8)) {
+      return res.status(400).json({ error: "A password of at least 8 characters is required to create an account." });
+    }
+    if (uidProvenByFirebase && password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 8)) {
+      return res.status(400).json({ error: "Password must be at least 8 characters." });
     }
     let salt = "";
     let hash = "";
@@ -772,7 +797,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
     res.json({ ...sanitizeUserRecord(newUser), token });
   } catch (err) {
     console.error("Auth register error:", err);
-    res.status(500).json({ error: err.message || "Registration encountered an unexpected issue. Please try again." });
+    res.status(500).json({ error: "Registration encountered an unexpected issue. Please try again." });
   }
 });
 
@@ -806,7 +831,7 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
     res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
     console.error("Auth login error:", err);
-    res.status(500).json({ error: err.message || "Login encountered an unexpected issue." });
+    res.status(500).json({ error: "Login encountered an unexpected issue." });
   }
 });
 
@@ -938,12 +963,26 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     }
 
+    // First-ever Google sign-in just created this account — send the
+    // same welcome email the email/password registration path sends.
+    // (Previously this path created Teacher/Parent accounts silently
+    // and no welcome email ever fired.) Best-effort: a mail failure
+    // must never break sign-in.
+    try {
+      sendTransactionalEmail(verifiedEmail, "Welcome to EduVista Africa!", "welcome", {
+        displayName: verifiedName,
+        role: finalRole
+      });
+    } catch (e) {
+      console.warn("Welcome email trigger notice (google):", e.message);
+    }
+
     const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
     console.error("Auth google error:", err);
-    res.status(500).json({ error: err.message || "Google sign-in encountered an unexpected issue." });
+    res.status(500).json({ error: "Google sign-in encountered an unexpected issue." });
   }
 });
 
@@ -1208,7 +1247,12 @@ function findRequesterAccount(request) {
 }
 
 // POST Submit a Concierge Tutor Request (for Parents)
-app.post('/api/tutor-requests', async (req, res) => {
+// Public concierge intake — unauthenticated by design, so it sits behind
+// the same dedicated public-action limiter as /api/waitlist and
+// /api/parents/referral/hit (F-10): it stores parent names and phone
+// numbers, and the 150/15-min global limiter alone was too weak a
+// flooding/spam guard for a PII-collecting endpoint.
+app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
@@ -1733,10 +1777,31 @@ app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), (req, r
 // POST clear mock/test parent accounts
 app.post('/api/admin/parents/clear', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
-    db.remove('parents', () => true);
-    db.remove('students', s => s.parentUid?.startsWith('parent_') || s.uid?.startsWith('student_') || s.name === 'Tunde');
-    db.remove('users', u => u.role === 'Parent' && (u.uid?.startsWith('parent_') || u.email?.includes('test') || u.email?.includes('demo')));
-    res.json({ success: true, message: "Parent test data cleared successfully." });
+    // Destructive-action guard (F-14): this endpoint's stated purpose is
+    // clearing mock/test data, but it previously attempted to delete
+    // EVERY parent record on a bare POST (and silently failed — it
+    // called a db.remove() that does not exist, so it only ever 500'd).
+    // It now requires an explicit confirmation phrase in the body and
+    // removes ONLY test-pattern records, via the real db.delete().
+    if (req.body?.confirm !== 'CLEAR_PARENT_TEST_DATA') {
+      return res.status(400).json({ error: "Confirmation required: send { \"confirm\": \"CLEAR_PARENT_TEST_DATA\" } to clear parent test data." });
+    }
+    const isTestParentUser = (u) => u && u.role === 'Parent' && (u.uid?.startsWith('parent_') || u.email?.includes('test') || u.email?.includes('demo'));
+    const testUserUids = new Set(db.find('users', isTestParentUser).map(u => u.uid));
+
+    let removedParents = 0;
+    for (const p of db.find('parents', p => p.uid?.startsWith('parent_') || testUserUids.has(p.uid))) {
+      if (await db.delete('parents', p.id || p.uid)) removedParents++;
+    }
+    let removedStudents = 0;
+    for (const s of db.find('students', s => s.parentUid?.startsWith('parent_') || s.uid?.startsWith('student_') || s.name === 'Tunde')) {
+      if (await db.delete('students', s.id || s.uid)) removedStudents++;
+    }
+    let removedUsers = 0;
+    for (const u of db.find('users', isTestParentUser)) {
+      if (await db.delete('users', u.id || u.uid)) removedUsers++;
+    }
+    res.json({ success: true, message: "Parent test data cleared successfully.", removed: { parents: removedParents, students: removedStudents, users: removedUsers } });
   } catch (err) {
     console.error("Error clearing parents:", err);
     res.status(500).json({ error: "Failed to clear parent data." });
@@ -2560,6 +2625,14 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
   if (!teacherProfile) {
     return res.status(404).json({ error: "Teacher not found." });
+  }
+  // Approval gate (F-15): existence is not enough — a pending, rejected,
+  // onboarding or needs-revision teacher must not be bookable, or escrow
+  // could be locked to an unvetted teacher by anyone who knows their uid,
+  // bypassing the directory's approval gate. Uses the same canonical
+  // isApprovedTeacher() check as the public directory/profile routes.
+  if (!isApprovedTeacher(teacherProfile)) {
+    return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
   }
   const pricing = computeBookingTotal(teacherProfile, slots);
   if (!pricing) {
@@ -3650,6 +3723,14 @@ app.post('/api/admin/disputes/:id/update', authenticateToken, requireRole(['Admi
   const dispute = db.findOne('disputes', d => d.id === id || d.ticketRef === id);
   if (!dispute) return res.status(404).json({ error: "Dispute not found." });
 
+  // A resolved dispute is final (F-09): its settlement has already moved
+  // money, so it must not be moved back to an open status — from there,
+  // /api/disputes/resolve would pay out a second time. Notes, priority
+  // and corrections between resolved labels remain editable.
+  if (status && typeof dispute.status === 'string' && dispute.status.startsWith('Resolved') && !String(status).startsWith('Resolved')) {
+    return res.status(409).json({ error: "This dispute is already resolved and cannot be reopened — its settlement has already been applied." });
+  }
+
   const timeline = dispute.timeline || [];
   if (newTimelineEvent) {
     timeline.push({
@@ -3690,15 +3771,28 @@ app.post('/api/admin/disputes/:id/update', authenticateToken, requireRole(['Admi
   res.json({ success: true, dispute: { ...dispute, ...updates } });
 });
 
-// POST Resolve dispute (Admin)
-app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), async (req, res) => {
+// POST Resolve dispute (Admin) — the handler is registered below, wrapped
+// in a per-dispute lock. Resolution moves money, so it must be idempotent
+// (F-09): the already-resolved guard inside, plus serialisation per
+// dispute, makes a retried or double-clicked resolve a safe no-op.
+async function handleDisputeResolve(req, res) {
   const { disputeId, action, resolutionNotes } = req.body;
   if (!disputeId || !action) {
     return res.status(400).json({ error: "Dispute ID and action are required." });
   }
 
   const dispute = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
-  const session = dispute ? db.findOne('sessions', s => s.id === dispute.sessionId) : null;
+  if (!dispute) {
+    return res.status(404).json({ error: "Dispute not found." });
+  }
+  if (typeof dispute.status === 'string' && dispute.status.startsWith('Resolved')) {
+    return res.status(409).json({
+      error: "This dispute has already been resolved. No further action was taken.",
+      alreadyResolved: true,
+      status: dispute.status
+    });
+  }
+  const session = db.findOne('sessions', s => s.id === dispute.sessionId);
 
   const isParentFavor = action === 'refund_parent' || action === 'Ruled in favor of Parent';
   const isTeacherFavor = action === 'pay_teacher' || action === 'release_teacher' || action === 'Ruled in favor of Teacher';
@@ -3844,6 +3938,18 @@ app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), asy
   }
 
   res.json({ success: true, message: statusMsg });
+}
+
+app.post('/api/disputes/resolve', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { disputeId } = req.body || {};
+  if (!disputeId) return handleDisputeResolve(req, res); // 400 validation lives in the handler
+  const peek = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
+  if (!peek) {
+    return res.status(404).json({ error: "Dispute not found." });
+  }
+  // Serialise resolutions of the same dispute so a concurrent retry
+  // observes the already-resolved guard instead of racing it.
+  return withLock(`dispute-resolve:${peek.id}`, () => handleDisputeResolve(req, res));
 });
 
 // GET Active Escrow Holds (Admin)
@@ -3907,7 +4013,7 @@ app.all('/api/cron/escrow-release', async (req, res) => {
     res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
-    res.status(500).json({ error: "Escrow release failed: " + err.message });
+    res.status(500).json({ error: "Escrow release failed." });
   }
 });
 
@@ -3923,7 +4029,7 @@ app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admi
     });
   } catch (err) {
     console.error("Escrow auto-release error:", err);
-    res.status(500).json({ error: "Failed to run escrow auto-release: " + err.message });
+    res.status(500).json({ error: "Failed to run escrow auto-release." });
   }
 });
 
@@ -3986,7 +4092,7 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     });
   } catch (err) {
     console.error("Upload error:", err);
-    res.status(500).json({ error: "Failed to process upload: " + err.message });
+    res.status(500).json({ error: "Failed to process upload." });
   }
 });
 
@@ -4379,6 +4485,23 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
 });
 
 // POST Submit module quiz
+// GET Academy module content (question + shuffled options) for an
+// enrolled teacher. The client bundle no longer ships the quiz data:
+// previously the questions sat in Academy.jsx with the correct answer
+// as option 0, so the "server-side" grading key was public. This
+// payload carries NO correctness markers — grading happens only in
+// /api/academy/submit-quiz against the server's hash key.
+app.get('/api/academy/modules', authenticateToken, requireRole(['Teacher']), (req, res) => {
+  const teacher = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  if (!teacher.academyEnrolled) {
+    return res.status(403).json({ error: "Enrollment required to access course content." });
+  }
+  res.json({ modules: getAcademyModulesForClient() });
+});
+
 app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { userId, moduleId, answerText } = req.body;
 
@@ -4703,7 +4826,7 @@ app.post('/api/admin/emails/send-welcome', authenticateToken, requireRole(['Admi
     });
     res.json({ success: true, email: record });
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to send welcome email." });
+    res.status(500).json({ error: "Failed to send welcome email." });
   }
 });
 
@@ -4741,11 +4864,30 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
 
     res.json({ success: true, sentCount: targets.length });
   } catch (err) {
-    res.status(500).json({ error: err.message || "Failed to broadcast notification." });
+    res.status(500).json({ error: "Failed to broadcast notification." });
   }
 });
 
 // POST Complete Session & Trigger Escrow Release Countdown + Communication Book Note
+// Best-effort start datetime for a booked slot. Slots carry an ISO
+// dateString ("2026-01-12") and a 12h time ("4:00 PM"). Returns null
+// when the slot has no parseable date (legacy records) — callers must
+// treat null as "unknown", never as "in the future".
+function sessionStartDate(slot) {
+  if (!slot || !slot.dateString) return null;
+  const datePart = String(slot.dateString).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+  let timePart = '00:00';
+  const m = String(slot.time || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (m) {
+    let h = Number(m[1]) % 12;
+    if (m[3] && m[3].toUpperCase() === 'PM') h += 12;
+    timePart = `${String(h).padStart(2, '0')}:${m[2]}`;
+  }
+  const d = new Date(`${datePart}T${timePart}:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { classSummary, homework, topicsCovered, studentEngagement, nextFocus } = req.body || {};
@@ -4754,8 +4896,44 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     return res.status(404).json({ error: "Session not found." });
   }
 
-  if (session.teacherId !== req.user.uid && session.parentId !== req.user.uid && req.user.role !== 'Admin') {
+  // Who may complete (F-16): this route is the TEACHER's completion and
+  // Communication Book path — its only caller in the product is
+  // TeacherDashboard. Parents complete through their own flows
+  // (/api/sessions/end, departure sign-off), which move escrow only via
+  // the guarded releaseSessionEscrow helper. Previously ANY participant
+  // could complete a session in ANY status.
+  if (session.teacherId !== req.user.uid && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access forbidden. Not authorized to complete this session." });
+  }
+
+  // Idempotent re-complete: a repeat call must not reset the 24-hour
+  // auto-release clock or duplicate the Communication Book entry.
+  if (session.status === 'Completed') {
+    const existingBook = session.communicationBook
+      || db.findOne('communication_books', cb => cb.sessionId === session.id);
+    return res.json({
+      success: true,
+      alreadyCompleted: true,
+      message: "Session was already completed. No changes were made.",
+      communicationBook: existingBook || null,
+      autoReleaseAt: session.autoReleaseAt || null
+    });
+  }
+
+  // State-machine guard (F-16): a booking that was never confirmed, or
+  // sits in a terminal/disputed state, has no delivered lesson to
+  // complete — completing it would start the payout clock for a lesson
+  // that never happened.
+  const NON_COMPLETABLE_STATUSES = ['Pending Confirmation', 'Cancelled', 'Rejected', 'Refunded', 'Disputed'];
+  if (NON_COMPLETABLE_STATUSES.includes(session.status)) {
+    return res.status(409).json({ error: `This session cannot be completed while it is "${session.status}".` });
+  }
+
+  // A lesson whose scheduled start is still in the future has not been
+  // delivered yet, so it cannot be completed by anyone.
+  const startsAt = sessionStartDate(session.slot);
+  if (startsAt && startsAt.getTime() > Date.now()) {
+    return res.status(409).json({ error: "This lesson has not taken place yet, so it cannot be completed." });
   }
 
   const now = new Date();
@@ -5033,10 +5211,14 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
 app.get('/api/teachers/:teacherId/reviews', async (req, res) => {
   const { teacherId } = req.params;
   const reviews = db.find('reviews', r => r.teacherId === teacherId)
-    .map(r => ({
-      ...r,
-      parentName: r.parentName || 'Verified Parent'
-    }))
+    .map(r => {
+      // Public payload: never expose the parent's account uid.
+      const { parentId, ...publicReview } = r;
+      return {
+        ...publicReview,
+        parentName: r.parentName || 'Verified Parent'
+      };
+    })
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   res.json({ success: true, reviews });
 });
@@ -5347,7 +5529,11 @@ app.use((err, req, res, next) => {
 // Global API error handler (prevents Express HTML crash pages)
 app.use((err, req, res, next) => {
   console.error("Global API Error caught:", err);
-  res.status(err.status || 500).json({ error: err.message || "An unexpected server error occurred." });
+  // Verbose-error hygiene (F-13): internal error details are logged
+  // server-side only. Client-facing 5xx responses get a generic
+  // message; deliberate 4xx errors keep their (safe, intentional) text.
+  const status = err.status || 500;
+  res.status(status).json({ error: status >= 500 ? "An unexpected server error occurred." : (err.message || "Request failed.") });
 });
 
 // Start Server conditionally (only when run directly as standalone script)
