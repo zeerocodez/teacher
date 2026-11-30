@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { rateLimit } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
@@ -19,6 +20,7 @@ import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
+import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -4080,6 +4082,28 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     const safeName = isDocumentUpload
       ? `doc-${req.user.uid}-${Date.now()}-${cleanBaseName}`
       : `${Date.now()}_${cleanBaseName}`;
+    // Durable document storage: when Vercel Blob is configured
+    // (BLOB_READ_WRITE_TOKEN set), identity documents are stored in the
+    // private Blob store and the client persists the returned Blob URL on
+    // the teacher record (govIdUrl / degreeUrl / cvUrl) — the same fields
+    // that hold the local path today. The local uploads dir on Vercel is
+    // per-instance /tmp and its files 404 once the instance recycles.
+    // If the Blob write fails we fall back to the local write so an
+    // upload is never lost outright; the failure is logged loudly.
+    if (isDocumentUpload && isBlobStorageEnabled()) {
+      try {
+        const blobUrl = await storeDocumentBlob(safeName, buffer, fileType || ALLOWED[ext][0]);
+        return res.json({
+          success: true,
+          url: blobUrl,
+          fileName: fileName || safeName,
+          fileType: fileType || ALLOWED[ext][0],
+          fileSize: buffer.length
+        });
+      } catch (blobErr) {
+        console.error("Blob storage upload failed; falling back to local uploads dir:", blobErr);
+      }
+    }
     const destinationPath = path.join(uploadsDir, safeName);
     fs.writeFileSync(destinationPath, buffer);
     res.json({
@@ -4115,8 +4139,21 @@ function protectedUploadOwnerUid(fileName) {
   }
   const suffix = `/uploads/${fileName}`;
   const teacher = db.findOne('teachers', t =>
-    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)));
+    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)) ||
+    // Durable-storage mode: the vetting field holds a private Blob URL
+    // whose final segment is this file's name — same protection applies.
+    DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
   return teacher ? (teacher.uid || teacher.id) : null;
+}
+
+// The private Blob URL a teacher record references for this file name,
+// or null. Used only AFTER uploadsGuard has authorised the request.
+function teacherBlobDocumentUrl(fileName) {
+  const teacher = db.findOne('teachers', t =>
+    DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
+  if (!teacher) return null;
+  const field = DOCUMENT_REF_FIELDS.find(f => isBlobUrl(teacher[f]) && blobFileNameFromUrl(teacher[f]) === fileName);
+  return field ? teacher[field] : null;
 }
 
 function isProtectedUpload(fileName) {
@@ -4144,7 +4181,41 @@ function uploadsGuard(req, res, next) {
   });
 }
 
-app.use('/uploads', uploadsGuard, express.static(uploadsDir, {
+// Durable documents (Blob mode): when a vetting field references a
+// private Blob URL and no local file exists, stream the bytes from Blob
+// server-side. This runs AFTER uploadsGuard, so the request has already
+// been authorised exactly like a local document (Admin or owning
+// teacher); the Blob URL itself is never a serving path and the store
+// stays private. Local files always win, so documents uploaded before
+// Blob was enabled — and uploads that fell back to local after a Blob
+// error — keep serving exactly as before.
+async function blobDocumentFallback(req, res, next) {
+  if (!isBlobStorageEnabled()) return next();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let fileName = '';
+  try { fileName = decodeURIComponent((req.path || '').replace(/^\/+/, '')); } catch { fileName = ''; }
+  if (!fileName || fileName.includes('/')) return next();
+  if (fs.existsSync(path.join(uploadsDir, fileName))) return next();
+  const blobUrl = teacherBlobDocumentUrl(fileName);
+  if (!blobUrl) return next();
+  try {
+    const doc = await fetchDocumentBlob(blobUrl);
+    if (!doc) return next();
+    res.setHeader('Content-Type', doc.contentType);
+    if (doc.size != null) res.setHeader('Content-Length', doc.size);
+    // Mirror express.static's headers below: never let an uploaded file
+    // execute/render as a page on our domain.
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(fileName)) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.method === 'HEAD') return res.end();
+    Readable.fromWeb(doc.stream).pipe(res);
+  } catch (err) {
+    console.error("Blob document fetch failed:", err);
+    return next();
+  }
+}
+
+app.use('/uploads', uploadsGuard, blobDocumentFallback, express.static(uploadsDir, {
   setHeaders: (res, filePath) => {
     // Never let an uploaded file execute/render as a page on our domain.
     if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
