@@ -5,6 +5,7 @@ import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 
@@ -96,6 +97,7 @@ export default function TeacherDashboard({
   const [username, setUsername] = useState('');
   const [location, setLocation] = useState('');
   const [rate, setRate] = useState(0);
+  const [yearsExperience, setYearsExperience] = useState('');
   const [bio, setBio] = useState('');
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [customSubjectInput, setCustomSubjectInput] = useState('');
@@ -273,6 +275,7 @@ export default function TeacherDashboard({
         setUsername(data.teacher.username || '');
         setLocation(data.teacher.location || '');
         setRate(data.teacher.rate ? data.teacher.rate / 100 : 0);
+        setYearsExperience(data.teacher.yearsExperience ?? '');
         setBio(data.teacher.bio || '');
         setSelectedSubjects(data.teacher.subjects || []);
         setSelectedCurricula(data.teacher.curricula || []);
@@ -355,6 +358,7 @@ export default function TeacherDashboard({
       username,
       location,
       rate: Math.round(rate * 100), // convert back to minor units
+      yearsExperience: normalizeYearsExperience(yearsExperience),
       bio,
       subjects: selectedSubjects,
       curricula: selectedCurricula,
@@ -1537,6 +1541,22 @@ export default function TeacherDashboard({
                       <option value="Europe/London">Europe / London (BST/GMT)</option>
                       <option value="UTC">Coordinated Universal Time (UTC)</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Teaching Experience</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={MAX_YEARS_EXPERIENCE}
+                      step="1"
+                      placeholder="e.g. 7"
+                      value={yearsExperience}
+                      onChange={(e) => setYearsExperience(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                    <p className="text-[10px] text-brand-charcoal/60 mt-2 leading-relaxed">
+                      Checked against your CV at vetting. 5+ years counts toward Grade A — Elite Verified.
+                    </p>
                   </div>
                 </div>
 
