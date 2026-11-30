@@ -45,7 +45,12 @@ function cloudinaryUpload(file, resourceType, onProgress) {
 export async function uploadFileHosted(file, { type = 'auto', purpose, onProgress } = {}) {
   if (!file) throw new Error('No file selected.');
   const resourceType = type === 'video' ? 'video' : (type === 'raw' ? 'raw' : 'auto');
-  const viaCloudinary = cloudinaryUpload(file, resourceType, onProgress);
+  // Vetting documents (gov ID / CV / degree — 'raw' uploads, purpose
+  // 'document') NEVER go to Cloudinary: they must pass through our own
+  // /api/upload so the server can store them as protected, owner-only
+  // files (private Blob storage). Cloudinary is for public media only.
+  const isDocument = type === 'raw' || purpose === 'document';
+  const viaCloudinary = isDocument ? null : cloudinaryUpload(file, resourceType, onProgress);
   if (viaCloudinary) return viaCloudinary;
 
   // Fallback: our own server upload (requires a signed-in session).
