@@ -1,60 +1,45 @@
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
+import { db } from '../db.js';
 
-let DATA_DIR = path.join(process.cwd(), 'server', 'data');
-if (process.env.VERCEL) {
-  DATA_DIR = path.join('/tmp', 'eduvista_data');
-}
-
-// Ensure data directory exists (robust fallback to /tmp for read-only environments)
-try {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-} catch (err) {
-  console.warn("Read-only filesystem detected for email service, falling back to /tmp/eduvista_data");
-  DATA_DIR = path.join('/tmp', 'eduvista_data');
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-  } catch (tmpErr) {
-    console.error("Failed to create temp directory for email service:", tmpErr);
-  }
-}
-
-const EMAIL_LOG_FILE = path.join(DATA_DIR, 'sent_emails.json');
 const APP_URL = (process.env.APP_URL || process.env.CLIENT_ORIGIN || (process.env.VERCEL ? 'https://eduvistar.com' : '${APP_URL}')).replace(/\/+$/, '');
 
-// Helper to read sent emails log
+// ── Sent-email audit log (database-backed) ─────────────────────────────────
+// Records live in the 'sentEmails' db collection, NOT in a local file: the
+// old sent_emails.json sat in per-instance /tmp storage on Vercel, so the
+// admin panel read an empty file from a different instance than the one
+// that sent the mail. Reads go through the db layer's cache like every
+// other collection read in this codebase (cf. GET /api/admin/users), so
+// this stays synchronous for existing callers. Logging is best-effort by
+// contract: a logging failure must never throw into, or delay, a send.
+const EMAIL_LOG_COLLECTION = 'sentEmails';
+
 export function readSentEmails() {
-  if (!fs.existsSync(EMAIL_LOG_FILE)) {
-    try {
-      fs.writeFileSync(EMAIL_LOG_FILE, JSON.stringify([], null, 2));
-    } catch (err) {
-      console.error("Error creating sent emails file:", err.message);
-    }
-    return [];
-  }
   try {
-    const data = fs.readFileSync(EMAIL_LOG_FILE, 'utf8');
-    return JSON.parse(data || '[]');
+    return db.find(EMAIL_LOG_COLLECTION, () => true);
   } catch (err) {
-    console.error("Error reading sent emails file:", err);
+    console.error("Error reading sent emails log:", err);
     return [];
   }
 }
 
-// Helper to write sent emails log
-function writeSentEmails(emails) {
+// Insert the record when the send starts. Never rejects — callers chain
+// the completion update onto this promise so the update cannot overtake
+// the insert in the backing store.
+async function logEmailInsert(record) {
   try {
-    fs.writeFileSync(EMAIL_LOG_FILE, JSON.stringify(emails, null, 2));
-    return true;
+    await db.insert(EMAIL_LOG_COLLECTION, record);
   } catch (err) {
-    console.error("Error writing sent emails file:", err);
-    return false;
+    console.error("Failed to record email in the audit log:", err);
+  }
+}
+
+// Patch the record once the send resolves (sent / failed). Never rejects.
+async function logEmailUpdate(id, updates) {
+  try {
+    await db.update(EMAIL_LOG_COLLECTION, id, updates);
+  } catch (err) {
+    console.error("Failed to update email audit record:", err);
   }
 }
 
@@ -177,7 +162,9 @@ async function sendViaZeptomailAPI(to, subject, textBody, htmlBody) {
 }
 
 /**
- * Sends a transactional email by logging it in the console, writing to sent_emails.json, and sending via SMTP or Zeptomail REST API.
+ * Sends a transactional email by logging it in the console, recording it
+ * in the database-backed audit log ('sentEmails' collection), and sending
+ * via SMTP or Zeptomail REST API.
  */
 export function sendTransactionalEmail(to, subject, templateName, templateData) {
   const emailId = `email_${crypto.randomUUID()}`;
@@ -465,10 +452,19 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     status: 'pending'
   };
 
-  // 1. Write to local sent_emails.json log
-  const sentEmails = readSentEmails();
-  sentEmails.push(emailRecord);
-  writeSentEmails(sentEmails);
+  // 1. Record in the database-backed audit log. With no provider
+  // configured the final status is known right now, so it is set on the
+  // record BEFORE the insert (a single write, no follow-up update);
+  // otherwise the record starts as 'pending' and the send callbacks
+  // below patch it by id once the provider responds. The insert promise
+  // never rejects, and the completion updates chain onto it so an
+  // update can never land before the insert in the backing store.
+  const mailConfigured = isMailConfigured();
+  if (!mailConfigured) {
+    emailRecord.status = 'not_sent_no_provider';
+    emailRecord.provider = 'none';
+  }
+  const logReady = logEmailInsert(emailRecord);
 
   // 2. Print beautiful ASCII card to terminal for local auditing
   console.log(`
@@ -489,17 +485,8 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
   // actually configured. With no keys set, say so plainly (console +
   // the log record's status) instead of attempting a doomed send with
   // empty credentials or leaving the record looking "sent".
-  if (!isMailConfigured()) {
+  if (!mailConfigured) {
     console.warn(`[EMAIL] No mail provider configured (set ZEPTOMAIL_API_KEY, or SMTP_PASS for the SMTP fallback) — email to ${to} ("${subject}") was NOT sent. Recorded as not_sent_no_provider.`);
-    const currentEmails = readSentEmails();
-    const idx = currentEmails.findIndex(e => e.id === emailId);
-    if (idx !== -1) {
-      currentEmails[idx].status = 'not_sent_no_provider';
-      currentEmails[idx].provider = 'none';
-      writeSentEmails(currentEmails);
-    }
-    emailRecord.status = 'not_sent_no_provider';
-    emailRecord.provider = 'none';
     return emailRecord;
   }
 
@@ -508,24 +495,18 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     sendViaZeptomailAPI(to, subject, body, htmlBody)
       .then(info => {
         console.log(`[Zeptomail API] Email successfully sent to ${to} (Resp: ${JSON.stringify(info)})`);
-        const currentEmails = readSentEmails();
-        const idx = currentEmails.findIndex(e => e.id === emailId);
-        if (idx !== -1) {
-          currentEmails[idx].status = 'sent';
-          currentEmails[idx].provider = 'zeptomail_api';
-          currentEmails[idx].providerResponse = info;
-          writeSentEmails(currentEmails);
-        }
+        void logReady.then(() => logEmailUpdate(emailId, {
+          status: 'sent',
+          provider: 'zeptomail_api',
+          providerResponse: info
+        }));
       })
       .catch(err => {
         console.error(`[Zeptomail API] Failed to send email to ${to}:`, err);
-        const currentEmails = readSentEmails();
-        const idx = currentEmails.findIndex(e => e.id === emailId);
-        if (idx !== -1) {
-          currentEmails[idx].status = 'failed';
-          currentEmails[idx].error = err.message;
-          writeSentEmails(currentEmails);
-        }
+        void logReady.then(() => logEmailUpdate(emailId, {
+          status: 'failed',
+          error: err.message
+        }));
       });
   } else {
     // B. Fallback to SMTP
@@ -541,24 +522,18 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     })
     .then(info => {
       console.log(`[SMTP] Email successfully sent to ${to} (Message ID: ${info.messageId})`);
-      const currentEmails = readSentEmails();
-      const idx = currentEmails.findIndex(e => e.id === emailId);
-      if (idx !== -1) {
-        currentEmails[idx].status = 'sent';
-        currentEmails[idx].provider = 'smtp';
-        currentEmails[idx].messageId = info.messageId;
-        writeSentEmails(currentEmails);
-      }
+      void logReady.then(() => logEmailUpdate(emailId, {
+        status: 'sent',
+        provider: 'smtp',
+        messageId: info.messageId
+      }));
     })
     .catch(err => {
       console.error(`[SMTP] Failed to send email to ${to}:`, err);
-      const currentEmails = readSentEmails();
-      const idx = currentEmails.findIndex(e => e.id === emailId);
-      if (idx !== -1) {
-        currentEmails[idx].status = 'failed';
-        currentEmails[idx].error = err.message;
-        writeSentEmails(currentEmails);
-      }
+      void logReady.then(() => logEmailUpdate(emailId, {
+        status: 'failed',
+        error: err.message
+      }));
     });
   }
 

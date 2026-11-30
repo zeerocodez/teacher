@@ -4949,10 +4949,12 @@ app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res
   res.json(users.map(sanitizeUserRecord));
 });
 
-// GET all sent emails (Admin only)
-app.get('/api/admin/emails', authenticateToken, requireRole(['Admin']), (req, res) => {
+// GET all sent emails (Admin only) — reads the database-backed audit
+// log ('sentEmails' collection via the mailer service), so records are
+// visible platform-wide instead of living in one instance's /tmp file.
+app.get('/api/admin/emails', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
-    const emails = readSentEmails();
+    const emails = await readSentEmails();
     res.json(emails);
   } catch (err) {
     res.status(500).json({ error: "Failed to read sent emails logs." });
