@@ -21,6 +21,7 @@ import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertifi
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
+import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
@@ -4061,10 +4062,35 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Weekly digest sweep failed (escrow result unaffected):", digestErr);
       digest = { ran: false, error: 'digest_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest });
+    // Teacher documentation reminders: piggybacks on this daily cron —
+    // emails teachers whose vetting documentation is still incomplete,
+    // listing exactly what they still have to provide. Self-limited to
+    // one reminder per teacher per 7 days inside the sweep. Fully
+    // isolated like the digest above.
+    let docReminders = { ran: false };
+    try {
+      docReminders = await maybeRunDocReminders({ db });
+    } catch (docErr) {
+      console.error("Doc reminder sweep failed (escrow result unaffected):", docErr);
+      docReminders = { ran: false, error: 'doc_reminders_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });
+  }
+});
+
+// POST Manual Trigger of Teacher Documentation Reminders (Admin)
+// Body may include { force: true } to bypass the per-teacher 7-day
+// cooldown — it never bypasses the mail-configuration check.
+app.post('/api/admin/doc-reminders/run', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const summary = await runDocReminders({ db, force: req.body?.force === true });
+    res.json({ success: true, ...summary });
+  } catch (err) {
+    console.error("Doc reminders manual run error:", err);
+    res.status(500).json({ error: "Failed to run documentation reminders." });
   }
 });
 

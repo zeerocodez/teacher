@@ -406,6 +406,30 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Best regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'docs_incomplete') {
+    const missingItems = Array.isArray(templateData.missingItems) ? templateData.missingItems : [];
+    body = `Hello ${templateData.displayName},\n\nYour EduVistar teacher profile is not complete yet, so it currently shows to parents as Provisional (Freemium) — not verified.\n\nStill outstanding on your profile:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your profile: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Teacher Profile</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Your teacher profile is not complete yet.</h2>
+      <p>Hello <strong>${templateData.displayName}</strong>,</p>
+      <p>Your EduVistar teacher profile currently shows to parents as <strong>Provisional (Freemium)</strong> — not verified — because some of your documentation is still outstanding:</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Still outstanding on your profile:</h3>
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          ${missingItems.map(item => `<li style="margin-bottom: 8px;">${item}</li>`).join('')}
+        </ul>
+      </div>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        Once everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.
+      </p>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/dashboard">Complete Your Profile</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;
