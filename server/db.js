@@ -71,6 +71,36 @@ function noteLocalWrite(col) {
   WRITE_SEQ[col] = (WRITE_SEQ[col] || 0) + 1;
 }
 
+// ── Boot-load trim (Firestore mode) ────────────────────────────────────────
+// connectDb() originally fetched EVERY collection at instance boot
+// (~400 document reads). On Vercel a cold-start storm (traffic spike or
+// redeploy) spins up many instances that each pay that full cost — on
+// 30 Nov 2026 it exhausted the free Spark daily read quota (50k).
+// The trim: only HOT collections are fetched synchronously at boot.
+// Deferred collections start in the SAME 'failed' load state a failed
+// boot fetch produces, so the existing background heal timer loads them
+// shortly after boot (production DB_HEAL_INTERVAL_MS is 60s) and the
+// periodic refresh keeps covering them as before. Reads against a
+// not-yet-loaded deferred collection serve the current (empty) cache —
+// exactly today's failed-load behaviour; no new failure modes.
+// Classification rule (audit of server.js / routes / lib, Nov 2026): a
+// collection is HOT if any request path consults it for an auth
+// decision, a lookup, or a guard / uniqueness / idempotency check
+// before a write. Anything NOT listed below is HOT by default, so a
+// future collection loads at boot unless someone deliberately
+// classifies it deferrable here. Escape hatch: DB_BOOT_TRIM=false
+// disables the trim entirely (full boot load, pre-trim behaviour).
+const BOOT_TRIM = process.env.DB_BOOT_TRIM !== 'false';
+const DEFERRED_BOOT_COLLECTIONS = new Set([
+  'reviews',        // public display lists + teacher reply self-fetch; inserts never consult it (the duplicate-completion guard lives in 'sessions')
+  'tutor_requests', // parent/admin display lists + admin match-action fetch; the insert path never reads it (rate limiting is in-memory express-rate-limit)
+  'messages',       // per-session message list display; append-only inserts, no guard reads
+  'waitlist',       // insert-only public signup; no request path reads it
+  'academy_forum',  // forum thread display + comment parent-post fetch; a brief post-boot 404 on replies is harmless
+  'sent_emails',    // legacy collection, superseded by 'sentEmails'; no readers in server code
+  'sentEmails',     // transactional email audit log; the admin panel is a display list and sends append without consulting it
+]);
+
 const HEAL_INTERVAL_MS = (() => { const n = Number(process.env.DB_HEAL_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 15_000; })();
 const REFRESH_INTERVAL_MS = (() => { const n = Number(process.env.DB_REFRESH_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 30_000; })();
 const WRITE_QUIET_MS = (() => { const n = Number(process.env.DB_WRITE_QUIET_MS); return Number.isFinite(n) && n > 0 ? n : 10_000; })();
@@ -417,7 +447,10 @@ async function fetchAndApplyCollection(col, reason) {
 // Background timers: heal failed collections every HEAL_INTERVAL_MS and
 // refresh all Firestore-backed collections every REFRESH_INTERVAL_MS so
 // instances converge on Firestore truth. Unref'd (never keeps a process —
-// or a test run — alive) and started at most once per process.
+// or a test run — alive) and started at most once per process. The timers
+// start unconditionally in Firestore mode: with the boot-load trim on,
+// deferred collections sit in the 'failed' state, so the heal loop has
+// pending work even when every hot collection loaded cleanly at boot.
 let bgSyncStarted = false;
 let healTimer = null;
 let refreshTimer = null;
@@ -462,14 +495,27 @@ export async function connectDb() {
   if (!firestoreInjectedForTests) initFirestore();
 
   if (isFirestore && firestoreDb) {
-    // Load all collections into cache in parallel. A per-collection failure
-    // no longer poisons the instance for life: the collection is marked
-    // 'failed' and the background heal timer retries it until it loads.
-    await Promise.all(collections.map((col) => fetchAndApplyCollection(col, 'initial load')));
-    const failed = collections.filter((col) => LOAD_STATE[col]?.status === 'failed');
+    // Load the HOT collections into cache in parallel. A per-collection
+    // failure no longer poisons the instance for life: the collection is
+    // marked 'failed' and the background heal timer retries it until it
+    // loads. With the boot-load trim on (default), DEFERRED collections
+    // are put straight into that same 'failed' state without a fetch —
+    // the heal timer is their loader, so a short-lived instance that
+    // dies before the first heal tick never pays for the tail at all.
+    const bootCols = BOOT_TRIM ? collections.filter((col) => !DEFERRED_BOOT_COLLECTIONS.has(col)) : collections;
+    const deferredCols = BOOT_TRIM ? collections.filter((col) => DEFERRED_BOOT_COLLECTIONS.has(col)) : [];
+    for (const col of deferredCols) {
+      if (!Array.isArray(CACHE[col])) CACHE[col] = [];
+      LOAD_STATE[col] = { status: 'failed', loadedAt: 0 };
+    }
+    await Promise.all(bootCols.map((col) => fetchAndApplyCollection(col, 'initial load')));
+    const failed = bootCols.filter((col) => LOAD_STATE[col]?.status === 'failed');
     if (failed.length > 0) {
       console.warn(`Database Migration: Initial Firestore load incomplete — ${failed.length} collection(s) failed (${failed.join(', ')}); background healing will retry them.`);
-    } else {
+    }
+    if (deferredCols.length > 0) {
+      console.log(`Database Migration: Boot-load trim on — loaded ${bootCols.length - failed.length}/${bootCols.length} hot collections at boot; ${deferredCols.length} deferred to background healing (${deferredCols.join(', ')}).`);
+    } else if (failed.length === 0) {
       console.log("Database Migration: Loaded all collections from Firestore in parallel.");
     }
   } else if (isFirestore) {
