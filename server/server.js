@@ -4949,6 +4949,83 @@ app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res
   res.json(users.map(sanitizeUserRecord));
 });
 
+// DELETE one user and their own footprint (Admin only)
+// Purpose: removing test/seed accounts and erasure requests. The guards
+// below make it impossible to silently destroy live financial history —
+// an account with money in motion must be settled first, so in practice
+// only clean (e.g. test) accounts can be deleted. Records that belong to
+// OTHER users' history (sessions, transactions, reviews, disputes where
+// this user was merely the counterparty) are deliberately NOT touched.
+app.delete('/api/admin/users/:uid', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const { uid } = req.params;
+    const user = db.findOne('users', u => u.uid === uid);
+    const teacherRecord = db.findOne('teachers', t => t.uid === uid);
+    const parentRecord = db.findOne('parents', p => p.uid === uid);
+    if (!user && !teacherRecord && !parentRecord) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    // Guard: never delete your own account through this endpoint.
+    if (req.user.uid === uid) {
+      return res.status(400).json({ error: "You cannot delete your own admin account." });
+    }
+
+    // Guard: admin accounts are never deletable here.
+    const targetRoles = [user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])];
+    if (targetRoles.includes('Admin')) {
+      return res.status(403).json({ error: "Admin accounts cannot be deleted." });
+    }
+
+    // Guard: wallet must be empty — a non-zero balance or escrow hold
+    // means real money is still attached to this account.
+    const wallet = db.findOne('wallets', w => w.uid === uid);
+    if (wallet && (Number(wallet.balance) > 0 || Number(wallet.escrow) > 0)) {
+      return res.status(409).json({ error: "This user still has wallet funds (balance or escrow). Settle the wallet before deleting the account." });
+    }
+
+    // Guard: no session with money still in motion, on either side of the
+    // booking. Uses the platform's own escrow vocabulary: Scheduled /
+    // Pending Confirmation hold escrow, Completed without escrowReleased
+    // is inside the 24h release window, Disputed freezes the funds.
+    const moneyActiveSession = db.findOne('sessions', s =>
+      (s.parentId === uid || s.teacherId === uid) &&
+      (s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Disputed' ||
+        (s.status === 'Completed' && !s.escrowReleased))
+    );
+    if (moneyActiveSession) {
+      return res.status(409).json({ error: "This user has a session with money still in motion (escrow held, awaiting release, or disputed). Settle it before deleting the account." });
+    }
+
+    // Guard: a pending payout request means money is owed to this teacher.
+    const pendingPayout = db.findOne('payout_requests', p => p.teacherId === uid && p.status === 'pending');
+    if (pendingPayout) {
+      return res.status(409).json({ error: "This teacher has a payout request still pending. Resolve it before deleting the account." });
+    }
+
+    // Cascade: everything keyed by this uid that is the user's OWN
+    // footprint. db.delete removes one record per call, so loop.
+    const removed = { users: 0, teachers: 0, parents: 0, students: 0, wallets: 0, notifications: 0, academy_progress: 0 };
+    const deleteAll = async (collection, predicate, key) => {
+      for (const record of db.find(collection, predicate)) {
+        if (await db.delete(collection, record.id || record.uid)) removed[key]++;
+      }
+    };
+    await deleteAll('students', s => s.parentUid === uid, 'students');
+    await deleteAll('notifications', n => n.userId === uid, 'notifications');
+    await deleteAll('academy_progress', p => p.userId === uid, 'academy_progress');
+    await deleteAll('wallets', w => w.uid === uid, 'wallets');
+    await deleteAll('teachers', t => t.uid === uid, 'teachers');
+    await deleteAll('parents', p => p.uid === uid, 'parents');
+    await deleteAll('users', u => u.uid === uid, 'users');
+
+    res.json({ deleted: true, uid, removed });
+  } catch (err) {
+    console.error("Error deleting user:", err);
+    res.status(500).json({ error: "Failed to delete user." });
+  }
+});
+
 // GET all sent emails (Admin only)
 app.get('/api/admin/emails', authenticateToken, requireRole(['Admin']), (req, res) => {
   try {
