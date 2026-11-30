@@ -260,7 +260,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       }
 
       if (response.ok && data?.token) {
-        onSuccess({ ...data, token: data.token || token });
+        onSuccess({ ...data, token: data.token || token }, { isRegistration: activeTab === 'register' });
         onClose();
       } else {
         if (!response.ok || data?.error === 'Server temporarily unavailable.') {
@@ -276,7 +276,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               country,
               token: token || `token_${Date.now()}`
             };
-            onSuccess(fallbackUser);
+            onSuccess(fallbackUser, { isRegistration: true });
             onClose();
             return;
           }
@@ -327,7 +327,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             const raw = await response.text();
             const data = JSON.parse(raw);
             if (data?.token || data?.uid) {
-              onSuccess(data);
+              onSuccess(data, { isRegistration: activeTab === 'register' });
               onClose();
               return;
             }
@@ -392,7 +392,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             return;
           }
 
-          onSuccess({ ...data, token: data.token || token });
+          onSuccess({ ...data, token: data.token || token }, { isRegistration: data?.isNewUser === true });
           onClose();
           return;
         } else {
@@ -449,7 +449,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       }
 
       if (response && response.ok && data?.token) {
-        onSuccess({ ...data, token: data.token || googleUserForSetup.token });
+        onSuccess({ ...data, token: data.token || googleUserForSetup.token }, { isRegistration: true });
         setGoogleUserForSetup(null);
         onClose();
         return;
@@ -472,7 +472,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       }
 
       if (response && response.ok && data?.token) {
-        onSuccess({ ...data, token: data.token || googleUserForSetup.token });
+        onSuccess({ ...data, token: data.token || googleUserForSetup.token }, { isRegistration: true });
         setGoogleUserForSetup(null);
         onClose();
         return;
@@ -490,7 +490,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         photoURL: googleUserForSetup.photoURL || null,
         token: googleUserForSetup.token || `token_${Date.now()}`
       };
-      onSuccess(fallbackUser);
+      onSuccess(fallbackUser, { isRegistration: true });
       setGoogleUserForSetup(null);
       onClose();
     } catch (err) {
@@ -503,7 +503,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         country,
         token: googleUserForSetup.token || `token_${Date.now()}`
       };
-      onSuccess(fallbackUser);
+      onSuccess(fallbackUser, { isRegistration: true });
       setGoogleUserForSetup(null);
       onClose();
     } finally {

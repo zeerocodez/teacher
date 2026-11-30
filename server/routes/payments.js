@@ -49,6 +49,12 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   // record — a client-supplied amount is never trusted for what was bought.
   if (req.body.paymentType === 'session_booking' && req.body.teacherId && Array.isArray(req.body.slots) && req.body.slots.length > 0) {
     const teacher = db.findOne('teachers', t => t.uid === req.body.teacherId || t.id === req.body.teacherId);
+    // Self-booking guard: a dual-capability account (tutor + parent) may
+    // pay for lessons with OTHER teachers — never with itself. Mirrors
+    // /api/sessions/book; checked before any money moves.
+    if (teacher && teacher.uid === req.user.uid) {
+      return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
+    }
     // Approval gate (F-15): never take money for a booking with a
     // teacher who is not admin-approved — mirrors /api/sessions/book.
     if (teacher && !isApprovedTeacherRecord(teacher)) {
@@ -264,6 +270,23 @@ router.post('/webhook', async (req, res) => {
       // escrow funds to an unapproved teacher — record the charge as
       // flagged for manual reconciliation/refund instead.
       const gateTeacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+      // Self-booking gate, defense in depth: checkout refuses a payer who
+      // is the teacher, but a payload crafted outside that flow must not
+      // create a session where parent and teacher are the same account.
+      if (gateTeacher && gateTeacher.uid === parentId) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: self-booking attempt by ${parentId}. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: parentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_self_booking',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return res.json({ success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." });
+      }
       if (!gateTeacher || !isApprovedTeacherRecord(gateTeacher)) {
         console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not approved. Reference ${reference} requires manual reconciliation.`);
         await db.insert('transactions', {
