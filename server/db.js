@@ -53,6 +53,31 @@ let isMongo = false;
 let isFirestore = false;
 let firestoreDb = null;
 
+// ── Cross-instance consistency bookkeeping (Firestore mode) ────────────────
+// Each serverless instance serves reads from its own CACHE snapshot. Before
+// this bookkeeping existed, a collection whose boot-time Firestore fetch
+// failed was cached as [] for the instance's whole life, and no instance
+// ever re-read Firestore — so different instances permanently disagreed
+// (admin/user reads flickered between full and empty datasets).
+// LOAD_STATE tracks, per collection, whether the last load SUCCEEDED; a
+// failed load is never treated as authoritative data. LAST_WRITE_AT tracks
+// the last local cache mutation per collection so a background refresh
+// never clobbers a write whose async persist may not have landed yet.
+const LOAD_STATE = {};    // col -> { status: 'ok' | 'failed', loadedAt: number }
+const LAST_WRITE_AT = {}; // col -> epoch ms of last local write
+const WRITE_SEQ = {};     // col -> monotonic count of local writes
+function noteLocalWrite(col) {
+  LAST_WRITE_AT[col] = Date.now();
+  WRITE_SEQ[col] = (WRITE_SEQ[col] || 0) + 1;
+}
+
+const HEAL_INTERVAL_MS = (() => { const n = Number(process.env.DB_HEAL_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 15_000; })();
+const REFRESH_INTERVAL_MS = (() => { const n = Number(process.env.DB_REFRESH_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 30_000; })();
+const WRITE_QUIET_MS = (() => { const n = Number(process.env.DB_WRITE_QUIET_MS); return Number.isFinite(n) && n > 0 ? n : 10_000; })();
+
+// Set only by __setFirestoreForTests — production code never injects.
+let firestoreInjectedForTests = false;
+
 export const collections = [
   'platform_config',
   'teachers',
@@ -332,33 +357,128 @@ function initFirestore() {
   }
 }
 
+// ── Firestore load / heal / refresh ────────────────────────────────────────
+// Single code path for the boot load, background healing of failed loads,
+// and the periodic convergence refresh. Merge-safety strategy (chosen for
+// zero data-loss risk over speed of convergence):
+//   1. Write-quiet window: a collection with a local write in the last
+//      WRITE_QUIET_MS is not refreshed at all — its persist has almost
+//      certainly not settled, and the next cycle picks it up instead.
+//   2. Raced-fetch guard: if a local write lands WHILE a fetch is in
+//      flight, the fetched snapshot (which may predate the write) is
+//      discarded rather than applied, so it can neither drop a fresh
+//      insert/update nor resurrect a just-deleted document. The guard
+//      compares a per-collection write SEQUENCE number, not timestamps —
+//      a write in the same millisecond as the fetch start must still be
+//      detected.
+// A skipped cycle only delays convergence by one interval (~30s); it can
+// never destroy data. Worst-case cross-instance visibility lag is
+// WRITE_QUIET_MS + REFRESH_INTERVAL_MS (~40s with defaults).
+const inFlightLoads = new Set();
+
+async function fetchCollectionDocs(col) {
+  const snapshot = await firestoreDb.collection(col).get();
+  const docs = [];
+  snapshot.forEach(doc => {
+    docs.push({ id: doc.id, ...doc.data() });
+  });
+  return docs;
+}
+
+async function fetchAndApplyCollection(col, reason) {
+  if (!isFirestore || !firestoreDb) return 'unavailable';
+  if (inFlightLoads.has(col)) return 'in-flight';
+  const fetchStartedAt = Date.now();
+  if (fetchStartedAt - (LAST_WRITE_AT[col] || 0) < WRITE_QUIET_MS) return 'skipped-write-quiet';
+  const writeSeqAtStart = WRITE_SEQ[col] || 0;
+  inFlightLoads.add(col);
+  try {
+    const docs = await fetchCollectionDocs(col);
+    if ((WRITE_SEQ[col] || 0) !== writeSeqAtStart) return 'skipped-raced-write';
+    const wasFailed = LOAD_STATE[col]?.status === 'failed';
+    CACHE[col] = docs;
+    LOAD_STATE[col] = { status: 'ok', loadedAt: Date.now() };
+    if (wasFailed) {
+      console.log(`Database Migration: Collection '${col}' healed via ${reason} — now serving ${docs.length} document(s).`);
+    }
+    return 'ok';
+  } catch (err) {
+    const prev = LOAD_STATE[col];
+    LOAD_STATE[col] = { status: 'failed', loadedAt: prev?.loadedAt || 0 };
+    // Keep any previously loaded data; only a true first boot starts empty.
+    if (!Array.isArray(CACHE[col])) CACHE[col] = [];
+    console.warn(`Database Migration: Firestore collection '${col}' fetch failed (${reason}):`, err.message);
+    return 'failed';
+  } finally {
+    inFlightLoads.delete(col);
+  }
+}
+
+// Background timers: heal failed collections every HEAL_INTERVAL_MS and
+// refresh all Firestore-backed collections every REFRESH_INTERVAL_MS so
+// instances converge on Firestore truth. Unref'd (never keeps a process —
+// or a test run — alive) and started at most once per process.
+let bgSyncStarted = false;
+let healTimer = null;
+let refreshTimer = null;
+
+function startDbBackgroundSync() {
+  if (bgSyncStarted || !isFirestore || !firestoreDb) return;
+  bgSyncStarted = true;
+  healTimer = setInterval(() => {
+    for (const col of collections) {
+      if (LOAD_STATE[col]?.status === 'failed') {
+        void fetchAndApplyCollection(col, 'heal retry');
+      }
+    }
+  }, HEAL_INTERVAL_MS);
+  refreshTimer = setInterval(() => {
+    for (const col of collections) {
+      void fetchAndApplyCollection(col, 'periodic refresh');
+    }
+  }, REFRESH_INTERVAL_MS);
+  if (typeof healTimer.unref === 'function') healTimer.unref();
+  if (typeof refreshTimer.unref === 'function') refreshTimer.unref();
+}
+
+function stopDbBackgroundSync() {
+  if (healTimer) clearInterval(healTimer);
+  if (refreshTimer) clearInterval(refreshTimer);
+  healTimer = null;
+  refreshTimer = null;
+  bgSyncStarted = false;
+}
+
+function markAllCollectionsLoadedOk() {
+  const now = Date.now();
+  for (const col of collections) {
+    LOAD_STATE[col] = { status: 'ok', loadedAt: now };
+  }
+}
+
 // Initialize and connect database
 export async function connectDb() {
   // Try to connect to Firestore first if variables are configured
-  initFirestore();
+  if (!firestoreInjectedForTests) initFirestore();
 
-  if (isFirestore) {
-    try {
-      // Load all collections into cache in parallel
-      await Promise.all(collections.map(async (col) => {
-        try {
-          const snapshot = await firestoreDb.collection(col).get();
-          const docs = [];
-          snapshot.forEach(doc => {
-            docs.push({ id: doc.id, ...doc.data() });
-          });
-          CACHE[col] = docs;
-        } catch (colErr) {
-          console.warn(`Database Migration: Firestore collection '${col}' fetch notice:`, colErr.message);
-          CACHE[col] = [];
-        }
-      }));
+  if (isFirestore && firestoreDb) {
+    // Load all collections into cache in parallel. A per-collection failure
+    // no longer poisons the instance for life: the collection is marked
+    // 'failed' and the background heal timer retries it until it loads.
+    await Promise.all(collections.map((col) => fetchAndApplyCollection(col, 'initial load')));
+    const failed = collections.filter((col) => LOAD_STATE[col]?.status === 'failed');
+    if (failed.length > 0) {
+      console.warn(`Database Migration: Initial Firestore load incomplete — ${failed.length} collection(s) failed (${failed.join(', ')}); background healing will retry them.`);
+    } else {
       console.log("Database Migration: Loaded all collections from Firestore in parallel.");
-    } catch (err) {
-      console.error("Database Migration: Firestore loading failed, falling back to local JSON database:", err);
-      isFirestore = false;
-      loadFromJsonFiles();
     }
+  } else if (isFirestore) {
+    // Firestore was flagged on but no client materialised — fall back to
+    // the local JSON database rather than serving a phantom empty store.
+    console.error("Database Migration: Firestore client unavailable, falling back to local JSON database.");
+    isFirestore = false;
+    loadFromJsonFiles();
+    markAllCollectionsLoadedOk();
   } else {
     const uri = process.env.MONGODB_URI;
     if (uri) {
@@ -379,25 +499,38 @@ export async function connectDb() {
             }
             return cleanDoc;
           });
+          LOAD_STATE[col] = { status: 'ok', loadedAt: Date.now() };
           console.log(`Database Migration: Loaded ${CACHE[col].length} documents for collection '${col}' from MongoDB.`);
         }
       } catch (err) {
         console.error("Database Migration: MongoDB connection failed, falling back to local JSON database:", err);
         isMongo = false;
         loadFromJsonFiles();
+        markAllCollectionsLoadedOk();
       }
     } else {
       console.log("Database Migration: No Firestore or MongoDB configured, running local JSON database fallback.");
       isMongo = false;
       loadFromJsonFiles();
+      markAllCollectionsLoadedOk();
     }
   }
 
-  // Only seed the database if users collection is empty
-  if (!CACHE['users'] || CACHE['users'].length === 0) {
+  // Seed ONLY when the users collection genuinely loaded empty. A FAILED
+  // users load is indistinguishable from an empty one in the cache alone —
+  // seeding on a failed load would wipe live collections' caches and
+  // re-insert seed data over a healthy store, so it is refused loudly.
+  if (LOAD_STATE['users']?.status !== 'ok') {
+    console.error("DATABASE ALERT: Skipping seedDatabase() — the 'users' collection did not load successfully, so its empty cache cannot be trusted as an empty database.");
+  } else if (!CACHE['users'] || CACHE['users'].length === 0) {
     console.log("Database empty, initializing initial seed data...");
     await seedDatabase();
+    for (const col of collections) noteLocalWrite(col);
   }
+
+  // Firestore instances converge via background heal + refresh; Mongo/JSON
+  // modes keep their previous single-process behaviour (no timers).
+  startDbBackgroundSync();
 }
 
 // Read collection
@@ -411,6 +544,7 @@ export function readCollection(collection) {
 // Overwrite collection
 export function writeCollection(collection, data) {
   CACHE[collection] = data;
+  noteLocalWrite(collection);
   if (isFirestore) {
     const colRef = firestoreDb.collection(collection);
     (async () => {
@@ -475,6 +609,7 @@ export const db = {
       ...doc
     };
     data.push(newDoc);
+    noteLocalWrite(collection);
     await persistDocumentInsert(collection, newDoc);
     return newDoc;
   },
@@ -494,6 +629,7 @@ export const db = {
       updatedAt: new Date().toISOString()
     };
     data[index] = updatedDoc;
+    noteLocalWrite(collection);
     await persistDocumentUpdate(collection, id, updatedDoc);
     return updatedDoc;
   },
@@ -505,10 +641,33 @@ export const db = {
     if (index === -1) return false;
 
     data.splice(index, 1);
+    noteLocalWrite(collection);
     await persistDocumentDelete(collection, id);
     return true;
   }
 };
+
+// ── Test hooks ─────────────────────────────────────────────────────────────
+// Used only by tests/dbConsistency.test.js to exercise the Firestore code
+// paths without real credentials. Never called by application code.
+export function __setFirestoreForTests(client) {
+  firestoreDb = client;
+  isFirestore = true;
+  isMongo = false;
+  firestoreInjectedForTests = true;
+}
+
+export function __getCollectionLoadState() {
+  return JSON.parse(JSON.stringify(LOAD_STATE));
+}
+
+export async function __refreshCollectionNow(col) {
+  return fetchAndApplyCollection(col, 'manual refresh');
+}
+
+export function __stopDbBackgroundSync() {
+  stopDbBackgroundSync();
+}
 
 // Seed initial data if database is empty
 // Seed initial data for live site
