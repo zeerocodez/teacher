@@ -76,6 +76,11 @@ export const collections = [
   'academy_forum',
   'communication_books',
   'sent_emails',
+  // Transactional email audit log (server/services/email.js). Persisted
+  // here so the admin "Sent Transactional Emails" panel works on Vercel —
+  // the previous sent_emails.json file lived in per-instance /tmp and was
+  // empty on whichever instance served the admin read.
+  'sentEmails',
   'academy_progress'
 ];
 
