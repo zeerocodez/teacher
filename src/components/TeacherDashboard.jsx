@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import IntroVideoScript from './IntroVideoScript';
+import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -210,6 +212,9 @@ export default function TeacherDashboard({
   const [videoDurationOk, setVideoDurationOk] = useState(false);
   const [photoStandardOk, setPhotoStandardOk] = useState(false);
 
+  // Profile photo awaiting the teacher's best-photo confirmation (modal).
+  const [pendingPhoto, setPendingPhoto] = useState(null);
+
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -224,17 +229,34 @@ export default function TeacherDashboard({
       e.target.value = '';
       return;
     }
+    // Added step: the teacher confirms this is their best photo
+    // (zoom/rotate + three checks) before anything is uploaded.
+    setPendingPhoto({ file });
+    e.target.value = '';
+  };
+
+  const confirmAvatarUpload = async ({ zoom, rotation }) => {
+    if (!pendingPhoto) return;
+    const { file } = pendingPhoto;
+    setPendingPhoto(null);
     setAvatarUploading(true);
     setAvatarUploadProgress(10);
     try {
-      const url = await uploadFileHosted(file, { type: 'image', onProgress: setAvatarUploadProgress });
+      const edited = await applyPhotoEdit(file, { zoom, rotation });
+      // The edited crop must still meet the standard — re-check before upload.
+      const dims = await probeImageDimensions(edited);
+      const check = checkPhotoDimensions(dims.width, dims.height);
+      if (!check.ok) {
+        alert(check.message);
+        return;
+      }
+      const url = await uploadFileHosted(edited, { type: 'image', onProgress: setAvatarUploadProgress });
       setAvatar(url); // hosted URL only
       setPhotoStandardOk(true);
     } catch (err) {
       alert(`Photo upload failed — your previous photo was kept. ${err.message}`);
     } finally {
       setAvatarUploading(false);
-      e.target.value = '';
     }
   };
 
@@ -1674,6 +1696,9 @@ export default function TeacherDashboard({
                   <ul className="list-disc pl-4 text-[11px] font-sans text-brand-charcoal/70 space-y-0.5">
                     {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
+                  <div className="pt-2 mt-1 border-t border-brand-moss/10">
+                    <IntroVideoScript />
+                  </div>
                   <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
                   <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
@@ -3127,6 +3152,15 @@ export default function TeacherDashboard({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Profile photo best-photo confirmation (added step before upload) */}
+      {pendingPhoto && (
+        <PhotoConfirmModal
+          file={pendingPhoto.file}
+          onCancel={() => setPendingPhoto(null)}
+          onConfirm={confirmAvatarUpload}
+        />
       )}
 
     </section>

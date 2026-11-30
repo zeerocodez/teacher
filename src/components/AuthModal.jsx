@@ -5,7 +5,9 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthP
 import BrandLogo from './BrandLogo';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import IntroVideoScript from './IntroVideoScript';
+import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 
 const Linkedin = ({ className }) => (
@@ -87,6 +89,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [classroomLink, setClassroomLink] = useState('');
   const [recordingTool, setRecordingTool] = useState('recordly.site');
   const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
+  // Profile photo awaiting the teacher's best-photo confirmation (modal).
+  const [pendingPhoto, setPendingPhoto] = useState(null);
 
   const handleFileUpload = async (e, type, setter) => {
     const file = e.target.files[0];
@@ -103,6 +107,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         const dims = await probeImageDimensions(file);
         const check = checkPhotoDimensions(dims.width, dims.height);
         if (!check.ok) { alert(check.message + ' Tip: use your phone camera at full quality, in good light.'); e.target.value = ''; return; }
+        // Added step: the teacher confirms this is their best photo
+        // (zoom/rotate + three checks) before anything is uploaded.
+        setPendingPhoto({ file, setter });
+        e.target.value = '';
+        return;
       }
       setUploadingState({ type, progress: 10 });
       const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
@@ -113,6 +122,27 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       setUploadingState({ type: null, progress: 0 });
       alert(`Upload failed — nothing was saved. ${err.message}`);
       e.target.value = '';
+    }
+  };
+
+  const confirmPhotoUpload = async ({ zoom, rotation }) => {
+    if (!pendingPhoto) return;
+    const { file, setter } = pendingPhoto;
+    setPendingPhoto(null);
+    try {
+      const edited = await applyPhotoEdit(file, { zoom, rotation });
+      // The edited crop must still meet the standard — re-check before upload.
+      const dims = await probeImageDimensions(edited);
+      const check = checkPhotoDimensions(dims.width, dims.height);
+      if (!check.ok) { alert(check.message); return; }
+      setUploadingState({ type: 'image', progress: 10 });
+      const url = await uploadFileHosted(edited, { type: 'image', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
+      // Only a real hosted URL is ever saved — never a blob:/data: URL.
+      setter(url);
+      setUploadingState({ type: null, progress: 0 });
+    } catch (err) {
+      setUploadingState({ type: null, progress: 0 });
+      alert(`Upload failed — nothing was saved. ${err.message}`);
     }
   };
 
@@ -1123,7 +1153,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <ul className="list-disc pl-4 mt-1 space-y-0.5">
                     {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
-                  File uploads are length-checked automatically (45–75 seconds).
+                  <div className="mt-2 pt-2 border-t border-brand-moss/10">
+                    <IntroVideoScript compact />
+                  </div>
+                  <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds).</span>
                 </div>
                 <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
                   <input 
@@ -1228,6 +1261,15 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           <span>Secured zero-trust local environment authentication.</span>
         </div>
       </div>
+
+      {/* Profile photo best-photo confirmation (added step before upload) */}
+      {pendingPhoto && (
+        <PhotoConfirmModal
+          file={pendingPhoto.file}
+          onCancel={() => setPendingPhoto(null)}
+          onConfirm={confirmPhotoUpload}
+        />
+      )}
     </div>
   );
 }

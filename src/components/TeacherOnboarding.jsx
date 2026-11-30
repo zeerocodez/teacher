@@ -3,7 +3,9 @@ import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calen
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import IntroVideoScript from './IntroVideoScript';
+import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 
@@ -69,6 +71,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [cvUrl, setCvUrl] = useState('');
   
   const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
+  // Profile photo awaiting the teacher's best-photo confirmation (modal).
+  const [pendingPhoto, setPendingPhoto] = useState(null);
 
   const handleFileUpload = async (e, type, setter) => {
     const file = e.target.files[0];
@@ -81,9 +85,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setVideoDurationOk(true);
       }
       if (type === 'image') {
+        // Existing validation runs FIRST, on the original file.
         const dims = await probeImageDimensions(file);
         const check = checkPhotoDimensions(dims.width, dims.height);
         if (!check.ok) { alert(check.message); e.target.value = ''; return; }
+        // Added step: the teacher confirms this is their best photo
+        // (zoom/rotate + three checks) before anything is uploaded.
+        setPendingPhoto({ file, setter });
+        e.target.value = '';
+        return;
       }
       setUploadingState({ type, progress: 10 });
       const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
@@ -93,6 +103,26 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setUploadingState({ type: null, progress: 0 });
       alert(`Upload failed — nothing was saved. ${err.message}`);
       e.target.value = '';
+    }
+  };
+
+  const confirmPhotoUpload = async ({ zoom, rotation }) => {
+    if (!pendingPhoto) return;
+    const { file, setter } = pendingPhoto;
+    setPendingPhoto(null);
+    try {
+      const edited = await applyPhotoEdit(file, { zoom, rotation });
+      // The edited crop must still meet the standard — re-check before upload.
+      const dims = await probeImageDimensions(edited);
+      const check = checkPhotoDimensions(dims.width, dims.height);
+      if (!check.ok) { alert(check.message); return; }
+      setUploadingState({ type: 'image', progress: 10 });
+      const url = await uploadFileHosted(edited, { type: 'image', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
+      setter(url); // hosted URL only — never blob:/data:
+      setUploadingState({ type: null, progress: 0 });
+    } catch (err) {
+      setUploadingState({ type: null, progress: 0 });
+      alert(`Upload failed — nothing was saved. ${err.message}`);
     }
   };
 
@@ -753,6 +783,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <ul className="list-disc pl-4 mt-1 space-y-0.5">
                     {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
+                  <div className="mt-2 pt-2 border-t border-brand-moss/10">
+                    <IntroVideoScript />
+                  </div>
                   <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds). Photo standard: {PHOTO_STANDARD.checklist.join(' ')}</span>
                 </div>
                 <div className="space-y-3">
@@ -875,10 +908,19 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         </div>
 
         {/* Tutor Service Legal Agreement Modal */}
-        <TutorAgreementModal 
-          isOpen={isAgreementOpen} 
-          onClose={() => setIsAgreementOpen(false)} 
+        <TutorAgreementModal
+          isOpen={isAgreementOpen}
+          onClose={() => setIsAgreementOpen(false)}
         />
+
+        {/* Profile photo best-photo confirmation (added step before upload) */}
+        {pendingPhoto && (
+          <PhotoConfirmModal
+            file={pendingPhoto.file}
+            onCancel={() => setPendingPhoto(null)}
+            onConfirm={confirmPhotoUpload}
+          />
+        )}
 
       </div>
     </section>
