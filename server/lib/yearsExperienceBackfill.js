@@ -17,7 +17,7 @@
 //   - planning changes nothing — only executeYearsExperienceBackfill writes,
 //     and only the changes the plan lists.
 
-import { normalizeYearsExperience, applicationYearsExperience } from '../../src/utils/yearsExperience.js';
+import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../../src/utils/yearsExperience.js';
 
 const STATED_FIELDS = ['yearsExperience', 'experienceYears', 'experience'];
 
@@ -29,9 +29,11 @@ export function planYearsExperienceBackfill(teachers) {
   for (const teacher of teachers || []) {
     const entry = { id: teacher.id || teacher.uid, uid: teacher.uid, name: teacher.name || '' };
 
-    const canonical = normalizeYearsExperience(teacher.yearsExperience);
-    if (canonical !== null) {
-      alreadyRecorded.push({ ...entry, yearsExperience: canonical });
+    // Only a value already stored as a sane NUMBER is canonical. A numeric
+    // string ("8") is usable data but still needs canonicalizing, so it is
+    // planned as a change (from the string, to the number).
+    if (hasCanonicalYearsExperience(teacher)) {
+      alreadyRecorded.push({ ...entry, yearsExperience: teacher.yearsExperience });
       continue;
     }
 

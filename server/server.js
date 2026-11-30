@@ -22,7 +22,7 @@ import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
-import { normalizeYearsExperience, applicationYearsExperience } from '../src/utils/yearsExperience.js';
+import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 
 dotenv.config();
 
@@ -2048,7 +2048,7 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
   // so this is where it becomes part of the graded record. Never overwrite a
   // canonical value already on record; never copy an empty/invalid statement.
   if (['Approve', 'ApproveGradeB', 'ApproveGradeA', 'ApproveFreemium'].includes(action)
-      && normalizeYearsExperience(teacher.yearsExperience) === null) {
+      && !hasCanonicalYearsExperience(teacher)) {
     const statedYears = applicationYearsExperience(teacher);
     if (statedYears !== null) {
       updatedFields = { ...updatedFields, yearsExperience: statedYears };

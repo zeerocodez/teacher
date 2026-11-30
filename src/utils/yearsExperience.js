@@ -49,6 +49,14 @@ export function normalizeYearsExperience(value) {
   return null;
 }
 
+// True only when the record already carries the value in canonical form:
+// an actual number that is itself sane. A numeric string ("8") is usable
+// data but is NOT canonical — writers should replace it with the number.
+export function hasCanonicalYearsExperience(record) {
+  return typeof record?.yearsExperience === 'number'
+    && normalizeYearsExperience(record.yearsExperience) !== null;
+}
+
 // The years of experience a teacher stated on their application, read from
 // whichever field carries it on the record: the canonical `yearsExperience`
 // first, then the legacy application fields (`experienceYears`, `experience`)
