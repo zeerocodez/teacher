@@ -62,6 +62,31 @@ const RequestTutorModal = lazy(() => import('./components/RequestTutorModal'));
 
 gsap.registerPlugin(ScrollTrigger);
 
+// ── Capabilities (same account, both functions) ─────────────────────────────
+// Mirrors capabilitiesFor() in server/lib/auth.js: the account has ONE
+// primary role and may hold both 'Teacher' and 'Parent' capabilities — a
+// tutor who is also a parent uses one login for both. The server is the
+// source of truth (it derives the same set from the stored record); this
+// helper only drives which experience the UI shows.
+function userCapabilities(user) {
+  if (!user) return [];
+  const primary = user.role || 'Parent';
+  let caps;
+  if (Array.isArray(user.roles) && user.roles.length > 0) {
+    caps = [...new Set(user.roles.filter(r => typeof r === 'string' && r))];
+    if (!caps.includes(primary)) caps.unshift(primary);
+  } else if (primary === 'Teacher') {
+    caps = ['Teacher', 'Parent'];
+  } else {
+    caps = [primary];
+  }
+  if (primary === 'Teacher' && !caps.includes('Parent')) caps.push('Parent');
+  return caps;
+}
+function hasCapability(user, capability) {
+  return userCapabilities(user).includes(capability);
+}
+
 function LoadingFallback() {
   return (
     <div className="flex items-center justify-center p-12 w-full min-h-[200px]">
@@ -127,6 +152,17 @@ export default function App() {
   });
   const [pendingBooking, setPendingBooking] = useState(null);
   const [isTutorOnboarding, setIsTutorOnboarding] = useState(false);
+  // Dual-capability view toggle: which experience a both-functions account
+  // is looking at ('Parent' | 'Teacher'). null = their primary role's view.
+  const [activeView, setActiveView] = useState(null);
+  const dualCapable = !!currentUser && hasCapability(currentUser, 'Teacher') && hasCapability(currentUser, 'Parent');
+  const effectiveRole = dualCapable && activeView && hasCapability(currentUser, activeView)
+    ? activeView
+    : (currentUser ? currentUser.role : null);
+  useEffect(() => {
+    // A different account signing in starts from its own primary view.
+    setActiveView(null);
+  }, [currentUser ? currentUser.uid : null]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -296,8 +332,12 @@ export default function App() {
         }
       }
 
-      // Check onboarding status if user is a teacher
-      if (currentUser && currentUser.role === 'Teacher') {
+      // Check onboarding status if user holds the teacher capability.
+      // The else branch must NOT force-close onboarding for a signed-in
+      // parent: they open it deliberately via "Become a Tutor" before they
+      // hold the Teacher capability, and a background refetch (this effect
+      // re-runs on any currentUser refresh) would otherwise slam it shut.
+      if (currentUser && hasCapability(currentUser, 'Teacher')) {
         try {
           const profileRes = await fetch(`${API_BASE}/teachers/${currentUser.uid}`, {
             headers: getAuthHeaders()
@@ -313,7 +353,7 @@ export default function App() {
         } catch (e) {
           console.warn("Failed to check onboarding status from API");
         }
-      } else {
+      } else if (!currentUser || !hasCapability(currentUser, 'Parent')) {
         setIsTutorOnboarding(false);
       }
     } catch (err) {
@@ -529,6 +569,23 @@ export default function App() {
   };
 
   const handleOpenTeacherSignup = () => {
+    // Signed-in parent without the teacher capability: go straight into
+    // onboarding on the SAME account — a fresh registration would bounce
+    // off the duplicate-email rule and strand exactly the tutors-parents
+    // this flow exists for.
+    if (currentUser && hasCapability(currentUser, 'Parent') && !hasCapability(currentUser, 'Teacher')) {
+      setIsTutorOnboarding(true);
+      setCurrentView('dashboard');
+      setIsMobileMenuOpen(false);
+      return;
+    }
+    // Signed-in teacher (or dual-capability account): their dashboard.
+    if (currentUser && hasCapability(currentUser, 'Teacher')) {
+      setActiveView('Teacher');
+      setCurrentView('dashboard');
+      setIsMobileMenuOpen(false);
+      return;
+    }
     setAuthTab('register');
     setAuthRole('Teacher');
     setIsAuthOpen(true);
@@ -559,7 +616,7 @@ export default function App() {
   const handleBackToHome = () => {
     const basePath = window.location.pathname.startsWith('/EduVista') ? '/EduVista/' : '/';
     window.history.pushState({}, '', basePath);
-    if (currentUser && currentUser.role === 'Parent') {
+    if (currentUser && (currentUser.role === 'Parent' || dualCapable)) {
       setCurrentView('dashboard');
     } else {
       setCurrentView('home');
@@ -609,7 +666,7 @@ export default function App() {
     }
   };
 
-  const handleAuthSuccess = (user) => {
+  const handleAuthSuccess = (user, options = {}) => {
     // Role is whatever the SERVER assigned — an email address never grants Admin.
     let cleanUser = { ...user };
     if (cleanUser.token) {
@@ -639,8 +696,12 @@ export default function App() {
         setIsTutorOnboarding(true);
       }
       setCurrentView('dashboard');
+    } else if (cleanUser.role === 'Parent' && options.isRegistration) {
+      // Emmanuel's rule (30 Nov 2026): a brand-new parent goes straight to
+      // their dashboard after registering. Login behaviour is unchanged.
+      setCurrentView('dashboard');
     } else {
-      // For Parents & students: keep the home page alive unless they explicitly visited dashboard
+      // For Parents (login) & students: keep the home page alive unless they explicitly visited dashboard
       if (currentView !== 'dashboard') {
         setCurrentView('home');
       }
@@ -667,7 +728,7 @@ export default function App() {
 
       const data = await response.json();
       if (response.ok) {
-        handleAuthSuccess(data);
+        handleAuthSuccess(data, { isRegistration: authTab !== 'login' });
       } else {
         setAuthError(data.error || 'Something went wrong.');
       }
@@ -1107,7 +1168,7 @@ export default function App() {
           
           <div className="hidden lg:flex items-center gap-6 font-sans font-semibold text-xs uppercase tracking-wider text-white/80">
             <a href="#directory" className="hover:text-brand-clay transition-colors hover-lift">Tutor Directory</a>
-            {currentUser && currentUser.role === 'Teacher' && (
+            {currentUser && hasCapability(currentUser, 'Teacher') && (
               <a href="#academy" className="hover:text-brand-clay transition-colors hover-lift">{t('navAcademy')}</a>
             )}
           </div>
@@ -1239,7 +1300,7 @@ export default function App() {
                   </span>
                 </div>
 
-                {currentUser.role === 'Teacher' && (
+                {(currentUser.role === 'Teacher' || (hasCapability(currentUser, 'Parent') && !hasCapability(currentUser, 'Teacher'))) && (
                   <button 
                     type="button"
                     onClick={() => {
@@ -1521,7 +1582,7 @@ export default function App() {
                 >
                   Tutor Directory
                 </a>
-                {currentUser && currentUser.role === 'Teacher' && (
+                {currentUser && hasCapability(currentUser, 'Teacher') && (
                   <a 
                     href="#academy" 
                     onClick={() => {
@@ -1549,7 +1610,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  {currentUser.role === 'Teacher' && (
+                  {(currentUser.role === 'Teacher' || (hasCapability(currentUser, 'Parent') && !hasCapability(currentUser, 'Teacher'))) && (
                     <button 
                       type="button"
                       onClick={() => {
@@ -1685,6 +1746,18 @@ export default function App() {
               <TeacherOnboarding 
                 currentUser={currentUser}
                 onComplete={(profile) => {
+                  // If onboarding granted this account the Teacher
+                  // capability, the server returns the refreshed user —
+                  // adopt it in place so both views unlock without a
+                  // re-login.
+                  if (profile && profile.user) {
+                    const freshToken = profile.authToken || localStorage.getItem('eduvista_token') || currentUser.token;
+                    const refreshed = { ...profile.user, token: freshToken };
+                    setCurrentUser(refreshed);
+                    if (freshToken) localStorage.setItem('eduvista_token', freshToken);
+                    localStorage.setItem('eduvista_user', JSON.stringify(refreshed));
+                    setActiveView('Teacher');
+                  }
                   setIsTutorOnboarding(false);
                   fetchInitialData();
                   alert("Application submitted successfully! Your account status is now Pending Approval.");
@@ -1694,6 +1767,26 @@ export default function App() {
             </Suspense>
           ) : (
             <div className="py-6 min-h-[75vh]">
+              {dualCapable && (
+                <div className="flex items-center justify-center gap-2 mb-6 px-4">
+                  <div className="flex items-center bg-brand-moss/10 border border-brand-moss/15 rounded-full p-1 select-none">
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('Parent')}
+                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all ${effectiveRole === 'Parent' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
+                    >
+                      Parent View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('Teacher')}
+                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all ${effectiveRole === 'Teacher' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
+                    >
+                      Teacher View
+                    </button>
+                  </div>
+                </div>
+              )}
               <ErrorBoundary onReset={() => setCurrentView('home')}>
                 <Suspense fallback={<LoadingFallback />}>
                   {currentUser.role === 'Admin' ? (
@@ -1704,7 +1797,7 @@ export default function App() {
                       convertMinor={convertMinor}
                       onBack={() => setCurrentView('home')}
                     />
-                  ) : currentUser.role === 'Teacher' ? (
+                  ) : effectiveRole === 'Teacher' ? (
                     <TeacherDashboard
                       currentUser={currentUser}
                       selectedCurrency={selectedCurrency}

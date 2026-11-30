@@ -16,7 +16,7 @@ import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
-import { createAuthenticateToken } from './lib/auth.js';
+import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
@@ -580,7 +580,12 @@ function requireRole(roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: "Unauthorized." });
     if (req.user.role === 'Admin') return next();
-    if (!roles.includes(req.user.role)) {
+    // Capability check, not primary-role check: a dual-capability account
+    // (e.g. a tutor who is also a parent) passes any gate naming one of its
+    // capabilities. For single-capability users capabilitiesFor() returns
+    // exactly [role], so their behaviour is unchanged.
+    const caps = capabilitiesFor(req.user);
+    if (!roles.some(r => caps.includes(r))) {
       return res.status(403).json({ error: "Access forbidden. Insufficient permissions." });
     }
     next();
@@ -676,6 +681,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       email: sanitizedEmail,
       displayName: sanitizedDisplayName,
       role: finalRole,
+      roles: capabilitiesFor({ role: finalRole }),
       country: sanitizedCountry,
       status: "active",
       avatar: userAvatar,
@@ -788,7 +794,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ uid, role: finalRole, email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
 
     // Trigger transactional Welcome email
     try {
@@ -832,7 +838,7 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Invalid password credentials." });
     }
 
-    const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
 
     res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
@@ -887,7 +893,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
     let user = db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid));
 
     if (user) {
-      const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
       return res.json({ ...sanitizeUserRecord(user), token, isNewUser: false });
     }
 
@@ -913,6 +919,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       email: verifiedEmail,
       displayName: verifiedName,
       role: finalRole,
+      roles: capabilitiesFor({ role: finalRole }),
       country: "Nigeria",
       status: "active",
       avatar: cleanAvatar,
@@ -983,7 +990,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       console.warn("Welcome email trigger notice (google):", e.message);
     }
 
-    const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: userUid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
@@ -1287,9 +1294,19 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   // L4-2 smart matching: rank the roster against this request NOW, at
   // submission, and persist the shortlist on the record. Matching is
   // best-effort — a matcher failure must never lose the parent's request.
+  // Self-match guard: when the requester is a registered tutor-parent,
+  // their own teacher profile is removed from the roster first — a user
+  // is never matched to themselves.
+  const requesterAccount = findRequesterAccount(cleanRequest);
+  const ownTeacherProfile = requesterAccount
+    ? db.findOne('teachers', t => t.uid === requesterAccount.uid)
+    : null;
+  const matchRoster = ownTeacherProfile
+    ? db.find('teachers', t => t.uid !== ownTeacherProfile.uid)
+    : db.find('teachers');
   let matches = [];
   try {
-    matches = matchTutorsForRequest(cleanRequest, db.find('teachers'), { limit: 5 });
+    matches = matchTutorsForRequest(cleanRequest, matchRoster, { limit: 5 });
   } catch (matchErr) {
     console.error('[CONCIERGE] Smart matching failed (request still saved):', matchErr);
   }
@@ -1318,7 +1335,7 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     // Acknowledge the parent in-app when their request details match a
     // registered account. Wording is honest: an advisor still reviews the
     // shortlist before anyone is assigned.
-    const parentAccount = findRequesterAccount(cleanRequest);
+    const parentAccount = requesterAccount;
     if (parentAccount) {
       await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Request Received',
         `We received your request for ${subjectsLabel} (${cleanRequest.studentClass}). `
@@ -1612,7 +1629,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 
 // POST onboarding submissions (Teacher Onboarding)
-app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
+app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
   const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
@@ -1624,9 +1641,48 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     return res.status(400).json({ error: `A teacher bio of at least ${MIN_BIO_CHARS} characters is required — parents read it on your profile, and shorter bios are not listed in the marketplace.` });
   }
 
-  const teacher = db.findOne('teachers', t => t.uid === uid);
+  let teacher = db.findOne('teachers', t => t.uid === uid);
   if (!teacher) {
-    return res.status(404).json({ error: "Teacher profile not found." });
+    // Same account, both functions: a Parent account starting teacher
+    // onboarding has no teachers record yet (records are created at
+    // Teacher registration). Create it now with the same defaults the
+    // registration path uses — the update below then applies the full
+    // onboarding form, and the account is granted the Teacher capability
+    // after a successful submit. A uid with no user account at all keeps
+    // the historical 404.
+    const accountUser = db.findOne('users', u => u.uid === uid);
+    if (!accountUser) {
+      return res.status(404).json({ error: "Teacher profile not found." });
+    }
+    let baseUsername = (name || accountUser.displayName || 'tutor').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
+    let provisionalUsername = baseUsername;
+    let counter = 1;
+    while (db.findOne('teachers', t => t.username === provisionalUsername)) {
+      provisionalUsername = `${baseUsername}-${counter}`;
+      counter++;
+    }
+    teacher = await db.insert('teachers', {
+      uid,
+      username: provisionalUsername,
+      name: sanitizeText(name),
+      location: "Nigeria",
+      subjects: [],
+      curricula: [],
+      rate: 0,
+      rating: 5.0,
+      reviewsCount: 0,
+      badges: [],
+      bio: "",
+      avatar: "",
+      coverImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=600&auto=format&fit=crop",
+      online: true,
+      availability: {},
+      languages: ["English"],
+      verified: false,
+      status: "onboarding",
+      stats: { sessionsTaught: 0, responseRate: 100 },
+      leaderboardOptIn: true
+    });
   }
 
   // Handle username selection
@@ -1694,6 +1750,21 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     sendTransactionalEmail(admin.email, "New Teacher Registration", "alert", {
       message: `A new teacher, ${sanitizeText(name)}, has completed onboarding and is pending approval. Please review their profile.`
     });
+  }
+
+  // Grant the Teacher capability to an account that onboarded from a
+  // non-Teacher primary role (e.g. a parent who is now also a tutor). The
+  // primary `role` is NOT changed — capabilities are additive, and the
+  // refreshed user is returned so the client can update its session in
+  // place instead of forcing a re-login. A freshly signed authToken rides
+  // along: the caller's existing JWT predates the grant, and on the JWT
+  // auth path its payload is what capability checks see.
+  const accountUser = db.findOne('users', u => u.uid === uid);
+  if (accountUser && !hasCapability(accountUser, 'Teacher')) {
+    const newRoles = [...capabilitiesFor(accountUser), 'Teacher'];
+    const grantedUser = await db.update('users', accountUser.id, { roles: newRoles });
+    const authToken = jwt.sign({ uid: accountUser.uid, role: accountUser.role, roles: newRoles, email: accountUser.email }, JWT_SECRET, { expiresIn: '7d' });
+    return res.json({ ...updated, user: sanitizeUserRecord(grantedUser || { ...accountUser, roles: newRoles }), authToken });
   }
 
   res.json(updated);
@@ -2249,7 +2320,10 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
   let parent = db.findOne('parents', p => p.uid === uid);
   if (!parent) {
     const user = db.findOne('users', u => u.uid === uid);
-    if (user && (user.role === 'Parent' || req.user.role === 'Parent')) {
+    // Capability, not primary role: a tutor exercising their Parent
+    // capability gets their parent record created on first use, exactly
+    // like a Parent-primary account.
+    if (user && (hasCapability(user, 'Parent') || hasCapability(req.user, 'Parent'))) {
       parent = {
         uid,
         children: [],
@@ -2364,7 +2438,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
-    if (user && (user.role === 'Teacher' || req.user.role === 'Teacher')) {
+    if (user && (hasCapability(user, 'Teacher') || hasCapability(req.user, 'Teacher'))) {
       teacher = {
         id: uid,
         uid: uid,
@@ -2596,19 +2670,23 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
     return res.status(404).json({ error: "Assignment not found." });
   }
 
-  // Verify Role: Must be Parent or Student
-  if (req.user.role !== 'Parent' && req.user.role !== 'Student') {
+  // Verify capability: Must hold the Parent or Student capability (a
+  // tutor-parent submits for their own child via the Parent capability).
+  if (req.user.role !== 'Admin' && !hasCapability(req.user, 'Parent') && !hasCapability(req.user, 'Student')) {
     return res.status(403).json({ error: "Access forbidden. Only students or parents can submit homework." });
   }
 
   // Verify Ownership: Requester must be the Student themselves or the Parent of the student
   const student = db.findOne('students', s => s.name.toLowerCase() === assignment.studentName.toLowerCase());
   if (req.user.role !== 'Admin') {
-    if (req.user.role === 'Student' && (!student || student.uid !== req.user.uid)) {
-      return res.status(403).json({ error: "Access forbidden. You are not the student assigned to this homework." });
-    }
-    if (req.user.role === 'Parent' && (!student || student.parentUid !== req.user.uid)) {
-      return res.status(403).json({ error: "Access forbidden. You are not the parent of the student assigned to this homework." });
+    const isTheStudent = !!student && student.uid === req.user.uid;
+    const isTheirParent = !!student && student.parentUid === req.user.uid;
+    if (!isTheStudent && !isTheirParent) {
+      return res.status(403).json({
+        error: hasCapability(req.user, 'Parent') && !hasCapability(req.user, 'Student')
+          ? "Access forbidden. You are not the parent of the student assigned to this homework."
+          : "Access forbidden. You are not the student assigned to this homework."
+      });
     }
   }
 
@@ -2651,6 +2729,12 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     return res.status(400).json({ error: "Booking sessions with demo content tutors is disabled." });
   }
 
+  // Self-booking guard: dual-capability accounts (tutors who are also
+  // parents) may book OTHER teachers for their children — never themselves.
+  if (teacherId === req.user.uid) {
+    return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
+  }
+
   if (!slots || !Array.isArray(slots) || slots.length === 0) {
     return res.status(400).json({ error: "No slots selected." });
   }
@@ -2677,6 +2761,12 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
   if (!teacherProfile) {
     return res.status(404).json({ error: "Teacher not found." });
+  }
+  // Self-booking guard (record-id form): the client may address the teacher
+  // by record id rather than uid — resolve to the profile first, then apply
+  // the same rule.
+  if (teacherProfile.uid === req.user.uid) {
+    return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
   }
   // Approval gate (F-15): existence is not enough — a pending, rejected,
   // onboarding or needs-revision teacher must not be bookable, or escrow
@@ -4947,6 +5037,83 @@ app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res
   // passwordHash + salt to any admin session (F-05).
   const users = db.find('users');
   res.json(users.map(sanitizeUserRecord));
+});
+
+// DELETE one user and their own footprint (Admin only)
+// Purpose: removing test/seed accounts and erasure requests. The guards
+// below make it impossible to silently destroy live financial history —
+// an account with money in motion must be settled first, so in practice
+// only clean (e.g. test) accounts can be deleted. Records that belong to
+// OTHER users' history (sessions, transactions, reviews, disputes where
+// this user was merely the counterparty) are deliberately NOT touched.
+app.delete('/api/admin/users/:uid', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const { uid } = req.params;
+    const user = db.findOne('users', u => u.uid === uid);
+    const teacherRecord = db.findOne('teachers', t => t.uid === uid);
+    const parentRecord = db.findOne('parents', p => p.uid === uid);
+    if (!user && !teacherRecord && !parentRecord) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    // Guard: never delete your own account through this endpoint.
+    if (req.user.uid === uid) {
+      return res.status(400).json({ error: "You cannot delete your own admin account." });
+    }
+
+    // Guard: admin accounts are never deletable here.
+    const targetRoles = [user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])];
+    if (targetRoles.includes('Admin')) {
+      return res.status(403).json({ error: "Admin accounts cannot be deleted." });
+    }
+
+    // Guard: wallet must be empty — a non-zero balance or escrow hold
+    // means real money is still attached to this account.
+    const wallet = db.findOne('wallets', w => w.uid === uid);
+    if (wallet && (Number(wallet.balance) > 0 || Number(wallet.escrow) > 0)) {
+      return res.status(409).json({ error: "This user still has wallet funds (balance or escrow). Settle the wallet before deleting the account." });
+    }
+
+    // Guard: no session with money still in motion, on either side of the
+    // booking. Uses the platform's own escrow vocabulary: Scheduled /
+    // Pending Confirmation hold escrow, Completed without escrowReleased
+    // is inside the 24h release window, Disputed freezes the funds.
+    const moneyActiveSession = db.findOne('sessions', s =>
+      (s.parentId === uid || s.teacherId === uid) &&
+      (s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Disputed' ||
+        (s.status === 'Completed' && !s.escrowReleased))
+    );
+    if (moneyActiveSession) {
+      return res.status(409).json({ error: "This user has a session with money still in motion (escrow held, awaiting release, or disputed). Settle it before deleting the account." });
+    }
+
+    // Guard: a pending payout request means money is owed to this teacher.
+    const pendingPayout = db.findOne('payout_requests', p => p.teacherId === uid && p.status === 'pending');
+    if (pendingPayout) {
+      return res.status(409).json({ error: "This teacher has a payout request still pending. Resolve it before deleting the account." });
+    }
+
+    // Cascade: everything keyed by this uid that is the user's OWN
+    // footprint. db.delete removes one record per call, so loop.
+    const removed = { users: 0, teachers: 0, parents: 0, students: 0, wallets: 0, notifications: 0, academy_progress: 0 };
+    const deleteAll = async (collection, predicate, key) => {
+      for (const record of db.find(collection, predicate)) {
+        if (await db.delete(collection, record.id || record.uid)) removed[key]++;
+      }
+    };
+    await deleteAll('students', s => s.parentUid === uid, 'students');
+    await deleteAll('notifications', n => n.userId === uid, 'notifications');
+    await deleteAll('academy_progress', p => p.userId === uid, 'academy_progress');
+    await deleteAll('wallets', w => w.uid === uid, 'wallets');
+    await deleteAll('teachers', t => t.uid === uid, 'teachers');
+    await deleteAll('parents', p => p.uid === uid, 'parents');
+    await deleteAll('users', u => u.uid === uid, 'users');
+
+    res.json({ deleted: true, uid, removed });
+  } catch (err) {
+    console.error("Error deleting user:", err);
+    res.status(500).json({ error: "Failed to delete user." });
+  }
 });
 
 // GET all sent emails (Admin only) — reads the database-backed audit

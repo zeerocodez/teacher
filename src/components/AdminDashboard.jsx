@@ -363,6 +363,38 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Permanently delete one user account (server cascades to their
+  // teacher/parent profile, children, wallet, notifications and Academy
+  // progress, and refuses accounts with money still in motion).
+  const [deletingUserUid, setDeletingUserUid] = useState(null);
+  const handleDeleteUser = async (target) => {
+    if (!target?.uid || deletingUserUid) return;
+    const label = target.email ? `${target.name || 'User'} (${target.email})` : (target.name || target.uid);
+    if (!window.confirm(`Permanently delete ${label}?\n\nThis removes the account completely — their teacher/parent profile, registered children and wallet will also be removed. This cannot be undone.`)) return;
+    setDeletingUserUid(target.uid);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(target.uid)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const removed = data.removed || {};
+        const total = Object.values(removed).reduce((sum, n) => sum + (Number(n) || 0), 0);
+        triggerToast(`✓ Deleted ${target.email || target.name || target.uid} — ${total} record(s) removed.`);
+        fetchAdminData();
+        fetchEmailData();
+      } else {
+        triggerToast(data.error || "Failed to delete user.");
+      }
+    } catch (e) {
+      console.error(e);
+      triggerToast("Failed to delete user. Please check your connection.");
+    } finally {
+      setDeletingUserUid(null);
+    }
+  };
+
   const filteredParents = useMemo(() => {
     if (!parentsList) return [];
     if (!userSearchQuery.trim()) return parentsList;
@@ -5072,6 +5104,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <span>Joined: {parent.createdAt ? new Date(parent.createdAt).toLocaleDateString() : 'Active'}</span>
                         <span className="text-emerald-700 font-bold">NDPR Protected</span>
                       </div>
+
+                      {parent.uid !== currentUser?.uid && (
+                        <div className="pt-3 mt-3 border-t border-brand-moss/5 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={deletingUserUid === parent.uid}
+                            onClick={() => handleDeleteUser({ uid: parent.uid, name: parent.name, email: parent.email, role: 'Parent' })}
+                            className="py-1.5 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                            title="Permanently delete this account"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>{deletingUserUid === parent.uid ? 'Deleting…' : 'Delete User'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -5154,6 +5201,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       >
                         Public Card ↗
                       </a>
+                      {(teacher.uid || teacher.id) !== currentUser?.uid && (
+                        <button
+                          type="button"
+                          disabled={deletingUserUid === (teacher.uid || teacher.id)}
+                          onClick={() => handleDeleteUser({ uid: teacher.uid || teacher.id, name: teacher.name, email: teacher.email, role: 'Teacher' })}
+                          className="py-1.5 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                          title="Permanently delete this account"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>{deletingUserUid === (teacher.uid || teacher.id) ? 'Deleting…' : 'Delete'}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
