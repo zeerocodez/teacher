@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import IntroVideoScript from './IntroVideoScript';
+import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -46,6 +48,8 @@ export default function TeacherDashboard({
   const [commNextFocus, setCommNextFocus] = useState('');
   const [commSubmitting, setCommSubmitting] = useState(false);
   const [commSuccessMsg, setCommSuccessMsg] = useState('');
+  const [commDrafting, setCommDrafting] = useState(false);
+  const [commDraftNote, setCommDraftNote] = useState('');
 
   // Tab State
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
@@ -208,6 +212,9 @@ export default function TeacherDashboard({
   const [videoDurationOk, setVideoDurationOk] = useState(false);
   const [photoStandardOk, setPhotoStandardOk] = useState(false);
 
+  // Profile photo awaiting the teacher's best-photo confirmation (modal).
+  const [pendingPhoto, setPendingPhoto] = useState(null);
+
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -222,17 +229,34 @@ export default function TeacherDashboard({
       e.target.value = '';
       return;
     }
+    // Added step: the teacher confirms this is their best photo
+    // (zoom/rotate + three checks) before anything is uploaded.
+    setPendingPhoto({ file });
+    e.target.value = '';
+  };
+
+  const confirmAvatarUpload = async ({ zoom, rotation }) => {
+    if (!pendingPhoto) return;
+    const { file } = pendingPhoto;
+    setPendingPhoto(null);
     setAvatarUploading(true);
     setAvatarUploadProgress(10);
     try {
-      const url = await uploadFileHosted(file, { type: 'image', onProgress: setAvatarUploadProgress });
+      const edited = await applyPhotoEdit(file, { zoom, rotation });
+      // The edited crop must still meet the standard — re-check before upload.
+      const dims = await probeImageDimensions(edited);
+      const check = checkPhotoDimensions(dims.width, dims.height);
+      if (!check.ok) {
+        alert(check.message);
+        return;
+      }
+      const url = await uploadFileHosted(edited, { type: 'image', onProgress: setAvatarUploadProgress });
       setAvatar(url); // hosted URL only
       setPhotoStandardOk(true);
     } catch (err) {
       alert(`Photo upload failed — your previous photo was kept. ${err.message}`);
     } finally {
       setAvatarUploading(false);
-      e.target.value = '';
     }
   };
 
@@ -530,7 +554,43 @@ export default function TeacherDashboard({
     setCommEngagement(session.communicationBook?.studentEngagement || 'Attentive & Cooperative');
     setCommNextFocus(session.communicationBook?.nextFocus || '');
     setCommSuccessMsg('');
+    setCommDraftNote('');
     setIsCommBookModalOpen(true);
+  };
+
+  // Draft with AI (L4-3): fills the form from the session record for the
+  // teacher to review and edit. The draft is NEVER saved or sent by this
+  // action — only the normal Save button persists it.
+  const handleDraftWithAi = async () => {
+    if (!commSession || commDrafting) return;
+    setCommDrafting(true);
+    setCommDraftNote('');
+    try {
+      const res = await fetch(`${API_BASE}/ai/commbook-draft`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ sessionId: commSession.id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.draft) {
+        alert(data.error || 'Could not generate a draft. Please write the entry manually.');
+        return;
+      }
+      const d = data.draft;
+      if (d.classSummary) setCommClassSummary(d.classSummary);
+      if (d.topicsCovered) setCommTopics(d.topicsCovered);
+      if (d.homework) setCommHomework(d.homework);
+      if (d.studentEngagement) setCommEngagement(d.studentEngagement);
+      if (d.nextFocus) setCommNextFocus(d.nextFocus);
+      setCommDraftNote(data.aiGenerated
+        ? '🤖 AI draft — review before saving. Check every line: it is based only on your lesson notes and past entries.'
+        : '📋 Template draft from session notes — not AI. Review and personalise before saving.');
+    } catch (err) {
+      console.error(err);
+      alert('⚠️ Network error: Could not generate a draft. Please write the entry manually.');
+    } finally {
+      setCommDrafting(false);
+    }
   };
 
   const handleSaveCommBook = async (e) => {
@@ -1636,6 +1696,9 @@ export default function TeacherDashboard({
                   <ul className="list-disc pl-4 text-[11px] font-sans text-brand-charcoal/70 space-y-0.5">
                     {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
+                  <div className="pt-2 mt-1 border-t border-brand-moss/10">
+                    <IntroVideoScript />
+                  </div>
                   <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
                   <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
@@ -2964,6 +3027,22 @@ export default function TeacherDashboard({
               </div>
             )}
 
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleDraftWithAi}
+                disabled={commDrafting || commSubmitting}
+                className="w-full py-2.5 px-4 rounded-full border border-brand-clay/40 bg-brand-clay/10 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider cursor-pointer hover:bg-brand-clay/20 transition-all disabled:opacity-50"
+              >
+                {commDrafting ? 'Drafting from your lesson notes…' : '🤖 Draft with AI'}
+              </button>
+              {commDraftNote && (
+                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl text-xs font-bold mt-3 animate-fade-in">
+                  {commDraftNote}
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleSaveCommBook} className="space-y-4 font-sans text-xs">
               <div>
                 <label className="block font-heading font-bold text-xs uppercase tracking-wider text-brand-moss mb-1">
@@ -3073,6 +3152,15 @@ export default function TeacherDashboard({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Profile photo best-photo confirmation (added step before upload) */}
+      {pendingPhoto && (
+        <PhotoConfirmModal
+          file={pendingPhoto.file}
+          onCancel={() => setPendingPhoto(null)}
+          onConfirm={confirmAvatarUpload}
+        />
       )}
 
     </section>

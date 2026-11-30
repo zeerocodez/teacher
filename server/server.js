@@ -19,8 +19,10 @@ import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSaf
 import { createAuthenticateToken } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
+import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
+import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -63,7 +65,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-o29Ii2G5b1FCzt0wEyyC+V4HTvSoOPccdrDHsHHZmUs='"],
+      scriptSrc: ["'self'", "'sha256-CudaTtPyU4kj0HpViZeKwR7FyGVWXagZWyERKqvlAG0='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -139,10 +141,12 @@ app.use(cors({
   credentials: true
 }));
 
-// Path normalization middleware for Vercel serverless rewrites
+// Path normalization middleware for Vercel serverless rewrites.
+// /teacher/ is exempt: it is a PAGE route (per-teacher SEO meta injection),
+// not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/')) {
       req.url = '/api' + req.url;
     }
     next();
@@ -2114,6 +2118,52 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
 });
 
 // GET teacher by SEO-friendly username
+// GET /teacher/:username — serve the SPA shell with per-teacher SEO meta
+// injected (title, description, canonical, OG/Twitter tags). Until now
+// every teacher page shipped the homepage head and the homepage canonical.
+// Falls back to the unmodified shell whenever the teacher is unknown or
+// the built template is unavailable, so behaviour never regresses below
+// the old static serve. The JSON-LD block bytes are never altered (CSP
+// hash pin — see server/lib/teacherMeta.js). On Vercel this route is
+// reached via the /teacher/:username rewrite in vercel.json.
+let spaTemplateCache = null;
+function readSpaTemplate() {
+  if (spaTemplateCache) return spaTemplateCache;
+  const candidates = [
+    path.join(__dirname, '..', 'dist', 'index.html'),
+    ...(process.env.NODE_ENV === 'production' ? [path.join(__dirname, '..', 'index.html')] : [])
+  ];
+  for (const candidate of candidates) {
+    try {
+      spaTemplateCache = fs.readFileSync(candidate, 'utf8');
+      return spaTemplateCache;
+    } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+
+app.get('/teacher/:username', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  try {
+    const clean = decodeURIComponent(req.params.username || '').replace(/^@/, '').toLowerCase().trim();
+    const matches = t =>
+      (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+      (t.uid && t.uid.toLowerCase() === clean) ||
+      (t.id && String(t.id).toLowerCase() === clean) ||
+      (t.name && t.name.toLowerCase() === clean);
+    const teacher = db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
+    if (!teacher || !isApprovedTeacher(teacher) || !teacher.username) {
+      return res.send(template);
+    }
+    const meta = buildTeacherMeta(sanitizePublicTeacher(teacher));
+    return res.send(injectTeacherMeta(template, meta));
+  } catch {
+    return res.send(template);
+  }
+});
+
 app.get('/api/teachers/by-username/:username', (req, res) => {
   const rawParam = req.params.username || '';
   const clean = decodeURIComponent(rawParam).replace(/^@/, '').toLowerCase().trim();
@@ -4801,8 +4851,39 @@ app.post('/api/academy/forum', authenticateToken, async (req, res) => {
 // --- 7. NOTIFICATION, DISPUTE & REPORT ENDPOINTS ---
 
 // GET notifications list
-app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) => {
+app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
   const { uid } = req.params;
+
+  // Placeholder nudge (L4-3): when a teacher loads their notifications,
+  // surface Communication Book placeholders older than 24h — one
+  // notification per entry, fired once. `placeholderNudgedAt` is stamped
+  // on the entry (standalone record + the session's embedded copy) BEFORE
+  // notifying, so repeat loads never re-notify.
+  try {
+    const targetUser = db.findOne('users', u => u.uid === uid || u.id === uid);
+    if (targetUser?.role === 'Teacher') {
+      const stale = findStalePlaceholders(db, uid);
+      for (const entry of stale) {
+        const nudgedAt = new Date().toISOString();
+        await db.update('communication_books', entry.id, { placeholderNudgedAt: nudgedAt });
+        const session = db.findOne('sessions', s => s.id === entry.sessionId);
+        if (session?.communicationBook) {
+          await db.update('sessions', session.id, {
+            communicationBook: { ...session.communicationBook, placeholderNudgedAt: nudgedAt }
+          });
+        }
+        await createNotification(
+          uid,
+          'commbook_report_pending',
+          'Lesson Report Still Pending',
+          `The Communication Book report for your ${entry.subject || 'lesson'} lesson with ${entry.studentName || 'your student'} is still unwritten, over a day after the session. Open the session and tap "Draft with AI" to start from your lesson notes.`
+        );
+      }
+    }
+  } catch (err) {
+    console.error("Placeholder nudge sweep failed:", err);
+  }
+
   const list = db.find('notifications', n => n.userId === uid);
   list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   res.json(list);
@@ -5160,6 +5241,45 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
+});
+
+// POST Generate a Communication Book DRAFT for the teacher to review (L4-3)
+// The draft is returned to the entry form only — it is NEVER saved or sent
+// here. The teacher edits it and saves through the existing save routes,
+// which is also what clears the entry's placeholder flag.
+app.post('/api/ai/commbook-draft', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+  const { sessionId, entryId } = req.body || {};
+  let session = null;
+  if (entryId) {
+    const entry = db.findOne('communication_books', cb => cb.id === entryId);
+    if (!entry) return res.status(404).json({ error: "Communication Book entry not found." });
+    session = db.findOne('sessions', s => s.id === entry.sessionId);
+  } else if (sessionId) {
+    session = db.findOne('sessions', s => s.id === sessionId);
+  }
+  if (!session) {
+    return res.status(404).json({ error: "Session not found." });
+  }
+  if (session.teacherId !== req.user.uid && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied. Not the assigned tutor." });
+  }
+
+  try {
+    const { draft, aiGenerated, source } = await generateCommBookDraft({ db, session });
+    res.json({
+      success: true,
+      sessionId: session.id,
+      draft,
+      aiGenerated,
+      source,
+      note: aiGenerated
+        ? 'AI draft — review and edit before saving.'
+        : 'Template draft built from the session record — not AI. Review and edit before saving.'
+    });
+  } catch (err) {
+    console.error("CommBook draft generation error:", err);
+    res.status(500).json({ error: "Failed to generate a draft. Please write the entry manually." });
+  }
 });
 
 // POST Submit Parent Review for Teacher
