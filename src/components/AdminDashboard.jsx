@@ -81,22 +81,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       // Blob URL, which is not openable directly (the store is private).
       // Fetch it through the same authenticated /uploads guard, by file
       // name — the server streams the bytes once the guard authorises.
-      let fetchUrl = url;
       try {
         const parsed = new URL(String(url));
         if (parsed.hostname.endsWith('.blob.vercel-storage.com')) {
           const segments = parsed.pathname.split('/').filter(Boolean);
-          if (segments.length) fetchUrl = `/uploads/${segments[segments.length - 1]}`;
+          if (segments.length) url = `/uploads/${segments[segments.length - 1]}`;
         }
       } catch { /* not an absolute URL — fall through */ }
-      if (!String(fetchUrl).startsWith('/uploads/')) {
+      if (!String(url).startsWith('/uploads/')) {
         // Externally hosted document (e.g. a Drive/Dropbox link the
         // teacher supplied) — open as before.
         window.open(url, '_blank', 'noopener,noreferrer');
         return;
       }
       const token = localStorage.getItem('eduvista_token');
-      const res = await fetch(fetchUrl, {
+      const res = await fetch(url, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!res.ok) {
@@ -110,7 +109,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
       const blob = await res.blob();
       const objectUrl = URL.createObjectURL(blob);
-      const fileName = decodeURIComponent(String(fetchUrl).split('?')[0].split('/').pop() || 'document');
+      const fileName = decodeURIComponent(String(url).split('?')[0].split('/').pop() || 'document');
       if (download) {
         const link = document.createElement('a');
         link.href = objectUrl;
