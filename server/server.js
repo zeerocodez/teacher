@@ -312,8 +312,35 @@ async function initDefaultCreds() {
   }
 }
 
+// Owner accounts must always carry the Admin role. The seed guarantees
+// below only CREATE these records when missing (and sit behind the
+// ALLOW_DEV_SEEDS gate), so an owner email that was registered as a
+// regular account (e.g. zeerocodes@gmail.com signed up as a Parent) kept
+// the wrong role forever — and fresh login trusts the stored role, so
+// the owner was locked out of the admin dashboard. This enforcement runs
+// on EVERY boot, before the seeds gate: it only promotes EXISTING
+// records, never creates accounts, and never touches credentials. ALL
+// records matching an owner email are promoted, because login matches by
+// email (findOne) and any unpromoted duplicate could win the match.
+const OWNER_ADMIN_EMAILS = ['zeerocodes@gmail.com', 'edeteffiong20002@gmail.com', 'admin@eduvista.com'];
+
+async function enforceOwnerAdminRoles() {
+  for (const email of OWNER_ADMIN_EMAILS) {
+    const matches = db.find('users', u => (u.email || '').toLowerCase() === email);
+    for (const record of matches) {
+      if (record.role !== 'Admin') {
+        await db.update('users', record.id || record.uid, { role: 'Admin' });
+        console.log(`Owner admin enforcement: promoted ${email} (uid ${record.uid || record.id}) from role '${record.role}' to 'Admin'.`);
+      }
+    }
+  }
+}
+
 // Initialize Database & Seed Guarantees
 async function guaranteeInitialProfiles() {
+  // Owner-role enforcement first: it must run even when dev seeding is off.
+  await enforceOwnerAdminRoles();
+
   // In production, never seed accounts with default/insecure passwords
   if (process.env.ALLOW_DEV_SEEDS !== 'true') {
     if (process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
@@ -5874,5 +5901,5 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
   });
 }
 
-export { ensureDb, runAutomatedEscrowReleaseCron };
+export { ensureDb, runAutomatedEscrowReleaseCron, enforceOwnerAdminRoles };
 export default app;
