@@ -1,0 +1,117 @@
+// ── Per-teacher SEO meta injection ──────────────────────────────────────────
+// Teacher profile pages (/teacher/:username) are served by the SPA, whose
+// single static index.html carries the HOMEPAGE title, description,
+// canonical and OG tags for every route. Link previews and non-rendering
+// crawlers therefore saw homepage metadata — and a homepage canonical —
+// for every tutor. This helper builds factual per-teacher head metadata
+// from the teacher's public record and rewrites ONLY the head tags of the
+// served HTML. The inline JSON-LD block is never touched: its exact bytes
+// are allow-listed by SHA-256 in the CSP (server/server.js), and the
+// hardening test recomputes that hash from index.html.
+//
+// Facts only: name, subjects, location and the public grade label from
+// the canonical getTeacherGrade(). No ratings, review counts or prices
+// are ever injected — a default-looking rating on an unreviewed teacher
+// would be a fabricated claim in search results.
+
+import { getTeacherGrade } from '../../src/utils/teacherGrade.js';
+
+export const SITE_ORIGIN = 'https://eduvistar.com';
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/og-image.jpg`;
+
+export function escapeHtmlText(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function escapeHtmlAttr(value) {
+  return escapeHtmlText(value).replace(/"/g, '&quot;');
+}
+
+// A teacher photo counts for og:image only when it is a real hosted URL —
+// never a data:/blob: placeholder and never an Unsplash stock image.
+export function isRealHostedPhoto(value) {
+  if (typeof value !== 'string') return false;
+  const v = value.trim();
+  if (!/^https:\/\//i.test(v)) return false;
+  if (/unsplash|ui-avatars|placeholder|placehold/i.test(v)) return false;
+  return true;
+}
+
+export function buildTeacherMeta(teacher) {
+  const t = teacher || {};
+  const name = String(t.name || '').trim();
+  const username = String(t.username || '').replace(/^@/, '').toLowerCase().trim();
+  const subjects = (Array.isArray(t.subjects) ? t.subjects : [])
+    .map(s => String(s || '').trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const location = String(t.location || '').trim();
+  const { label: gradeLabel } = getTeacherGrade(t);
+
+  const url = `${SITE_ORIGIN}/teacher/${username}`;
+  const title = `${name} | ${gradeLabel} | EduVistar`;
+  const subjectText = subjects.length ? ` teaching ${subjects.join(', ')}` : '';
+  const locationText = location ? ` Based in ${location}.` : '';
+  const description =
+    `${name} is a ${gradeLabel} tutor on EduVistar${subjectText}.${locationText} ` +
+    'Book 1-on-1 online or home lessons with escrow-protected payment and a written ' +
+    'Communication Book report after every lesson.';
+
+  const photo = [t.avatar, t.photoURL, t.photo].find(isRealHostedPhoto) || null;
+
+  return { name, username, url, title, description, gradeLabel, image: photo || DEFAULT_OG_IMAGE };
+}
+
+// Replace the content of the first <title>…</title>.
+function replaceTitle(html, title) {
+  return html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtmlText(title)}</title>`);
+}
+
+// Replace (or drop) a single meta/link tag identified by its attribute
+// needle, e.g. 'property="og:title"'. `makeTag` returns the replacement
+// tag string, or null to remove the tag.
+function replaceTag(html, needle, makeTag) {
+  const re = new RegExp(`<[^>]*${needle}[^>]*>`);
+  const m = html.match(re);
+  if (!m) return html;
+  const replacement = makeTag(m[0]);
+  return replacement === null ? html.replace(re, '') : html.replace(re, replacement);
+}
+
+function setMetaContent(html, needle, content) {
+  return replaceTag(html, needle, tag => {
+    if (/content="[^"]*"/.test(tag)) {
+      return tag.replace(/content="[^"]*"/, `content="${escapeHtmlAttr(content)}"`);
+    }
+    return tag.replace(/\/?>$/, ` content="${escapeHtmlAttr(content)}" />`);
+  });
+}
+
+export function injectTeacherMeta(html, meta) {
+  let out = String(html);
+  out = replaceTitle(out, meta.title);
+  out = setMetaContent(out, 'name="description"', meta.description);
+  out = replaceTag(out, 'rel="canonical"', () =>
+    `<link rel="canonical" href="${escapeHtmlAttr(meta.url)}" />`);
+  out = setMetaContent(out, 'property="og:type"', 'profile');
+  out = setMetaContent(out, 'property="og:url"', meta.url);
+  out = setMetaContent(out, 'property="og:title"', meta.title);
+  out = setMetaContent(out, 'property="og:description"', meta.description);
+  out = setMetaContent(out, 'property="og:image"', meta.image);
+  // The homepage og:image dimension tags describe the default image only;
+  // a teacher photo has different dimensions, so drop them when the image
+  // is the teacher's own photo rather than state wrong dimensions.
+  if (meta.image !== DEFAULT_OG_IMAGE) {
+    out = replaceTag(out, 'property="og:image:width"', () => null);
+    out = replaceTag(out, 'property="og:image:height"', () => null);
+    out = replaceTag(out, 'property="og:image:type"', () => null);
+  }
+  out = setMetaContent(out, 'property="twitter:url"', meta.url);
+  out = setMetaContent(out, 'property="twitter:title"', meta.title);
+  out = setMetaContent(out, 'property="twitter:description"', meta.description);
+  out = setMetaContent(out, 'property="twitter:image"', meta.image);
+  return out;
+}
