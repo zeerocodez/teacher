@@ -20,6 +20,7 @@ import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertifi
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
+import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -62,7 +63,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-o29Ii2G5b1FCzt0wEyyC+V4HTvSoOPccdrDHsHHZmUs='"],
+      scriptSrc: ["'self'", "'sha256-CudaTtPyU4kj0HpViZeKwR7FyGVWXagZWyERKqvlAG0='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -138,10 +139,12 @@ app.use(cors({
   credentials: true
 }));
 
-// Path normalization middleware for Vercel serverless rewrites
+// Path normalization middleware for Vercel serverless rewrites.
+// /teacher/ is exempt: it is a PAGE route (per-teacher SEO meta injection),
+// not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/')) {
       req.url = '/api' + req.url;
     }
     next();
@@ -2113,6 +2116,52 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
 });
 
 // GET teacher by SEO-friendly username
+// GET /teacher/:username — serve the SPA shell with per-teacher SEO meta
+// injected (title, description, canonical, OG/Twitter tags). Until now
+// every teacher page shipped the homepage head and the homepage canonical.
+// Falls back to the unmodified shell whenever the teacher is unknown or
+// the built template is unavailable, so behaviour never regresses below
+// the old static serve. The JSON-LD block bytes are never altered (CSP
+// hash pin — see server/lib/teacherMeta.js). On Vercel this route is
+// reached via the /teacher/:username rewrite in vercel.json.
+let spaTemplateCache = null;
+function readSpaTemplate() {
+  if (spaTemplateCache) return spaTemplateCache;
+  const candidates = [
+    path.join(__dirname, '..', 'dist', 'index.html'),
+    ...(process.env.NODE_ENV === 'production' ? [path.join(__dirname, '..', 'index.html')] : [])
+  ];
+  for (const candidate of candidates) {
+    try {
+      spaTemplateCache = fs.readFileSync(candidate, 'utf8');
+      return spaTemplateCache;
+    } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+
+app.get('/teacher/:username', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  try {
+    const clean = decodeURIComponent(req.params.username || '').replace(/^@/, '').toLowerCase().trim();
+    const matches = t =>
+      (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+      (t.uid && t.uid.toLowerCase() === clean) ||
+      (t.id && String(t.id).toLowerCase() === clean) ||
+      (t.name && t.name.toLowerCase() === clean);
+    const teacher = db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
+    if (!teacher || !isApprovedTeacher(teacher) || !teacher.username) {
+      return res.send(template);
+    }
+    const meta = buildTeacherMeta(sanitizePublicTeacher(teacher));
+    return res.send(injectTeacherMeta(template, meta));
+  } catch {
+    return res.send(template);
+  }
+});
+
 app.get('/api/teachers/by-username/:username', (req, res) => {
   const rawParam = req.params.username || '';
   const clean = decodeURIComponent(rawParam).replace(/^@/, '').toLowerCase().trim();

@@ -1,0 +1,43 @@
+# EduVistar (EduVista Africa)
+
+> EduVistar is a Nigerian tutoring marketplace where parents hire private tutors whose vetting is public. Every tutor carries a published grade — Grade A Elite Verified, Grade B Verified Professional, or Freemium Provisional — with the full vetting checklist visible on their profile. Lesson fees are held in escrow and released only when the lesson happens, and parents receive a written Communication Book report after every lesson.
+
+## What EduVistar is
+
+- A marketplace connecting parents in Nigeria (and online learners anywhere) with 1-on-1 private tutors for home lessons in Lagos and online lessons anywhere.
+- Operated by Morichcare Educational Enterprise (RC 2819279), based in Lagos, Nigeria. Founded 2026.
+- Covers primary and secondary education: WAEC, JAMB, NECO, Common Entrance, Cambridge IGCSE and A-Levels, plus subjects such as Mathematics, English, Chemistry, Basic Science, Phonics, Coding & Robotics.
+
+## How it works (for parents)
+
+1. Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the vetting checklist behind it.
+2. Book a lesson and pay into escrow (wallet top-up via Paystack, card or bank transfer). The fee is NOT handed to the tutor upfront.
+3. The lesson happens at home or online. For home lessons, the tutor clocks in with an arrival PIN shown only on the parent's dashboard.
+4. After the lesson, the tutor writes a Communication Book report (what was taught, how the child did, homework set, next steps). The escrowed fee is released when the parent signs off, or automatically 24 hours after the lesson. If a lesson does not happen, the money is never released; a reported no-show suspends release and opens a dispute automatically.
+
+## Tutor grades (public, criteria in the open)
+
+- Grade A — Elite Verified: identity, degree, CV and background check verified; intro video and photo to standard; Elite Teachers Academy certified; and either 5+ years of experience or a 4.8+ rating from at least 10 real parent reviews.
+- Grade B — Verified Professional: identity, degree and CV checked by the admin team during vetting; complete profile; photo to standard.
+- Freemium — Provisional: registered but vetting is NOT complete. A Provisional tutor is never described as verified, and the outstanding items are listed openly on their profile.
+
+## Pricing
+
+- There is no subscription and no package. Each tutor sets their own hourly rate, shown on their profile before booking. Parents pay per lesson, lesson by lesson.
+- The wallet supports NGN, USD, GBP, EUR, GHS and CAD top-ups via Paystack.
+
+## For teachers
+
+- Teachers join EduVistar, complete vetting (government ID, degree, CV, photo and intro-video standards), earn their public grade, set their own rates and schedules, and are paid from escrow after each delivered lesson. Academy certification through the Elite Teachers Academy is one requirement for Grade A.
+
+## Key links
+
+- Homepage: https://eduvistar.com/
+- Tutor directory: https://eduvistar.com/#marketplace
+- How grades work: https://eduvistar.com/#protocol
+- Elite Teachers Academy: https://eduvistar.com/#academy
+
+## Contact
+
+- Contact email: nuel@closecrafthq.com
+- Location: Lagos, Nigeria
