@@ -77,6 +77,17 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const openVettingDocument = async (url, { download = false } = {}) => {
     setDocError('');
     try {
+      // Durable-storage documents: the record holds a private Vercel
+      // Blob URL, which is not openable directly (the store is private).
+      // Fetch it through the same authenticated /uploads guard, by file
+      // name — the server streams the bytes once the guard authorises.
+      try {
+        const parsed = new URL(String(url));
+        if (parsed.hostname.endsWith('.blob.vercel-storage.com')) {
+          const segments = parsed.pathname.split('/').filter(Boolean);
+          if (segments.length) url = `/uploads/${segments[segments.length - 1]}`;
+        }
+      } catch { /* not an absolute URL — fall through */ }
       if (!String(url).startsWith('/uploads/')) {
         // Externally hosted document (e.g. a Drive/Dropbox link the
         // teacher supplied) — open as before.
