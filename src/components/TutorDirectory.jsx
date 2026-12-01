@@ -22,60 +22,9 @@ import {
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
+import { getTutorExperience } from '../utils/tutorExperience';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
-
-/**
- * Normalizes and extracts experience level from teacher record.
- */
-function getTutorExperience(tutor) {
-  if (!tutor) return { label: 'Certified Tutor', level: 'intermediate', tier: 'Verified' };
-
-  if (tutor.yearsExperience) {
-    const yrs = parseInt(tutor.yearsExperience, 10);
-    if (yrs >= 5) return { label: `${yrs}+ Years Experience`, level: 'senior', tier: 'Senior / Master' };
-    if (yrs >= 3) return { label: `${yrs} Years Experience`, level: 'intermediate', tier: 'Senior Educator' };
-    return { label: `${yrs} Year Experience`, level: 'foundation', tier: 'Foundation Tutor' };
-  }
-
-  if (tutor.experience) {
-    const expStr = String(tutor.experience).toLowerCase();
-    if (expStr.includes('5+') || expStr.includes('senior') || expStr.includes('master') || expStr.includes('10+')) {
-      return { label: '5+ Years Experience', level: 'senior', tier: 'Senior / Master' };
-    }
-    if (expStr.includes('3') || expStr.includes('4') || expStr.includes('mid')) {
-      return { label: '3-5 Years Experience', level: 'intermediate', tier: 'Senior Educator' };
-    }
-    if (expStr.includes('1') || expStr.includes('2') || expStr.includes('junior')) {
-      return { label: '1-2 Years Experience', level: 'foundation', tier: 'Foundation Tutor' };
-    }
-  }
-
-  // Scan biography for experience duration
-  if (tutor.bio) {
-    const match = tutor.bio.match(/(\d+)\+?\s*years?/i);
-    if (match) {
-      const yrs = parseInt(match[1], 10);
-      if (yrs >= 5) return { label: `${yrs}+ Years Experience`, level: 'senior', tier: 'Senior / Master' };
-      if (yrs >= 3) return { label: `${yrs} Years Experience`, level: 'intermediate', tier: 'Senior Educator' };
-      if (yrs >= 1) return { label: `${yrs} Year Experience`, level: 'foundation', tier: 'Foundation Tutor' };
-    }
-  }
-
-  // Fallback based on tier or verification accreditation. Experience only —
-  // a grade is NEVER inferred here (not from rating, not from plan tier):
-  // the canonical grade comes from getTeacherGrade and is displayed by
-  // TeacherGradeBadge. A previous version appended a grade name to these
-  // labels using a 4.9-rating rule the actual grader does not have, so a
-  // card could claim a grade the teacher does not hold.
-  if (tutor.tier === 'Grade A') {
-    return { label: '5+ Years Experience', level: 'senior', tier: 'Senior / Master' };
-  }
-  if (tutor.tier === 'Grade B' || tutor.verified) {
-    return { label: '3-5 Years Experience', level: 'intermediate', tier: 'Senior Educator' };
-  }
-  return { label: '1-2 Years Experience', level: 'foundation', tier: 'Foundation Tutor' };
-}
 
 export default function TutorDirectory({
   teachers: initialTeachers = [],
@@ -313,6 +262,9 @@ export default function TutorDirectory({
     if (selectedExperience !== 'All') {
       list = list.filter(t => {
         const exp = getTutorExperience(t);
+        // Unknown experience matches NO experience bucket — an unstated
+        // value must never be swept into a bucket by a fallback.
+        if (!exp) return false;
         if (selectedExperience === 'senior') return exp.level === 'senior';
         if (selectedExperience === 'intermediate') return exp.level === 'intermediate';
         if (selectedExperience === 'foundation') return exp.level === 'foundation';
@@ -353,7 +305,8 @@ export default function TutorDirectory({
         const expA = getTutorExperience(a);
         const expB = getTutorExperience(b);
         const weight = { senior: 3, intermediate: 2, foundation: 1 };
-        return (weight[expB.level] || 1) - (weight[expA.level] || 1);
+        // Unknown experience weighs 0 — below every stated level.
+        return (weight[expB?.level] || 0) - (weight[expA?.level] || 0);
       }
       // 'recommended': prioritize verified status, then rating, then reviews count
       const scoreA = (a.verified ? 100 : 0) + (a.rating || 0) * 10 + (a.reviewsCount || 0);
@@ -869,8 +822,12 @@ export default function TutorDirectory({
                     </span>
                     <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                     <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
-                    <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                    <span className="font-medium text-brand-moss">{exp.label}</span>
+                    {exp && (
+                      <>
+                        <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                        <span className="font-medium text-brand-moss">{exp.label}</span>
+                      </>
+                    )}
                   </div>
 
                   {/* Delivery Mode & Trust Shield Badges */}
@@ -1029,8 +986,12 @@ export default function TutorDirectory({
                       </span>
                       <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                       <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
-                      <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                      <span className="font-medium text-brand-moss">{exp.label}</span>
+                      {exp && (
+                        <>
+                          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                          <span className="font-medium text-brand-moss">{exp.label}</span>
+                        </>
+                      )}
                       <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                       <span className="text-brand-charcoal/60 truncate">{tutor.location || 'Nigeria'}</span>
                     </div>
