@@ -157,8 +157,20 @@ test('photo confirm: edited crop is re-validated before upload in every flow', (
     const src = readSrc(rel);
     const editAt = src.indexOf('applyPhotoEdit(');
     const recheckAt = src.indexOf('checkPhotoDimensions', editAt);
-    const uploadAt = src.indexOf('uploadFileHosted', editAt);
-    assert.ok(editAt !== -1 && recheckAt !== -1 && uploadAt !== -1, `${rel} edits, re-checks, then uploads`);
-    assert.ok(editAt < recheckAt && recheckAt < uploadAt, `${rel}: order is edit -> re-validate -> upload`);
+    assert.ok(editAt !== -1 && recheckAt !== -1, `${rel} edits, then re-checks`);
+    assert.ok(editAt < recheckAt, `${rel}: order is edit -> re-validate`);
+    if (rel === 'src/components/AuthModal.jsx') {
+      // Sign-up is PRE-auth: the confirmed photo cannot upload at
+      // confirmation time (uploads need the session token the account
+      // does not have yet). It is re-validated, then HELD, and uploaded
+      // after registration by runTeacherSignup — the invariant pinned
+      // here is that re-validation still happens before any upload.
+      // See tests/signupDocumentUpload.test.js.
+      const heldAt = src.indexOf('setHeldFiles', recheckAt);
+      assert.ok(heldAt !== -1 && recheckAt < heldAt, 'AuthModal: order is edit -> re-validate -> hold for post-registration upload');
+    } else {
+      const uploadAt = src.indexOf('uploadFileHosted', editAt);
+      assert.ok(uploadAt !== -1 && recheckAt < uploadAt, `${rel}: order is edit -> re-validate -> upload`);
+    }
   }
 });

@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import BrandLogo from './BrandLogo';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
-import { uploadFileHosted } from '../utils/upload';
+import { runTeacherSignup } from '../utils/teacherSignup';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
@@ -91,62 +91,206 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
   // Profile photo awaiting the teacher's best-photo confirmation (modal).
   const [pendingPhoto, setPendingPhoto] = useState(null);
+  // Step-4 files are HELD, not uploaded, at selection time: the account
+  // (and the session token document uploads require) does not exist yet.
+  // They upload after registration succeeds — see handleTeacherSignup.
+  const [heldFiles, setHeldFiles] = useState({});
+  // Display-only preview of the held profile photo. Never saved — the
+  // saved avatar is always the hosted URL returned after registration.
+  const [heldAvatarPreview, setHeldAvatarPreview] = useState('');
+  // Set once /auth/register has created the account, so a retry after a
+  // failed upload never tries to register the same email twice.
+  const [registeredSession, setRegisteredSession] = useState(null);
+  // True when the account exists but some step-4 files are still missing.
+  const [signupIncomplete, setSignupIncomplete] = useState(false);
+  const attachedKeysRef = React.useRef([]);
 
-  const handleFileUpload = async (e, type, setter) => {
+  // Step-4 file selection: validate and HOLD the file. Nothing uploads
+  // here — the account and its session token do not exist yet, and the
+  // document upload requires them (uploadFileHosted throws without a
+  // token, by design). Uploads happen in handleTeacherSignup, after
+  // registration succeeds.
+  const handleSignupFileSelect = async (e, key) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      // Standards are enforced BEFORE upload.
-      if (type === 'video') {
+      // Standards are enforced BEFORE the file is accepted.
+      if (key === 'videoUrl') {
         const duration = await probeVideoDuration(file);
         const check = checkVideoDuration(duration);
         if (!check.ok) { alert(check.message); e.target.value = ''; return; }
         setVideoDurationOk(true);
+        setVideoUrl(''); // a chosen file replaces any pasted URL
       }
-      if (type === 'image') {
+      if (key === 'avatar') {
         const dims = await probeImageDimensions(file);
         const check = checkPhotoDimensions(dims.width, dims.height);
         if (!check.ok) { alert(check.message + ' Tip: use your phone camera at full quality, in good light.'); e.target.value = ''; return; }
         // Added step: the teacher confirms this is their best photo
-        // (zoom/rotate + three checks) before anything is uploaded.
-        setPendingPhoto({ file, setter });
+        // (zoom/rotate + three checks) before it is held for upload.
+        setPendingPhoto({ file });
         e.target.value = '';
         return;
       }
-      setUploadingState({ type, progress: 10 });
-      const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
-      // Only a real hosted URL is ever saved — never a blob:/data: URL.
-      setter(url);
-      setUploadingState({ type: null, progress: 0 });
+      setHeldFiles(prev => ({ ...prev, [key]: file }));
     } catch (err) {
-      setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
+      alert(`Could not use that file. ${err.message}`);
       e.target.value = '';
     }
   };
 
   const confirmPhotoUpload = async ({ zoom, rotation }) => {
     if (!pendingPhoto) return;
-    const { file, setter } = pendingPhoto;
+    const { file } = pendingPhoto;
     setPendingPhoto(null);
     try {
       const edited = await applyPhotoEdit(file, { zoom, rotation });
-      // The edited crop must still meet the standard — re-check before upload.
+      // The edited crop must still meet the standard — re-check before
+      // it is held for the post-registration upload.
       const dims = await probeImageDimensions(edited);
       const check = checkPhotoDimensions(dims.width, dims.height);
       if (!check.ok) { alert(check.message); return; }
-      setUploadingState({ type: 'image', progress: 10 });
-      const url = await uploadFileHosted(edited, { type: 'image', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
-      // Only a real hosted URL is ever saved — never a blob:/data: URL.
-      setter(url);
-      setUploadingState({ type: null, progress: 0 });
+      setHeldFiles(prev => ({ ...prev, avatar: edited }));
+      setHeldAvatarPreview(URL.createObjectURL(edited));
     } catch (err) {
-      setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
+      alert(`Could not prepare that photo. ${err.message}`);
     }
   };
 
   const API_BASE = '/api';
+
+  // Teacher sign-up, phase 1: create the account exactly as the standard
+  // register flow does (Firebase first, then /auth/register) and return
+  // the server session { uid, token, data }. No file URLs are sent — the
+  // step-4 files are uploaded afterwards and attached to the teacher
+  // record. Throws an Error with a user-facing message on failure; there
+  // is deliberately no fabricated fallback session here, because a
+  // fabricated token could never upload the documents anyway.
+  const registerTeacherAccount = async () => {
+    const refCode = localStorage.getItem('eduvista_ref');
+    let firebaseUser = null;
+    let firebaseToken = null;
+
+    if (auth.app.options.apiKey && auth.app.options.apiKey !== "mock-api-key") {
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        firebaseUser = userCredential.user;
+        firebaseToken = await firebaseUser.getIdToken();
+      } catch (firebaseErr) {
+        console.warn("Client Firebase Auth issue, falling back to backend verification:", firebaseErr.code, firebaseErr.message);
+        if (firebaseErr.code === 'auth/wrong-password' || firebaseErr.code === 'auth/user-not-found') {
+          throw new Error(formatAuthError(firebaseErr), { cause: firebaseErr });
+        }
+        // For auth/unauthorized-domain or network failure, proceed
+        // directly to the backend API — same as the standard flow.
+      }
+    }
+
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(firebaseToken ? { 'Authorization': `Bearer ${firebaseToken}` } : {})
+      },
+      body: JSON.stringify({
+        email,
+        displayName: name,
+        username,
+        role: 'Teacher',
+        country,
+        password,
+        referredBy: refCode || undefined,
+        uid: firebaseUser?.uid,
+        eliteCertificate,
+        whatsapp,
+        nin,
+        linkedin,
+        socialLinks: { ...socialLinks, ...(linkedin ? { linkedin } : {}) },
+        videoStandardMet: videoDurationOk || videoStandardDeclared,
+        photoStandardMet: Boolean(avatar || heldFiles.avatar)
+      })
+    });
+
+    const data = await response.json().catch(() => ({ error: 'Server temporarily unavailable.' }));
+
+    if (!response.ok || !data?.token) {
+      throw new Error(data?.error || 'Registration failed. Please check your details and try again.');
+    }
+    return { uid: data.uid, token: data.token, data };
+  };
+
+  // Teacher sign-up, final step: register → store token → upload the
+  // held files → attach their URLs (utils/teacherSignup.js). If uploads
+  // fail after the account exists, the teacher stays in a recoverable
+  // state: signed in, told exactly which files are still missing, able
+  // to retry here or finish from the dashboard/onboarding. Loading is
+  // reset in `finally` on EVERY path — no stuck "Creating Account...".
+  const handleTeacherSignup = async () => {
+    setError('');
+    setSignupIncomplete(false);
+    setLoading(true);
+    try {
+      // A session is only reusable for the email it was created with.
+      let session = (registeredSession && registeredSession.email === email) ? registeredSession : null;
+      const result = await runTeacherSignup({
+        registerAccount: async () => {
+          if (session) return session;
+          session = await registerTeacherAccount();
+          session = { ...session, email };
+          setRegisteredSession(session);
+          return session;
+        },
+        files: heldFiles,
+        uploadedUrls: {
+          ...(avatar ? { avatar } : {}),
+          ...(videoUrl ? { videoUrl } : {}),
+          ...(cvUrl ? { cvUrl } : {}),
+          ...(govIdUrl ? { govIdUrl } : {}),
+          ...(degreeUrl ? { degreeUrl } : {}),
+        },
+        attachedKeys: attachedKeysRef.current,
+        onProgress: (key, pct) => setUploadingState({
+          type: key === 'avatar' ? 'image' : (key === 'videoUrl' ? 'video' : 'raw'),
+          progress: pct
+        }),
+      });
+
+      attachedKeysRef.current = result.attachedKeys;
+      // Sync hosted URLs back into the form state — drives the ✓ marks
+      // and keeps a retry from re-uploading what already succeeded. Only
+      // real hosted URLs are ever stored here, never blob:/data: URLs.
+      if (result.urls.avatar) setAvatar(result.urls.avatar);
+      if (result.urls.videoUrl) setVideoUrl(result.urls.videoUrl);
+      if (result.urls.cvUrl) setCvUrl(result.urls.cvUrl);
+      if (result.urls.govIdUrl) setGovIdUrl(result.urls.govIdUrl);
+      if (result.urls.degreeUrl) setDegreeUrl(result.urls.degreeUrl);
+
+      if (result.failed.length === 0) {
+        onSuccess({ ...result.session.data, token: result.session.token }, { isRegistration: true });
+        onClose();
+        return;
+      }
+
+      const missing = [...new Set(result.failed.map(f => f.label))].join(', ');
+      setSignupIncomplete(true);
+      setError(`Your account has been created and you are signed in, but these files still need uploading: ${missing}. Tap "Finish Application" to try again, or continue to your dashboard and upload them there — your application stays incomplete until they are in.`);
+    } catch (err) {
+      console.error('Teacher signup error:', err);
+      setError(err?.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+      setUploadingState({ type: null, progress: 0 });
+    }
+  };
+
+  // Escape hatch for the recoverable state: the account already exists
+  // and its token is stored, so the teacher can go straight to the
+  // dashboard and finish the missing uploads from onboarding there.
+  const continueToDashboard = () => {
+    if (!registeredSession) return;
+    onSuccess({ ...registeredSession.data, token: registeredSession.token }, { isRegistration: true });
+    onClose();
+  };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
@@ -179,6 +323,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         }
         setSignupStep(4);
       }
+      return;
+    }
+
+    // Teacher sign-up, final step: the phased flow (register → upload →
+    // attach). The generic flow below cannot work for teachers — it
+    // would submit file URLs that could never be uploaded pre-account.
+    if (activeTab === 'register' && role === 'Teacher' && signupStep === 4) {
+      await handleTeacherSignup();
       return;
     }
 
@@ -1082,15 +1234,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <strong className="text-brand-moss">Photo standard:</strong> {PHOTO_STANDARD.checklist.join(' ')} Photos below 800×800 are rejected automatically.
                 </div>
                 <div className="flex items-center gap-4 border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white">
-                  <img src={getTeacherAvatar(avatar, name)} onError={handleAvatarError(name)} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-brand-moss/10" />
+                  <img src={heldAvatarPreview || getTeacherAvatar(avatar, name)} onError={handleAvatarError(name)} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-brand-moss/10" />
                   <div className="flex-1">
                     <input 
                       type="file" 
                       accept="image/*" 
-                      onChange={(e) => handleFileUpload(e, 'image', setAvatar)} 
+                      onChange={(e) => handleSignupFileSelect(e, 'avatar')} 
                       className="text-2xs text-brand-charcoal/60"
                     />
                     {uploadingState.type === 'image' && <div className="text-[10px] text-brand-clay font-bold mt-1">Uploading... {uploadingState.progress}%</div>}
+                    {!avatar && heldFiles.avatar && uploadingState.type !== 'image' && <div className="text-[10px] text-brand-moss font-bold mt-1">Photo ready — it uploads when your account is created.</div>}
                   </div>
                 </div>
               </div>
@@ -1104,10 +1257,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <input 
                     type="file" 
                     accept=".pdf,.doc,.docx" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setCvUrl)} 
+                    onChange={(e) => handleSignupFileSelect(e, 'cvUrl')} 
                     className="text-2xs text-brand-charcoal/60"
                   />
-                  {cvUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
+                  {cvUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : heldFiles.cvUrl ? <span className="text-2xs text-brand-moss font-bold shrink-0 truncate max-w-[45%]">{heldFiles.cvUrl.name} — ready</span> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
                 </div>
               </div>
 
@@ -1120,10 +1273,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <input 
                     type="file" 
                     accept="image/*,.pdf" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setGovIdUrl)} 
+                    onChange={(e) => handleSignupFileSelect(e, 'govIdUrl')} 
                     className="text-2xs text-brand-charcoal/60"
                   />
-                  {govIdUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
+                  {govIdUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : heldFiles.govIdUrl ? <span className="text-2xs text-brand-moss font-bold shrink-0 truncate max-w-[45%]">{heldFiles.govIdUrl.name} — ready</span> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
                 </div>
               </div>
 
@@ -1136,10 +1289,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <input 
                     type="file" 
                     accept="image/*,.pdf" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setDegreeUrl)} 
+                    onChange={(e) => handleSignupFileSelect(e, 'degreeUrl')} 
                     className="text-2xs text-brand-charcoal/60"
                   />
-                  {degreeUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
+                  {degreeUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : heldFiles.degreeUrl ? <span className="text-2xs text-brand-moss font-bold shrink-0 truncate max-w-[45%]">{heldFiles.degreeUrl.name} — ready</span> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
                 </div>
               </div>
 
@@ -1162,16 +1315,22 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <input 
                     type="file" 
                     accept="video/*" 
-                    onChange={(e) => handleFileUpload(e, 'video', setVideoUrl)} 
+                    onChange={(e) => handleSignupFileSelect(e, 'videoUrl')} 
                     className="text-2xs text-brand-charcoal/60"
                   />
-                  {videoUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
+                  {videoUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : heldFiles.videoUrl ? <span className="text-2xs text-brand-moss font-bold shrink-0 truncate max-w-[45%]">{heldFiles.videoUrl.name} — ready</span> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
                 </div>
                 <input
                   type="url"
                   placeholder="…or paste a hosted video URL (YouTube, Vimeo, Cloudinary)"
                   value={videoUrl && !videoUrl.startsWith('blob:') ? videoUrl : ''}
-                  onChange={(e) => setVideoUrl(e.target.value)}
+                  onChange={(e) => {
+                    setVideoUrl(e.target.value);
+                    // A pasted URL replaces any held video file.
+                    if (e.target.value) {
+                      setHeldFiles(prev => { const next = { ...prev }; delete next.videoUrl; return next; });
+                    }
+                  }}
                   className="mt-2 w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2.5 text-brand-charcoal text-xs font-mono"
                 />
                 <label className="mt-2 flex items-start gap-2 text-[10px] text-brand-charcoal/70 cursor-pointer">
@@ -1213,13 +1372,26 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             ) : (
               <button
                 type="submit"
-                disabled={loading || (role === 'Teacher' && (!cvUrl || !govIdUrl || !degreeUrl || !videoUrl))}
+                disabled={loading || (role === 'Teacher' && signupStep === 4 && !((cvUrl || heldFiles.cvUrl) && (govIdUrl || heldFiles.govIdUrl) && (degreeUrl || heldFiles.degreeUrl) && (videoUrl || heldFiles.videoUrl)))}
                 className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {loading ? 'Creating Account...' : (role === 'Teacher' ? 'Apply to Teach' : 'Create Account')}
+                {loading ? 'Creating Account...' : (role === 'Teacher' ? (registeredSession ? 'Finish Application' : 'Apply to Teach') : 'Create Account')}
               </button>
             )}
           </div>
+
+          {/* Recoverable state: the account exists but files are still
+              missing — the teacher may go to the dashboard and finish
+              the uploads from onboarding there. */}
+          {signupIncomplete && registeredSession && (
+            <button
+              type="button"
+              onClick={continueToDashboard}
+              className="w-full mt-3 py-3 rounded-full border border-brand-moss/25 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider cursor-pointer"
+            >
+              Continue to Dashboard — Finish Uploading There
+            </button>
+          )}
         </form>
 
         {/* Dynamic divider and Google Auth Button */}
