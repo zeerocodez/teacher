@@ -15,7 +15,7 @@ import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
@@ -2766,108 +2766,128 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     return res.status(400).json({ error: "No slots selected." });
   }
 
-  // Double-booking check
-  const existingBookings = db.find('sessions', s => s.teacherId === teacherId && s.status !== 'Cancelled');
+  // Fixed duration: every lesson is exactly one hour. A client-supplied
+  // duration that says otherwise is rejected, never honoured.
   for (const slot of slots) {
-    const isDoubleBooked = existingBookings.some(eb => 
-      eb.slot && 
-      eb.slot.time === slot.time &&
-      (
-        eb.slot.day === slot.day || 
-        (eb.slot.dateString && eb.slot.dateString === slot.dateString) ||
-        (eb.slot.dateString && slot.day && slot.day.includes(eb.slot.dateString)) ||
-        (slot.dateString && eb.slot.day && eb.slot.day.includes(slot.dateString))
-      )
-    );
-    if (isDoubleBooked) {
-      return res.status(400).json({ error: `The slot "${slot.day} at ${slot.time}" is already booked for this teacher.` });
+    const durationError = slotDurationError(slot);
+    if (durationError) {
+      return res.status(400).json({ error: durationError });
     }
   }
 
-  // Price is read from the TEACHER RECORD on the server — never the client.
-  const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-  if (!teacherProfile) {
-    return res.status(404).json({ error: "Teacher not found." });
-  }
-  // Self-booking guard (record-id form): the client may address the teacher
-  // by record id rather than uid — resolve to the profile first, then apply
-  // the same rule.
-  if (teacherProfile.uid === req.user.uid) {
-    return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
-  }
-  // Approval gate (F-15): existence is not enough — a pending, rejected,
-  // onboarding or needs-revision teacher must not be bookable, or escrow
-  // could be locked to an unvetted teacher by anyone who knows their uid,
-  // bypassing the directory's approval gate. Uses the same canonical
-  // isApprovedTeacher() check as the public directory/profile routes.
-  if (!isApprovedTeacher(teacherProfile)) {
-    return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
-  }
-  const pricing = computeBookingTotal(teacherProfile, slots);
-  if (!pricing) {
-    return res.status(400).json({ error: "This teacher has no valid rate set yet, so booking is unavailable." });
-  }
-  const { costPerSession, totalCost } = pricing;
+  // Slot exclusivity + escrow + session creation run inside a per-teacher
+  // lock: the conflict check and the inserts are one atomic step on this
+  // instance, so two simultaneous requests for the same slot cannot both
+  // pass the check before either writes (the previous check ran unlocked
+  // and only compared time strings for exact equality).
+  const bookingOutcome = await withLock(`booking:teacher:${teacherId}`, async () => {
+    // Price is read from the TEACHER RECORD on the server — never the client.
+    const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+    if (!teacherProfile) {
+      return { error: { status: 404, message: "Teacher not found." } };
+    }
+    // Self-booking guard (record-id form): the client may address the teacher
+    // by record id rather than uid — resolve to the profile first, then apply
+    // the same rule.
+    if (teacherProfile.uid === req.user.uid) {
+      return { error: { status: 400, message: "You cannot book a session with yourself. Please choose another tutor for your child." } };
+    }
+    // Approval gate (F-15): existence is not enough — a pending, rejected,
+    // onboarding or needs-revision teacher must not be bookable, or escrow
+    // could be locked to an unvetted teacher by anyone who knows their uid,
+    // bypassing the directory's approval gate. Uses the same canonical
+    // isApprovedTeacher() check as the public directory/profile routes.
+    if (!isApprovedTeacher(teacherProfile)) {
+      return { error: { status: 403, message: "This teacher is not currently approved for bookings." } };
+    }
 
-  // 1+2. Check wallet and lock escrow — serialised per wallet so two
-  // concurrent bookings cannot both spend the same balance.
-  const wallet = await withLock(`wallet:${parentId}`, async () => {
-    const w = db.findOne('wallets', w => w.uid === parentId);
-    if (!w || w.balance < totalCost) return null;
-    return db.update('wallets', w.id, {
-      balance: w.balance - totalCost,
-      escrow: w.escrow + totalCost
+    // Double-booking check: 60-minute interval overlap against the teacher's
+    // ACTIVE sessions (pending, scheduled, … — only cancelled / rejected /
+    // refunded / expired sessions free their slot), plus duplicates inside
+    // this very request.
+    const existingBookings = db.find('sessions', s => s.teacherId === teacherId);
+    const conflict = findSlotConflict(existingBookings, teacherId, slots);
+    if (conflict) {
+      return { error: { status: 409, message: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` } };
+    }
+
+    const pricing = computeBookingTotal(teacherProfile, slots);
+    if (!pricing) {
+      return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };
+    }
+    const { costPerSession, totalCost } = pricing;
+
+    // 1+2. Check wallet and lock escrow — serialised per wallet so two
+    // concurrent bookings cannot both spend the same balance.
+    const wallet = await withLock(`wallet:${parentId}`, async () => {
+      const w = db.findOne('wallets', w => w.uid === parentId);
+      if (!w || w.balance < totalCost) return null;
+      return db.update('wallets', w.id, {
+        balance: w.balance - totalCost,
+        escrow: w.escrow + totalCost
+      });
     });
+    if (!wallet) {
+      return { error: { status: 400, message: "Insufficient wallet balance." } };
+    }
+    const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
+    const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
+    const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
+
+    // 3. Create Session Records with Secure Handshake PIN
+    const createdSessions = [];
+    let lastSession = null;
+    for (const slot of slots) {
+      const arrivalPin = generateArrivalPin();
+      const newSession = await db.insert('sessions', {
+        teacherId,
+        teacherName,
+        studentId,
+        studentName,
+        parentId,
+        cost: costPerSession,
+        slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
+        durationMinutes: SESSION_DURATION_MINUTES,
+        fundingSource: "wallet",
+        status: "Pending Confirmation",
+        arrivalPin,
+        handshakeVerified: false,
+        clockedIn: false,
+        clockLog: [],
+        recordingConsent: { teacher: true, parent: true },
+        subject: subject || defaultSubject,
+        curriculum: curriculum || defaultCurriculum,
+        classLink: teacherClassLink
+      });
+      createdSessions.push(newSession);
+      lastSession = newSession;
+    }
+
+    // 4. Log Transaction
+    if (lastSession) {
+      await db.insert('transactions', {
+        amount: totalCost,
+        amountMinorUnits: totalCost,
+        currency: "NGN",
+        commission: 0,
+        status: "secured",
+        fromUserId: parentId,
+        toUserId: teacherId,
+        sessionId: lastSession.id,
+        paymentProcessor: "escrow",
+        payoutStatus: "locked"
+      });
+    }
+
+    return { teacherProfile, wallet, createdSessions, lastSession, costPerSession };
   });
-  if (!wallet) {
-    return res.status(400).json({ error: "Insufficient wallet balance." });
+
+  if (bookingOutcome.error) {
+    return res.status(bookingOutcome.error.status).json({ error: bookingOutcome.error.message });
   }
+  const { teacherProfile, wallet, createdSessions, lastSession } = bookingOutcome;
+  const costPerSession = bookingOutcome.costPerSession;
   const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
-  const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
-  const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
-
-  // 3. Create Session Records with Secure Handshake PIN
-  const createdSessions = [];
-  let lastSession = null;
-  for (const slot of slots) {
-    const arrivalPin = generateArrivalPin();
-    const newSession = await db.insert('sessions', {
-      teacherId,
-      teacherName,
-      studentId,
-      studentName,
-      parentId,
-      cost: costPerSession,
-      slot,
-      status: "Pending Confirmation",
-      arrivalPin,
-      handshakeVerified: false,
-      clockedIn: false,
-      clockLog: [],
-      recordingConsent: { teacher: true, parent: true },
-      subject: subject || defaultSubject,
-      curriculum: curriculum || defaultCurriculum,
-      classLink: teacherClassLink
-    });
-    createdSessions.push(newSession);
-    lastSession = newSession;
-  }
-
-  // 4. Log Transaction
-  if (lastSession) {
-    await db.insert('transactions', {
-      amount: totalCost,
-      amountMinorUnits: totalCost,
-      currency: "NGN",
-      commission: 0,
-      status: "secured",
-      fromUserId: parentId,
-      toUserId: teacherId,
-      sessionId: lastSession.id,
-      paymentProcessor: "escrow",
-      payoutStatus: "locked"
-    });
-  }
 
   const cost = costPerSession;
   const slot = slots[0];
@@ -2950,6 +2970,127 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   });
 });
 
+// Refund a still-pending booking IN FULL and move it to a terminal status.
+// Shared by teacher decline ('Rejected') and the 24h no-response expiry
+// ('Expired') so both paths reverse escrow identically:
+//  - wallet-funded: the parent's escrow hold returns to their balance;
+//  - card-funded (Paystack): the teacher-escrow payout share and the admin
+//    commission share are reversed and the parent is credited the full cost
+//    to their wallet — no commission is kept on a lesson that never happens.
+// Serialised per session and status-guarded: only a session still in
+// "Pending Confirmation" can be refunded, so a double decline / decline
+// racing the expiry sweep can never refund twice. The funding source is the
+// one stamped at creation; legacy sessions without the stamp fall back to
+// the same escrow-balance heuristic releaseSessionEscrow uses.
+async function refundPendingBooking(session, { newStatus, reason }) {
+  return withLock(`escrow-refund:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (fresh.status !== 'Pending Confirmation') {
+      return { refunded: false, session: fresh };
+    }
+    const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
+    const commissionRate = config.commissionRate || 15;
+    const commission = Math.round(fresh.cost * (commissionRate / 100));
+    const payout = fresh.cost - commission;
+
+    const parentWallet = db.findOne('wallets', w => w.uid === fresh.parentId);
+    const fundingSource = fresh.fundingSource
+      || (parentWallet && Number(parentWallet.escrow) >= fresh.cost ? 'wallet' : 'card');
+
+    if (fundingSource === 'wallet') {
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost,
+          escrow: Math.max(0, Number(parentWallet.escrow) - fresh.cost)
+        });
+      }
+    } else {
+      const teacherWallet = db.findOne('wallets', w => w.uid === fresh.teacherId);
+      if (teacherWallet) {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+          escrow: Math.max(0, Number(teacherWallet.escrow) - payout)
+        });
+      }
+      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
+      const adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
+      if (adminWallet) {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
+          balance: Math.max(0, Number(adminWallet.balance) - commission)
+        });
+      }
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost
+        });
+      } else {
+        await db.insert('wallets', { uid: fresh.parentId, balance: fresh.cost, escrow: 0 });
+      }
+    }
+
+    const updated = await db.update('sessions', fresh.id, {
+      status: newStatus,
+      refundedAt: new Date().toISOString(),
+      refundReason: reason
+    });
+    await db.insert('transactions', {
+      amount: fresh.cost,
+      amountMinorUnits: fresh.cost,
+      currency: "NGN",
+      commission: 0,
+      status: "refunded",
+      type: "booking_refund",
+      fromUserId: fresh.teacherId,
+      toUserId: fresh.parentId,
+      sessionId: fresh.id,
+      paymentProcessor: "escrow",
+      payoutStatus: "refunded",
+      refundReason: reason,
+      date: new Date().toISOString()
+    });
+    return { refunded: true, session: updated };
+  });
+}
+
+// A booking the teacher never responds to must not hold the parent's money
+// or the teacher's slot hostage: after 24 hours in "Pending Confirmation"
+// it expires with the same full refund as a decline, and the slot frees.
+const PENDING_BOOKING_TTL_MS = 24 * 60 * 60 * 1000;
+async function runPendingBookingExpiryCron(now = new Date()) {
+  const cutoff = now.getTime() - PENDING_BOOKING_TTL_MS;
+  const stale = db.find('sessions', s =>
+    s.status === 'Pending Confirmation' &&
+    s.createdAt &&
+    new Date(s.createdAt).getTime() <= cutoff
+  );
+  let expiredCount = 0;
+  for (const session of stale) {
+    try {
+      const result = await refundPendingBooking(session, { newStatus: 'Expired', reason: 'teacher_no_response_24h' });
+      if (result.refunded) {
+        expiredCount++;
+        await createNotification(
+          session.parentId,
+          "booking_expired",
+          "Booking Expired — Refunded",
+          `Your booking request with ${session.teacherName} expired without a response from the teacher. ₦${(session.cost / 100).toLocaleString()} has been refunded in full to your wallet.`
+        );
+        await createNotification(
+          session.teacherId,
+          "booking_expired",
+          "Booking Request Expired",
+          `A booking request for ${session.slot?.day || 'a scheduled day'} at ${session.slot?.time || ''} expired because it was not confirmed within 24 hours. The parent has been refunded and the slot is open again.`
+        );
+      }
+    } catch (err) {
+      console.error(`[BOOKING EXPIRY] Failed to expire session ${session.id}:`, err);
+    }
+  }
+  if (expiredCount > 0) {
+    console.log(`[BOOKING EXPIRY] Expired ${expiredCount} unanswered booking(s) at ${now.toISOString()}`);
+  }
+  return { expiredCount, checkedAt: now.toISOString() };
+}
+
 // POST Respond to booking requests (manual confirmation)
 app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { sessionId, action } = req.body;
@@ -2964,6 +3105,14 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
 
   if (session.teacherId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. You are not the teacher of this session." });
+  }
+
+  // Only a still-pending request can be responded to. Before this guard, a
+  // "Reject" against an already-scheduled (e.g. card-paid) session credited
+  // the parent's wallet without any matching escrow hold — money from
+  // nowhere — and a double response could refund twice.
+  if (session.status !== 'Pending Confirmation') {
+    return res.status(400).json({ error: "This booking request has already been responded to." });
   }
 
   if (action === "Confirm") {
@@ -2992,18 +3141,11 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
 
     return res.json(updated);
   } else if (action === "Reject") {
-    // Release escrow back to parent
-    const wallet = db.findOne('wallets', w => w.uid === session.parentId);
-    if (wallet) {
-      await db.update('wallets', wallet.id, {
-        balance: wallet.balance + session.cost,
-        escrow: Math.max(0, wallet.escrow - session.cost)
-      });
-    }
-
-    const updated = await db.update('sessions', session.id, {
-      status: "Rejected"
-    });
+    // Full refund to the parent, reversing whichever escrow hold funded
+    // this booking (parent-wallet hold, or the card path's teacher-escrow
+    // payout + admin commission). No commission on a lesson that never
+    // happens; the slot frees immediately with the status change.
+    const { session: updated } = await refundPendingBooking(session, { newStatus: 'Rejected', reason: 'teacher_declined' });
     await createNotification(
       session.parentId,
       "booking_rejected",
@@ -4191,7 +4333,17 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Doc reminder sweep failed (escrow result unaffected):", docErr);
       docReminders = { ran: false, error: 'doc_reminders_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders });
+    // Pending-booking expiry: bookings a teacher never responded to within
+    // 24h are refunded in full and their slots freed. Fully isolated like
+    // the sweeps above — a failure here never changes the escrow outcome.
+    let bookingExpiry = { expiredCount: 0 };
+    try {
+      bookingExpiry = await runPendingBookingExpiryCron();
+    } catch (expiryErr) {
+      console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
+      bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, bookingExpiry });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });
