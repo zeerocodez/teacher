@@ -14,7 +14,9 @@
 // Filter semantics deliberately mirror the surfaces parents already use:
 // subject/city/mode follow the existing /api/teachers + TutorDirectory
 // behaviour, subject=Others mirrors Marketplace.jsx's 'Others' bucket, and
-// the experience levels mirror TutorDirectory's getTutorExperience levels.
+// the experience levels mirror the client's getTutorExperience levels
+// (src/utils/tutorExperience.js).
+import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -148,35 +150,45 @@ export function matchesCityFilter(teacher, city) {
 }
 
 // Experience LEVEL derivation — mirrors getTutorExperience in
-// src/components/TutorDirectory.jsx (numeric yearsExperience → stated
-// experience text → bio scan → tier/verification fallback) so a level means
-// the same thing whether the client or the server applies it.
+// src/utils/tutorExperience.js (PR #53) so a level means the same thing
+// whether the client or the server applies it. The level may only come
+// from what the teacher actually stated: the canonical numeric value
+// (the shared rule in src/utils/yearsExperience, reading yearsExperience,
+// then the legacy experienceYears / experience fields), a stated
+// experience string, or a duration stated in their own bio. It is NEVER
+// inferred from grade, tier or verification status: when nothing can be
+// derived this returns null, and the teacher matches NO experience
+// filter bucket — the client's rule exactly.
 export function experienceLevelOf(tutor) {
-  if (!tutor) return 'intermediate';
-  if (tutor.yearsExperience) {
-    const yrs = parseInt(tutor.yearsExperience, 10);
+  if (!tutor) return null;
+
+  const yrs = applicationYearsExperience(tutor);
+  if (yrs !== null && yrs >= 1) {
     if (yrs >= 5) return 'senior';
     if (yrs >= 3) return 'intermediate';
     return 'foundation';
   }
+
   if (tutor.experience) {
     const expStr = String(tutor.experience).toLowerCase();
     if (expStr.includes('5+') || expStr.includes('senior') || expStr.includes('master') || expStr.includes('10+')) return 'senior';
     if (expStr.includes('3') || expStr.includes('4') || expStr.includes('mid')) return 'intermediate';
     if (expStr.includes('1') || expStr.includes('2') || expStr.includes('junior')) return 'foundation';
   }
+
   if (tutor.bio) {
     const match = String(tutor.bio).match(/(\d+)\+?\s*years?/i);
     if (match) {
-      const yrs = parseInt(match[1], 10);
-      if (yrs >= 5) return 'senior';
-      if (yrs >= 3) return 'intermediate';
-      if (yrs >= 1) return 'foundation';
+      const bioYrs = parseInt(match[1], 10);
+      if (bioYrs >= 5) return 'senior';
+      if (bioYrs >= 3) return 'intermediate';
+      if (bioYrs >= 1) return 'foundation';
     }
   }
-  if (tutor.tier === 'Grade A') return 'senior';
-  if (tutor.tier === 'Grade B' || tutor.verified) return 'intermediate';
-  return 'foundation';
+
+  // Nothing derivable: no level. The teacher matches no experience
+  // filter bucket and weighs 0 in the "Most Experienced" sort.
+  return null;
 }
 
 // Stage/category pills — mirrors TutorDirectory's stage filter terms.
@@ -246,7 +258,9 @@ export function sortDirectoryTeachers(records, sort) {
       list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
       break;
     case 'experience':
-      list.sort((a, b) => (EXPERIENCE_WEIGHT[experienceLevelOf(b)] || 1) - (EXPERIENCE_WEIGHT[experienceLevelOf(a)] || 1));
+      // Unknown experience (null level) weighs 0 — below every stated
+      // level, exactly as the client's "Most Experienced" sort does.
+      list.sort((a, b) => (EXPERIENCE_WEIGHT[experienceLevelOf(b)] || 0) - (EXPERIENCE_WEIGHT[experienceLevelOf(a)] || 0));
       break;
     case 'recommended':
     default:

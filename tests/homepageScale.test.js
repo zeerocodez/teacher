@@ -29,6 +29,7 @@ const {
   parseDirectoryPagination,
   toSlimTeacherRecord,
   experienceLevelOf,
+  sortDirectoryTeachers,
   lagosDateString,
 } = await import('../server/lib/teacherDirectory.js');
 
@@ -140,6 +141,32 @@ test('filters: experience levels mirror the card derivation', () => {
     { uid: 'f', yearsExperience: 2 },
   ];
   assert.deepEqual(filterDirectoryTeachers(pool, { experience: 'senior' }).map(t => t.uid), ['s']);
+
+  // PR #53 honesty rule (refresh-merge alignment): unknown experience
+  // derives NO level — it is never inferred from grade, tier or
+  // verification status — and matches NO experience filter bucket,
+  // exactly as the client's getTutorExperience treats it.
+  assert.equal(experienceLevelOf(null), null);
+  assert.equal(experienceLevelOf({}), null);
+  assert.equal(experienceLevelOf({ tier: 'Grade A', verified: true }), null);
+  assert.equal(experienceLevelOf({ tier: 'Grade B', verified: true, bio: 'Passionate about teaching mathematics.' }), null);
+  const mixed = [
+    { uid: 's', yearsExperience: 9 },
+    { uid: 'u', tier: 'Grade B', verified: true },
+  ];
+  for (const level of ['senior', 'intermediate', 'foundation']) {
+    assert.deepEqual(
+      filterDirectoryTeachers(mixed, { experience: level }).map(t => t.uid),
+      level === 'senior' ? ['s'] : [],
+      `unknown experience must match no bucket (${level})`
+    );
+  }
+  // …and weighs 0 in the "Most Experienced" sort, below every stated level.
+  const sorted = sortDirectoryTeachers([
+    { uid: 'u', tier: 'Grade B', verified: true },
+    { uid: 'f', yearsExperience: 2 },
+  ], 'experience');
+  assert.deepEqual(sorted.map(t => t.uid), ['f', 'u']);
 });
 
 test('pagination params: defaults are page 1 / 24, pageSize is capped', () => {
