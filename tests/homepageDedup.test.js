@@ -1,0 +1,61 @@
+// Homepage de-duplication tests.
+// Owner directive: information was repeated on the main page — each piece
+// of information should appear just once. These source scans pin the
+// de-duplicated structure of the public homepage (src/App.jsx renders the
+// whole landing page) so the duplicates cannot creep back:
+//   1. The tutor catalogue rendered TWICE — TutorDirectory plus the
+//      Marketplace component (a second full listing of the same teachers
+//      with its own search, filters, educator count and a rotating
+//      "Featured Elite Tutors" re-listing). Only the directory remains
+//      on the homepage; Marketplace stays in use in the parent dashboard.
+//   2. The "Register as a Tutor" recruitment block appeared twice
+//      (banner in Teacher Quality Standards + pre-footer callout in the
+//      Pricing section). Only the banner remains.
+//   3. A standalone "Manifesto" statement section restated the Vetting
+//      Trust Manifesto's three claims in the same words. It is gone;
+//      the Trust Manifesto remains.
+//   4. An "Escrow Promise" card restated the adjacent Escrow feature
+//      card ("no lesson → no release") in the same column. It is gone;
+//      the feature card remains, and the dispute detail it carried
+//      still appears in the Fears & Solutions grid and the FAQ.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+
+const ROOT = process.cwd();
+const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const appJsx = readSrc('src/App.jsx');
+
+test('dedup: tutor catalogue renders exactly once on the homepage', () => {
+  assert.ok(appJsx.includes('<TutorDirectory'), 'TutorDirectory must render on the homepage');
+  assert.ok(!appJsx.includes('<Marketplace'), 'Marketplace must not render a second catalogue on the homepage');
+  // The #marketplace anchor still lands on the directory wrapper.
+  assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor missing');
+  // Marketplace itself was not deleted — the parent dashboard still uses it.
+  const pd = readSrc('src/components/ParentDashboard.jsx');
+  assert.ok(pd.includes('<Marketplace'), 'ParentDashboard must keep its nested Marketplace');
+});
+
+test('dedup: Register as a Tutor recruitment block appears once', () => {
+  const buttonCount = appJsx.split('<span>Register as a Tutor</span>').length - 1;
+  assert.equal(buttonCount, 1, `expected exactly one "Register as a Tutor" block, found ${buttonCount}`);
+  assert.ok(!appJsx.includes("Join EduVistar's Educators"), 'pre-footer educator callout is back');
+  assert.ok(!appJsx.includes('TEACH WITH EDUVISTA AFRICA'), 'pre-footer educator callout is back');
+});
+
+test('dedup: standalone Manifesto statement section is gone, Trust Manifesto stays', () => {
+  assert.ok(!appJsx.includes('id="manifesto"'), 'duplicate manifesto section is back');
+  assert.ok(!appJsx.includes('Most tutoring sites hand you a list of strangers'), 'duplicate manifesto copy is back');
+  assert.ok(
+    appJsx.includes('You can check the tutor. You control the money.'),
+    'the kept Vetting Trust Manifesto headline is missing'
+  );
+});
+
+test('dedup: Escrow Promise card is gone, Escrow feature card stays', () => {
+  assert.ok(!appJsx.includes('Escrow Promise'), 'duplicate Escrow Promise card is back');
+  assert.ok(!appJsx.includes('No Lesson? No Release.'), 'duplicate Escrow Promise headline is back');
+  assert.ok(appJsx.includes('Escrow Protection for Lessons'), 'the kept escrow feature card is missing');
+});
