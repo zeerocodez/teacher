@@ -2005,7 +2005,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <option value="Efik Language">Efik Language</option>
                     <option value="Ibibio Language">Ibibio Language</option>
                     <option value="Christian Religious Studies">Christian Religious Studies</option>
-                    <option value="Islamic Studies">Islamic Studies</option>
                     <option value="Nigerian Culture & Heritage">Nigerian Culture &amp; Heritage</option>
                   </select>
                 </div>

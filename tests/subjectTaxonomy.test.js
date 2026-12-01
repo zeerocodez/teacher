@@ -4,8 +4,11 @@
 // options now include a languages / religion / culture set alongside the
 // existing academic subjects:
 //   Yoruba Language, Igbo Language, Hausa Language, Efik Language,
-//   Ibibio Language, Christian Religious Studies, Islamic Studies,
+//   Ibibio Language, Christian Religious Studies,
 //   Nigerian Culture & Heritage
+// Amendment (Emmanuel, 1 Dec 2026): "Islamic Studies" was initially in the
+// set and was removed at his direction — a pin below asserts it does not
+// appear in any picker list.
 // There is no shared subjects constant in this repo — every picker keeps
 // its own list — so these source scans pin the new options in EVERY list
 // that offers or filters by teaching subjects, so no surface can silently
@@ -37,7 +40,6 @@ const NEW_SUBJECTS = [
   'Efik Language',
   'Ibibio Language',
   'Christian Religious Studies',
-  'Islamic Studies',
   'Nigerian Culture & Heritage'
 ];
 
@@ -106,6 +108,22 @@ test('taxonomy: no existing subject option was renamed or removed', () => {
   for (const s of existing) {
     assert.ok(onboarding.includes(`"${s}"`), `TeacherOnboarding lost existing subject "${s}"`);
     assert.ok(dashboard.includes(`"${s}"`), `TeacherDashboard lost existing subject "${s}"`);
+  }
+});
+
+test('taxonomy: "Islamic Studies" is not offered in any subject picker (removed at the owner\'s direction)', () => {
+  const pickerFiles = [
+    'src/components/TeacherOnboarding.jsx',
+    'src/components/TeacherDashboard.jsx',
+    'src/components/TutorDirectory.jsx',
+    'src/components/Marketplace.jsx',
+    'src/components/RequestTutorModal.jsx',
+    'src/App.jsx',
+    'src/components/AdminDashboard.jsx'
+  ];
+  for (const rel of pickerFiles) {
+    const src = readSrc(rel);
+    assert.ok(!src.includes('Islamic Studies'), `${rel} must not offer "Islamic Studies" as a subject`);
   }
 });
 

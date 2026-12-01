@@ -202,7 +202,6 @@ export default function TutorDirectory({
       'Efik Language',
       'Ibibio Language',
       'Christian Religious Studies',
-      'Islamic Studies',
       'Nigerian Culture & Heritage'
     ];
     const extracted = new Set(defaultList);

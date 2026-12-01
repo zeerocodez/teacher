@@ -63,7 +63,6 @@ export default function RequestTutorModal({ isOpen, onClose }) {
     'Efik Language',
     'Ibibio Language',
     'Christian Religious Studies',
-    'Islamic Studies',
     'Nigerian Culture & Heritage'
   ];
 

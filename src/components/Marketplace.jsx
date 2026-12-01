@@ -135,7 +135,6 @@ export default function Marketplace({
       'Efik Language',
       'Ibibio Language',
       'Christian Religious Studies',
-      'Islamic Studies',
       'Nigerian Culture & Heritage'
     ];
 
@@ -324,7 +323,6 @@ export default function Marketplace({
                 'Efik Language',
                 'Ibibio Language',
                 'Christian Religious Studies',
-                'Islamic Studies',
                 'Nigerian Culture & Heritage',
                 'Others'
               ].map(subj => (

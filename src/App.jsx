@@ -2306,7 +2306,6 @@ export default function App() {
                 'Efik Language',
                 'Ibibio Language',
                 'Christian Religious Studies',
-                'Islamic Studies',
                 'Nigerian Culture & Heritage'
               ].map((subject) => (
                 <a
