@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -41,24 +41,25 @@ import { getTeacherAvatar } from './utils/avatar';
 import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
+import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
-const BookingModal = lazy(() => import('./components/BookingModal'));
+const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
-const Marketplace = lazy(() => import('./components/Marketplace'));
-const TutorDirectory = lazy(() => import('./components/TutorDirectory'));
-const SessionEngine = lazy(() => import('./components/SessionEngine'));
-const ParentDashboard = lazy(() => import('./components/ParentDashboard'));
-const Academy = lazy(() => import('./components/Academy'));
-const AuthModal = lazy(() => import('./components/AuthModal'));
-const ChatPanel = lazy(() => import('./components/ChatPanel'));
-const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'));
-const TeacherOnboarding = lazy(() => import('./components/TeacherOnboarding'));
-const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
-const TeacherPublicProfile = lazy(() => import('./components/TeacherPublicProfile'));
-const StudentPortal = lazy(() => import('./components/StudentPortal'));
-const PrivacyModal = lazy(() => import('./components/PrivacyModal'));
-const RequestTutorModal = lazy(() => import('./components/RequestTutorModal'));
+const Marketplace = lazyWithRecovery(() => import('./components/Marketplace'));
+const TutorDirectory = lazyWithRecovery(() => import('./components/TutorDirectory'));
+const SessionEngine = lazyWithRecovery(() => import('./components/SessionEngine'));
+const ParentDashboard = lazyWithRecovery(() => import('./components/ParentDashboard'));
+const Academy = lazyWithRecovery(() => import('./components/Academy'));
+const AuthModal = lazyWithRecovery(() => import('./components/AuthModal'));
+const ChatPanel = lazyWithRecovery(() => import('./components/ChatPanel'));
+const TeacherDashboard = lazyWithRecovery(() => import('./components/TeacherDashboard'));
+const TeacherOnboarding = lazyWithRecovery(() => import('./components/TeacherOnboarding'));
+const AdminDashboard = lazyWithRecovery(() => import('./components/AdminDashboard'));
+const TeacherPublicProfile = lazyWithRecovery(() => import('./components/TeacherPublicProfile'));
+const StudentPortal = lazyWithRecovery(() => import('./components/StudentPortal'));
+const PrivacyModal = lazyWithRecovery(() => import('./components/PrivacyModal'));
+const RequestTutorModal = lazyWithRecovery(() => import('./components/RequestTutorModal'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -332,28 +333,17 @@ export default function App() {
         }
       }
 
-      // Check onboarding status if user holds the teacher capability.
-      // The else branch must NOT force-close onboarding for a signed-in
-      // parent: they open it deliberately via "Become a Tutor" before they
-      // hold the Teacher capability, and a background refetch (this effect
-      // re-runs on any currentUser refresh) would otherwise slam it shut.
-      if (currentUser && hasCapability(currentUser, 'Teacher')) {
-        try {
-          const profileRes = await fetch(`${API_BASE}/teachers/${currentUser.uid}`, {
-            headers: getAuthHeaders()
-          });
-          if (profileRes.ok) {
-            const data = await profileRes.json();
-            if (data.status === 'onboarding') {
-              setIsTutorOnboarding(true);
-            } else {
-              setIsTutorOnboarding(false);
-            }
-          }
-        } catch (e) {
-          console.warn("Failed to check onboarding status from API");
-        }
-      } else if (!currentUser || !hasCapability(currentUser, 'Parent')) {
+      // Destination rule (Emmanuel, 1 Dec 2026): a signed-in teacher
+      // lands on their dashboard — this background refetch must never
+      // auto-route them into (or out of) onboarding based on their
+      // record's status. Onboarding opens only by deliberate action:
+      // "Become a Tutor" / "Register as a Tutor", or the dashboard's
+      // "Complete Your Application". The flag is reset here only when
+      // nobody with the Parent capability is signed in (signed out,
+      // Admin, Student), so a stale onboarding view can never leak
+      // into the next session — and a signed-in parent's deliberate
+      // "Become a Tutor" opening is never slammed shut by a refetch.
+      if (!currentUser || !hasCapability(currentUser, 'Parent')) {
         setIsTutorOnboarding(false);
       }
     } catch (err) {
@@ -692,9 +682,12 @@ export default function App() {
     if (cleanUser.role === 'Admin') {
       setCurrentView('dashboard');
     } else if (cleanUser.role === 'Teacher') {
-      if (cleanUser.status === 'onboarding' || (!cleanUser.subjects?.length && !cleanUser.subject)) {
-        setIsTutorOnboarding(true);
-      }
+      // Emmanuel's rule (1 Dec 2026): once a teacher signs up — and
+      // likewise when they sign back in — they land on their teacher
+      // dashboard. Finishing the application (documents, intro video)
+      // happens from the dashboard via "Complete Your Application",
+      // not as an imposed first screen.
+      setIsTutorOnboarding(false);
       setCurrentView('dashboard');
     } else if (cleanUser.role === 'Parent' && options.isRegistration) {
       // Emmanuel's rule (30 Nov 2026): a brand-new parent goes straight to
@@ -1803,6 +1796,7 @@ export default function App() {
                       selectedCurrency={selectedCurrency}
                       formatCurrency={formatCurrency}
                       convertMinor={convertMinor}
+                      onCompleteApplication={() => setIsTutorOnboarding(true)}
                       onOpenChat={handleOpenChat}
                       onGradeHomework={handleGradeHomework}
                       gradesLog={gradesLog}
