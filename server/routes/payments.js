@@ -8,7 +8,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
-import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord } from '../lib/security.js';
+import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from '../lib/security.js';
 
 dotenv.config();
 
@@ -59,6 +59,22 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     // teacher who is not admin-approved — mirrors /api/sessions/book.
     if (teacher && !isApprovedTeacherRecord(teacher)) {
       return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
+    }
+    // Slot integrity, before any money moves — mirrors /api/sessions/book:
+    // every lesson is exactly one hour, and a filled slot cannot be sold
+    // twice. (The webhook re-checks at fulfilment time; this check keeps
+    // the parent from paying for a slot that is already gone.)
+    for (const slot of req.body.slots) {
+      const durationError = slotDurationError(slot);
+      if (durationError) return res.status(400).json({ error: durationError });
+    }
+    if (teacher) {
+      const existingSessions = db.find('sessions', s => s.teacherId === teacher.uid || s.teacherId === teacher.id);
+      const conflict = findSlotConflict(existingSessions, teacher.uid, req.body.slots)
+        || (teacher.id && teacher.id !== teacher.uid ? findSlotConflict(existingSessions, teacher.id, req.body.slots) : null);
+      if (conflict) {
+        return res.status(409).json({ error: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` });
+      }
     }
     const pricing = teacher ? computeBookingTotal(teacher, req.body.slots) : null;
     if (!pricing) return res.status(400).json({ error: "Teacher or slots are invalid for pricing." });
@@ -310,6 +326,32 @@ router.post('/webhook', async (req, res) => {
         ? JSON.parse(dataMetadata.slots) 
         : (dataMetadata.slots || payload.slots || []);
 
+      // Slot integrity re-check at fulfilment time: checkout checked too,
+      // but time passes between payment and this webhook — the slot may
+      // have been taken since (by either path). Never create sessions for
+      // a filled slot or a non-60-minute lesson; flag the charge for
+      // manual reconciliation/refund, exactly like the gates above.
+      const slotProblem = (Array.isArray(slots) && slots.length > 0)
+        ? (slots.map(s => slotDurationError(s)).find(Boolean)
+          || (findSlotConflict(db.find('sessions', s => s.teacherId === teacherId), teacherId, slots)
+            ? 'slot_already_booked'
+            : null))
+        : null;
+      if (slotProblem) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: ${slotProblem} for teacher ${teacherId}. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: parentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_slot_conflict',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return res.json({ success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." });
+      }
+
       const commission = Math.round(amountNgnMinor * 0.15);
       const payout = amountNgnMinor - commission;
 
@@ -323,7 +365,7 @@ router.post('/webhook', async (req, res) => {
           escrow: 0
         });
       } else {
-        await db.update('wallets', adminWallet.id, {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
           balance: Number(adminWallet.balance) + commission
         });
       }
@@ -337,7 +379,7 @@ router.post('/webhook', async (req, res) => {
           escrow: payout
         });
       } else {
-        await db.update('wallets', teacherWallet.id, {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
           escrow: Number(teacherWallet.escrow) + payout
         });
       }
@@ -357,10 +399,17 @@ router.post('/webhook', async (req, res) => {
             studentName,
             teacherId,
             teacherName,
-            slot,
+            slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
+            durationMinutes: SESSION_DURATION_MINUTES,
+            fundingSource: 'card',
             subject,
             curriculum,
-            status: 'Scheduled',
+            // Card bookings enter the SAME teacher accept/decline flow as
+            // wallet bookings — previously they landed as 'Scheduled',
+            // skipping teacher confirmation entirely. Escrow split above
+            // is unchanged; a decline reverses it in full (see
+            // refundPendingBooking in server.js).
+            status: 'Pending Confirmation',
             classLink: '',
             recordingUrl: '',
             cost: costPerSession,
@@ -407,11 +456,19 @@ router.post('/webhook', async (req, res) => {
 
       const parentUser = db.findOne('users', u => u.uid === parentId);
       if (parentUser) {
+        // The booking_secured template dereferences slot.day/slot.time and
+        // teacherName/formattedCost unconditionally — the previous call
+        // omitted them, so every webhook booking with a real parent record
+        // threw here and returned 500 AFTER sessions and escrow were
+        // already written. Pass the same fields the wallet path passes.
         sendTransactionalEmail(parentUser.email, "EduVista: Session Escrow Secured", "booking_secured", {
           displayName: parentUser.displayName,
           formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+          formattedCost: `₦${(amountNgnMinor / 100).toLocaleString()}`,
           reference: reference || 'N/A',
-          tutorName: teacherName
+          tutorName: teacherName,
+          teacherName,
+          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' }
         });
       }
 
@@ -419,6 +476,10 @@ router.post('/webhook', async (req, res) => {
       if (teacherUser) {
         sendTransactionalEmail(teacherUser.email, "EduVista: New Booking Request", "booking_received", {
           displayName: teacherUser.displayName,
+          parentName: parentUser?.displayName || 'A parent',
+          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' },
+          formattedPayout: `₦${(payout / 100).toLocaleString()}`,
+          curriculum,
           studentName: studentName,
           subject: subject
         });

@@ -417,6 +417,29 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
     `);
+  } else if (templateName === 'announcement') {
+    // Admin announcement (POST /api/admin/announcements). templateData.body
+    // is the admin's copy with {firstName} / {pageUrl} ALREADY substituted
+    // per recipient by server/lib/announcements.js — render it as-is.
+    const announcementBody = typeof templateData.body === 'string' ? templateData.body : '';
+    const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const bodyHtml = announcementBody
+      .split(/\n{2,}/)
+      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .join('\n');
+    body = announcementBody;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Announcement</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">${escapeHtml(subject)}</h2>
+      ${bodyHtml}
+      ${templateData.pageUrl ? `
+      <div style="text-align: center;">
+        <a class="button" href="${templateData.pageUrl}">View Your Page</a>
+      </div>
+      <p style="margin-top: 16px; font-size: 13px; text-align: center;">${escapeHtml(templateData.pageUrl)}</p>` : ''}
+    `);
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;
