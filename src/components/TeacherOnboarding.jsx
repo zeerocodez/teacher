@@ -8,6 +8,7 @@ import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
@@ -42,6 +43,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [classroomLink, setClassroomLink] = useState('');
   const [recordingTool, setRecordingTool] = useState('');
   const [rate, setRate] = useState(4000); // ₦4,000 hourly default
+  const [yearsExperience, setYearsExperience] = useState('');
   const [availability, setAvailability] = useState({
     Monday: [],
     Tuesday: [],
@@ -299,6 +301,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       videoStandardMet: videoDurationOk || videoStandardDeclared,
       currency,
       rate, // major units — the builder converts to minor units
+      yearsExperience: normalizeYearsExperience(yearsExperience),
       timezone,
       classroomLink,
       recordingTool,
@@ -737,6 +740,23 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                   <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
                 </div>
+              </div>
+
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Teaching Experience</label>
+                <input
+                  type="number"
+                  min="0"
+                  max={MAX_YEARS_EXPERIENCE}
+                  step="1"
+                  value={yearsExperience}
+                  onChange={(e) => setYearsExperience(e.target.value)}
+                  placeholder="e.g. 7"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                />
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                  Your total years of teaching experience. Our vetting team checks this against your CV during approval, and 5+ years counts toward Grade A — Elite Verified.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -30,6 +30,7 @@ import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/uti
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
+import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 
 dotenv.config();
 
@@ -1603,7 +1604,10 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl } = req.body;
+  const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  // Canonical numeric years of experience when a sane value was submitted;
+  // null means "not provided / not usable" and never overwrites the record.
+  const submittedYears = normalizeYearsExperience(yearsExperience);
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     // A first profile save that CLAIMS a public username must pass the
@@ -1635,6 +1639,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       classroomLink: classroomLink !== undefined ? classroomLink : '',
       recordingTool: recordingTool !== undefined ? recordingTool : 'recordly.site',
       availability: availability || {},
+      ...(submittedYears !== null ? { yearsExperience: submittedYears } : {}),
       // A profile save must NEVER self-verify a teacher. New records created
       // here start as pending_approval until an admin vets them.
       status: 'pending_approval',
@@ -1684,7 +1689,10 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     photoStandardMet: photoStandardMet !== undefined ? photoStandardMet === true : teacher.photoStandardMet,
     govIdUrl: govIdUrl !== undefined ? govIdUrl : teacher.govIdUrl,
     degreeUrl: degreeUrl !== undefined ? degreeUrl : teacher.degreeUrl,
-    cvUrl: cvUrl !== undefined ? cvUrl : teacher.cvUrl
+    cvUrl: cvUrl !== undefined ? cvUrl : teacher.cvUrl,
+    // A sane submitted value wins; an absent/invalid one keeps the value
+    // already on record (never clobbered with garbage).
+    yearsExperience: submittedYears !== null ? submittedYears : teacher.yearsExperience
   });
 
   const user = db.findOne('users', u => u.uid === uid || u.id === uid);
@@ -1720,7 +1728,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
   }
@@ -1802,6 +1810,13 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     ? (lessonModes.includes('online') ? ['online', 'home'] : ['home'])
     : ['online'];
 
+  // Years of teaching experience: store the submitted value in canonical
+  // numeric form when it is sane (0-60). An absent/invalid submission never
+  // wipes a value already on record — it keeps the existing one (normalized
+  // the same way if it was stored in a legacy shape).
+  const submittedYears = normalizeYearsExperience(yearsExperience);
+  const resolvedYears = submittedYears !== null ? submittedYears : applicationYearsExperience(teacher);
+
   // If (re-)onboarding changes the username, the outgoing name becomes a
   // permanent alias (share kit) so links already shared keep resolving.
   const onboardPreviousUsernames = teacher.username && normalizeUsername(teacher.username) !== finalUsername
@@ -1835,6 +1850,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     lessonModes: safeLessonModes,
     cities: Array.isArray(cities) && cities.length > 0 ? cities : (location ? [location.split(',')[0].trim()] : ['Online']),
     neighborhoods: Array.isArray(neighborhoods) ? neighborhoods : [],
+    ...(resolvedYears !== null ? { yearsExperience: resolvedYears } : {}),
     status: "pending_approval", // Submitting onboarding triggers review status
     verified: false
   });
@@ -2239,6 +2255,24 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
     }
     default: {
       return res.status(400).json({ error: `Unknown action: ${action}` });
+    }
+  }
+
+  // Carry the application-stated years of experience onto the teacher record
+  // in canonical numeric form at approval time. The application IS this
+  // record's pre-approval state (the admin applications list reads the same
+  // teachers collection, and the vetting view reads the stated value as
+  // app.yearsExperience || app.experience) — but the value may sit under a
+  // legacy field (experience / experienceYears) or in a stated string shape
+  // ("7 years", "5+") that the Grade A engine cannot use as-is. Approval is
+  // the moment an admin has vetted that statement against the teacher's CV,
+  // so this is where it becomes part of the graded record. Never overwrite a
+  // canonical value already on record; never copy an empty/invalid statement.
+  if (['Approve', 'ApproveGradeB', 'ApproveGradeA', 'ApproveFreemium'].includes(action)
+      && !hasCanonicalYearsExperience(teacher)) {
+    const statedYears = applicationYearsExperience(teacher);
+    if (statedYears !== null) {
+      updatedFields = { ...updatedFields, yearsExperience: statedYears };
     }
   }
 
