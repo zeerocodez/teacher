@@ -172,6 +172,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setClassroomLink(s.classroomLink);
     setRecordingTool(s.recordingTool);
     setRate(s.rate);
+    setYearsExperience(s.yearsExperience);
     setAvailability(s.availability);
     setVideoUrl(s.videoUrl);
     setGovIdUrl(s.govIdUrl);
@@ -266,6 +267,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     if (step === 3) {
       if (!rate || rate <= 0) {
         setError('Please enter a valid hourly rate.');
+        return;
+      }
+      // Years of experience is teacher-declared and required: the
+      // application cannot go forward for approval without it. The
+      // field is prefilled from the teacher's record when a value
+      // exists, so this only stops teachers who have never stated
+      // one — it never asks anyone to re-enter a saved value.
+      if (normalizeYearsExperience(yearsExperience) === null) {
+        setError(String(yearsExperience).trim()
+          ? `Years of teaching experience must be a whole number between 0 and ${MAX_YEARS_EXPERIENCE}.`
+          : 'Please enter your years of teaching experience.');
         return;
       }
       const hasSlots = Object.values(availability).some(slots => slots.length > 0);
@@ -746,6 +758,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Teaching Experience</label>
                 <input
                   type="number"
+                  required
                   min="0"
                   max={MAX_YEARS_EXPERIENCE}
                   step="1"
