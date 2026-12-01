@@ -9,6 +9,7 @@ import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from '../lib/security.js';
+import { evaluateAcademyBooking } from '../lib/academyBookingGate.js';
 
 dotenv.config();
 
@@ -59,6 +60,20 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     // teacher who is not admin-approved — mirrors /api/sessions/book.
     if (teacher && !isApprovedTeacherRecord(teacher)) {
       return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
+    }
+    // Academy readiness gate (Part 2): never take money for a booking
+    // with a teacher who is not Academy-ready for the modes they offer
+    // — mirrors /api/sessions/book. Strict no-op while the Academy is
+    // inactive; Emmanuel's 60-day grandfather window applies once it
+    // launches.
+    if (teacher) {
+      const academyDecision = evaluateAcademyBooking({
+        teacher,
+        progressRecords: db.find('academy_progress', p => p.userId === teacher.uid),
+      });
+      if (!academyDecision.allowed) {
+        return res.status(403).json({ error: academyDecision.message, code: academyDecision.code });
+      }
     }
     // Slot integrity, before any money moves — mirrors /api/sessions/book:
     // every lesson is exactly one hour, and a filled slot cannot be sold
@@ -316,6 +331,31 @@ router.post('/webhook', async (req, res) => {
           date: new Date().toISOString()
         });
         return res.json({ success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." });
+      }
+      // Academy readiness gate, defense in depth (Part 2): checkout
+      // already refuses teachers who are not Academy-ready once the
+      // Academy is active, but a payload crafted outside that flow (or
+      // a grandfather window that closed between checkout and this
+      // webhook) must not create sessions either — record the charge
+      // as flagged for manual reconciliation/refund, exactly like the
+      // gates above. Strict no-op while the Academy is inactive.
+      const academyDecision = evaluateAcademyBooking({
+        teacher: gateTeacher,
+        progressRecords: db.find('academy_progress', p => p.userId === gateTeacher.uid),
+      });
+      if (!academyDecision.allowed) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not Academy-ready for ${academyDecision.modes.join(', ')} lessons. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: parentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_academy_readiness',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return res.json({ success: false, flagged: true, message: "Booking flagged: teacher has not completed the required Academy training. Payment requires manual reconciliation." });
       }
       const subject = dataMetadata.subject || payload.subject || 'General';
       const curriculum = dataMetadata.curriculum || payload.curriculum || 'Standard';
