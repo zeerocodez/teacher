@@ -9,6 +9,8 @@ import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
+import TeacherShareCard from './TeacherShareCard';
+import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 
 export default function TeacherDashboard({
   currentUser,
@@ -371,6 +373,16 @@ export default function TeacherDashboard({
       setProfileMessage(`⚠️ ${bioErrorMessage(bio)}`);
       return;
     }
+    // Username changes are validated client-side with the same rules the
+    // server enforces; the server stays the final word (e.g. "taken") and
+    // its error is shown verbatim below.
+    if (normalizeUsername(username) !== normalizeUsername(teacherProfile?.username || '')) {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) {
+        setProfileMessage(`⚠️ ${verdict.error}`);
+        return;
+      }
+    }
     setLoading(true);
 
     const payload = {
@@ -409,7 +421,8 @@ export default function TeacherDashboard({
         }
         fetchData();
       } else {
-        setProfileMessage('Error updating profile details.');
+        const errData = await response.json().catch(() => null);
+        setProfileMessage(errData?.error ? `⚠️ ${errData.error}` : 'Error updating profile details.');
       }
     } catch (err) {
       console.error('Error saving profile:', err);
@@ -1472,6 +1485,10 @@ export default function TeacherDashboard({
         {/* TAB 2: FACULTY PROFILE */}
         {activeTab === 'profile' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Your public page — share kit (link, share buttons, PNG card) */}
+            <div className="lg:col-span-12">
+              <TeacherShareCard teacher={teacherProfile} />
+            </div>
             {/* Profile Builder */}
             <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">PROFILE BUILDER</span>
@@ -1510,6 +1527,25 @@ export default function TeacherDashboard({
                         className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-8 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono"
                       />
                     </div>
+                    <p className="font-mono text-[10px] text-brand-charcoal/50 mt-1.5 break-all">
+                      Your page: eduvistar.com/teacher/{normalizeUsername(username) || 'your-name'}
+                    </p>
+                    {(() => {
+                      // Live feedback, same rules the server enforces
+                      // (src/utils/teacherUsername.js). Only nags when the
+                      // name actually changed — a legacy username the
+                      // teacher hasn't touched stays quiet.
+                      if (normalizeUsername(username) === normalizeUsername(teacherProfile?.username || '')) return null;
+                      const verdict = validateUsername(username);
+                      return verdict.ok ? null : (
+                        <p className="text-[11px] text-red-600 mt-1">{verdict.error}</p>
+                      );
+                    })()}
+                    {normalizeUsername(username) !== normalizeUsername(teacherProfile?.username || '') && (
+                      <p className="text-[10px] text-brand-charcoal/50 mt-1">
+                        Renaming is safe: your old link keeps working and redirects to the new one, and nobody else can ever claim it.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Location</label>
