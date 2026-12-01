@@ -9,6 +9,7 @@ import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import IdentityVerificationCard from './IdentityVerificationCard';
+import VerifyIdentityCta from './VerifyIdentityCta';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
@@ -963,6 +964,12 @@ export default function TeacherDashboard({
             </button>
           </div>
         )}
+
+        {/* Identity verification pointer (Dojah) — a teacher who has just
+            landed on the dashboard cannot miss the check further down the
+            page. Self-hides while the feature is off, once verified, or in
+            manual review. */}
+        {teacherProfile && <VerifyIdentityCta />}
 
         {/* MY TEACHER GRADE — the teacher sees their grade, WHY, and what is
             still missing for the next grade, using the one shared module. */}

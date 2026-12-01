@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Camera, RefreshCw, CheckCircle2, AlertTriangle, Clock, XCircle } from 'lucide-react';
+import { fetchVerificationStatus, VERIFICATION_CARD_ID } from '../utils/verificationStatus';
 
 // ── Automated identity verification (Dojah) ─────────────────────────────────
 // Lets a teacher verify their government identity from the dashboard:
@@ -88,11 +89,9 @@ export default function IdentityVerificationCard() {
 
   const refreshStatus = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/verification/status`, { headers: authHeaders() });
-      const data = await res.json().catch(() => null);
-      if (!data || data.enabled === false) { setEnabled(false); return; }
-      setEnabled(true);
-      if (data.verification) setVerification(data.verification);
+      const result = await fetchVerificationStatus();
+      setEnabled(result.enabled);
+      if (result.verification) setVerification(result.verification);
     } catch {
       // Leave the card hidden rather than show a broken control.
       setEnabled(false);
@@ -166,7 +165,7 @@ export default function IdentityVerificationCard() {
   const canRun = consent && !busy;
 
   return (
-    <section className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="Verify your identity">
+    <section id={VERIFICATION_CARD_ID} className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="Verify your identity">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-heading font-bold text-base text-brand-moss flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-brand-clay" /> Verify Your Identity
