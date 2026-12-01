@@ -22,6 +22,7 @@ import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
+import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
@@ -5270,6 +5271,52 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
     res.json({ success: true, sentCount: targets.length });
   } catch (err) {
     res.status(500).json({ error: "Failed to broadcast notification." });
+  }
+});
+
+// POST admin announcement (Admin only) — one send fans out to an email
+// per recipient (existing mailer, 'announcement' template) plus an in-app
+// notification per recipient. Recipient hygiene mirrors the doc-reminder
+// sweep (fixtures / inactive / test-pattern addresses excluded). An
+// identical audience+subject+body re-sent within 10 minutes returns the
+// prior result with duplicate:true instead of double-sending.
+app.post('/api/admin/announcements', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { audience = 'approved_teachers', subject, body, notificationText } = req.body || {};
+  if (!ANNOUNCEMENT_AUDIENCES.includes(audience)) {
+    return res.status(400).json({ error: `Audience must be one of: ${ANNOUNCEMENT_AUDIENCES.join(', ')}.` });
+  }
+  if (!subject || !String(subject).trim() || !body || !String(body).trim()) {
+    return res.status(400).json({ error: "Announcement subject and body are required." });
+  }
+  try {
+    const result = await sendAnnouncement({
+      db,
+      audience,
+      subject: String(subject).trim(),
+      body: String(body),
+      notificationText: notificationText ? String(notificationText) : undefined,
+      createNotification,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error("Admin announcement error:", err);
+    res.status(500).json({ error: "Failed to send announcement." });
+  }
+});
+
+// GET announcement recipient count for an audience (Admin only) — powers
+// the composer's recipient-count preview / send confirmation.
+app.get('/api/admin/announcements/count', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const audience = req.query.audience || 'approved_teachers';
+  if (!ANNOUNCEMENT_AUDIENCES.includes(audience)) {
+    return res.status(400).json({ error: `Audience must be one of: ${ANNOUNCEMENT_AUDIENCES.join(', ')}.` });
+  }
+  try {
+    const recipients = resolveAnnouncementRecipients({ db, audience });
+    res.json({ audience, recipients: recipients.length });
+  } catch (err) {
+    console.error("Admin announcement count error:", err);
+    res.status(500).json({ error: "Failed to count announcement recipients." });
   }
 });
 
