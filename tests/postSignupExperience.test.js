@@ -1,0 +1,378 @@
+// Post-sign-up experience — Emmanuel's two directions of 1 Dec 2026:
+//
+// Part A (stale-session chunk recovery): Emmanuel hit the error boundary
+// live on production — "Failed to fetch dynamically imported module:
+// …/TeacherDashboard-*.js" — because his browser session predated that
+// morning's deploys. The fix detects exactly that failure class and
+// reloads ONCE (guarded by a session timestamp); anything else keeps
+// the existing error-boundary behaviour.
+//
+// Part B (sign-up lands on the dashboard): "once a teacher signs up,
+// they should be redirected to their dashboard". The old gate forced
+// every teacher auth success into the full-page onboarding wizard (the
+// auth user object never carries subjects, so the no-subjects condition
+// always fired) and a background status fetch could also force it.
+// Now sign-up AND login land on the dashboard, and onboarding — still
+// where documents + intro video are completed — is reached from the
+// dashboard's "Complete Your Application" entry while the application
+// is incomplete.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const {
+  isChunkLoadError,
+  createChunkRecovery,
+  CHUNK_RELOAD_WINDOW_MS,
+  CHUNK_RELOAD_STORAGE_KEY,
+} = await import('../src/utils/chunkRecovery.js');
+const { teacherApplicationGaps, isTeacherApplicationIncomplete } = await import('../src/utils/applicationCompleteness.js');
+
+// ── Part A: detection ──────────────────────────────────────────────────────
+
+test('A: chunk detection matches the real stale-chunk messages', () => {
+  // The exact error Emmanuel saw on production (TeacherDashboard chunk).
+  assert.equal(
+    isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://eduvistar.com/assets/TeacherDashboard-DaTcMmcv.js')),
+    true
+  );
+  assert.equal(isChunkLoadError(new Error('Failed to load dynamically imported module')), true);
+  assert.equal(isChunkLoadError(new Error('Importing a module script failed.')), true); // Safari
+  assert.equal(isChunkLoadError(new Error('Loading chunk 1234 failed.')), true);
+  const named = new Error('whatever');
+  named.name = 'ChunkLoadError';
+  assert.equal(isChunkLoadError(named), true);
+});
+
+test('A: chunk detection does NOT match generic errors', () => {
+  assert.equal(isChunkLoadError(new Error('Failed to fetch')), false);
+  assert.equal(isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'map')")), false);
+  assert.equal(isChunkLoadError(new Error('Request failed with status code 500')), false);
+  assert.equal(isChunkLoadError(new Error('Rendered fewer hooks than expected')), false);
+  assert.equal(isChunkLoadError(null), false);
+  assert.equal(isChunkLoadError(undefined), false);
+  assert.equal(isChunkLoadError({}), false);
+});
+
+// ── Part A: the guarded one-reload decision ────────────────────────────────
+
+function fakeStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    map,
+  };
+}
+
+const CHUNK_ERR = () => new TypeError('Failed to fetch dynamically imported module: https://eduvistar.com/assets/TeacherDashboard-AbCdEfGh.js');
+
+test('A: first chunk failure reloads once; a repeat inside the window is refused', () => {
+  const storage = fakeStorage();
+  let now = 1_000_000;
+  let reloads = 0;
+  const recovery = createChunkRecovery({ storage, now: () => now, reload: () => { reloads += 1; } });
+
+  assert.equal(recovery.tryRecover(CHUNK_ERR()), true);
+  assert.equal(reloads, 1);
+  assert.equal(storage.map.get(CHUNK_RELOAD_STORAGE_KEY), String(1_000_000));
+
+  // The chunk fails again right after the reload (genuinely broken
+  // build): the guard refuses, so the error boundary gets it — no loop.
+  now += 5_000;
+  assert.equal(recovery.tryRecover(CHUNK_ERR()), false);
+  assert.equal(reloads, 1);
+
+  // A fresh recovery instance over the same session storage (i.e. the
+  // app as reloaded) is still inside the guard window.
+  const afterReload = createChunkRecovery({ storage, now: () => now, reload: () => { reloads += 1; } });
+  assert.equal(afterReload.tryRecover(CHUNK_ERR()), false);
+  assert.equal(reloads, 1);
+
+  // Once the window has passed, a new stale-chunk failure may recover.
+  now += CHUNK_RELOAD_WINDOW_MS + 1;
+  assert.equal(afterReload.tryRecover(CHUNK_ERR()), true);
+  assert.equal(reloads, 2);
+});
+
+test('A: non-chunk errors never reload and never consume the guard', () => {
+  const storage = fakeStorage();
+  let reloads = 0;
+  const recovery = createChunkRecovery({ storage, now: () => 42_000, reload: () => { reloads += 1; } });
+
+  assert.equal(recovery.tryRecover(new Error('Something else broke')), false);
+  assert.equal(reloads, 0);
+  assert.equal(storage.map.has(CHUNK_RELOAD_STORAGE_KEY), false);
+
+  // …and the one allowed reload is still available for a real chunk error.
+  assert.equal(recovery.tryRecover(CHUNK_ERR()), true);
+  assert.equal(reloads, 1);
+});
+
+// ── Part A: wiring pins ────────────────────────────────────────────────────
+
+test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
+  const app = readSrc('src/App.jsx');
+  const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
+  assert.equal(wrapped.length, 15);
+  assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
+});
+
+test('A: the preloadError listener is installed and the boundary tries recovery first', () => {
+  assert.match(readSrc('src/main.jsx'), /installChunkRecovery\(\)/);
+  const boundary = readSrc('src/components/ErrorBoundary.jsx');
+  assert.match(boundary, /tryRecoverFromChunkError\(error\)/);
+});
+
+// ── Part B: application completeness (the dashboard entry condition) ──────
+
+const COMPLETE = {
+  subjects: ['Mathematics'],
+  bio: 'I have taught WAEC mathematics for a decade and love it.',
+  govIdUrl: 'https://blob.example/gov-id.pdf',
+  degreeUrl: 'https://blob.example/degree.pdf',
+  cvUrl: 'https://blob.example/cv.pdf',
+  videoUrl: 'https://res.cloudinary.com/example/video.mp4',
+};
+
+test('B: a fresh register-shaped record is missing everything onboarding collects', () => {
+  const fresh = { subjects: [], bio: '', govIdUrl: '', degreeUrl: '', cvUrl: '', videoUrl: '' };
+  assert.deepEqual(teacherApplicationGaps(fresh), [
+    'Subjects',
+    'Bio',
+    'Government ID',
+    'Degree / qualification',
+    'CV',
+    'Intro video',
+  ]);
+  assert.equal(isTeacherApplicationIncomplete(fresh), true);
+  assert.equal(isTeacherApplicationIncomplete(null), true);
+});
+
+test('B: a complete application has no gaps; partial records name only what is missing', () => {
+  assert.deepEqual(teacherApplicationGaps(COMPLETE), []);
+  assert.equal(isTeacherApplicationIncomplete(COMPLETE), false);
+
+  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, videoUrl: '' }), ['Intro video']);
+  // A blob: video URL is dead outside the uploader's browser — not provided.
+  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, videoUrl: 'blob:https://eduvistar.com/abc' }), ['Intro video']);
+  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, subjects: [] }), ['Subjects']);
+});
+
+// ── Part B: routing pins ───────────────────────────────────────────────────
+
+test('B: auth success no longer force-routes teachers into onboarding', () => {
+  const app = readSrc('src/App.jsx');
+  // The two old forcing conditions are gone: the auth-success heuristic
+  // (user object status / no-subjects) and the background status fetch.
+  assert.equal(app.includes("cleanUser.status === 'onboarding'"), false);
+  assert.equal(app.includes("data.status === 'onboarding'"), false);
+  // Teachers land on the dashboard with the onboarding flag cleared.
+  assert.match(app, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(1 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);\s*\n\s*setCurrentView\('dashboard'\);/);
+});
+
+test('B: onboarding stays deliberately reachable, including from the dashboard', () => {
+  const app = readSrc('src/App.jsx');
+  // The wizard still renders and deliberate entries still open it
+  // (Become a Tutor, the header buttons, and the new dashboard entry).
+  assert.match(app, /<TeacherOnboarding/);
+  assert.ok((app.match(/setIsTutorOnboarding\(true\)/g) || []).length >= 3);
+  assert.match(app, /onCompleteApplication=\{\(\) => setIsTutorOnboarding\(true\)\}/);
+
+  const dash = readSrc('src/components/TeacherDashboard.jsx');
+  assert.match(dash, /Complete Your Application/);
+  assert.match(dash, /teacherApplicationGaps\(teacherProfile\)/);
+  assert.match(dash, /applicationGaps\.length > 0/);
+});
+
+test('B: sign-up copy promises the dashboard, not an immediate onboarding screen', () => {
+  const auth = readSrc('src/components/AuthModal.jsx');
+  assert.match(auth, /you will land on your teacher dashboard/);
+  assert.equal(auth.includes('Next, after your account is created:'), false);
+});
+
+// ── Part C: approval is the single key to the dashboard ────────────────────
+// Emmanuel (1 Dec 2026): "once a teacher is approved, grant them access
+// to all items on their dashboard." Investigation (see
+// POST_SIGNUP_REPORT.md) found approval was ALREADY the only key: every
+// dashboard tab renders unconditionally, every dashboard action endpoint
+// is gated by role + ownership only, the dashboard data endpoint returns
+// the full payload at any status, and admin approval writes BOTH fields
+// the readers use (status:'verified' + verified:true). These tests boot
+// the real server and pin that behaviour so a future change cannot
+// quietly re-lock an approved teacher — or widen a pending one.
+
+process.env.VERCEL = '1';
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = ['post-signup', 'experience', 'test', 'key'].join('-');
+process.env.DB_ENCRYPTION_KEY = 'post-signup-experience-test-key';
+
+const jwt = (await import('jsonwebtoken')).default;
+const { db } = await import('../server/db.js');
+const serverModule = await import('../server/server.js');
+const app = serverModule.default;
+
+const C_SECRET = process.env.JWT_SECRET;
+const C_RUN = `psc${Date.now().toString(36)}`;
+const cToken = (uid, role) => jwt.sign({ uid, role, email: `${uid}@test.local` }, C_SECRET, { expiresIn: '1h' });
+
+let cServer;
+let cBase;
+const cApi = async (method, url, { token, body } = {}) => {
+  const res = await fetch(`${cBase}${url}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text };
+};
+
+const C_ADMIN = `${C_RUN}_admin`;
+const C_PARENT = `${C_RUN}_parent`;
+const C_PENDING = `${C_RUN}_pending`;
+const C_APPROVED = `${C_RUN}_approved`;
+const C_DECISION = `${C_RUN}_decision`;
+const C_RATE = 500000;
+const C_BIO = 'I teach mathematics and physics to WAEC candidates.';
+
+async function seedTeacher(uid, name, status, verified) {
+  await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active' });
+  await db.insert('teachers', {
+    uid, name, status, verified, rate: C_RATE,
+    subjects: ['Mathematics'], curricula: ['WAEC'], bio: C_BIO, languages: ['English'],
+  });
+  await db.insert('wallets', { uid, balance: 100000, escrow: 0 });
+}
+
+before(async () => {
+  await serverModule.ensureDb();
+  cServer = app.listen(0);
+  await new Promise((r) => cServer.once('listening', r));
+  cBase = `http://127.0.0.1:${cServer.address().port}`;
+
+  await db.insert('users', { uid: C_ADMIN, email: `${C_ADMIN}@test.local`, displayName: 'Acting Admin', role: 'Admin', status: 'active' });
+  await db.insert('users', { uid: C_PARENT, email: `${C_PARENT}@test.local`, displayName: 'Pat Parent', role: 'Parent', status: 'active' });
+  await db.insert('parents', { uid: C_PARENT, children: [], paymentMethods: [], preferredCurrency: 'NGN', country: 'Nigeria', referralHits: 0 });
+  await db.insert('wallets', { uid: C_PARENT, balance: 10000000, escrow: 0 });
+
+  await seedTeacher(C_PENDING, 'Pending Teacher', 'pending_approval', false);
+  await seedTeacher(C_APPROVED, 'Approved Teacher', 'verified', true);
+  await seedTeacher(C_DECISION, 'Decision Teacher', 'pending_approval', false);
+});
+
+after(async () => {
+  if (cServer) await new Promise((r) => cServer.close(r));
+});
+
+test('C: admin approval writes BOTH fields every reader uses (status + verified)', async () => {
+  // While pending, the public profile route refuses (F-04 gate).
+  const beforePublic = await cApi('GET', `/api/teachers/${C_DECISION}`);
+  assert.equal(beforePublic.status, 404);
+
+  const decision = await cApi('POST', '/api/admin/applications/respond', {
+    token: cToken(C_ADMIN, 'Admin'),
+    body: { teacherUid: C_DECISION, action: 'ApproveGradeB' },
+  });
+  assert.equal(decision.status, 200, decision.text);
+
+  const record = db.findOne('teachers', (t) => t.uid === C_DECISION);
+  assert.equal(record.status, 'verified', 'approval sets the status the server-side gate reads');
+  assert.equal(record.verified, true, 'approval sets the flag the dashboard reads');
+
+  const afterPublic = await cApi('GET', `/api/teachers/${C_DECISION}`);
+  assert.equal(afterPublic.status, 200, 'the newly approved teacher is publicly readable');
+});
+
+test('C: dashboard data and actions behave identically for pending and approved teachers', async () => {
+  for (const [uid, expectedStatus] of [[C_PENDING, 'pending_approval'], [C_APPROVED, 'verified']]) {
+    const token = cToken(uid, 'Teacher');
+
+    // Dashboard data: full payload at either status.
+    const dash = await cApi('GET', `/api/teachers/dashboard/${uid}`, { token });
+    assert.equal(dash.status, 200, `dashboard data for ${expectedStatus}: ${dash.text}`);
+    assert.equal(dash.json.teacher.status, expectedStatus);
+    assert.ok(Array.isArray(dash.json.sessions));
+    assert.equal(typeof dash.json.walletBalance, 'number');
+
+    // Edit Profile & Subjects save.
+    const save = await cApi('POST', '/api/teachers/profile', {
+      token,
+      body: { uid, name: dash.json.teacher.name, bio: C_BIO, subjects: ['Mathematics', 'Physics'] },
+    });
+    assert.equal(save.status, 200, `profile save for ${expectedStatus}: ${save.text}`);
+
+    // Earnings & Payouts: request a payout from a funded wallet.
+    const payout = await cApi('POST', '/api/payout/request', { token, body: { amount: 10000, payoutMethod: 'Paystack Bank Account' } });
+    assert.equal(payout.status, 200, `payout request for ${expectedStatus}: ${payout.text}`);
+    assert.equal(payout.json.success, true);
+
+    // AI Academy: status, enrolment and module content — enrolment is
+    // the only key, and it is open at either approval status.
+    const academyStatus = await cApi('GET', `/api/academy/status/${uid}`, { token });
+    assert.equal(academyStatus.status, 200, `academy status for ${expectedStatus}`);
+    const enroll = await cApi('POST', '/api/academy/enroll', { token, body: { userId: uid, plan: 'monthly' } });
+    assert.equal(enroll.status, 200, `academy enroll for ${expectedStatus}: ${enroll.text}`);
+    const modules = await cApi('GET', '/api/academy/modules', { token });
+    assert.equal(modules.status, 200, `academy modules for ${expectedStatus}`);
+
+    // Overview & Bookings: respond to a booking request on an own session.
+    const session = await db.insert('sessions', {
+      teacherId: uid, teacherName: dash.json.teacher.name, parentId: C_PARENT,
+      studentName: 'Kid', cost: C_RATE, status: 'Pending Confirmation',
+      slot: { day: 'Monday', dateString: '2026-03-02', time: '9:00 AM' },
+    });
+    const respond = await cApi('POST', '/api/sessions/respond', { token, body: { sessionId: session.id, action: 'Confirm' } });
+    assert.equal(respond.status, 200, `booking respond for ${expectedStatus}: ${respond.text}`);
+    assert.equal(db.findOne('sessions', (s) => s.id === session.id).status, 'Scheduled');
+  }
+});
+
+test('C: the public bookability boundary is unchanged — pending stays unbookable, approved books', async () => {
+  const parentToken = cToken(C_PARENT, 'Parent');
+  const book = (teacherId, dateString) => cApi('POST', '/api/sessions/book', {
+    token: parentToken,
+    body: {
+      teacherId, teacherName: 'Teacher', parentId: C_PARENT, studentName: 'Kid',
+      slots: [{ day: 'Monday', dateString, time: '9:00 AM' }],
+    },
+  });
+
+  const pendingAttempt = await book(C_PENDING, '2026-03-09');
+  assert.equal(pendingAttempt.status, 403, pendingAttempt.text);
+  assert.match(pendingAttempt.json.error, /not currently approved for bookings/);
+
+  const approvedAttempt = await book(C_APPROVED, '2026-03-09');
+  assert.equal(approvedAttempt.status, 200, approvedAttempt.text);
+  const created = db.findOne('sessions', (s) => s.teacherId === C_APPROVED && s.parentId === C_PARENT && s.fundingSource === 'wallet');
+  assert.ok(created, 'approved teacher booking created a session');
+  assert.equal(created.status, 'Pending Confirmation');
+});
+
+test('C: client pins — all six dashboard tabs render unconditionally; no control is approval-disabled', () => {
+  const dash = readSrc('src/components/TeacherDashboard.jsx');
+
+  for (const tab of ['overview', 'profile', 'students', 'earnings', 'reputation', 'academy']) {
+    assert.match(dash, new RegExp(`activeTab === '${tab}' && \\(`), `tab section for ${tab} renders on selection only`);
+  }
+  for (const label of ['Overview & Bookings', 'Edit Profile & Subjects', 'Students & Grading', 'Earnings & Payouts', 'Reputation & Growth', 'AI Academy']) {
+    assert.ok(dash.includes(label), `tab switcher lists ${label}`);
+  }
+  // No disabled attribute anywhere in the dashboard is computed from the
+  // teacher's approval state (operational disables — in-flight, empty
+  // roster, zero balance — are unaffected and intentional).
+  assert.equal(/disabled=\{[^}]*?(verified|teacherProfile\?\.status|status === 'pending)/.test(dash), false);
+  // The approval-keyed renders that DO exist are display-only: the
+  // vetting banner and the Verified/Review Pending chip.
+  assert.match(dash, /teacherProfile && !teacherProfile\.verified/);
+});

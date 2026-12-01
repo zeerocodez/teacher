@@ -1084,7 +1084,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <p className="text-[11px] text-brand-charcoal/60 bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-3 py-2.5">
-                Next, after your account is created: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
+                After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
               </p>
             </div>
           )}

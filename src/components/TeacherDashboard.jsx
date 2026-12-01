@@ -12,12 +12,14 @@ import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
+import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
 export default function TeacherDashboard({
   currentUser,
   selectedCurrency,
   formatCurrency,
   convertMinor,
+  onCompleteApplication,
   onOpenChat,
   onGradeHomework,
   gradesLog,
@@ -911,6 +913,13 @@ export default function TeacherDashboard({
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
   const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "French", "Swahili"];
 
+  // What the finished application still needs (subjects, bio, documents,
+  // intro video) — drives the "Complete Your Application" entry into
+  // onboarding in the vetting banner below. Teachers now land here right
+  // after sign-up (Emmanuel, 1 Dec 2026), so this is how they reach the
+  // documents step that sign-up no longer collects.
+  const applicationGaps = teacherProfile ? teacherApplicationGaps(teacherProfile) : [];
+
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
       
@@ -981,12 +990,22 @@ export default function TeacherDashboard({
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => setActiveTab('profile')}
-              className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
-            >
-              <PenLine className="w-3.5 h-3.5" /> Edit Profile & Subjects
-            </button>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              {onCompleteApplication && applicationGaps.length > 0 && (
+                <button
+                  onClick={onCompleteApplication}
+                  className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
+                >
+                  <Clipboard className="w-3.5 h-3.5" /> Complete Your Application
+                </button>
+              )}
+              <button
+                onClick={() => setActiveTab('profile')}
+                className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
+              >
+                <PenLine className="w-3.5 h-3.5" /> Edit Profile & Subjects
+              </button>
+            </div>
           </div>
         )}
 

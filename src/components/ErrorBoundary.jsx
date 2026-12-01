@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react';
+import { tryRecoverFromChunkError } from '../utils/chunkRecovery';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,6 +13,15 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    // Stale-chunk failure (the session predates the latest deploy): one
+    // guarded reload picks up the current build, so try that before
+    // showing the error panel. chunkRecovery refuses a second reload
+    // inside its window — a repeat failure lands here and the panel
+    // below renders exactly as before.
+    if (tryRecoverFromChunkError(error)) {
+      console.warn("ErrorBoundary: stale chunk load — reloading once to recover:", error);
+      return;
+    }
     this.setState({ errorInfo });
     console.error("ErrorBoundary caught an unhandled error:", error, errorInfo);
   }
