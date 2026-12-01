@@ -609,7 +609,7 @@ export default function Academy({
             </h2>
             <div className="h-[2px] w-24 bg-brand-clay mx-auto my-6" />
             <p className="font-sans text-brand-cream/70 max-w-xl mx-auto text-sm leading-relaxed">
-              EduVistar's teacher training academy. Every educator on the platform is vetted before approval, and the Academy certifies teachers against a 12-module readiness curriculum — professional conduct, child safeguarding, data privacy, and the craft of teaching online and in the home.
+              Unlock international tutoring placements. We vet and certify our educators in digital pedagogy, global curriculum alignment, and communication professionalism.
             </p>
             <p className="font-sans text-brand-cream/50 max-w-xl mx-auto text-xs leading-relaxed mt-4">
               The full path is twelve modules in four stages — about 14¾ hours of lessons, quizzes and marked practical work, taken in order.
