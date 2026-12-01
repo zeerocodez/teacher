@@ -1,0 +1,313 @@
+// ── Public teacher directory: showcase rotation, filters, slim records ─────
+// Pure helpers behind the two new GET /api/teachers modes (the legacy
+// no-params mode is untouched and does not use this module):
+//
+//   ?showcase=1              → a deterministic daily rotation of up to 8
+//                              SLIM card records for the homepage. The seed
+//                              is ONLY the current Africa/Lagos date, so
+//                              every server instance returns the same set
+//                              all day with no shared state.
+//   ?page=&pageSize=&…       → server-filtered, server-paginated directory
+//                              returning { teachers: [slim], total, page,
+//                              pageSize }.
+//
+// Filter semantics deliberately mirror the surfaces parents already use:
+// subject/city/mode follow the existing /api/teachers + TutorDirectory
+// behaviour, subject=Others mirrors Marketplace.jsx's 'Others' bucket, and
+// the experience levels mirror the client's getTutorExperience levels
+// (src/utils/tutorExperience.js).
+import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
+
+// ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
+export function hashSeedString(str) {
+  let h = 0x811c9dc5;
+  const s = String(str);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Current calendar date in Africa/Lagos (UTC+1 year-round), YYYY-MM-DD.
+export function lagosDateString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Lagos',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const get = (type) => parts.find((p) => p.type === type)?.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+// ── Showcase selection ───────────────────────────────────────────────────────
+// Grade weights: Grade A teachers surface most often, Grade B next,
+// Freemium least — but every pooled teacher keeps a non-zero chance every
+// day, so the whole pool cycles through over time.
+export const GRADE_WEIGHTS = { 'Grade A': 3, 'Grade B': 2, 'Freemium': 1 };
+
+// Weighted sampling WITHOUT replacement (Efraimidis–Spirakis: each record
+// draws key = u^(1/weight) from the seeded PRNG; the top `count` keys win).
+// The pool is first sorted by a stable id so every instance consumes the
+// PRNG sequence against the same ordering — same date + same pool ⇒ same
+// showcase, on any instance, all day.
+export function selectShowcaseTeachers(pool, { dateString, count = 8, gradeOf } = {}) {
+  const records = Array.isArray(pool) ? [...pool] : [];
+  records.sort((a, b) =>
+    String(a?.uid || a?.id || a?.username || '').localeCompare(String(b?.uid || b?.id || b?.username || '')));
+  if (records.length <= count) return records;
+  const rng = mulberry32(hashSeedString(`eduvistar-showcase:${dateString}`));
+  const keyed = records.map((record) => {
+    const grade = gradeOf ? gradeOf(record) : 'Freemium';
+    const weight = GRADE_WEIGHTS[grade] ?? 1;
+    const u = Math.max(rng(), Number.EPSILON);
+    return { record, key: Math.pow(u, 1 / weight) };
+  });
+  keyed.sort((a, b) => b.key - a.key);
+  return keyed.slice(0, count).map((k) => k.record);
+}
+
+// ── Filters ──────────────────────────────────────────────────────────────────
+// The standard-subjects list behind Marketplace.jsx's 'Others' bucket
+// (src/components/Marketplace.jsx, standardSubjects). A teacher matches
+// subject=Others when ANY of their subjects sits outside this list (or is
+// literally 'Others') — the same rule the Marketplace applies.
+export const STANDARD_SUBJECTS = [
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'English Phonics',
+  'English',
+  'Literature',
+  'Economics',
+  'Government',
+  'Coding & Robotics',
+  'Data Science',
+  'French',
+  'Spanish',
+];
+
+export function matchesSubjectFilter(teacher, subject) {
+  if (!subject) return true;
+  const subjects = Array.isArray(teacher?.subjects) ? teacher.subjects : [];
+  if (subject === 'Others') {
+    return subjects.some((s) => !STANDARD_SUBJECTS.includes(s) || s === 'Others');
+  }
+  return subjects.some((s) => String(s).toLowerCase() === String(subject).toLowerCase());
+}
+
+// Lesson-mode semantics of the existing GET /api/teachers endpoint.
+export function matchesModeFilter(teacher, mode) {
+  if (mode === 'home') {
+    return Array.isArray(teacher.lessonModes) && teacher.lessonModes.includes('home');
+  }
+  if (mode === 'online') {
+    return Array.isArray(teacher.lessonModes)
+      ? teacher.lessonModes.includes('online')
+      : teacher.online !== false;
+  }
+  return true;
+}
+
+// City semantics: the directory's Location Hub keys keep the exact matching
+// the client applies today (neighbourhood-driven for the Lagos hubs); any
+// other value falls back to the existing endpoint's substring semantics
+// across cities / neighbourhoods / location.
+export function matchesCityFilter(teacher, city) {
+  if (!city || city === 'All') return true;
+  const cities = Array.isArray(teacher.cities) ? teacher.cities.map((c) => String(c).toLowerCase()) : [];
+  const hoods = Array.isArray(teacher.neighborhoods) ? teacher.neighborhoods.map((n) => String(n).toLowerCase()) : [];
+  const loc = String(teacher.location || '').toLowerCase();
+  switch (city) {
+    case 'Lagos_Island':
+      return hoods.some((h) => h.includes('lekki') || h.includes('ikoyi') || h.includes('victoria') || h.includes('ajah')) || loc.includes('island') || cities.includes('lagos');
+    case 'Lagos_Mainland':
+      return hoods.some((h) => h.includes('ikeja') || h.includes('gbagada') || h.includes('maryland') || h.includes('surulere') || h.includes('yaba')) || loc.includes('mainland') || cities.includes('lagos');
+    case 'Abuja':
+      return cities.includes('abuja') || hoods.some((h) => h.includes('wuse') || h.includes('maitama') || h.includes('gwarinpa')) || loc.includes('abuja');
+    case 'PortHarcourt':
+      return cities.includes('port harcourt') || hoods.some((h) => h.includes('gra') || h.includes('peter odili')) || loc.includes('port harcourt') || loc.includes('rivers');
+    case 'Online':
+      return teacher.online !== false || cities.includes('online');
+    default: {
+      const q = String(city).toLowerCase();
+      return cities.some((c) => c.includes(q)) || hoods.some((n) => n.includes(q)) || loc.includes(q);
+    }
+  }
+}
+
+// Experience LEVEL derivation — mirrors getTutorExperience in
+// src/utils/tutorExperience.js (PR #53) so a level means the same thing
+// whether the client or the server applies it. The level may only come
+// from what the teacher actually stated: the canonical numeric value
+// (the shared rule in src/utils/yearsExperience, reading yearsExperience,
+// then the legacy experienceYears / experience fields), a stated
+// experience string, or a duration stated in their own bio. It is NEVER
+// inferred from grade, tier or verification status: when nothing can be
+// derived this returns null, and the teacher matches NO experience
+// filter bucket — the client's rule exactly.
+export function experienceLevelOf(tutor) {
+  if (!tutor) return null;
+
+  const yrs = applicationYearsExperience(tutor);
+  if (yrs !== null && yrs >= 1) {
+    if (yrs >= 5) return 'senior';
+    if (yrs >= 3) return 'intermediate';
+    return 'foundation';
+  }
+
+  if (tutor.experience) {
+    const expStr = String(tutor.experience).toLowerCase();
+    if (expStr.includes('5+') || expStr.includes('senior') || expStr.includes('master') || expStr.includes('10+')) return 'senior';
+    if (expStr.includes('3') || expStr.includes('4') || expStr.includes('mid')) return 'intermediate';
+    if (expStr.includes('1') || expStr.includes('2') || expStr.includes('junior')) return 'foundation';
+  }
+
+  if (tutor.bio) {
+    const match = String(tutor.bio).match(/(\d+)\+?\s*years?/i);
+    if (match) {
+      const bioYrs = parseInt(match[1], 10);
+      if (bioYrs >= 5) return 'senior';
+      if (bioYrs >= 3) return 'intermediate';
+      if (bioYrs >= 1) return 'foundation';
+    }
+  }
+
+  // Nothing derivable: no level. The teacher matches no experience
+  // filter bucket and weighs 0 in the "Most Experienced" sort.
+  return null;
+}
+
+// Stage/category pills — mirrors TutorDirectory's stage filter terms.
+export function matchesStageFilter(teacher, stage) {
+  if (!stage || stage === 'All') return true;
+  const curricula = Array.isArray(teacher.curricula) ? teacher.curricula
+    : (Array.isArray(teacher.curriculums) ? teacher.curriculums : []);
+  const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
+  const terms = [...curricula, ...subjects].map((x) => String(x).toLowerCase());
+  if (stage === 'Primary') return terms.some((x) => x.includes('primary') || x.includes('eyfs') || x.includes('common entrance') || x.includes('numeracy'));
+  if (stage === 'WAEC_JAMB') return terms.some((x) => x.includes('waec') || x.includes('jamb') || x.includes('neco') || x.includes('high school') || x.includes('igcse'));
+  if (stage === 'Phonics') return terms.some((x) => x.includes('phonics') || x.includes('reading') || x.includes('literacy') || x.includes('diction'));
+  if (stage === 'STEM') return terms.some((x) => x.includes('physics') || x.includes('chemistry') || x.includes('biology') || x.includes('science') || x.includes('coding') || x.includes('robotics') || x.includes('mathematics'));
+  if (stage === 'Commercial') return terms.some((x) => x.includes('economics') || x.includes('commerce') || x.includes('business') || x.includes('accounting') || x.includes('government'));
+  return true;
+}
+
+// Free-text search — mirrors TutorDirectory's search across name, username,
+// bio, location, subjects and curricula.
+export function matchesSearchQuery(teacher, q) {
+  if (!q || !String(q).trim()) return true;
+  const needle = String(q).toLowerCase().trim();
+  const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
+  const curricula = Array.isArray(teacher.curricula) ? teacher.curricula
+    : (Array.isArray(teacher.curriculums) ? teacher.curriculums : []);
+  return String(teacher.name || '').toLowerCase().includes(needle)
+    || String(teacher.username || '').toLowerCase().includes(needle)
+    || String(teacher.bio || '').toLowerCase().includes(needle)
+    || String(teacher.location || '').toLowerCase().includes(needle)
+    || subjects.some((s) => String(s).toLowerCase().includes(needle))
+    || curricula.some((c) => String(c).toLowerCase().includes(needle));
+}
+
+// Apply every directory filter to the (raw, gate-passed) pool. Runs BEFORE
+// pagination, so `total` always reflects the filtered set. rateMin/rateMax
+// are in minor units, matching how teacher `rate` is stored.
+export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
+  let list = Array.isArray(pool) ? [...pool] : [];
+  if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
+  if (query.mode) list = list.filter((t) => matchesModeFilter(t, query.mode));
+  if (query.city) list = list.filter((t) => matchesCityFilter(t, query.city));
+  if (query.q) list = list.filter((t) => matchesSearchQuery(t, query.q));
+  if (query.stage) list = list.filter((t) => matchesStageFilter(t, query.stage));
+  if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
+  if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);
+  const rateMin = parseInt(query.rateMin, 10);
+  if (Number.isFinite(rateMin)) list = list.filter((t) => Number(t.rate) >= rateMin);
+  const rateMax = parseInt(query.rateMax, 10);
+  if (Number.isFinite(rateMax)) list = list.filter((t) => Number(t.rate) <= rateMax);
+  return list;
+}
+
+// ── Sorting (on mapped public records, which carry honest rating /
+// reviewsCount telemetry) — mirrors TutorDirectory's sort orders. ───────────
+const EXPERIENCE_WEIGHT = { senior: 3, intermediate: 2, foundation: 1 };
+
+export function sortDirectoryTeachers(records, sort) {
+  const list = Array.isArray(records) ? [...records] : [];
+  switch (sort) {
+    case 'rate_asc':
+      list.sort((a, b) => (Number(a.rate) || 0) - (Number(b.rate) || 0));
+      break;
+    case 'rate_desc':
+      list.sort((a, b) => (Number(b.rate) || 0) - (Number(a.rate) || 0));
+      break;
+    case 'rating':
+      list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+      break;
+    case 'experience':
+      // Unknown experience (null level) weighs 0 — below every stated
+      // level, exactly as the client's "Most Experienced" sort does.
+      list.sort((a, b) => (EXPERIENCE_WEIGHT[experienceLevelOf(b)] || 0) - (EXPERIENCE_WEIGHT[experienceLevelOf(a)] || 0));
+      break;
+    case 'recommended':
+    default:
+      list.sort((a, b) => {
+        const scoreA = (a.verified ? 100 : 0) + (Number(a.rating) || 0) * 10 + (Number(a.reviewsCount) || 0);
+        const scoreB = (b.verified ? 100 : 0) + (Number(b.rating) || 0) * 10 + (Number(b.reviewsCount) || 0);
+        return scoreB - scoreA;
+      });
+  }
+  return list;
+}
+
+// ── Pagination ───────────────────────────────────────────────────────────────
+export function parseDirectoryPagination(query = {}) {
+  const pageRaw = parseInt(query.page, 10);
+  const sizeRaw = parseInt(query.pageSize, 10);
+  const page = Number.isFinite(pageRaw) && pageRaw > 0 ? pageRaw : 1;
+  const pageSize = Number.isFinite(sizeRaw) && sizeRaw > 0 ? Math.min(sizeRaw, 100) : 24;
+  return { page, pageSize };
+}
+
+// ── Slim card records ────────────────────────────────────────────────────────
+// Only the fields a teacher card renders, plus everything the canonical
+// grade derivation (src/utils/teacherGrade.js) reads, so a slim record
+// grades and renders identically to the full public record. The heavy
+// fields — availability grid, neighbourhoods, linkedin — are excluded.
+// `bio` is included on request: directory cards render a bio excerpt.
+export const SLIM_TEACHER_FIELDS = [
+  'id', 'uid', 'username', 'name',
+  'subjects', 'curricula',
+  'cities', 'location',
+  'rate', 'rating', 'reviewsCount',
+  'avatar', 'photoURL', 'photo', 'photoStandardMet',
+  'videoUrl', 'videoStandardMet', 'videoMeetsStandard',
+  'lessonModes', 'online',
+  'verified', 'status', 'tier',
+  'badges', 'certifications',
+  'trustShield', 'backgroundCheckVerified', 'backgroundVerified',
+  'yearsExperience', 'experienceYears', 'experience',
+];
+
+export function toSlimTeacherRecord(record, { includeBio = false } = {}) {
+  if (!record) return null;
+  const slim = {};
+  for (const field of SLIM_TEACHER_FIELDS) {
+    if (record[field] !== undefined) slim[field] = record[field];
+  }
+  if (includeBio && record.bio !== undefined) slim.bio = record.bio;
+  return slim;
+}

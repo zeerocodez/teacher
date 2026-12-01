@@ -911,9 +911,9 @@ export default function TeacherDashboard({
     }
   };
 
-  const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning"];
+  const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning", "Yoruba Language", "Igbo Language", "Hausa Language", "Efik Language", "Ibibio Language", "Christian Religious Studies", "Nigerian Culture & Heritage"];
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
-  const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "French", "Swahili"];
+  const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "Efik", "Ibibio", "French", "Swahili"];
 
   // What the finished application still needs (subjects, bio, documents,
   // intro video) — drives the "Complete Your Application" entry into
@@ -2848,6 +2848,50 @@ export default function TeacherDashboard({
               </div>
             )}
 
+            {/* Booking readiness — the Part 2 booking gate in the
+                teacher's own terms: which lesson types they are ready
+                for, and exactly which modules stand between them and
+                the rest. Computed server-side (the status payload's
+                `readiness`); this panel only renders it. */}
+            {academyStatus?.readiness && (
+              <div className="border border-brand-moss/10 rounded-2xl p-5 bg-brand-cream/5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-brand-clay" />
+                  <h4 className="font-heading font-bold text-sm text-brand-moss">Booking Readiness</h4>
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
+                  {academyStatus.active
+                    ? 'The Academy is active: parents can book you only for the lesson types you are ready for. Teachers approved before launch have a 60-day window to catch up — completing the modules below opens the rest.'
+                    : 'When the Academy launches, parents will be able to book you only for the lesson types you are ready for — teachers approved before launch get a 60-day window to catch up. Your standing today:'}
+                </p>
+                {[
+                  { key: 'online', label: 'Online lessons' },
+                  { key: 'home', label: 'Home lessons' },
+                ].map(({ key, label }) => {
+                  const track = academyStatus.readiness[key];
+                  if (!track) return null;
+                  const titleOf = (id) => academyStatus.modules?.find(m => m.id === id)?.title || `Module ${id}`;
+                  return (
+                    <div key={key} className="flex items-start gap-2.5 text-xs">
+                      {track.complete ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        <span className="font-bold text-brand-moss">{label}: {track.complete ? 'Ready' : 'Not yet'}</span>
+                        {!track.complete && Array.isArray(track.missing) && track.missing.length > 0 && (
+                          <span className="block text-brand-charcoal/60 mt-0.5">
+                            Still to complete: {track.missing.map(titleOf).join('; ')}.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Certification status — factual, from the server record only.
                 Certificates are an admin-issued document: no download is
                 offered on the teacher side. */}
@@ -2862,11 +2906,11 @@ export default function TeacherDashboard({
                   </p>
                 ) : academyStatus?.active ? (
                   <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
-                    The Academy is open. Complete all {academyStatus?.totalModules || 6} modules in the Academy to earn your certification — the EduVista administration team will issue your certificate once our records show every module completed.
+                    The Academy is open. Complete all {academyStatus?.totalModules || 12} modules in the Academy to earn your certification — the EduVista administration team will issue your certificate once our records show every module completed.
                   </p>
                 ) : (
                   <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
-                    The Academy is not yet active, so no certificates are being issued yet. When classes launch, teachers who complete all {academyStatus?.totalModules || 6} modules will be certified, and the EduVista administration team will issue their certificates.
+                    The Academy is not yet active, so no certificates are being issued yet. When classes launch, teachers who complete all {academyStatus?.totalModules || 12} modules will be certified, and the EduVista administration team will issue their certificates.
                   </p>
                 )}
               </div>

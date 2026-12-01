@@ -23,7 +23,7 @@
 //     details and the document/video URLs.
 
 import { normalizeSocialUrl } from './socialLinks.js';
-import { normalizeYearsExperience } from './yearsExperience.js';
+import { normalizeYearsExperience, applicationYearsExperience } from './yearsExperience.js';
 
 export const ONBOARDING_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -69,6 +69,13 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
       if (Array.isArray(t.availability[day])) availability[day] = [...t.availability[day]];
     }
   }
+  // Years of experience, prefilled from the teacher's own record —
+  // the canonical value when present, else a parseable legacy stated
+  // value (experienceYears / experience) — so the teacher confirms
+  // what is already saved instead of retyping it. Blank when the
+  // record carries nothing usable: the field is required in the
+  // wizard, so a blank here means "declare it now", never a guess.
+  const statedYears = applicationYearsExperience(t);
   return {
     name: str(t.name) || str(currentUser?.displayName),
     username: str(t.username),
@@ -87,6 +94,7 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     recordingTool: str(t.recordingTool),
     // The record stores minor units (kobo); the form works in major.
     rate: Number(t.rate) > 0 ? Math.round(Number(t.rate) / 100) : 4000,
+    yearsExperience: statedYears !== null ? String(statedYears) : '',
     availability,
     videoUrl: str(t.videoUrl),
     govIdUrl: str(t.govIdUrl),

@@ -101,9 +101,57 @@ const DEFERRED_BOOT_COLLECTIONS = new Set([
   'sentEmails',     // transactional email audit log; the admin panel is a display list and sends append without consulting it
 ]);
 
-const HEAL_INTERVAL_MS = (() => { const n = Number(process.env.DB_HEAL_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 15_000; })();
-const REFRESH_INTERVAL_MS = (() => { const n = Number(process.env.DB_REFRESH_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 30_000; })();
+// Cadence defaults are the values Production has run proven since
+// 30 Nov 2026 (DB_HEAL_INTERVAL_MS=60000, DB_REFRESH_INTERVAL_MS=3600000
+// there). The previous in-code defaults (heal 15s, refresh 30s) only ever
+// governed Preview and unconfigured environments, where they were pure
+// waste: at a 30s refresh, ONE idle instance re-read the entire database
+// ~2,880 times a day — on Firestore's free Spark plan (~50k reads/day)
+// a single Preview instance could exhaust the shared daily quota by
+// itself. Env overrides keep working exactly as before.
+const HEAL_INTERVAL_MS = (() => { const n = Number(process.env.DB_HEAL_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 60_000; })();
+const REFRESH_INTERVAL_MS = (() => { const n = Number(process.env.DB_REFRESH_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 3_600_000; })();
 const WRITE_QUIET_MS = (() => { const n = Number(process.env.DB_WRITE_QUIET_MS); return Number.isFinite(n) && n > 0 ? n : 10_000; })();
+const HEAL_MAX_INTERVAL_MS = (() => { const n = Number(process.env.DB_HEAL_MAX_INTERVAL_MS); return Number.isFinite(n) && n > 0 ? n : 1_800_000; })();
+
+// ── Heal backoff (Firestore mode) ────────────────────────────────────────
+// A collection whose loads keep failing (quota exhausted, backend down)
+// used to be retried in full on EVERY heal tick — at the old 15s default
+// that is 240 full-collection scans an hour for one sick collection, on
+// every instance, all burning the same scarce read budget whose scarcity
+// caused the failures. Retries now back off exponentially per
+// collection: the first retry lands after one heal interval (prompt
+// recovery from a blip), then the delay doubles — 1m, 2m, 4m, 8m, 16m
+// at the default base — up to HEAL_MAX_INTERVAL_MS (default 30m), with
+// ±25% jitter so instances that booted (and failed) together at a
+// deploy do not retry in lockstep. Any successful load resets the
+// schedule. Boot-deferred collections carry no failure count, so their
+// first heal load is never delayed by backoff.
+const HEAL_FAILURES = {}; // col -> consecutive failed load attempts
+const HEAL_NEXT_AT = {};  // col -> epoch ms when the next heal attempt is due
+
+// Pure schedule behind the backoff (exported for tests): the delay after
+// the Nth consecutive failure is base × 2^(N-1), capped at max.
+export function computeHealDelayMs(consecutiveFailures, baseMs = HEAL_INTERVAL_MS, maxMs = HEAL_MAX_INTERVAL_MS) {
+  const n = Number.isFinite(consecutiveFailures) ? Math.max(1, Math.floor(consecutiveFailures)) : 1;
+  return Math.min(baseMs * 2 ** (n - 1), maxMs);
+}
+
+function noteLoadSuccess(col) {
+  HEAL_FAILURES[col] = 0;
+  HEAL_NEXT_AT[col] = 0;
+}
+
+function noteLoadFailure(col) {
+  const failures = (HEAL_FAILURES[col] || 0) + 1;
+  HEAL_FAILURES[col] = failures;
+  const delay = computeHealDelayMs(failures) * (0.75 + Math.random() * 0.5);
+  HEAL_NEXT_AT[col] = Date.now() + delay;
+}
+
+function healAttemptDue(col) {
+  return Date.now() >= (HEAL_NEXT_AT[col] || 0);
+}
 
 // Set only by __setFirestoreForTests — production code never injects.
 let firestoreInjectedForTests = false;
@@ -428,6 +476,7 @@ async function fetchAndApplyCollection(col, reason) {
     const wasFailed = LOAD_STATE[col]?.status === 'failed';
     CACHE[col] = docs;
     LOAD_STATE[col] = { status: 'ok', loadedAt: Date.now() };
+    noteLoadSuccess(col);
     if (wasFailed) {
       console.log(`Database Migration: Collection '${col}' healed via ${reason} — now serving ${docs.length} document(s).`);
     }
@@ -435,6 +484,7 @@ async function fetchAndApplyCollection(col, reason) {
   } catch (err) {
     const prev = LOAD_STATE[col];
     LOAD_STATE[col] = { status: 'failed', loadedAt: prev?.loadedAt || 0 };
+    noteLoadFailure(col);
     // Keep any previously loaded data; only a true first boot starts empty.
     if (!Array.isArray(CACHE[col])) CACHE[col] = [];
     console.warn(`Database Migration: Firestore collection '${col}' fetch failed (${reason}):`, err.message);
@@ -444,10 +494,11 @@ async function fetchAndApplyCollection(col, reason) {
   }
 }
 
-// Background timers: heal failed collections every HEAL_INTERVAL_MS and
-// refresh all Firestore-backed collections every REFRESH_INTERVAL_MS so
-// instances converge on Firestore truth. Unref'd (never keeps a process —
-// or a test run — alive) and started at most once per process. The timers
+// Background timers: heal failed collections every HEAL_INTERVAL_MS
+// (subject to the per-collection backoff above) and refresh all
+// Firestore-backed collections every REFRESH_INTERVAL_MS so instances
+// converge on Firestore truth. Unref'd (never keeps a process — or a
+// test run — alive) and started at most once per process. The timers
 // start unconditionally in Firestore mode: with the boot-load trim on,
 // deferred collections sit in the 'failed' state, so the heal loop has
 // pending work even when every hot collection loaded cleanly at boot.
@@ -460,13 +511,18 @@ function startDbBackgroundSync() {
   bgSyncStarted = true;
   healTimer = setInterval(() => {
     for (const col of collections) {
-      if (LOAD_STATE[col]?.status === 'failed') {
+      if (LOAD_STATE[col]?.status === 'failed' && healAttemptDue(col)) {
         void fetchAndApplyCollection(col, 'heal retry');
       }
     }
   }, HEAL_INTERVAL_MS);
   refreshTimer = setInterval(() => {
     for (const col of collections) {
+      // Failed collections belong to the heal backoff schedule — the
+      // refresh must not become a second, faster retry loop for them.
+      // Once a failed collection's backoff has elapsed, either loop may
+      // pick it up; the in-flight guard dedupes a simultaneous attempt.
+      if (LOAD_STATE[col]?.status === 'failed' && !healAttemptDue(col)) continue;
       void fetchAndApplyCollection(col, 'periodic refresh');
     }
   }, REFRESH_INTERVAL_MS);
@@ -705,6 +761,10 @@ export function __setFirestoreForTests(client) {
 
 export function __getCollectionLoadState() {
   return JSON.parse(JSON.stringify(LOAD_STATE));
+}
+
+export function __getHealState() {
+  return { failures: { ...HEAL_FAILURES }, nextAt: { ...HEAL_NEXT_AT } };
 }
 
 export async function __refreshCollectionNow(col) {

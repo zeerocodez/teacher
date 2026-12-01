@@ -19,6 +19,7 @@ import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
+import { evaluateAcademyBooking } from './lib/academyBookingGate.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
@@ -29,6 +30,8 @@ import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './l
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
+import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
+import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
@@ -1417,10 +1420,12 @@ function isApprovedTeacher(t) {
     t.status !== 'needs_revision';
 }
 
-// GET vetted teachers list with filter supports
-app.get('/api/teachers', (req, res) => {
-  const { subject, curriculum, rateMax, location, mode, city } = req.query;
-  
+// The directory's public pool: only verified/approved teachers with
+// complete profiles. Shared by every GET /api/teachers mode — the legacy
+// list, the homepage showcase and the server-paginated directory — so all
+// three list exactly the same teachers. Falls back to the seed catalogue
+// only while the database has no verified teachers yet.
+function getPublicTeacherPool() {
   let teachers = db.find('teachers');
   if (!Array.isArray(teachers) || teachers.length === 0) {
     teachers = [...SEED_TEACHERS];
@@ -1444,7 +1449,116 @@ app.get('/api/teachers', (req, res) => {
   if (teachers.length === 0) {
     teachers = [...SEED_TEACHERS];
   }
-  
+  return teachers;
+}
+
+// Pre-aggregate sessions/reviews ONCE instead of full scans per teacher.
+function computeTeacherAggregates() {
+  const allSessions = db.find('sessions');
+  const allReviews = db.find('reviews');
+  const sessionsByTeacher = new Map();
+  for (const sess of allSessions) { const k = sess.teacherId; if (!sessionsByTeacher.has(k)) sessionsByTeacher.set(k, []); sessionsByTeacher.get(k).push(sess); }
+  const reviewsByTeacher = new Map();
+  for (const r of allReviews) { const k = r.teacherId; if (!reviewsByTeacher.has(k)) reviewsByTeacher.set(k, []); reviewsByTeacher.get(k).push(r); }
+  return { sessionsByTeacher, reviewsByTeacher };
+}
+
+// The full public record for one pooled teacher, with honest telemetry
+// computed from real database records. The legacy list mode returns these
+// as-is; the showcase/directory modes pick their slim card fields from
+// them, so a slim record always carries the same values the full record
+// would.
+function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
+  // Dynamic honest telemetry computed from real database records
+  const teacherSessions = [...(sessionsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (sessionsByTeacher.get(t.id) || []) : [])];
+  const completedCount = teacherSessions.filter(s => s.status === 'Completed').length;
+  const totalSessions = teacherSessions.length;
+  const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
+
+  const teacherReviews = [...(reviewsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (reviewsByTeacher.get(t.id) || []) : [])];
+  const reviewsCount = teacherReviews.length > 0 ? teacherReviews.length : (t.reviewsCount || 0);
+  const rating = teacherReviews.length > 0
+    ? Number((teacherReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / teacherReviews.length).toFixed(1))
+    : (t.rating || 5.0);
+
+  const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
+
+  return sanitizePublicTeacher(t, {
+    attendanceRate,
+    completedSessionsCount: completedCount,
+    reviewsCount,
+    rating,
+    lessonModes: safeLessonModes,
+    cities: Array.isArray(t.cities) && t.cities.length > 0 ? t.cities : (t.location ? [t.location.split(',')[0].trim()] : ['Online']),
+    neighborhoods: Array.isArray(t.neighborhoods) && t.neighborhoods.length > 0 ? t.neighborhoods : [],
+    trustShield: {
+      identityVerified: !!t.verified,
+      credentialsVerified: !!t.verified && (t.tier === 'Grade A' || t.tier === 'Grade B'),
+      homeLessonCleared: !!t.verified && safeLessonModes.includes('home'),
+      interviewPassed: !!t.verified && t.tier === 'Grade A'
+    },
+    availability: (t.availability && Object.keys(t.availability).length > 0) ? t.availability : {
+      "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+      "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+      "Wednesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+      "Thursday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+      "Friday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
+      "Saturday": ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM"],
+      "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
+    },
+    avatar: getTeacherAvatar(t.avatar, t.name)
+  });
+}
+
+// GET vetted teachers list with filter supports
+app.get('/api/teachers', (req, res) => {
+  // Homepage showcase mode: a deterministic daily rotation of up to 8
+  // SLIM card records (server/lib/teacherDirectory.js). Seeded only by
+  // the Africa/Lagos date, so every instance serves the same set all
+  // day. X-Total-Count carries the full pool size so the client can say
+  // "8 of N" honestly instead of implying these are all the teachers.
+  if (req.query.showcase === '1' || req.query.showcase === 'true') {
+    const aggregates = computeTeacherAggregates();
+    const mapped = getPublicTeacherPool().map(t => buildPublicTeacherRecord(t, aggregates));
+    const picked = selectShowcaseTeachers(mapped, {
+      dateString: lagosDateString(),
+      count: 8,
+      gradeOf: (t) => getTeacherGrade(t).grade,
+    });
+    res.set('X-Total-Count', String(mapped.length));
+    return res.json(picked.map(t => toSlimTeacherRecord(t, { includeBio: true })));
+  }
+
+  // Server-paginated directory mode: filters run BEFORE pagination and
+  // the response is { teachers: [slim records], total, page, pageSize }.
+  // Engaged by the directory's own params (page/pageSize, or a
+  // server-only filter such as q/experience/grade/stage/rateMin/sort);
+  // subject/city/mode on their own keep the legacy behaviour below.
+  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort']
+    .some(k => req.query[k] !== undefined);
+  if (wantsDirectoryPage) {
+    const { page, pageSize } = parseDirectoryPagination(req.query);
+    const gradeOf = (t) => getTeacherGrade(t).grade;
+    const filtered = filterDirectoryTeachers(getPublicTeacherPool(), req.query, { gradeOf });
+    const aggregates = computeTeacherAggregates();
+    const mapped = filtered.map(t => buildPublicTeacherRecord(t, aggregates));
+    const sorted = sortDirectoryTeachers(mapped, req.query.sort);
+    const total = sorted.length;
+    const pageRecords = sorted.slice((page - 1) * pageSize, page * pageSize);
+    return res.json({
+      teachers: pageRecords.map(t => toSlimTeacherRecord(t, { includeBio: true })),
+      total,
+      page,
+      pageSize,
+    });
+  }
+
+  // Legacy mode (no params, or only the original filter params): full
+  // public records as a plain array — behaviour unchanged.
+  const { subject, curriculum, rateMax, location, mode, city } = req.query;
+
+  let teachers = getPublicTeacherPool();
+
   if (subject) {
     teachers = teachers.filter(t => t.subjects.some(s => s.toLowerCase() === subject.toLowerCase()));
   }
@@ -1477,57 +1591,11 @@ app.get('/api/teachers', (req, res) => {
     });
   }
   
-  // Pre-aggregate sessions/reviews ONCE instead of full scans per teacher.
-  const allSessions = db.find('sessions');
-  const allReviews = db.find('reviews');
-  const sessionsByTeacher = new Map();
-  for (const sess of allSessions) { const k = sess.teacherId; if (!sessionsByTeacher.has(k)) sessionsByTeacher.set(k, []); sessionsByTeacher.get(k).push(sess); }
-  const reviewsByTeacher = new Map();
-  for (const r of allReviews) { const k = r.teacherId; if (!reviewsByTeacher.has(k)) reviewsByTeacher.set(k, []); reviewsByTeacher.get(k).push(r); }
+  const aggregates = computeTeacherAggregates();
   const page = parsePagination(req.query);
   const totalTeachers = teachers.length;
   teachers = teachers.slice(page.offset, page.offset + page.limit);
-  teachers = teachers.map(t => {
-    // Dynamic honest telemetry computed from real database records
-    const teacherSessions = [...(sessionsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (sessionsByTeacher.get(t.id) || []) : [])];
-    const completedCount = teacherSessions.filter(s => s.status === 'Completed').length;
-    const totalSessions = teacherSessions.length;
-    const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
-
-    const teacherReviews = [...(reviewsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (reviewsByTeacher.get(t.id) || []) : [])];
-    const reviewsCount = teacherReviews.length > 0 ? teacherReviews.length : (t.reviewsCount || 0);
-    const rating = teacherReviews.length > 0 
-      ? Number((teacherReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / teacherReviews.length).toFixed(1))
-      : (t.rating || 5.0);
-
-    const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
-
-    return sanitizePublicTeacher(t, {
-      attendanceRate,
-      completedSessionsCount: completedCount,
-      reviewsCount,
-      rating,
-      lessonModes: safeLessonModes,
-      cities: Array.isArray(t.cities) && t.cities.length > 0 ? t.cities : (t.location ? [t.location.split(',')[0].trim()] : ['Online']),
-      neighborhoods: Array.isArray(t.neighborhoods) && t.neighborhoods.length > 0 ? t.neighborhoods : [],
-      trustShield: {
-        identityVerified: !!t.verified,
-        credentialsVerified: !!t.verified && (t.tier === 'Grade A' || t.tier === 'Grade B'),
-        homeLessonCleared: !!t.verified && safeLessonModes.includes('home'),
-        interviewPassed: !!t.verified && t.tier === 'Grade A'
-      },
-      availability: (t.availability && Object.keys(t.availability).length > 0) ? t.availability : {
-        "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-        "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-        "Wednesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-        "Thursday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-        "Friday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
-        "Saturday": ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM"],
-        "Sunday": ["12:00 PM", "2:00 PM", "4:00 PM"]
-      },
-      avatar: getTeacherAvatar(t.avatar, t.name)
-    });
-  });
+  teachers = teachers.map(t => buildPublicTeacherRecord(t, aggregates));
 
   res.set('X-Total-Count', String(totalTeachers));
   res.json(teachers);
@@ -2124,7 +2192,12 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
   try {
     const teachers = db.find('teachers');
     const approvedTeachers = teachers.filter(t => t.verified === true || t.status === 'verified' || t.status === 'active').length;
-    const pendingTeachers = teachers.filter(t => t.status === 'pending_approval' || t.status === 'onboarding' || t.status === 'needs_revision' || t.status === 'info_requested').length;
+    // Pending = awaiting a vetting decision — the same two-status definition
+    // the admin vetting pipeline uses. needs_revision / info_requested are
+    // applications an admin has already decided and returned to the teacher;
+    // the pipeline counts them separately under "Needs Revision", so they do
+    // not belong in this figure.
+    const pendingTeachers = teachers.filter(t => t.status === 'pending_approval' || t.status === 'onboarding').length;
     const parents = db.find('parents');
     const users = db.find('users');
     const parentUsers = users.filter(u => u.role === 'Parent');
@@ -2138,17 +2211,24 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
     const slaWarnings = 0; // Artificial overdue warnings removed
 
     const totalProcessed = approvedTeachers + teachers.filter(t => t.status === 'rejected').length;
-    const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : 88;
+    // No processed applications yet → no approval rate exists. Report null
+    // (the client renders an unknown state) rather than a placeholder figure.
+    const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : null;
 
     res.json({
-      approvedTeachers: Math.max(approvedTeachers, 12),
+      approvedTeachers,
       pendingTeachers,
       totalTeachers: teachers.length,
       registeredParents,
       activeStudents,
       slaWarnings: 0,
       approvalRate,
-      avgDecisionTime: 14, // hours
+      // No honest average decision time can be computed: the decision
+      // endpoint (POST /api/admin/applications/respond) records no decision
+      // timestamp, and db.update's updatedAt is a generic last-edit stamp
+      // moved by ANY record change (profile edits, backfills, onboarding
+      // saves), not by decisions. Report null — never a constant.
+      avgDecisionTime: null,
       walletBalance: adminWallet.balance || 0,
       disputesCount: disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length,
       totalSessions: sessions.length
@@ -2612,6 +2692,21 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
     if (statedYears !== null) {
       updatedFields = { ...updatedFields, yearsExperience: statedYears };
     }
+  }
+
+  // Academy grandfathering anchor (Part 2): stamp the FIRST approval
+  // moment on the teacher record. This endpoint historically recorded
+  // no decision timestamp (see the admin-stats note elsewhere in this
+  // file: db.update's updatedAt changes on every mutation, so it can
+  // never say when approval happened), and the booking-time Academy
+  // gate compares approval against Academy activation to run
+  // Emmanuel's 60-day grandfather window. Set once — a re-approval or
+  // reactivation never moves the anchor. Records approved before this
+  // field existed carry no stamp and are treated as pre-activation by
+  // the gate (see server/lib/academyBookingGate.js).
+  if (['Approve', 'ApproveGradeB', 'ApproveGradeA', 'ApproveFreemium', 'Activate'].includes(action)
+      && !teacher.approvedAt) {
+    updatedFields = { ...updatedFields, approvedAt: new Date().toISOString() };
   }
 
   const updatedTeacher = await db.update('teachers', teacher.id, updatedFields);
@@ -3309,6 +3404,21 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
       return { error: { status: 403, message: "This teacher is not currently approved for bookings." } };
     }
 
+    // Academy readiness gate (Part 2): while the Academy is inactive
+    // this is a strict no-op. Once active, a teacher takes bookings
+    // only for lesson modes they are Academy-ready for — subject to
+    // Emmanuel's 60-day grandfather window for teachers approved
+    // before activation. Runs before any escrow moves; the parent
+    // sees only the plain message (the missing-module detail is the
+    // teacher's, surfaced on their own dashboard).
+    const academyDecision = evaluateAcademyBooking({
+      teacher: teacherProfile,
+      progressRecords: db.find('academy_progress', p => p.userId === teacherProfile.uid),
+    });
+    if (!academyDecision.allowed) {
+      return { error: { status: 403, message: academyDecision.message, code: academyDecision.code } };
+    }
+
     // Double-booking check: 60-minute interval overlap against the teacher's
     // ACTIVE sessions (pending, scheduled, … — only cancelled / rejected /
     // refunded / expired sessions free their slot), plus duplicates inside
@@ -3391,7 +3501,8 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   });
 
   if (bookingOutcome.error) {
-    return res.status(bookingOutcome.error.status).json({ error: bookingOutcome.error.message });
+    const { status, message, code } = bookingOutcome.error;
+    return res.status(status).json(code ? { error: message, code } : { error: message });
   }
   const { teacherProfile, wallet, createdSessions, lastSession } = bookingOutcome;
   const costPerSession = bookingOutcome.costPerSession;
