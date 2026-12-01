@@ -23,6 +23,7 @@ import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraf
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
+import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
@@ -4527,6 +4528,43 @@ app.post('/api/admin/doc-reminders/run', authenticateToken, requireRole(['Admin'
   } catch (err) {
     console.error("Doc reminders manual run error:", err);
     res.status(500).json({ error: "Failed to run documentation reminders." });
+  }
+});
+
+// POST Years-of-experience backfill (Admin only) — the in-production twin
+// of scripts/backfill-years-experience.js, for environments where the CLI
+// cannot reach the database. Body { apply: true } writes; anything else
+// (including an absent body) is a DRY-RUN: the plan is computed with the
+// shared lib and returned for review, and nothing is written. Apply
+// re-plans against the live records at call time, so a second apply is a
+// no-op (every record it would have changed is already recorded).
+app.post('/api/admin/years-backfill', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const apply = req.body?.apply === true;
+    const teachers = db.find('teachers');
+    const plan = planYearsExperienceBackfill(teachers);
+    if (!apply) {
+      return res.json({
+        success: true,
+        apply: false,
+        scanned: teachers.length,
+        changes: plan.changes,
+        alreadyRecorded: plan.alreadyRecorded,
+        skipped: plan.skipped,
+      });
+    }
+    const applied = await executeYearsExperienceBackfill(plan, (id, updates) => db.update('teachers', id, updates));
+    res.json({
+      success: true,
+      apply: true,
+      scanned: teachers.length,
+      updated: applied.length,
+      alreadyRecorded: plan.alreadyRecorded.length,
+      skipped: plan.skipped.length,
+    });
+  } catch (err) {
+    console.error("Years backfill error:", err);
+    res.status(500).json({ error: "Failed to run years-of-experience backfill." });
   }
 });
 

@@ -350,6 +350,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [annSending, setAnnSending] = useState(false);
   const [annResult, setAnnResult] = useState(null);
 
+  // Years-of-experience backfill panel state. yearsPlan holds the last
+  // dry-run response (nothing was written); yearsResult holds the last
+  // apply response. A successful apply clears yearsPlan, so a fresh
+  // dry-run is required before applying again.
+  const [yearsPlan, setYearsPlan] = useState(null);
+  const [yearsResult, setYearsResult] = useState(null);
+  const [yearsRunning, setYearsRunning] = useState(false);
+  const [yearsApplying, setYearsApplying] = useState(false);
+
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
   const [userDirectoryTab, setUserDirectoryTab] = useState('parents'); // 'parents' | 'teachers'
@@ -743,6 +752,61 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       alert("Network connection error sending announcement.");
     } finally {
       setAnnSending(false);
+    }
+  };
+
+  // Years-of-experience backfill: dry-run first (writes nothing, returns
+  // the plan for review), then apply. Apply is only offered while a
+  // dry-run from this session reported at least one change.
+  const handleYearsBackfillDryRun = async () => {
+    setYearsRunning(true);
+    setYearsResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/years-backfill`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ apply: false })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setYearsPlan(data);
+      } else {
+        alert(`Failed to run backfill dry-run: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error running backfill dry-run.");
+    } finally {
+      setYearsRunning(false);
+    }
+  };
+
+  const handleYearsBackfillApply = async () => {
+    const changeCount = yearsPlan ? yearsPlan.changes.length : 0;
+    const confirmed = window.confirm(
+      `Apply the years-of-experience backfill?\n\nThis writes the canonical yearsExperience value for ${changeCount} teacher record${changeCount === 1 ? '' : 's'}, copied from the values they stated on their applications. Records that already have a canonical value are never touched.`
+    );
+    if (!confirmed) return;
+
+    setYearsApplying(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/years-backfill`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ apply: true })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setYearsResult(data);
+        setYearsPlan(null);
+      } else {
+        alert(`Failed to apply backfill: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error applying backfill.");
+    } finally {
+      setYearsApplying(false);
     }
   };
 
@@ -5154,6 +5218,68 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     {annSending ? "Sending announcement..." : `Send Announcement${annCount !== null ? ` (${annCount})` : ''}`}
                   </button>
                 </form>
+              </div>
+
+              {/* Years of Experience Backfill */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Years of Experience Backfill</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    Copies the years of experience each teacher stated on their application into the canonical yearsExperience field the Grade A criterion reads. Records that already carry a canonical value are never changed, and records with no usable stated value are skipped — never guessed. Run a dry-run first: it writes nothing and shows exactly what would change.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleYearsBackfillDryRun}
+                  disabled={yearsRunning || yearsApplying}
+                  className="w-full py-3 bg-brand-moss hover:bg-brand-moss/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {yearsRunning ? "Running dry-run..." : "Run Dry-Run"}
+                </button>
+
+                {yearsPlan && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-2">
+                    <p className="font-bold text-brand-moss">
+                      Dry-run: {yearsPlan.scanned} teacher{yearsPlan.scanned === 1 ? '' : 's'} scanned · {yearsPlan.changes.length} to update · {yearsPlan.alreadyRecorded.length} already recorded · {yearsPlan.skipped.length} skipped. Nothing was written.
+                    </p>
+                    {yearsPlan.changes.length > 0 && (
+                      <ul className="space-y-1">
+                        {yearsPlan.changes.map((c) => (
+                          <li key={c.id}>
+                            <span className="font-bold text-brand-moss">{c.name || c.uid}</span>: yearsExperience = {c.to} <span className="text-brand-charcoal/60">(from {c.from.field}: {JSON.stringify(c.from.value)})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {yearsPlan.skipped.length > 0 && (
+                      <ul className="space-y-1 text-brand-charcoal/60">
+                        {yearsPlan.skipped.map((s) => (
+                          <li key={s.id}>
+                            Skipped — <span className="font-bold">{s.name || s.uid}</span>: {s.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                {yearsResult && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                    <p className="font-bold text-brand-moss">Backfill applied.</p>
+                    <p>{yearsResult.updated} record{yearsResult.updated === 1 ? '' : 's'} updated · {yearsResult.alreadyRecorded} already recorded · {yearsResult.skipped} skipped (of {yearsResult.scanned} scanned). Run a fresh dry-run before applying again.</p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleYearsBackfillApply}
+                  disabled={yearsApplying || yearsRunning || !yearsPlan || yearsPlan.changes.length === 0}
+                  className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                >
+                  {yearsApplying ? "Applying backfill..." : `Apply Backfill${yearsPlan && yearsPlan.changes.length > 0 ? ` (${yearsPlan.changes.length})` : ''}`}
+                </button>
               </div>
 
             </div>
