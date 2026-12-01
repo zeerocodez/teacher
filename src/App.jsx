@@ -218,6 +218,13 @@ export default function App() {
   const [supportLoading, setSupportLoading] = useState(false);
   const [activeToast, setActiveToast] = useState(null);
   const prevUnreadCountRef = useRef(0);
+  // React-owned pin spacer for the #protocol ScrollTrigger pin (see the
+  // protocol pin effect and the wrapper div around the section below).
+  // GSAP must pin INTO this element instead of wrapping the section in
+  // its own .pin-spacer div: that reparents a React-managed node, and
+  // React's next sibling insertion before the section then throws
+  // "Failed to execute 'insertBefore' on 'Node'" (NotFoundError).
+  const protocolSpacerRef = useRef(null);
 
   // Vetted Teachers Database state (Source of Truth initialized with all 18 authentic verified educators)
   const [teachers, setTeachers] = useState(SEED_TEACHERS);
@@ -1093,6 +1100,7 @@ export default function App() {
       const cards = gsap.utils.toArray('.protocol-stack');
       if (cards.length === 0) return;
       if (!document.querySelector('#protocol')) return;
+      if (!protocolSpacerRef.current) return;
 
       // Position cards 1 and 2 below card 0 initially
       gsap.set(cards.slice(1), { yPercent: 100 });
@@ -1103,6 +1111,14 @@ export default function App() {
           start: 'top top',
           end: () => `+=${window.innerHeight * 2}`,
           pin: true,
+          // Pin into the React-rendered wrapper around #protocol (its
+          // parent), never a GSAP-created spacer: with a native spacer
+          // GSAP leaves the section's DOM parent untouched, so React's
+          // fiber/DOM sibling model stays true and later commits (the
+          // lazy Academy section resolving directly above this one,
+          // sign-in re-renders, view switches) cannot hit the
+          // insertBefore NotFoundError the floating spacer caused.
+          pinSpacer: protocolSpacerRef.current,
           scrub: true,
           anticipatePin: 1
         }
@@ -2358,7 +2374,15 @@ export default function App() {
         />
       </Suspense>
 
-      {/* Stacking protocol cards (Fluid natural scroll on mobile; GSAP scrub stack on desktop) */}
+      {/* Stacking protocol cards (Fluid natural scroll on mobile; GSAP scrub stack on desktop).
+          The wrapper div is rendered by React as the pin's spacer: GSAP pins
+          #protocol into it via pinSpacer instead of wrapping the section in
+          a GSAP-created .pin-spacer div. That wrapper used to reparent the
+          section out of React's tree, so any later React commit inserting a
+          sibling before the section (the lazy Academy section directly
+          above resolving, sign-in re-renders) threw insertBefore
+          NotFoundError and tripped the error boundary. */}
+      <div ref={protocolSpacerRef} className="protocol-pin-spacer">
       <section id="protocol" className="relative bg-brand-moss text-brand-cream py-16 sm:py-20 lg:min-h-screen flex flex-col justify-between overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 w-full mb-8">
           <h2 className="font-heading font-bold text-3xl sm:text-5xl tracking-tight text-white mb-2">
@@ -2470,6 +2494,7 @@ export default function App() {
           </div>
         </div>
       </section>
+      </div>
 
       {/* FAQ Section */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
