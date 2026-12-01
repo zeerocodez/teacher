@@ -128,9 +128,15 @@ test('teacherSeo: the server meta builder uses the same shared helper', () => {
   assert.ok(src.includes('buildTeacherSeoDescription(t)'));
 });
 
-test('mobile: directory card footer wraps and the price block can shrink', () => {
+test('mobile: directory card actions cannot squeeze and the price block can shrink', () => {
   const src = readRepo('src/components/TutorDirectory.jsx');
-  assert.ok(src.includes('flex flex-wrap items-center gap-2'), 'card actions footer must wrap on narrow cards');
+  // Updated by the production-polish build: PR #40's flex-wrap footer
+  // still let the intro-video button crush Book Lesson into a vertical
+  // pill, so the footer is now a two-up grid plus a full-width video row
+  // (pinned in productionPolish.test.js). Same intent — the actions stay
+  // readable on narrow cards — stronger structure.
+  assert.ok(src.includes('grid grid-cols-2 gap-2'), 'card actions sit two-up so they cannot squeeze on narrow cards');
+  assert.ok(!src.includes('btn-magnetic flex-1'), 'the old shrinkable flex-1 Book Lesson button must be gone');
   assert.ok(!src.includes('leading-none whitespace-nowrap'), 'the rate must not be nowrap');
   assert.ok(src.includes('text-right min-w-0 pl-2'), 'the rate block must be allowed to shrink');
   assert.ok(!src.includes('text-right shrink-0 pl-2'), 'the old shrink-0 rate block must be gone');

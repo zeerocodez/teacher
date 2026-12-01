@@ -90,19 +90,34 @@ export default function Academy({
   // correctness markers, and answers are graded only by the server
   // (server/lib/academy.js). Previously the questions sat here with the
   // correct answer as option 0, which published the answer key.
+  // The REAL 12-module curriculum (academy-curriculum/modules/*.json,
+  // CURRICULUM_BLUEPRINT.md): four stages in strict prerequisite order —
+  // Trust, Prepare, Deliver, Partner & Prove. Titles, tools and
+  // descriptions are the curriculum files' own words. This replaced the
+  // retired six-module marketing curriculum (Digital Classroom Setup,
+  // AI-Powered Lesson Planning, Video Content for Teachers, Online
+  // Communication & Professionalism, Pricing & Positioning Globally,
+  // Growing Your Student Base), whose last two were removed from the
+  // certification path entirely.
+  const ACADEMY_STAGES = [
+    { stage: 1, name: "Trust" },
+    { stage: 2, name: "Prepare" },
+    { stage: 3, name: "Deliver" },
+    { stage: 4, name: "Partner & Prove" }
+  ];
   const MODULE_OVERVIEW = [
-    { id: 1, title: "Professional Conduct & the EduVistar Standard", tools: "EduVistar teacher standards, platform messaging", desc: "The professional standard every EduVistar teacher is held to: reliability, honesty about money and progress, respectful boundaries, and keeping all booking, communication, and payment through the platform. This foundation module prepares you for safeguarding and privacy duties in the modules that follow." },
-    { id: 2, title: "Child Safeguarding", tools: "EduVistar safeguarding reporting, parent/guardian communication", desc: "Safeguarding is every EduVistar teacher's personal, non-negotiable duty. This module covers safe lesson settings online and in the home, communication rules with children, prohibited behaviour, and exactly how to handle a disclosure and report concerns immediately." },
-    { id: 3, title: "Data Privacy & Confidentiality", tools: "Device security basics, platform records", desc: "Teachers handle children's and parents' personal data every day. This module explains the Nigeria Data Protection Act 2023 in plain language, the practical habits that keep records safe on devices and on paper, and the red lines for photos, screenshots, and sharing." },
-    { id: 4, title: "Lesson Preparation", tools: "Lesson plan template, curriculum guides, AI assistants (Gemini/ChatGPT)", desc: "Learn how to prepare lessons that actually move a child forward: start from a clear learning objective, match the work to the curriculum and the child's current level, build a step-by-step plan for the full session, and use AI tools to help you prepare without ever putting a child's privacy or accuracy at risk." },
-    { id: 5, title: "Time Management & Reliability", tools: "Calendar/planner, platform schedule", desc: "Build a teaching week you can actually keep: treat booked lessons as fixed appointments, time a 60-minute session so practice and checking are never squeezed out, handle lateness and cancellations the right way through the platform, and protect your preparation time and rest so quality holds as your student load grows." },
-    { id: 6, title: "Digital Tools & Virtual Classrooms", tools: "Video calling (Zoom/Google Meet), Google Classroom, digital whiteboard", desc: "Set up an online classroom that starts on time and survives real life: the essential toolkit, a calm pre-lesson routine, confident sharing of materials and whiteboard work, and honest backup plans for the power cuts and connection failures every Nigerian teacher knows." },
-    { id: 7, title: "Online Teaching Skills", tools: "Video platform, digital whiteboard, short explainer videos", desc: "Learn how to teach well through a screen: how to be present on camera, explain one idea at a time, check real understanding, and use short videos and materials to keep learning going between lessons. This module is for teachers taking online lessons on EduVistar." },
-    { id: 8, title: "Home Tutoring Professionalism", tools: "Teacher ID/profile, lesson materials, platform check-in", desc: "Learn how to carry yourself professionally and safely in a family's home: how to prepare before you go, arrive and set up correctly, conduct yourself during the lesson, and end the visit well. Safeguarding rules for home lessons are firm and apply every time." },
-    { id: 9, title: "Classroom Management", tools: "Lesson routines, platform session tools", desc: "Learn how to keep lessons calm, focused, and fair: set expectations and routines early, prevent disruption before it starts, handle problems without punishment or humiliation, and manage one-to-one lessons and small groups well, online and in person." },
-    { id: 10, title: "Student Engagement", tools: "Questioning techniques, practice activities", desc: "Engagement means the student's mind is at work, not that the lesson is entertaining or the teacher is performing. This module teaches you to recognise real engagement, ask questions that make students think, build active practice into every lesson, and give feedback that motivates students to keep trying." },
-    { id: 11, title: "Communication with Parents", tools: "Platform messaging, progress updates", desc: "Parents are partners in their child's learning, and steady, honest communication is how that partnership works. This module covers building trust through structured updates, handling difficult conversations early and kindly, and keeping clear boundaries on channels, hours, privacy and escalation." },
-    { id: 12, title: "Assessment & Reporting", tools: "Marking rubrics, platform records, progress reports", desc: "Assessment is how you know your teaching worked, and records are the evidence behind every report and plan. This module covers checking learning as you teach, marking fairly against a standard, writing honest parent progress reports from recorded evidence, and using results to plan what comes next." }
+    { id: 1, stage: 1, title: "Professional Conduct & the EduVistar Standard", tools: "EduVistar teacher standards, platform messaging", desc: "The professional standard every EduVistar teacher is held to: reliability, honesty about money and progress, respectful boundaries, and keeping all booking, communication, and payment through the platform. This foundation module prepares you for safeguarding and privacy duties in the modules that follow." },
+    { id: 2, stage: 1, title: "Child Safeguarding", tools: "EduVistar safeguarding reporting, parent/guardian communication", desc: "Safeguarding is every EduVistar teacher's personal, non-negotiable duty. This module covers safe lesson settings online and in the home, communication rules with children, prohibited behaviour, and exactly how to handle a disclosure and report concerns immediately." },
+    { id: 3, stage: 1, title: "Data Privacy & Confidentiality", tools: "Device security basics, platform records", desc: "Teachers handle children's and parents' personal data every day. This module explains the Nigeria Data Protection Act 2023 in plain language, the practical habits that keep records safe on devices and on paper, and the red lines for photos, screenshots, and sharing." },
+    { id: 4, stage: 2, title: "Lesson Preparation", tools: "Lesson plan template, curriculum guides, AI assistants (Gemini/ChatGPT)", desc: "Learn how to prepare lessons that actually move a child forward: start from a clear learning objective, match the work to the curriculum and the child's current level, build a step-by-step plan for the full session, and use AI tools to help you prepare without ever putting a child's privacy or accuracy at risk." },
+    { id: 5, stage: 2, title: "Time Management & Reliability", tools: "Calendar/planner, platform schedule", desc: "Build a teaching week you can actually keep: treat booked lessons as fixed appointments, time a 60-minute session so practice and checking are never squeezed out, handle lateness and cancellations the right way through the platform, and protect your preparation time and rest so quality holds as your student load grows." },
+    { id: 6, stage: 3, title: "Digital Tools & Virtual Classrooms", tools: "Video calling (Zoom/Google Meet), Google Classroom, digital whiteboard", desc: "Set up an online classroom that starts on time and survives real life: the essential toolkit, a calm pre-lesson routine, confident sharing of materials and whiteboard work, and honest backup plans for the power cuts and connection failures every Nigerian teacher knows." },
+    { id: 7, stage: 3, title: "Online Teaching Skills", tools: "Video platform, digital whiteboard, short explainer videos", desc: "Learn how to teach well through a screen: how to be present on camera, explain one idea at a time, check real understanding, and use short videos and materials to keep learning going between lessons. This module is for teachers taking online lessons on EduVistar." },
+    { id: 8, stage: 3, title: "Home Tutoring Professionalism", tools: "Teacher ID/profile, lesson materials, platform check-in", desc: "Learn how to carry yourself professionally and safely in a family's home: how to prepare before you go, arrive and set up correctly, conduct yourself during the lesson, and end the visit well. Safeguarding rules for home lessons are firm and apply every time." },
+    { id: 9, stage: 3, title: "Classroom Management", tools: "Lesson routines, platform session tools", desc: "Learn how to keep lessons calm, focused, and fair: set expectations and routines early, prevent disruption before it starts, handle problems without punishment or humiliation, and manage one-to-one lessons and small groups well, online and in person." },
+    { id: 10, stage: 3, title: "Student Engagement", tools: "Questioning techniques, practice activities", desc: "Engagement means the student's mind is at work, not that the lesson is entertaining or the teacher is performing. This module teaches you to recognise real engagement, ask questions that make students think, build active practice into every lesson, and give feedback that motivates students to keep trying." },
+    { id: 11, stage: 4, title: "Communication with Parents", tools: "Platform messaging, progress updates", desc: "Parents are partners in their child's learning, and steady, honest communication is how that partnership works. This module covers building trust through structured updates, handling difficult conversations early and kindly, and keeping clear boundaries on channels, hours, privacy and escalation." },
+    { id: 12, stage: 4, title: "Assessment & Reporting", tools: "Marking rubrics, platform records, progress reports", desc: "Assessment is how you know your teaching worked, and records are the evidence behind every report and plan. This module covers checking learning as you teach, marking fairly against a standard, writing honest parent progress reports from recorded evidence, and using results to plan what comes next." }
   ];
   const modules = MODULE_OVERVIEW;
 
@@ -596,18 +611,33 @@ export default function Academy({
             <p className="font-sans text-brand-cream/70 max-w-xl mx-auto text-sm leading-relaxed">
               Unlock international tutoring placements. We vet and certify our educators in digital pedagogy, global curriculum alignment, and communication professionalism.
             </p>
+            <p className="font-sans text-brand-cream/50 max-w-xl mx-auto text-xs leading-relaxed mt-4">
+              The full path is twelve modules in four stages — about 14¾ hours of lessons, quizzes and marked practical work, taken in order.
+            </p>
           </div>
 
-          {/* Curriculum grid overview */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-            {modules.map(mod => (
-              <div key={mod.id} className="bg-brand-charcoal/50 border border-brand-cream/10 rounded-[2rem] p-6 hover:border-brand-clay/35 transition-colors relative">
-                <span className="font-mono text-2xs text-brand-clay font-bold block mb-2">MODULE 0{mod.id}</span>
-                <h3 className="font-heading font-bold text-base text-white mb-2">{mod.title}</h3>
-                <p className="font-sans text-2xs text-brand-cream/60 leading-relaxed mb-4">{mod.desc}</p>
-                <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-3 py-2">
-                  <span className="font-mono text-[9px] text-brand-cream/40 uppercase block">TOOLS COVERED:</span>
-                  <span className="font-sans text-xs text-white font-medium">{mod.tools}</span>
+          {/* Curriculum overview — the 12 modules grouped by stage */}
+          <div className="mb-16 space-y-12">
+            {ACADEMY_STAGES.map(({ stage, name }) => (
+              <div key={stage}>
+                <div className="flex items-center gap-4 mb-6">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold whitespace-nowrap">
+                    Stage {stage} · {name}
+                  </span>
+                  <div className="h-px flex-1 bg-brand-cream/10" />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {modules.filter(mod => mod.stage === stage).map(mod => (
+                    <div key={mod.id} className="bg-brand-charcoal/50 border border-brand-cream/10 rounded-[2rem] p-6 hover:border-brand-clay/35 transition-colors relative">
+                      <span className="font-mono text-2xs text-brand-clay font-bold block mb-2">MODULE {String(mod.id).padStart(2, '0')}</span>
+                      <h3 className="font-heading font-bold text-base text-white mb-2">{mod.title}</h3>
+                      <p className="font-sans text-2xs text-brand-cream/60 leading-relaxed mb-4">{mod.desc}</p>
+                      <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-3 py-2">
+                        <span className="font-mono text-[9px] text-brand-cream/40 uppercase block">TOOLS COVERED:</span>
+                        <span className="font-sans text-xs text-white font-medium">{mod.tools}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}
@@ -679,7 +709,7 @@ export default function Academy({
             {previewModules.map(mod => (
               <div key={mod.id} className="bg-brand-charcoal/50 border border-brand-cream/10 rounded-[2rem] p-6 relative">
                 <div className="flex items-start justify-between mb-2">
-                  <span className="font-mono text-2xs text-brand-clay font-bold block">MODULE 0{mod.id}</span>
+                  <span className="font-mono text-2xs text-brand-clay font-bold block">MODULE {String(mod.id).padStart(2, '0')}</span>
                   <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/5 border-brand-cream/10 text-brand-cream/50">
                     Preview
                   </span>
