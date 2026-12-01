@@ -56,7 +56,14 @@ export default function RequestTutorModal({ isOpen, onClose }) {
     'Coding & Robotics',
     'Common Entrance Prep',
     'WAEC / JAMB Prep',
-    'Cambridge IGCSE'
+    'Cambridge IGCSE',
+    'Yoruba Language',
+    'Igbo Language',
+    'Hausa Language',
+    'Efik Language',
+    'Ibibio Language',
+    'Christian Religious Studies',
+    'Nigerian Culture & Heritage'
   ];
 
   const toggleSubject = (s) => {
