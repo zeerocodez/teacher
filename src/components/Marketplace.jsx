@@ -194,7 +194,7 @@ export default function Marketplace({
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {leaderboard.length > 3 && (
                 <div className="flex items-center bg-white border border-brand-moss/10 rounded-full px-2 py-1 shadow-xs gap-1">
                   <button
@@ -216,7 +216,7 @@ export default function Marketplace({
                   </button>
                 </div>
               )}
-              <span className="bg-[#FEF3C7] text-[#92400E] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#FDE68A] whitespace-nowrap shadow-xs">
+              <span className="bg-[#FEF3C7] text-[#92400E] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#FDE68A] text-center shadow-xs">
                 ★ Top Global Showcase
               </span>
             </div>

@@ -850,12 +850,14 @@ export default function TutorDirectory({
                       </div>
                     </div>
 
-                    {/* Hourly Rate Display */}
-                    <div className="text-right shrink-0 pl-2">
-                      <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none whitespace-nowrap">
+                    {/* Hourly Rate Display — the block may shrink and the
+                        rate may wrap: a nowrap rate in a shrink-0 block
+                        overflowed narrow cards and clipped at the edge. */}
+                    <div className="text-right min-w-0 pl-2">
+                      <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
                         {safeFormatCurrency(convertedRate, selectedCurrency)}
                       </span>
-                      <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1 whitespace-nowrap">/ hour</span>
+                      <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
                     </div>
                   </div>
 
@@ -934,8 +936,9 @@ export default function TutorDirectory({
                   <TeacherGradeBadge teacher={tutor} />
                 </div>
 
-                {/* Card Actions Footer */}
-                <div className="pt-4 border-t border-brand-moss/5 flex items-center gap-2">
+                {/* Card Actions Footer — wraps on narrow cards so the
+                    Book Lesson button is never pushed past the card edge */}
+                <div className="pt-4 border-t border-brand-moss/5 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onBookClick && onBookClick(tutor)}
@@ -957,7 +960,7 @@ export default function TutorDirectory({
                     <button
                       type="button"
                       onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer min-w-0"
                       title="View teacher's intro video"
                       aria-label="View teacher's intro video"
                     >
