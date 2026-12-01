@@ -1,149 +1,94 @@
-// Teacher sign-up, post-registration phases: file uploads + attachment.
+// Teacher sign-up orchestration: register the account, then store the
+// freshly issued session token.
 //
-// Why this exists: the sign-up wizard collects the teacher's files BEFORE
-// the account exists, but document uploads (gov ID / CV / degree) must go
-// through the authenticated POST /api/upload — uploadFileHosted throws
-// when there is no session token, by design (documents never go to
-// Cloudinary). Uploading at file-selection time therefore always failed
-// for new teachers: the throw killed the submit, no account was created,
-// and the documents stayed "Missing" forever.
+// Product shape (Emmanuel, 1 Dec 2026): sign-up collects DATA, not
+// files. Vetting documents (CV / government ID / degree) and the intro
+// video are requested AFTER sign-up, inside TeacherOnboarding, where
+// the post-auth upload path (uploadFileHosted with a real session
+// token) already works. Sign-up therefore has no file phase at all —
+// the held-file machinery that PR #35 added here existed only to work
+// around uploads being attempted before the account existed, and it is
+// retired with the step that needed it.
 //
-// The wizard now holds the selected File objects and, once registration
-// has created the account, runTeacherSignup() drives the remaining
-// phases in order:
-//   1. register the account (injected by the caller — the modal's own
-//      Firebase + /auth/register flow, unchanged);
-//   2. store the freshly issued session token (the same localStorage key
-//      the login flow uses) so uploadFileHosted can authenticate;
-//   3. upload every held file through uploadFileHosted — documents via
-//      the authenticated server upload, media via Cloudinary as before;
-//   4. attach the returned URLs to the teacher record via
-//      POST /api/teachers/profile (the same save onboarding uses).
+// What sign-up MUST do instead is save everything it asks. The register
+// endpoint (POST /api/auth/register) creates the teacher record from
+// the request body, so buildTeacherRegisterPayload() below is the
+// single assembly point for that body: every field the wizard collects
+// is in it, in the shape the endpoint persists. (An earlier version of
+// the wizard collected rate / currency / timezone / classroom link /
+// recording tool at step 3 and then never sent them — the record was
+// created with server defaults and onboarding asked for them all over
+// again.)
 //
-// Individual file failures never throw out of the upload/attach phases:
-// they are reported per field so the caller can leave the (already
-// signed-in) teacher in a recoverable state — retry from the wizard, or
-// finish later from the dashboard, where the doc-reminder system keeps
-// nudging for missing documents. A retry reuses uploadedUrls /
-// attachedKeys so nothing already done is repeated.
-import { uploadFileHosted } from './upload.js';
+// Ordering discipline kept from PR #35: registration happens FIRST and
+// the token is stored before the caller routes onward, and a failed or
+// session-less registration aborts before anything is stored — there
+// is deliberately no fabricated fallback session here.
+import { normalizeUsername } from './teacherUsername.js';
 
-// Step-4 sign-up files, in upload order. `key` matches the teacher-record
-// field the hosted URL is saved to; `type` is the uploadFileHosted type.
-export const SIGNUP_UPLOAD_FIELDS = [
-  { key: 'avatar', label: 'Profile picture', type: 'image' },
-  { key: 'videoUrl', label: 'Intro video', type: 'video' },
-  { key: 'cvUrl', label: 'CV / Resume', type: 'raw' },
-  { key: 'govIdUrl', label: 'Government ID', type: 'raw' },
-  { key: 'degreeUrl', label: 'Degree / Qualifications', type: 'raw' },
-];
-
-export function signupFieldLabel(key) {
-  const field = SIGNUP_UPLOAD_FIELDS.find(f => f.key === key);
-  return field ? field.label : key;
-}
-
-// Default attach step: save the hosted URLs onto the teacher record the
-// registration just created. Authenticated with the new session token;
-// the endpoint's owner check binds it to that same account.
-async function attachSignupUrls({ uid, token, urls }) {
-  const res = await fetch('/api/teachers/profile', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    },
-    body: JSON.stringify({ uid, ...urls })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || 'Your files uploaded but could not be saved to your application. Please try again.');
-  }
-  return data;
-}
-
-// Phases 3+4 for an already-registered teacher: upload what is still
-// held, then attach every obtained-but-unsaved URL in one profile save.
-// Returns { urls, attachedKeys, failed } and never throws for an
-// individual file — `failed` entries are { key, label, stage, error }
-// with stage 'upload' or 'attach'.
-export async function finishSignupUploads({
+// Assemble the POST /api/auth/register body for a teacher sign-up.
+// `rate` is in MAJOR units (e.g. ₦4,000) — the register endpoint
+// converts to minor units when it creates the record. No file URLs are
+// ever part of sign-up: documents and the intro video are onboarding's
+// job, and the endpoint rejects temporary blob:/data: URLs anyway.
+export function buildTeacherRegisterPayload({
+  email,
+  name,
+  username,
+  country,
+  password,
+  referredBy,
   uid,
-  token,
-  files = {},
-  uploadedUrls = {},
-  attachedKeys = [],
-  upload = uploadFileHosted,
-  attach = attachSignupUrls,
-  onProgress,
+  eliteCertificate,
+  whatsapp,
+  nin,
+  linkedin,
+  socialLinks,
+  rate,
+  currency,
+  timezone,
+  classroomLink,
+  recordingTool,
 } = {}) {
-  const urls = { ...uploadedUrls };
-  const failed = [];
-
-  for (const field of SIGNUP_UPLOAD_FIELDS) {
-    if (urls[field.key]) continue;
-    const file = files[field.key];
-    if (!file) continue;
-    try {
-      urls[field.key] = await upload(file, {
-        type: field.type,
-        ...(onProgress ? { onProgress: (pct) => onProgress(field.key, pct) } : {}),
-      });
-    } catch (err) {
-      failed.push({ key: field.key, label: field.label, stage: 'upload', error: err?.message || 'Upload failed. Please try again.' });
-    }
-  }
-
-  const attached = new Set(attachedKeys);
-  const toAttach = {};
-  for (const field of SIGNUP_UPLOAD_FIELDS) {
-    if (urls[field.key] && !attached.has(field.key)) toAttach[field.key] = urls[field.key];
-  }
-  if (Object.keys(toAttach).length > 0) {
-    try {
-      await attach({ uid, token, urls: toAttach });
-      for (const key of Object.keys(toAttach)) attached.add(key);
-    } catch (err) {
-      for (const key of Object.keys(toAttach)) {
-        failed.push({ key, label: signupFieldLabel(key), stage: 'attach', error: err?.message || 'Could not save the uploaded file to your application.' });
-      }
-    }
-  }
-
-  return { urls, attachedKeys: [...attached], failed };
+  const mergedSocial = { ...(socialLinks || {}), ...(linkedin ? { linkedin } : {}) };
+  return {
+    email,
+    displayName: name,
+    username: username ? normalizeUsername(username) : username,
+    role: 'Teacher',
+    country,
+    password,
+    ...(referredBy ? { referredBy } : {}),
+    ...(uid ? { uid } : {}),
+    eliteCertificate,
+    whatsapp,
+    nin,
+    linkedin,
+    socialLinks: mergedSocial,
+    rate,
+    currency,
+    timezone,
+    classroomLink,
+    recordingTool,
+  };
 }
 
-// Full teacher sign-up sequence. registerAccount() performs the caller's
-// account creation and must resolve to { uid, token, ... }; a rejection
-// (or a session without a token) aborts before anything is stored or
-// uploaded. On success the token is stored FIRST — that ordering is the
-// fix: it is what lets the document uploads authenticate.
+// Run the teacher sign-up sequence. registerAccount() performs the
+// caller's account creation (Firebase + POST /api/auth/register) and
+// must resolve to the server session { uid, token, data }; a rejection
+// — or a session without a token — aborts before anything is stored.
+// On success the freshly issued token is stored (the same localStorage
+// key the login flow uses) and the session is returned for routing.
 export async function runTeacherSignup({
   registerAccount,
-  files = {},
-  uploadedUrls = {},
-  attachedKeys = [],
-  upload = uploadFileHosted,
-  attach = attachSignupUrls,
-  storeToken = (token) => { try { localStorage.setItem('eduvista_token', token); } catch { /* storage unavailable — uploads will surface the failure */ } },
-  onProgress,
+  storeToken = (token) => { try { localStorage.setItem('eduvista_token', token); } catch { /* storage unavailable — the caller still routes with the in-memory session */ } },
 } = {}) {
   const session = await registerAccount();
   if (!session || !session.token || !session.uid) {
     throw new Error('Registration did not return a session. Please try again.');
   }
   storeToken(session.token);
-  const { urls, attachedKeys: nowAttached, failed } = await finishSignupUploads({
-    uid: session.uid,
-    token: session.token,
-    files,
-    uploadedUrls,
-    attachedKeys,
-    upload,
-    attach,
-    onProgress,
-  });
-  return { session, urls, attachedKeys: nowAttached, failed };
+  return { session };
 }
 
 export default runTeacherSignup;

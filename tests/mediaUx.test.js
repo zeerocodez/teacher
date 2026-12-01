@@ -27,8 +27,11 @@ const {
 const ROOT = process.cwd();
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
+// AuthModal was on this list while sign-up collected media. Documents
+// and the intro video moved to AFTER sign-up (TeacherOnboarding), so
+// the sign-up wizard no longer handles media at all — its media
+// assertions are retired with the flow (see signupDataPersistence).
 const GUIDANCE_COMPONENTS = [
-  'src/components/AuthModal.jsx',
   'src/components/TeacherOnboarding.jsx',
   'src/components/TeacherDashboard.jsx',
 ];
@@ -119,7 +122,6 @@ test('photo confirm: every teacher photo upload point opens the modal before upl
     assert.ok(src.includes('applyPhotoEdit'), `${rel} applies the confirmed edit before upload`);
   }
   assert.ok(readSrc('src/components/TeacherOnboarding.jsx').includes('onConfirm={confirmPhotoUpload}'));
-  assert.ok(readSrc('src/components/AuthModal.jsx').includes('onConfirm={confirmPhotoUpload}'));
   assert.ok(readSrc('src/components/TeacherDashboard.jsx').includes('onConfirm={confirmAvatarUpload}'));
 });
 
@@ -159,18 +161,7 @@ test('photo confirm: edited crop is re-validated before upload in every flow', (
     const recheckAt = src.indexOf('checkPhotoDimensions', editAt);
     assert.ok(editAt !== -1 && recheckAt !== -1, `${rel} edits, then re-checks`);
     assert.ok(editAt < recheckAt, `${rel}: order is edit -> re-validate`);
-    if (rel === 'src/components/AuthModal.jsx') {
-      // Sign-up is PRE-auth: the confirmed photo cannot upload at
-      // confirmation time (uploads need the session token the account
-      // does not have yet). It is re-validated, then HELD, and uploaded
-      // after registration by runTeacherSignup — the invariant pinned
-      // here is that re-validation still happens before any upload.
-      // See tests/signupDocumentUpload.test.js.
-      const heldAt = src.indexOf('setHeldFiles', recheckAt);
-      assert.ok(heldAt !== -1 && recheckAt < heldAt, 'AuthModal: order is edit -> re-validate -> hold for post-registration upload');
-    } else {
-      const uploadAt = src.indexOf('uploadFileHosted', editAt);
-      assert.ok(uploadAt !== -1 && recheckAt < uploadAt, `${rel}: order is edit -> re-validate -> upload`);
-    }
+    const uploadAt = src.indexOf('uploadFileHosted', editAt);
+    assert.ok(uploadAt !== -1 && recheckAt < uploadAt, `${rel}: order is edit -> re-validate -> upload`);
   }
 });
