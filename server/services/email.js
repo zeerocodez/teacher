@@ -440,6 +440,25 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 16px; font-size: 13px; text-align: center;">${escapeHtml(templateData.pageUrl)}</p>` : ''}
     `);
+  } else if (templateName === 'admin_direct_email') {
+    // Direct admin → one teacher email (POST /api/admin/teachers/:id/email).
+    // templateData.body is the admin's message exactly as written in the
+    // dossier composer — render it as-is, like the announcement template,
+    // but with no broadcast framing and no page button.
+    const directBody = typeof templateData.body === 'string' ? templateData.body : '';
+    const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const bodyHtml = directBody
+      .split(/\n{2,}/)
+      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .join('\n');
+    body = directBody;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Message from EduVistar</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">${escapeHtml(subject)}</h2>
+      ${bodyHtml}
+    `);
   } else if (templateName === 'password_reset') {
     const resetUrl = templateData.resetUrl || `${APP_URL}/`;
     body = `Hello ${templateData.displayName || 'User'},\n\nWe received a request to reset the password for your EduVistar account. Use the link below within 1 hour to choose a new password:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email — your password will not change.\n\nWarm regards,\nThe EduVistar Team`;
