@@ -53,6 +53,35 @@ import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
+// Announcement composer prefill — the Teacher Share Kit launch message.
+// {firstName} and {pageUrl} are substituted per recipient on the server
+// (server/lib/announcements.js); the admin can edit everything before
+// sending. Copy is final as written: no earnings figures, no invented
+// statistics.
+const ANNOUNCEMENT_PREFILL_SUBJECT = 'Your EduVistar page is live — share it and get booked';
+const ANNOUNCEMENT_PREFILL_BODY = `Hello {firstName},
+
+Your EduVistar page is now your personal shopfront — and it is live.
+
+Your page: {pageUrl}
+
+Find it in your dashboard under Profile → "Your public page", where you can:
+• Copy your unique link (or pick a cleaner username right there — your old link keeps working)
+• Download your share card — your photo, subjects and link in one image, made for WhatsApp and Instagram
+• Share in one tap to WhatsApp, Facebook or X
+
+Post your link and card wherever parents are. Parents who open your page book you directly, and every completed lesson pays into your wallet.
+
+The teachers who share their pages will be the teachers who get booked.
+
+— The EduVista Africa team`;
+const ANNOUNCEMENT_PREFILL_NOTIFICATION = 'Your public page is live — copy your link and download your share card under Profile → Your public page, and share them to get booked.';
+const ANNOUNCEMENT_AUDIENCE_LABELS = {
+  approved_teachers: 'Approved teachers',
+  all_teachers: 'All teachers',
+  parents: 'Parents'
+};
+
 export default function AdminDashboard({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
   const API_BASE = '/api';
 
@@ -277,6 +306,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [emailSearch, setEmailSearch] = useState('');
   const [selectedViewEmail, setSelectedViewEmail] = useState(null);
   const [emailLogsLoading, setEmailLogsLoading] = useState(false);
+
+  // Announcement composer state (prefilled with the share-kit launch copy)
+  const [annAudience, setAnnAudience] = useState('approved_teachers');
+  const [annSubject, setAnnSubject] = useState(ANNOUNCEMENT_PREFILL_SUBJECT);
+  const [annBody, setAnnBody] = useState(ANNOUNCEMENT_PREFILL_BODY);
+  const [annNotifText, setAnnNotifText] = useState(ANNOUNCEMENT_PREFILL_NOTIFICATION);
+  const [annCount, setAnnCount] = useState(null);
+  const [annSending, setAnnSending] = useState(false);
+  const [annResult, setAnnResult] = useState(null);
 
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
@@ -613,6 +651,64 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       alert("Network connection error broadcasting notification.");
     } finally {
       setSendingNotif(false);
+    }
+  };
+
+  // Announcement composer: live recipient count for the chosen audience.
+  useEffect(() => {
+    if (activeSubSection !== 'emails') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/admin/announcements/count?audience=${annAudience}`, { headers: getAuthHeaders() });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled) setAnnCount(data.recipients);
+        }
+      } catch {
+        if (!cancelled) setAnnCount(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeSubSection, annAudience]);
+
+  const handleSendAnnouncement = async (e) => {
+    e.preventDefault();
+    if (!annSubject.trim() || !annBody.trim()) {
+      alert("Announcement subject and body are required.");
+      return;
+    }
+    const countLabel = annCount === null ? 'the selected audience' : `${annCount} recipient${annCount === 1 ? '' : 's'}`;
+    const confirmed = window.confirm(
+      `Send this announcement to ${countLabel} (${ANNOUNCEMENT_AUDIENCE_LABELS[annAudience]})?\n\nEach recipient gets an email and an in-app notification. An identical re-send within 10 minutes is ignored.`
+    );
+    if (!confirmed) return;
+
+    setAnnSending(true);
+    setAnnResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/announcements`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          audience: annAudience,
+          subject: annSubject,
+          body: annBody,
+          notificationText: annNotifText
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAnnResult(data);
+        fetchEmailData();
+      } else {
+        alert(`Failed to send announcement: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error sending announcement.");
+    } finally {
+      setAnnSending(false);
     }
   };
 
@@ -4881,6 +4977,100 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10"
                   >
                     {sendingNotif ? "Broadcasting message..." : "Broadcast Update Now"}
+                  </button>
+                </form>
+              </div>
+
+              {/* Announcement Composer */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">ANNOUNCEMENT BUILDER</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Announce to Teachers & Parents</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    Sends an email and an in-app bell notification to every member of the chosen audience. Fixture and test accounts are always excluded. In the body, <span className="font-mono">{'{firstName}'}</span> and <span className="font-mono">{'{pageUrl}'}</span> are replaced per teacher with their own name and public page link.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSendAnnouncement} className="space-y-4 pt-2">
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Audience
+                    </label>
+                    <select
+                      value={annAudience}
+                      onChange={(e) => { setAnnAudience(e.target.value); setAnnResult(null); }}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    >
+                      <option value="approved_teachers">Approved teachers</option>
+                      <option value="all_teachers">All teachers</option>
+                      <option value="parents">Parents</option>
+                    </select>
+                    <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1.5">
+                      {annCount === null
+                        ? 'Counting recipients…'
+                        : `${annCount} recipient${annCount === 1 ? '' : 's'} will receive this announcement.`}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Subject
+                    </label>
+                    <input
+                      type="text"
+                      value={annSubject}
+                      onChange={(e) => setAnnSubject(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Email Body
+                    </label>
+                    <textarea
+                      rows="12"
+                      value={annBody}
+                      onChange={(e) => setAnnBody(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-y"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      In-App Notification Text
+                    </label>
+                    <textarea
+                      rows="3"
+                      value={annNotifText}
+                      onChange={(e) => setAnnNotifText(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-none"
+                    />
+                  </div>
+
+                  {annResult && (
+                    <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                      {annResult.duplicate ? (
+                        <p className="font-bold text-brand-moss">Already sent — an identical announcement went out within the last 10 minutes, so nothing was re-sent.</p>
+                      ) : (
+                        <p className="font-bold text-brand-moss">Announcement sent to {annResult.recipients} recipients.</p>
+                      )}
+                      <p>Emails sent: {annResult.emailsSent} · Emails failed: {annResult.emailsFailed} · In-app notifications: {annResult.notificationsCreated}</p>
+                      {annResult.skippedNoProvider > 0 && (
+                        <p>No mail provider is configured, so {annResult.skippedNoProvider} emails were not sent — the in-app notifications still went out.</p>
+                      )}
+                      {annResult.skippedNoEmail > 0 && (
+                        <p>{annResult.skippedNoEmail} recipients have no email address on file (notification only).</p>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={annSending || annCount === 0}
+                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10"
+                  >
+                    {annSending ? "Sending announcement..." : `Send Announcement${annCount !== null ? ` (${annCount})` : ''}`}
                   </button>
                 </form>
               </div>

@@ -96,8 +96,15 @@ export function isFixtureTeacher(teacher) {
   return FIXTURE_UIDS.has(t.uid) || FIXTURE_UIDS.has(t.id);
 }
 
-function isInactiveTeacher(teacher) {
+export function isInactiveTeacher(teacher) {
   return INACTIVE_STATUSES.has(str(teacher?.status).toLowerCase());
+}
+
+// True when an email address belongs to an internal fixture mailbox
+// (the seed/bootstrap accounts on the platform's own domain). Exported
+// so other admin fan-outs (announcements) apply the identical hygiene.
+export function isFixtureEmailAddress(email) {
+  return str(email).toLowerCase().endsWith(FIXTURE_EMAIL_DOMAIN);
 }
 
 function withinCooldown(lastDocReminderAt, now) {
