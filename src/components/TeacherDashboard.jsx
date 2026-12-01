@@ -2740,28 +2740,44 @@ export default function TeacherDashboard({
           </div>
         )}
 
-        {/* TAB 6: AI ACADEMY — pre-launch. The Academy is not yet active:
-            classes and training launch soon. This tab previews the real
-            curriculum (module structure served by the server) and states
-            the teacher's server-verified certification state only when
-            the record actually shows one. It makes no progress claims and
-            offers no certificate download — certificates are viewed and
-            downloaded by the EduVista administration team. */}
+        {/* TAB 6: AI ACADEMY — launch-gated by the server's `active` flag
+            (ACADEMY_ACTIVE). While inactive this tab previews the real
+            curriculum (module structure served by the server) with honest
+            pre-launch framing; once the Academy launches it reports the
+            teacher's real progress instead. Either way it states the
+            teacher's server-verified certification state only when the
+            record actually shows one, makes no progress claims of its
+            own, and offers no certificate download — certificates are
+            viewed and downloaded by the EduVista administration team. */}
         {activeTab === 'academy' && (
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-8 animate-fade-up">
             <div>
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER TRAINING PROGRAMME</span>
               <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">EduVista Teacher Academy</h3>
-              <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is not yet active. Classes and training launch soon — the full curriculum is previewed below so you know what to expect.</p>
+              {academyStatus?.active ? (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is open. Work through the modules in the Academy to earn your certification — your curriculum and progress are below.</p>
+              ) : (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is not yet active. Classes and training launch soon — the full curriculum is previewed below so you know what to expect.</p>
+              )}
             </div>
 
-            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
-              <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Launching Soon</span>
-                The EduVista Teacher Academy has not launched yet, so enrollment is closed and no certificate can be earned before launch. When classes begin, teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+            {academyStatus?.active ? (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Now Open</span>
+                  The EduVista Teacher Academy has launched. Open the Academy from the main navigation to enroll and work through the modules; teachers who complete every module are certified, and certificates are issued by the EduVista administration team.
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Launching Soon</span>
+                  The EduVista Teacher Academy has not launched yet, so enrollment is closed and no certificate can be earned before launch. When classes begin, teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+                </div>
+              </div>
+            )}
 
             {/* Curriculum preview — real module structure from the server */}
             {academyStatus?.modules?.length > 0 && (
@@ -2773,7 +2789,7 @@ export default function TeacherDashboard({
                       <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {m.id}{m.tools ? ` · ${m.tools}` : ''}</span>
                     </div>
                     <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/40 border-brand-moss/10 text-brand-charcoal/50 shrink-0">
-                      Preview
+                      {academyStatus?.active ? 'Open' : 'Preview'}
                     </span>
                   </div>
                 ))}
@@ -2791,6 +2807,10 @@ export default function TeacherDashboard({
                     Our records show you have completed all {academyStatus.totalModules} modules of the EduVista Teacher Academy
                     {academyStatus.completedAt ? `, completed on ${new Date(academyStatus.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
                     Your certificate is held by the EduVista administration team, who can view and download it on request.
+                  </p>
+                ) : academyStatus?.active ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is open. Complete all {academyStatus?.totalModules || 6} modules in the Academy to earn your certification — the EduVista administration team will issue your certificate once our records show every module completed.
                   </p>
                 ) : (
                   <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">

@@ -17,7 +17,7 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient } from './lib/academy.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
@@ -620,6 +620,20 @@ function requireRole(roles) {
     }
     next();
   };
+}
+
+// Academy launch gate (Emmanuel, 1 Dec 2026): the Academy is not yet
+// active. While ACADEMY_ACTIVE is not exactly "true", every Academy
+// MUTATION refuses here — before any handler runs — so no enrollment is
+// written, no academy_progress record is created or advanced, and no
+// certification can be earned. The enroll handler's mock subscription
+// charge therefore never runs while gated either. Admin requests bypass
+// the gate so Emmanuel can test the full flow pre-launch. Read paths
+// (status, module list, forum list) are deliberately NOT gated: they
+// power the honest pre-launch preview.
+function academyLaunchGate(req, res, next) {
+  if (isAcademyActive() || req.user?.role === 'Admin') return next();
+  return res.status(403).json({ error: "The Academy is not yet active.", code: ACADEMY_INACTIVE_CODE });
 }
 
 function requireOwnerOrAdmin(req, res, next) {
@@ -4958,7 +4972,7 @@ app.post('/api/reviews/reply', authenticateToken, requireRole(['Teacher']), asyn
 // --- 5. ACADEMY & ELITE TEACHERS ACADEMY ENDPOINTS ---
 
 // POST Enroll in Academy (Subscription Paywall)
-app.post('/api/academy/enroll', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/enroll', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { userId, plan, cardDetails } = req.body;
 
   if (userId !== req.user.uid) {
@@ -5019,6 +5033,7 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
     .map(p => p.completedAt)
     .sort();
   res.json({
+    active: isAcademyActive(),
     enrolled: !!teacher.academyEnrolled,
     plan: teacher.academyPlan || null,
     enrolledAt: teacher.academyEnrolledAt || null,
@@ -5051,7 +5066,7 @@ app.get('/api/academy/modules', authenticateToken, requireRole(['Teacher']), (re
   res.json({ modules: getAcademyModulesForClient() });
 });
 
-app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/submit-quiz', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { userId, moduleId, answerText } = req.body;
 
   if (userId !== req.user.uid) {
@@ -5132,7 +5147,7 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
 });
 
 // POST Gemini Roleplay Classroom Simulation Endpoint
-app.post('/api/academy/roleplay', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/roleplay', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { scenario, message, history } = req.body;
   if (!scenario || !message) {
     return res.status(400).json({ error: "scenario and message are required." });
@@ -5239,7 +5254,7 @@ app.get('/api/academy/forum', (req, res) => {
 });
 
 // POST create forum post or comment
-app.post('/api/academy/forum', authenticateToken, async (req, res) => {
+app.post('/api/academy/forum', authenticateToken, academyLaunchGate, async (req, res) => {
   const { title, content, parentId } = req.body;
   if (!content) {
     return res.status(400).json({ error: "Content is required." });

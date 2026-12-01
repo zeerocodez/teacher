@@ -15,6 +15,13 @@ export default function Academy({
 }) {
   const [activeTab, setActiveTab] = useState('modules'); // 'modules', 'roleplay', 'forum', 'certificate'
   const [enrolled, setEnrolled] = useState(false);
+  // Launch gate: the server is the source of truth for whether the
+  // Academy is active (the status payload's `active` flag). null = the
+  // status has not loaded yet. While inactive the page renders the
+  // pre-launch preview below — no enrollment, module, or certification
+  // actions — and the server refuses the mutations regardless.
+  const [academyActive, setAcademyActive] = useState(null);
+  const [curriculum, setCurriculum] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   
@@ -132,6 +139,8 @@ export default function Academy({
       if (res.ok) {
         const data = await res.json();
         setEnrolled(data.enrolled);
+        setAcademyActive(data.active === true);
+        setCurriculum(data.modules || []);
         setCompletedModules(data.completedModules || []);
         setXp(data.xp || 0);
       }
@@ -561,6 +570,58 @@ export default function Academy({
         <div className="flex flex-col items-center gap-3">
           <Loader className="w-8 h-8 text-brand-clay animate-spin" />
           <span className="font-mono text-2xs text-brand-cream/40 uppercase">Loading Academy Profile...</span>
+        </div>
+      </section>
+    );
+  }
+
+  // Pre-launch state: the server reports the Academy inactive. Show the
+  // honest preview — the real curriculum and nothing else. There is no
+  // enrollment form, no module or quiz action, and no certification
+  // claim here: enrollment is closed and no certificate can be earned
+  // before launch.
+  if (academyActive === false) {
+    const previewModules = curriculum.length > 0 ? curriculum : modules;
+    return (
+      <section id="academy" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-charcoal text-brand-cream border-t border-brand-cream/10 relative overflow-hidden">
+        <div className="absolute inset-0 bg-noise opacity-5 pointer-events-none" />
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-16 relative">
+            <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/40 rounded-full px-4 py-1.5 mb-6">
+              <Clock className="w-3 h-3" /> Launching Soon
+            </span>
+            <h2 className="font-heading font-bold text-3xl sm:text-5xl tracking-tight text-white uppercase">
+              ELITE TEACHERS ACADEMY
+            </h2>
+            <div className="h-[2px] w-24 bg-brand-clay mx-auto my-6" />
+            <p className="font-sans text-brand-cream/70 max-w-xl mx-auto text-sm leading-relaxed">
+              The Academy is not yet active. Classes and training launch soon — enrollment is closed and no certificate can be earned before launch. The full curriculum is previewed below so you know what to expect.
+            </p>
+          </div>
+
+          {/* Curriculum preview — real module structure, no actions */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {previewModules.map(mod => (
+              <div key={mod.id} className="bg-brand-charcoal/50 border border-brand-cream/10 rounded-[2rem] p-6 relative">
+                <div className="flex items-start justify-between mb-2">
+                  <span className="font-mono text-2xs text-brand-clay font-bold block">MODULE 0{mod.id}</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/5 border-brand-cream/10 text-brand-cream/50">
+                    Preview
+                  </span>
+                </div>
+                <h3 className="font-heading font-bold text-base text-white mb-2">{mod.title}</h3>
+                {mod.desc && <p className="font-sans text-2xs text-brand-cream/60 leading-relaxed mb-4">{mod.desc}</p>}
+                <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-3 py-2">
+                  <span className="font-mono text-[9px] text-brand-cream/40 uppercase block">TOOLS COVERED:</span>
+                  <span className="font-sans text-xs text-white font-medium">{mod.tools}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="font-sans text-2xs text-brand-cream/40 text-center max-w-md mx-auto mt-12 leading-relaxed">
+            When classes launch, enrolled teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+          </p>
         </div>
       </section>
     );

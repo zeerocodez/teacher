@@ -15,6 +15,11 @@ process.env.VERCEL = '1';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = '<redacted>';
 process.env.DB_ENCRYPTION_KEY = 'launch-blockers-test-key';
+// F-07 below exercises the LIVE Academy flow (enroll/quiz/certification).
+// The Academy launch gate defaults to inactive, so this file opts into
+// active mode explicitly; the gate itself is pinned in
+// tests/academyGate.test.js.
+process.env.ACADEMY_ACTIVE = 'true';
 
 const { escapeHtml } = await import('../server/lib/security.js');
 const academy = await import('../server/lib/academy.js');
