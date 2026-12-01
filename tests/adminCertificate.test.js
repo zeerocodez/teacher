@@ -87,10 +87,10 @@ before(async () => {
   await db.insert('users', { uid: ADMIN, email: `${RUN}_admin@test.local`, displayName: 'Admin', role: 'Admin', status: 'active' });
 
   await db.insert('teachers', { uid: T_FLAGGED, name: 'Certified Flagged Teacher', status: 'verified', verified: true, academyEnrolled: true, academyCompleted: true, academyCompletedAt: CERTIFIED_AT, badges: ['badge-ai-cert', 'badge-academy-grad'] });
-  await seedProgress(T_FLAGGED, [1, 2, 3, 4, 5, 6], CERTIFIED_AT);
+  await seedProgress(T_FLAGGED, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], CERTIFIED_AT);
 
   await db.insert('teachers', { uid: T_RECORDS_ONLY, name: 'Records Only Teacher', status: 'verified', verified: true, academyEnrolled: true, badges: [] });
-  await seedProgress(T_RECORDS_ONLY, [1, 2, 3, 4, 5, 6], RECORDS_ONLY_LAST);
+  await seedProgress(T_RECORDS_ONLY, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], RECORDS_ONLY_LAST);
 
   await db.insert('teachers', { uid: T_FLAG_ONLY, name: 'Flag Only Teacher', status: 'verified', verified: true, academyEnrolled: true, academyCompleted: true, academyCompletedAt: CERTIFIED_AT, badges: [] });
   await seedProgress(T_FLAG_ONLY, [1, 2, 3, 4, 5], CERTIFIED_AT);
@@ -120,16 +120,22 @@ test('certificate: certified teacher (flag + records) → certificate matches th
   const cert = res.json.certificate;
   assert.equal(cert.teacherName, 'Certified Flagged Teacher');
   assert.equal(cert.teacherUid, T_FLAGGED);
-  assert.equal(cert.programme, 'EduVista Teacher Academy');
-  assert.equal(cert.totalModules, 6);
-  assert.equal(cert.modules.length, 6);
+  assert.equal(cert.programme, 'EduVistar Academy');
+  assert.equal(cert.totalModules, 12);
+  assert.equal(cert.modules.length, 12);
   assert.deepEqual(cert.modules.map(m => m.title), [
-    'Digital Classroom Setup',
-    'AI-Powered Lesson Planning',
-    'Video Content for Teachers',
-    'Online Communication & Professionalism',
-    'Pricing & Positioning Globally',
-    'Growing Your Student Base'
+    'Professional Conduct & the EduVistar Standard',
+    'Child Safeguarding',
+    'Data Privacy & Confidentiality',
+    'Lesson Preparation',
+    'Time Management & Reliability',
+    'Digital Tools & Virtual Classrooms',
+    'Online Teaching Skills',
+    'Home Tutoring Professionalism',
+    'Classroom Management',
+    'Student Engagement',
+    'Communication with Parents',
+    'Assessment & Reporting'
   ]);
   assert.equal(cert.completedAt, CERTIFIED_AT, 'completion date is the one recorded on the teacher record');
   const expectedRef = 'EVA-' + crypto.createHash('sha256').update(`${T_FLAGGED}|${CERTIFIED_AT}`).digest('hex').slice(0, 12).toUpperCase();
@@ -156,7 +162,7 @@ test('certificate: badge-ai-cert WITHOUT progress records → 404 (admin-granted
   assert.equal(res.status, 404);
 });
 
-test('certificate: partial progress (3 of 6 modules) → 404', async () => {
+test('certificate: partial progress (3 of 12 modules) → 404', async () => {
   const res = await api('GET', `/api/admin/teachers/${T_PARTIAL}/certificate`, { token: tokenFor(ADMIN, 'Admin') });
   assert.equal(res.status, 404);
 });
@@ -170,16 +176,16 @@ test('certificate: unknown teacher id → 404', async () => {
 test('academy status: serves real curriculum structure and certified=false for partial progress', async () => {
   const res = await api('GET', `/api/academy/status/${T_PARTIAL}`, { token: tokenFor(T_PARTIAL, 'Teacher') });
   assert.equal(res.status, 200);
-  assert.equal(res.json.totalModules, 6);
-  assert.equal(res.json.modules.length, 6);
-  assert.equal(res.json.modules[0].title, 'Digital Classroom Setup');
-  assert.equal(res.json.modules[5].title, 'Growing Your Student Base');
+  assert.equal(res.json.totalModules, 12);
+  assert.equal(res.json.modules.length, 12);
+  assert.equal(res.json.modules[0].title, 'Professional Conduct & the EduVistar Standard');
+  assert.equal(res.json.modules[11].title, 'Assessment & Reporting');
   assert.deepEqual(res.json.completedModules.sort(), [1, 2, 3]);
   assert.equal(res.json.certified, false);
   assert.equal(res.json.completedAt, null);
 });
 
-test('academy status: certified=true with the recorded completion date once all 6 modules are verified', async () => {
+test('academy status: certified=true with the recorded completion date once all 12 modules are verified', async () => {
   const res = await api('GET', `/api/academy/status/${T_FLAGGED}`, { token: tokenFor(T_FLAGGED, 'Teacher') });
   assert.equal(res.status, 200);
   assert.equal(res.json.certified, true);

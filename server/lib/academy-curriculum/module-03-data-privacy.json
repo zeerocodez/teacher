@@ -1,0 +1,111 @@
+{
+  "id": 3,
+  "title": "Data Privacy & Confidentiality",
+  "tools": "Device security basics, platform records",
+  "desc": "Teachers handle children's and parents' personal data every day. This module explains the Nigeria Data Protection Act 2023 in plain language, the practical habits that keep records safe on devices and on paper, and the red lines for photos, screenshots, and sharing.",
+  "track": "core",
+  "prerequisite": 2,
+  "estimatedMinutes": 60,
+  "lessons": [
+    {
+      "id": "3.1",
+      "title": "What personal data you handle every day",
+      "body": "Personal data is any information about an identifiable person. As a tutor, you handle it every day, often without thinking of it as 'data'. A child's name, photograph, school, class, examination results, learning difficulties, health information, and home address are all personal data. A parent's phone number, address, payment details connected to a booking, and messages about their family are personal data too. If the information can identify a child or parent, treat it as personal.\n\nThink about where this information lives in your working week. It is in platform messages and booking details. It is in the notebook where you record scores and homework. It is in photographs on your phone, screenshots of results, voice notes, and the contact names you save. It may be in a file a parent sends you, such as a school report, or in something a child tells you about health or family circumstances that you write down so you remember to be sensitive to it.\n\nChildren's data deserves extra care. A child cannot meaningfully protect their own information or understand the long-term effect of it being shared. A result posted today to celebrate success can still be found years later. A photograph shared in one group can be copied into places no one intended. Parents entrust EduVistar teachers with this information for one purpose: teaching their child. Using it for any other purpose, however kind the intention, breaks that trust.\n\nNot all information carries the same risk. A first name in your private lesson plan is different from a full name together with a school, photograph, and home address shared in a group message. The more details are combined, and the wider the audience, the greater the harm if the information is misused, forwarded, or seen by the wrong person. Health information and exact location deserve particular caution because misuse can affect a child's safety and dignity.\n\nStart this module by changing how you see your everyday records. Your notes, messages, phone, and screenshots are not just teaching tools. They are containers of other people's private lives. The next lessons explain the law in plain language, the practical habits that keep information safe, and the red lines around photos, screenshots, and sharing that no EduVistar teacher may cross."
+    },
+    {
+      "id": "3.2",
+      "title": "The NDPA in plain language: your duties",
+      "body": "Nigeria's data protection law is the Nigeria Data Protection Act 2023, often called the NDPA. It is overseen by the Nigeria Data Protection Commission. You do not need to study the Act like a lawyer. You do need to understand the duties it creates at teacher level, because your daily handling of children's and parents' information is part of how EduVistar and you respect the law and the families who trust you.\n\nThe first duty is to collect and use only what you need for teaching. If you need a child's current topics and recent scores to plan lessons, collect those. You do not need copies of unrelated family documents, a parent's private financial details, or information about siblings you do not teach. The second duty is purpose: use information only for the purpose it was given. A phone number given to arrange lessons is not permission to market other services or pass the number to another parent.\n\nKeep information accurate and up to date. A wrong score, an old address, or a note about a health need that no longer applies can cause real confusion or harm. When a parent corrects information, update your record. Keep information only as long as you need it for teaching and proper records, and delete or dispose of what you no longer need safely rather than letting old lists of children's details sit on your phone or in notebooks indefinitely.\n\nKeep personal data secure, and never share a child's or parent's personal data with anyone else without the parent or guardian's consent. That includes other parents, other teachers outside the proper EduVistar process, group chats, and your own social media. 'Anyone else' really means anyone else, even when the request sounds reasonable, such as a parent wanting another child's report to compare progress. Comparison does not create a right to another child's private information.\n\nParents and guardians have rights over their child's data, including to see it, correct it, and ask for its deletion. If a parent makes such a request, do not argue, delay, or handle it alone. Route the request to EduVistar promptly so it can be handled properly. And if data is lost, exposed, or sent to the wrong person, tell EduVistar immediately. In a data incident, speed matters more than blame. Early reporting limits harm; hiding a mistake almost always makes it worse."
+    },
+    {
+      "id": "3.3",
+      "title": "Keeping information safe in practice",
+      "body": "Good privacy is mostly ordinary habits, repeated carefully. Start with your devices. Use a password, PIN, or biometric lock on the phone, tablet, and computer you use for teaching. Do not leave records open on a screen where others can read them, and lock your device when you step away, even at home. If you share a device with family members, keep teaching records in the platform or in a properly protected place they cannot casually open, and log out of accounts you share.\n\nBe careful about where records live. Platform records exist for a reason: they are the shared, controlled record of bookings, communication, and progress. Avoid copying children's details into personal cloud notes, personal documents scattered across apps, or public tools. Never type a child's personal details into public AI tools or personal cloud notes to draft a report, summarise progress, or get help with wording. Remove names and identifying details and use the proper platform route instead; a convenient shortcut can expose a child's information to systems you do not control.\n\nControl your audience for every message. Before sending, ask three questions. Who will receive this? Does each person need every detail in it? What could happen if it is forwarded? A progress update to one parent should contain that child's information only. A group message should contain no individual child's results, school, photograph, health detail, or family circumstance. If in doubt, send less, to fewer people, through the platform.\n\nHandle paper and travel with the same care. A notebook containing names, scores, addresses, and health notes is personal data in physical form. Keep it with you, store it securely at home, and do not leave it in public places or an unlocked vehicle. When you no longer need paper records, dispose of them in a way that others cannot read, rather than throwing readable pages into general waste.\n\nIf something goes wrong, act fast. You sent a report to the wrong parent, lost a notebook, left a phone somewhere, or shared a message with the wrong group. Do not quietly hope no one noticed, and do not try to fix it by sending the information even more widely. Tell EduVistar immediately, state exactly what information was involved, who may have received it, and when it happened. Fast, honest reporting is a professional duty, and it gives EduVistar the best chance to protect the family involved."
+    },
+    {
+      "id": "3.4",
+      "title": "Photos, screenshots and sharing: the red lines",
+      "body": "Photos, screenshots, and social sharing are where privacy mistakes spread fastest, because an image can be copied in seconds and can never truly be taken back. The red line is clear. Never post a child's photo, name, school, or results on your own social media, WhatsApp status, or any public or semi-public place, even to celebrate success, without the explicit consent of the parent or guardian. A proud moment is still personal data.\n\nConsent must be clear and specific. A parent agreeing that you may take a photograph for their own family use has not agreed that you may advertise with it. A child's own enthusiasm is not a substitute for parent or guardian consent. If consent is given, share only what was agreed, in the place that was agreed, and stop using the image if the parent withdraws consent and route that request through EduVistar. If you are unsure whether consent covers a use, treat it as not covered and ask.\n\nScreenshots create the same risks as photographs. A screenshot of a result slip, a platform conversation, a child's work with their name and school visible, or a parent's message can expose far more than you intended, including phone numbers, other children's names in a list, or private comments at the edge of the screen. Before sharing any screenshot for a legitimate teaching purpose through proper channels, check the whole image, crop or cover what the recipient does not need, and confirm the recipient is entitled to see what remains.\n\nNever share one child's information with another family. Do not send a parent another child's report so they can compare, read out a class list of results to motivate a child, or forward a parent's phone number to someone else without that parent's consent. Each family's information belongs to that family. Your duty is to protect the child whose parent is not in the room just as carefully as the child you are discussing.\n\nWhen you want to celebrate your work publicly, celebrate in ways that expose no child. Talk in general terms about topics you teach, study tips, or encouragement for parents, with no names, photos, schools, results, or stories that could identify a real child. If a success story could identify someone, leave it private or obtain explicit consent and EduVistar guidance first. A reputation built without exposing children is slower to build, but it is the only kind an EduVistar teacher should want."
+    }
+  ],
+  "question": "A parent asks you to send them another child's progress report so they can compare it with their own child's report. What should you do?",
+  "options": [
+    "Refuse politely: a child's personal data may be shared only with that child's own parent or guardian, so you cannot send another child's report",
+    "Send the report but remove the other child's name, since comparison helps parents",
+    "Send it only if the two children attend the same school"
+  ],
+  "correctAnswerHash": "c949560aa5bc8398e31159769678058247f79971c54742fc7eac4f0380544c04",
+  "quizBank": [
+    {
+      "question": "Which of these is personal data under the approach taught in this module?",
+      "options": [
+        "A general study tip with no names or identifying details",
+        "A child's full name together with their school, photograph, and examination result",
+        "The title of a textbook used by many schools"
+      ],
+      "correctAnswer": "A child's full name together with their school, photograph, and examination result",
+      "rationale": "Lesson 3.1 defines personal data as any information about an identifiable person, and combined details such as name, school, photo, and results carry greater risk."
+    },
+    {
+      "question": "A parent asks to see, correct, and delete some of their child's data that you hold. What should you do?",
+      "options": [
+        "Handle it entirely alone and delete everything immediately, including platform records",
+        "Refuse, because teaching records belong to the teacher",
+        "Route the request to EduVistar promptly so the parent's rights over their child's data are handled properly"
+      ],
+      "correctAnswer": "Route the request to EduVistar promptly so the parent's rights over their child's data are handled properly",
+      "rationale": "Lesson 3.2 explains parents/guardians have rights to see, correct, and request deletion of their child's data, and teachers should route such requests to EduVistar rather than handling them alone."
+    },
+    {
+      "question": "You accidentally send a child's report to the wrong parent. What is the correct first action?",
+      "options": [
+        "Tell EduVistar immediately, stating exactly what information was involved, who may have received it, and when it happened",
+        "Say nothing and hope the parent does not open it",
+        "Send the correct report to everyone in the group to cover the mistake"
+      ],
+      "correctAnswer": "Tell EduVistar immediately, stating exactly what information was involved, who may have received it, and when it happened",
+      "rationale": "Lessons 3.2 and 3.3 stress that when data is lost, exposed, or sent to the wrong person, speed matters more than blame — report to EduVistar immediately."
+    },
+    {
+      "question": "You want help wording a progress report and consider pasting the child's full details into a public AI tool. What does this module require?",
+      "options": [
+        "It is fine if the tool is popular",
+        "Never type a child's personal details into public AI tools or personal cloud notes; remove identifying details and use the proper platform route",
+        "It is fine if you delete the chat afterwards"
+      ],
+      "correctAnswer": "Never type a child's personal details into public AI tools or personal cloud notes; remove identifying details and use the proper platform route",
+      "rationale": "Lesson 3.3 prohibits entering a child's personal details into public AI tools or personal cloud notes, which are systems the teacher does not control."
+    },
+    {
+      "question": "You want to post a student's excellent result on your WhatsApp status to attract new clients. When is this allowed?",
+      "options": [
+        "Whenever the result is genuinely excellent",
+        "Only with the explicit consent of the parent or guardian — never post a child's photo, name, school, or results on your own social media without it",
+        "Whenever you omit the child's surname"
+      ],
+      "correctAnswer": "Only with the explicit consent of the parent or guardian — never post a child's photo, name, school, or results on your own social media without it",
+      "rationale": "Lesson 3.4 sets a red line: no public posting of a child's photo, name, school, or results, even to celebrate success, without explicit parent/guardian consent."
+    }
+  ],
+  "practical": {
+    "title": "Spot the Breach",
+    "task": "Study the sample below, then (1) list every privacy mistake you can find, and (2) rewrite the weekly message safely so it can be sent without exposing any child's or parent's personal data. SAMPLE FOR THE TASK — A teacher's weekly group message and notes page:\n'Hello parents! Great week. Adaeze Okafor (Primary 5, Bright Stars Academy, Uyo) scored 92% in maths — full class results: Adaeze 92, Tunde Balogun 61, Chiamaka Eze 48, Ibrahim Musa 74. Photo of Adaeze holding her test attached — she was so happy! Mrs Balogun, I have forwarded your number 0803 *** **** to another parent who wanted to discuss home lessons. Note for myself (saved in my open personal notes app, no password): Chiamaka has asthma and missed Tuesday because of an attack; her mother said please do not tell anyone. Tunde's home address is written here so I can find it again. Well done everyone!'\n END OF SAMPLE.",
+    "submission": "Typed list of mistakes found, plus the rewritten safe message, in the Academy.",
+    "verification": "admin-reviewed",
+    "rubric": [
+      {
+        "criterion": "Breach spotting",
+        "pass": "Finds at least 5 of the planted mistakes in the sample"
+      },
+      {
+        "criterion": "Safe rewrite",
+        "pass": "Rewrite removes all personal data not needed by its audience — no individual results, no school, no photo, no forwarded phone number, no health detail, no home address"
+      },
+      {
+        "criterion": "Escalation and consent handling",
+        "pass": "Correctly identifies that sharing without consent (photo, phone number, other children's results, health detail) requires parent/guardian consent or must not happen, and that exposed data incidents are reported to EduVistar immediately"
+      }
+    ],
+    "passStandard": "Rubric met. Missing a planted sharing-without-consent mistake = not yet — re-study the module and resubmit."
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "id": 10,
+  "title": "Student Engagement",
+  "tools": "Questioning techniques, practice activities",
+  "desc": "Engagement means the student's mind is at work, not that the lesson is entertaining or the teacher is performing. This module teaches you to recognise real engagement, ask questions that make students think, build active practice into every lesson, and give feedback that motivates students to keep trying.",
+  "track": "core",
+  "prerequisite": 9,
+  "estimatedMinutes": 60,
+  "lessons": [
+    {
+      "id": "10.1",
+      "title": "What engagement really is",
+      "body": "Engagement is not entertainment, and it is not a good performance by the teacher. A lesson can be lively, funny and full of colourful examples, yet the student learns very little if their mind is not working. Real engagement means the student's mind is at work: thinking, trying, connecting new ideas to what they already know, and noticing when something does not make sense. Your job is not to hold attention like an actor on a stage. Your job is to create work for the student's mind to do, again and again, throughout the lesson.\n\nThis distinction matters because the easiest signs to see are often misleading. A student who sits quietly, copies neatly from the board or screen, and nods when you ask \"Do you understand?\" may look engaged. In many cases that student is only being polite, or copying without thinking, or too shy to admit confusion. Quiet copying is not learning. Nodding is not evidence. A tidy notebook can hide a completely lost learner, and you will only discover the problem later, in homework or a test, when it is harder to fix.\n\nLook instead for signs that thinking is happening. A truly engaged student explains an idea back in their own words, even if the explanation is imperfect. They attempt a problem before asking for help, and they keep trying when the first attempt fails. They ask questions that show they are following the reasoning, such as \"Why did we divide here?\" They correct themselves mid-sentence — \"Wait, that cannot be right because...\" — which shows they are checking their own thinking. They can also tell you what they found difficult. That honesty is a gift, because it tells you exactly where to teach next.\n\nEngagement also changes across a 60-minute lesson. No child, and no adult, concentrates at the same level for a full hour without variety. Attention rises when there is a clear goal, a question to answer, or a problem to solve, and it fades during long stretches of listening. Plan for that rhythm instead of fighting it. Break your explanation into short parts, and after each part give the student something to do with what they just heard. Doing is what turns listening into learning.\n\nFinally, remember that engagement is not about personality. A quiet student can be deeply engaged while saying very little, if their written work shows attempts, corrections and reasoning. A talkative student can be off-task while sounding enthusiastic. Judge engagement by the work the student produces and the thinking they show, not by volume, confidence or how enjoyable the lesson felt to you. When you learn to read those real signs, every other technique in this module becomes much more powerful."
+    },
+    {
+      "id": "10.2",
+      "title": "Questions that make students think",
+      "body": "Good questions are the simplest engagement tool you have. A question turns a passive listener into a thinker, because the student must search their memory, choose an answer and put it into words. But not all questions do this equally. Closed questions with a one-word answer, asked quickly to the whole room or to one confident volunteer, often test only recall and confidence. Open questions do more: they invite explanation, comparison and reasoning, and they show you how the student is thinking, not just whether the final answer is right.\n\nStart by making your questions open where it counts. Instead of \"What is 7 times 8?\" alone, follow it with \"How did you work that out?\" Instead of \"Is this sentence correct?\" ask \"What makes this sentence work, and what would break it?\" In science, \"What do you think will happen if we heat this, and why?\" reveals far more than naming a term. You will still use quick recall questions to check facts, especially for WAEC and BECE revision, but balance them with questions that require a reason, a method or an example.\n\nThe second habit is wait time. After you ask a question, count silently to at least five in your head before accepting an answer or giving a hint. This feels long at first, and students who are used to instant answers may find it strange. Explain it once: \"I will give you time to think — thinking time is part of the lesson.\" Wait time helps slower processors, shy students and students working in a second language. It also improves the quality of answers from fast students, who learn to check their first impulse instead of shouting it out.\n\nThird, ask everyone, not just volunteers. In a one-to-one lesson this means resisting the urge to answer your own question when there is silence, and giving the one student real time and support to respond. In a small group, direct questions kindly by name, vary who you ask first, and sometimes ask all students to write an answer before anyone speaks. That way every mind works, not only the quickest hand.\n\nFinally, follow up. \"Why?\" \"How do you know?\" and \"Can you give me an example?\" are your most valuable phrases. A correct answer with wrong reasoning is a warning sign you need to catch. A wrong answer with partly correct reasoning shows you exactly which step to reteach. Praise the thinking you want to see — \"You explained your method clearly\" — and treat wrong answers as information, not failure. When students trust that questions are for learning, not for catching them out, they will think out loud with you, and that is engagement you can build on."
+    },
+    {
+      "id": "10.3",
+      "title": "Active learning: getting students doing",
+      "body": "Students learn by doing, not only by watching someone else do it well. Active learning simply means the student spends a large part of the lesson producing something: solving, writing, speaking, sorting, drawing, explaining or correcting. Your explanation still matters, but it should be the smaller part of the lesson. A useful rule for a 60-minute session is to interrupt your own talking every few minutes with a short burst of student activity, so practice is spread through the lesson instead of left to the end when energy is lowest.\n\nShort practice bursts are the easiest place to start. After explaining one step or one idea, set one or two questions on just that step and watch the student attempt them. Do not move on because your explanation was clear; move on because their attempt shows they can do it. If the attempt fails, you have found the problem while there is still time to fix it. This cycle — explain briefly, practise briefly, check, adjust — is more effective than a long explanation followed by a long exercise where errors repeat unnoticed.\n\nTeach-back is another powerful technique. Ask the student to teach the idea back to you as if you were a classmate who missed the lesson. Teach-back forces the student to organise the idea, choose words and fill gaps they did not know they had. Listen without interrupting at first, then ask about the missing or muddled parts. Students often enjoy the role reversal, and you gain a clear picture of their real understanding.\n\nShow-me answers keep every attempt visible. Online, this can be the chat, a shared document, or the student holding written work up to the camera. At home, a small whiteboard, a slate or even scrap paper works: the student writes an answer and shows it before explaining. Worked-example completion is ideal for mathematics and sciences: give a worked example with the final steps blank, and let the student complete them. The support of the earlier steps lets them focus on the new part without being overwhelmed.\n\nFor exam classes, past-question practice is active learning with a purpose. Use WAEC or BECE style questions in short sets during the lesson, not only as homework, and review them immediately while the thinking is fresh. Whatever techniques you choose, match the challenge to the student's level. Work that is too easy bores a student and teaches them that your lessons require no effort. Work that is too hard, with no support, discourages them and can look like disengagement when it is really overload. Adjust the difficulty, add a hint or a worked step, and keep the student in the zone where effort leads to success."
+    },
+    {
+      "id": "10.4",
+      "title": "Feedback that motivates",
+      "body": "Feedback is information a student can use to improve, delivered in a way that makes them want to try again. Both halves matter. Feedback that is accurate but crushing — focused on the child's worth instead of the work — can end engagement for weeks. Feedback that is warm but empty, such as \"Good, good\" for everything, teaches nothing and students quickly stop trusting it. Motivating feedback is specific, honest and always ends with a next step the student can actually take.\n\nBe specific about what worked. \"Good boy\" or \"Well done\" feels pleasant but gives the student nothing to repeat. Compare that with \"Your method for step two was exactly right — you converted the units before you substituted, and that is why the answer came out cleanly.\" Now the student knows which habit to keep. Specific praise also proves you are really looking at their work, which matters greatly to children and to the parents who will hear about the lesson at home.\n\nBe honest about errors, and separate the work from the child. Say \"This paragraph loses marks because the points are not in order\" rather than anything that sounds like \"You are careless.\" Name the error plainly, show why it is wrong, and let the student correct it themselves where possible. A correction the student makes is remembered far better than one they copy from you. Honesty delivered calmly builds trust: students learn that your praise means something precisely because you do not praise everything.\n\nAlways end feedback with the next step. After marking or reviewing work together, agree one or two clear actions: \"Before next lesson, redo questions three and five using the factor method we practised, and write the reason for each step.\" A next step turns feedback from a judgement about the past into a plan for the future, and it gives the student a way to succeed visibly next time. Keep the number of steps small. Three improvements attempted is better than ten listed and forgotten.\n\nSetting matters too. Online lessons need shorter feedback cycles because you cannot read body language as easily and silence is harder to interpret. Use named invitations — call the student by name, ask a direct question, and pause — rather than asking \"Any questions?\" into the quiet. In home lessons, manage the environment politely: agree with the parent where the lesson will happen, reduce television and sibling interruptions where you reasonably can, and keep your tone courteous and professional. In both settings, the pattern is the same: notice real effort, name real errors, and send the student away knowing exactly what to do next and believing they can do it."
+    }
+  ],
+  "question": "What is the clearest sign that a student is truly engaged in a lesson?",
+  "options": [
+    "The student is actively doing the work — explaining ideas, attempting problems, and asking questions",
+    "The student sits quietly and listens to you talk for most of the lesson",
+    "The student copies notes neatly without interrupting or asking questions"
+  ],
+  "correctAnswerHash": "c00c44e9e15ceea4e9f89d4d00c4aece3a3a04011234bd75755a03a7864099c4",
+  "quizBank": [
+    {
+      "question": "A student nods whenever you ask if they understand, but cannot answer questions on the same topic later. What does this most likely show?",
+      "options": [
+        "Nodding alone is not reliable evidence of understanding or engagement",
+        "The student understood fully and just had a bad day later",
+        "You should stop checking understanding during lessons"
+      ],
+      "correctAnswer": "Nodding alone is not reliable evidence of understanding or engagement",
+      "rationale": "Lesson 10.1 explains that nodding and quiet copying are false signs; real engagement shows in explaining, attempting and self-correcting."
+    },
+    {
+      "question": "After asking a question, what should you do to give students real thinking time?",
+      "options": [
+        "Count silently to at least five before accepting an answer or giving a hint",
+        "Answer the question yourself if there is a short silence",
+        "Only accept the first answer offered"
+      ],
+      "correctAnswer": "Count silently to at least five before accepting an answer or giving a hint",
+      "rationale": "Lesson 10.2 teaches wait time: counting silently gives slower and shy students time to form an answer and improves quality."
+    },
+    {
+      "question": "What is teach-back?",
+      "options": [
+        "Asking the student to teach the idea back to you as if you missed the lesson",
+        "Reading your notes aloud while the student listens",
+        "Giving the student extra homework to teach themselves"
+      ],
+      "correctAnswer": "Asking the student to teach the idea back to you as if you missed the lesson",
+      "rationale": "Lesson 10.3 describes teach-back as the student explaining the idea in the teacher role, revealing gaps and organising their understanding."
+    },
+    {
+      "question": "Which feedback is most likely to motivate and help a student improve?",
+      "options": [
+        "Specific praise for what worked, an honest note on the error, and one clear next step",
+        "General praise such as 'good, good' for every piece of work",
+        "Criticism focused on the child's character so they try harder"
+      ],
+      "correctAnswer": "Specific praise for what worked, an honest note on the error, and one clear next step",
+      "rationale": "Lesson 10.4 says motivating feedback is specific, honest, focused on the work, and always ends with a next step the student can take."
+    },
+    {
+      "question": "A student stops trying and says the work is pointless, but the questions are far above their current level. What is the best first response?",
+      "options": [
+        "Adjust the challenge and add support so effort can lead to success",
+        "Leave the difficulty unchanged and tell them to concentrate",
+        "Make all the work much easier than their level from now on"
+      ],
+      "correctAnswer": "Adjust the challenge and add support so effort can lead to success",
+      "rationale": "Lesson 10.3 explains that work that is too hard discourages and can look like disengagement; matching challenge to level keeps students in the zone where effort succeeds."
+    }
+  ],
+  "practical": {
+    "title": "Make It Active",
+    "task": "Here is a flat 15-minute lesson segment: For 15 minutes, the teacher talks through the topic of solving simple linear equations (for example, x + 5 = 12 and 3x = 18). The teacher explains the rule 'whatever you do to one side, do to the other', works through one example on the board/screen step by step, and tells the student to watch carefully and copy the example. The student does not speak, write or attempt anything during the segment, and there is no check of understanding until homework is set at the end. Redesign this same 15-minute segment for the same student and topic.",
+    "submission": "Submit your redesigned 15-minute segment as a timed plan showing what the teacher does and what the student does at each stage. Apply at least THREE named engagement techniques from this module (for example wait time, teach-back, show-me answers, worked-example completion, short practice bursts, follow-up 'why/how' questions). Add one sentence for each technique explaining why it fits this student and topic.",
+    "verification": "admin-reviewed",
+    "rubric": [
+      {
+        "criterion": "Techniques change what the student does",
+        "pass": "At least three techniques genuinely change the student's activity from watching/copying to explaining, attempting, showing or correcting work — not cosmetic changes"
+      },
+      {
+        "criterion": "Techniques match the module teaching",
+        "pass": "Techniques are named correctly and used as taught in Lessons 10.2–10.4"
+      },
+      {
+        "criterion": "Timing fits the segment",
+        "pass": "The redesigned plan fits realistically within 15 minutes and covers the same topic"
+      },
+      {
+        "criterion": "Reasons are specific",
+        "pass": "Each technique has a specific reason linked to this student/topic, not a generic statement"
+      }
+    ],
+    "passStandard": "All rubric criteria met: three or more techniques genuinely change what the student does, match the module teaching, fit the 15 minutes, and carry specific reasons."
+  }
+}

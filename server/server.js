@@ -17,12 +17,13 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE } from './lib/academy.js';
+import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
+import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
@@ -636,6 +637,87 @@ function requireRole(roles) {
 function academyLaunchGate(req, res, next) {
   if (isAcademyActive() || req.user?.role === 'Admin') return next();
   return res.status(403).json({ error: "The Academy is not yet active.", code: ACADEMY_INACTIVE_CODE });
+}
+
+// --- Academy progress helpers (curriculum integration, Part 1) -----------
+// One academy_progress record per (teacher, module) carries the module's
+// evidence: lessonsViewed, quizPassed/quizAttempts, and the practical
+// (practicalStatus + practicalSubmission + marking fields). A record's
+// status flips to 'Completed' ONLY when quiz AND practical have both
+// passed (completeAcademyModuleIfReady) — that invariant is what makes
+// lib/academy.js's status-based certification count honest.
+async function getOrCreateAcademyProgress(userId, moduleId) {
+  const existing = db.findOne('academy_progress', p => p.userId === userId && Number(p.moduleId) === Number(moduleId));
+  if (existing) return existing;
+  await db.insert('academy_progress', {
+    userId,
+    moduleId: Number(moduleId),
+    status: 'In Progress',
+    lessonsViewed: [],
+    quizPassed: false,
+    quizAttempts: 0,
+    quizBestScore: 0,
+    quizPassedAt: null,
+    practicalStatus: 'not-submitted',
+    practicalSubmission: null,
+    practicalFeedback: null,
+    practicalAttempts: 0,
+    practicalMarkedAt: null,
+    practicalMarkedBy: null,
+    score: 0,
+    startedAt: new Date().toISOString(),
+    completedAt: null
+  });
+  return db.findOne('academy_progress', p => p.userId === userId && Number(p.moduleId) === Number(moduleId));
+}
+
+// Flip a progress record to 'Completed' when both evidences hold.
+// Returns true when this call completed the module.
+async function completeAcademyModuleIfReady(record) {
+  if (!record || record.status === 'Completed') return false;
+  if (record.quizPassed === true && record.practicalStatus === 'passed') {
+    await db.update('academy_progress', record.id, {
+      status: 'Completed',
+      score: 100,
+      completedAt: new Date().toISOString()
+    });
+    return true;
+  }
+  return false;
+}
+
+// Recompute a teacher's Academy flags/badges from the server's own
+// verified progress records (never from client claims) after any event
+// that can change completion: a quiz pass, a practical submission, or an
+// admin marking decision. Fires the certification notification exactly
+// once — on the transition into certified.
+async function syncTeacherAcademyState(teacher) {
+  const allProgress = db.find('academy_progress', p => p.userId === (teacher.uid || teacher.id));
+  const modulesCompletedCount = countVerifiedCompletedModules(allProgress);
+  const isAllCompleted = isAcademyCertified(allProgress);
+
+  let badges = [...(teacher.badges || [])];
+  if (isAllCompleted) {
+    if (!badges.includes('badge-ai-cert')) badges.push('badge-ai-cert');
+    if (!badges.includes('badge-academy-grad')) badges.push('badge-academy-grad');
+  }
+
+  await db.update('teachers', teacher.id, {
+    badges,
+    academyCompleted: isAllCompleted,
+    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / ACADEMY_TOTAL_MODULES) * 100),
+    academyCompletedAt: isAllCompleted ? (teacher.academyCompletedAt || new Date().toISOString()) : null
+  });
+
+  if (isAllCompleted && !teacher.academyCompleted) {
+    await createNotification(
+      teacher.uid || teacher.id,
+      'academy_completed',
+      '🎓 EduVistar Academy Certified!',
+      `Congratulations! You have completed all ${ACADEMY_TOTAL_MODULES} modules of the EduVistar Academy — every quiz passed and every practical marked against its rubric.`
+    );
+  }
+  return { modulesCompletedCount, isAllCompleted };
 }
 
 function requireOwnerOrAdmin(req, res, next) {
@@ -2084,7 +2166,7 @@ app.get('/api/admin/teachers/:id/certificate', authenticateToken, requireRole(['
   const teacherUid = teacher.uid || teacher.id;
   const progress = db.find('academy_progress', p => p.userId === teacherUid);
   if (!isAcademyCertified(progress)) {
-    return res.status(404).json({ error: "No Academy certificate exists for this teacher. Certification requires server-verified completion of all 6 EduVista Teacher Academy modules." });
+    return res.status(404).json({ error: `No Academy certificate exists for this teacher. Certification requires server-verified completion of all ${ACADEMY_TOTAL_MODULES} EduVistar Academy modules.` });
   }
 
   const completedDates = progress
@@ -2102,12 +2184,109 @@ app.get('/api/admin/teachers/:id/certificate', authenticateToken, requireRole(['
     certificate: {
       teacherName: teacher.name || '',
       teacherUid,
-      programme: 'EduVista Teacher Academy',
+      programme: 'EduVistar Academy',
       modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title })),
       totalModules: ACADEMY_TOTAL_MODULES,
       completedAt,
       reference
     }
+  });
+});
+
+// GET the Academy practical marking queue (Admin only). Practicals are
+// marked by a human against the module's published rubric — there is no
+// AI or automatic marking. The queue reads the teachers' own
+// academy_progress records: a practical awaiting a decision has
+// practicalStatus 'pending-review'. Each entry carries everything the
+// marker needs: the submission itself, the module's rubric and pass
+// standard, and the verification mode from the content file.
+app.get('/api/admin/academy/practicals', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status : 'pending-review';
+  const records = db.find('academy_progress', p => p.practicalStatus === status && p.practicalSubmission);
+  const queue = records.map(p => {
+    const teacher = db.findOne('teachers', t => t.uid === p.userId || t.id === p.userId);
+    const mod = getAcademyModule(p.moduleId);
+    return {
+      recordId: p.id,
+      userId: p.userId,
+      teacherName: teacher ? (teacher.name || '') : '',
+      teacherUid: teacher ? (teacher.uid || teacher.id) : p.userId,
+      moduleId: Number(p.moduleId),
+      moduleTitle: mod ? mod.title : `Module ${p.moduleId}`,
+      submittedAt: p.practicalSubmission.submittedAt || null,
+      submission: {
+        text: p.practicalSubmission.text || '',
+        artifactUrl: p.practicalSubmission.artifactUrl || null,
+        checklistAttested: p.practicalSubmission.checklistAttested === true
+      },
+      quizPassed: p.quizPassed === true,
+      rubric: mod ? mod.practical.rubric : [],
+      passStandard: mod ? mod.practical.passStandard : '',
+      verification: mod ? mod.practical.verification : 'admin-reviewed'
+    };
+  }).sort((a, b) => String(a.submittedAt || '').localeCompare(String(b.submittedAt || '')));
+  res.json({ practicals: queue });
+});
+
+// POST a marking decision on one practical submission (Admin only).
+// 'passed' records the pass; when the module's quiz is also passed the
+// module completes (and may complete the teacher's certification).
+// 'not-yet' returns the practical to the teacher WITH feedback — the
+// feedback is required, because "not yet" without reasons is a dead
+// end; the teacher may always resubmit. Decisions are final for that
+// submission: a record that is not awaiting review cannot be marked.
+app.post('/api/admin/academy/practicals/:recordId/mark', authenticateToken, academyLaunchGate, requireRole(['Admin']), async (req, res) => {
+  const { recordId } = req.params;
+  const { decision, feedback } = req.body || {};
+  if (decision !== 'passed' && decision !== 'not-yet') {
+    return res.status(400).json({ error: "decision must be 'passed' or 'not-yet'." });
+  }
+  const cleanFeedback = typeof feedback === 'string' ? feedback.trim() : '';
+  if (decision === 'not-yet' && !cleanFeedback) {
+    return res.status(400).json({ error: "Feedback is required when returning a practical as 'not-yet' — the teacher needs to know what to fix." });
+  }
+
+  const record = db.findOne('academy_progress', p => p.id === recordId);
+  if (!record) {
+    return res.status(404).json({ error: "Practical submission not found." });
+  }
+  if (record.practicalStatus !== 'pending-review') {
+    return res.status(409).json({ error: "This practical is not awaiting review — it may already have been marked." });
+  }
+
+  const now = new Date().toISOString();
+  await db.update('academy_progress', record.id, {
+    practicalStatus: decision,
+    practicalFeedback: cleanFeedback || null,
+    practicalMarkedAt: now,
+    practicalMarkedBy: req.user.uid
+  });
+
+  const fresh = db.findOne('academy_progress', p => p.id === recordId);
+  const teacher = db.findOne('teachers', t => t.uid === record.userId || t.id === record.userId);
+  let moduleCompleted = false;
+  let academyCompleted = false;
+  if (teacher) {
+    moduleCompleted = await completeAcademyModuleIfReady(fresh);
+    const sync = await syncTeacherAcademyState(teacher);
+    academyCompleted = sync.isAllCompleted;
+    const mod = getAcademyModule(record.moduleId);
+    await createNotification(
+      record.userId,
+      'academy_practical_marked',
+      decision === 'passed' ? '✅ Practical marked: Pass' : '📝 Practical returned: Not yet',
+      decision === 'passed'
+        ? `Your practical for "${mod ? mod.title : 'the module'}" has been marked as a Pass.${moduleCompleted ? ' The module is now complete.' : ' The module completes once its quiz is also passed.'}`
+        : `Your practical for "${mod ? mod.title : 'the module'}" needs more work before it can pass. Feedback: ${cleanFeedback} You can revise and resubmit in the Academy.`
+    );
+  }
+
+  res.json({
+    success: true,
+    recordId,
+    practicalStatus: decision,
+    moduleComplete: moduleCompleted,
+    academyCompleted
   });
 });
 
@@ -4540,6 +4719,43 @@ app.post('/api/admin/doc-reminders/run', authenticateToken, requireRole(['Admin'
   }
 });
 
+// POST Years-of-experience backfill (Admin only) — the in-production twin
+// of scripts/backfill-years-experience.js, for environments where the CLI
+// cannot reach the database. Body { apply: true } writes; anything else
+// (including an absent body) is a DRY-RUN: the plan is computed with the
+// shared lib and returned for review, and nothing is written. Apply
+// re-plans against the live records at call time, so a second apply is a
+// no-op (every record it would have changed is already recorded).
+app.post('/api/admin/years-backfill', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const apply = req.body?.apply === true;
+    const teachers = db.find('teachers');
+    const plan = planYearsExperienceBackfill(teachers);
+    if (!apply) {
+      return res.json({
+        success: true,
+        apply: false,
+        scanned: teachers.length,
+        changes: plan.changes,
+        alreadyRecorded: plan.alreadyRecorded,
+        skipped: plan.skipped,
+      });
+    }
+    const applied = await executeYearsExperienceBackfill(plan, (id, updates) => db.update('teachers', id, updates));
+    res.json({
+      success: true,
+      apply: true,
+      scanned: teachers.length,
+      updated: applied.length,
+      alreadyRecorded: plan.alreadyRecorded.length,
+      skipped: plan.skipped.length,
+    });
+  } catch (err) {
+    console.error("Years backfill error:", err);
+    res.status(500).json({ error: "Failed to run years-of-experience backfill." });
+  }
+});
+
 // POST Manual Trigger of 24h Escrow Release Cron (Admin)
 app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
@@ -5042,7 +5258,7 @@ app.post('/api/academy/enroll', authenticateToken, academyLaunchGate, requireRol
   await db.insert('notifications', {
     userId,
     title: "Elite Academy Subscription Secured",
-    message: `Welcome to the Elite Teachers Academy! Your ${plan === 'annual' ? 'annual' : 'monthly'} subscription was successfully authorized. You now have full access to all 6 modules, interactive quizzes, video courses, discussion forums, and the Gemini roleplay simulator.`,
+    message: `Welcome to the Elite Teachers Academy! Your ${plan === 'annual' ? 'annual' : 'monthly'} subscription was successfully authorized. You now have full access to all ${ACADEMY_TOTAL_MODULES} modules, interactive quizzes, video courses, discussion forums, and the Gemini roleplay simulator.`,
     read: false,
     createdAt: new Date().toISOString()
   });
@@ -5076,15 +5292,36 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
     .filter(p => p.status === 'Completed' && p.completedAt)
     .map(p => p.completedAt)
     .sort();
+  const completedModuleIds = getCompletedModuleIds(progress);
+  const states = computeModuleStates(progress);
+  const recordByModule = new Map(progress.map(p => [Number(p.moduleId), p]));
   res.json({
     active: isAcademyActive(),
     enrolled: !!teacher.academyEnrolled,
     plan: teacher.academyPlan || null,
     enrolledAt: teacher.academyEnrolledAt || null,
-    completedModules: progress.filter(p => p.status === 'Completed').map(p => p.moduleId),
-    xp: progress.length * 200,
+    completedModules: completedModuleIds,
+    xp: completedModuleIds.length * 200,
     totalModules: ACADEMY_TOTAL_MODULES,
-    modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title, tools: m.tools })),
+    modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title, tools: m.tools, track: m.track, prerequisite: m.prerequisite, estimatedMinutes: m.estimatedMinutes })),
+    // Per-module learning state (curriculum integration, Part 1): the
+    // state machine from lib/academy.js plus the teacher's own evidence,
+    // so any surface can render exactly where this teacher stands.
+    moduleStates: ACADEMY_MODULES.map(m => {
+      const rec = recordByModule.get(m.id);
+      return {
+        moduleId: m.id,
+        state: states[m.id],
+        quizPassed: !!(rec && rec.quizPassed),
+        practicalStatus: rec ? (rec.practicalStatus || 'not-submitted') : 'not-submitted',
+        practicalFeedback: rec ? (rec.practicalFeedback || null) : null,
+        lessonsViewed: rec && Array.isArray(rec.lessonsViewed) ? rec.lessonsViewed.length : 0,
+        lessonsTotal: (m.lessons || []).length
+      };
+    }),
+    // Track readiness (Core / Online / Home) computed from the completed
+    // set — the same computation Part 2 enforces at booking creation.
+    readiness: getAcademyReadiness(progress),
     certified,
     completedAt: certified
       ? (teacher.academyCompletedAt || completedDates[completedDates.length - 1] || null)
@@ -5107,11 +5344,39 @@ app.get('/api/academy/modules', authenticateToken, requireRole(['Teacher']), (re
   if (!teacher.academyEnrolled) {
     return res.status(403).json({ error: "Enrollment required to access course content." });
   }
-  res.json({ modules: getAcademyModulesForClient() });
+  // Content + the requester's own per-module state and evidence, so the
+  // Academy page renders lessons, quiz, practical and locking from one
+  // fetch. Content carries no correctness markers (lib/academy.js).
+  const progress = db.find('academy_progress', p => p.userId === req.user.uid);
+  const states = computeModuleStates(progress);
+  const recordByModule = new Map(progress.map(p => [Number(p.moduleId), p]));
+  const modules = getAcademyModulesForClient().map(m => {
+    const rec = recordByModule.get(m.id);
+    return {
+      ...m,
+      state: states[m.id],
+      myProgress: rec ? {
+        lessonsViewed: Array.isArray(rec.lessonsViewed) ? rec.lessonsViewed : [],
+        quizPassed: rec.quizPassed === true,
+        quizAttempts: rec.quizAttempts || 0,
+        practicalStatus: rec.practicalStatus || 'not-submitted',
+        practicalFeedback: rec.practicalFeedback || null,
+        practicalSubmission: rec.practicalSubmission || null
+      } : {
+        lessonsViewed: [],
+        quizPassed: false,
+        quizAttempts: 0,
+        practicalStatus: 'not-submitted',
+        practicalFeedback: null,
+        practicalSubmission: null
+      }
+    };
+  });
+  res.json({ modules });
 });
 
 app.post('/api/academy/submit-quiz', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
-  const { userId, moduleId, answerText } = req.body;
+  const { userId, moduleId, answers } = req.body || {};
 
   if (userId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
@@ -5126,67 +5391,198 @@ app.post('/api/academy/submit-quiz', authenticateToken, academyLaunchGate, requi
     return res.status(403).json({ error: "Enrollment required to access course content." });
   }
 
-  // Verification (F-07): the answer is graded server-side against the
-  // answer key in server/lib/academy.js. The client shuffles the options
-  // and submits the selected answer's TEXT. The old contract — a bare
-  // option index where 0 was always correct — is rejected outright, so
-  // the certification badge can no longer be minted blind.
-  if (typeof answerText !== 'string' || !answerText.trim()) {
-    return res.status(400).json({ error: "answerText (the selected answer's text) is required." });
-  }
-  const isCorrect = isCorrectAcademyAnswer(moduleId, answerText);
-
-  if (!isCorrect) {
-    return res.json({ success: false, message: "Incorrect answer. Review module content and try again." });
+  const mod = getAcademyModule(moduleId);
+  if (!mod) {
+    return res.status(404).json({ error: "Academy module not found." });
   }
 
-  // Save progress
-  const progressRecord = db.findOne('academy_progress', p => p.userId === userId && p.moduleId === moduleId);
-  if (!progressRecord) {
-    await db.insert('academy_progress', {
-      userId,
-      moduleId,
-      status: "Completed",
-      score: 100,
-      completedAt: new Date().toISOString()
+  // The assessment is the module's 5-question bank (curriculum
+  // integration, Part 1). The client submits the selected answers' TEXTS
+  // in served question order; grading is server-side against per-question
+  // hashes (lib/academy.js). The retired contracts stay dead: a bare
+  // option index, or a single answerText for the old one-question quiz,
+  // is a malformed submission — there is no uniformly-correct index and
+  // no single question that can mint progress (F-07's rule, preserved).
+  const graded = gradeAcademyQuiz(mod.id, answers);
+  if (!graded) {
+    return res.status(400).json({ error: `answers must be an array of ${QUIZ_QUESTIONS_PER_MODULE} answer texts, one per quiz question, in order.` });
+  }
+
+  // Prerequisite chain: module N unlocks only when module N−1 is
+  // complete (quiz + practical). Enforced here, server-side — the
+  // client's locking is only a display of this rule.
+  const allProgress = db.find('academy_progress', p => p.userId === userId);
+  if (!isModuleUnlocked(allProgress, mod.id)) {
+    return res.status(403).json({
+      error: `Module ${mod.id} is locked. Complete module ${mod.prerequisite} first — the Academy path is taken in order.`,
+      code: 'ACADEMY_PREREQUISITE_INCOMPLETE'
     });
   }
 
-  // Update teacher badges & stats. Certification is gated on the server's
-  // own verified completion records for ALL academy modules (F-07) —
-  // duplicate or unknown-module records cannot inflate the count.
-  const allProgress = db.find('academy_progress', p => p.userId === userId && p.status === 'Completed');
-  const modulesCompletedCount = countVerifiedCompletedModules(allProgress);
-  const isAllCompleted = isAcademyCertified(allProgress);
+  const record = await getOrCreateAcademyProgress(userId, mod.id);
 
-  let badges = [...(teacher.badges || [])];
-  if (isAllCompleted) {
-    if (!badges.includes('badge-ai-cert')) badges.push('badge-ai-cert');
-    if (!badges.includes('badge-academy-grad')) badges.push('badge-academy-grad');
+  // Already passed: the quiz does not need re-sitting.
+  if (record.quizPassed) {
+    const sync = await syncTeacherAcademyState(teacher);
+    return res.json({
+      success: true,
+      alreadyPassed: true,
+      quizPassed: true,
+      moduleComplete: record.status === 'Completed',
+      completedCount: sync.modulesCompletedCount,
+      academyCompleted: sync.isAllCompleted,
+      message: "You have already passed this module's quiz."
+    });
   }
 
-  await db.update('teachers', teacher.id, {
-    badges,
-    academyCompleted: isAllCompleted,
-    academyScore: isAllCompleted ? 100 : Math.round((modulesCompletedCount / ACADEMY_TOTAL_MODULES) * 100),
-    academyCompletedAt: isAllCompleted ? (teacher.academyCompletedAt || new Date().toISOString()) : null
+  await db.update('academy_progress', record.id, {
+    quizAttempts: (record.quizAttempts || 0) + 1,
+    quizBestScore: Math.max(record.quizBestScore || 0, graded.correctCount),
+    ...(graded.passed ? { quizPassed: true, quizPassedAt: new Date().toISOString() } : {})
   });
 
-  if (isAllCompleted && !teacher.academyCompleted) {
-    await createNotification(
-      teacher.uid,
-      'academy_completed',
-      '🎓 EduVista Teacher Academy Certified!',
-      'Congratulations! You have completed all 6 modules of the EduVista Teacher Academy and passed the pedagogical certification exam.'
-    );
+  if (!graded.passed) {
+    return res.json({
+      success: false,
+      quizPassed: false,
+      correctCount: graded.correctCount,
+      totalQuestions: graded.total,
+      passRequired: QUIZ_PASS_MIN_CORRECT,
+      message: `You scored ${graded.correctCount} of ${graded.total}. The pass mark is ${QUIZ_PASS_MIN_CORRECT} of ${graded.total} — review the lessons and try again. There is no attempt limit.`
+    });
   }
+
+  // Quiz passed. The module completes only when the practical has also
+  // been marked Pass — that may already have happened (practicals can
+  // be submitted before the quiz is passed).
+  const fresh = db.findOne('academy_progress', p => p.id === record.id);
+  const moduleCompleted = await completeAcademyModuleIfReady(fresh);
+  const sync = await syncTeacherAcademyState(teacher);
 
   res.json({
     success: true,
-    message: isAllCompleted ? "🎉 All 6 modules completed! You are now EduVista Academy Certified." : "Correct! +200 XP earned.",
-    xpEarned: 200,
-    completedCount: modulesCompletedCount,
-    academyCompleted: isAllCompleted
+    correctCount: graded.correctCount,
+    totalQuestions: graded.total,
+    passRequired: QUIZ_PASS_MIN_CORRECT,
+    quizPassed: true,
+    moduleComplete: moduleCompleted || (fresh && fresh.status === 'Completed'),
+    completedCount: sync.modulesCompletedCount,
+    academyCompleted: sync.isAllCompleted,
+    message: sync.isAllCompleted
+      ? `🎉 All ${ACADEMY_TOTAL_MODULES} modules completed! You are now EduVistar Academy Certified.`
+      : (moduleCompleted
+        ? "Quiz passed — and with your practical already marked, this module is complete."
+        : "Quiz passed. This module completes once your practical is submitted and marked as a Pass.")
+  });
+});
+
+// POST record that a lesson was read (curriculum integration, Part 1).
+// Lesson progress is part of a module's evidence trail (it drives the
+// 'in-progress' state); completion itself still requires quiz +
+// practical. Gated like every Academy mutation.
+app.post('/api/academy/lesson-progress', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
+  const { userId, moduleId, lessonId } = req.body || {};
+
+  if (userId !== req.user.uid) {
+    return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
+  }
+
+  const teacher = db.findOne('teachers', t => t.uid === userId || t.id === userId);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  if (!teacher.academyEnrolled) {
+    return res.status(403).json({ error: "Enrollment required to access course content." });
+  }
+
+  const mod = getAcademyModule(moduleId);
+  if (!mod) {
+    return res.status(404).json({ error: "Academy module not found." });
+  }
+  if (!(mod.lessons || []).some(l => l.id === lessonId)) {
+    return res.status(400).json({ error: "lessonId does not belong to this module." });
+  }
+
+  const allProgress = db.find('academy_progress', p => p.userId === userId);
+  if (!isModuleUnlocked(allProgress, mod.id)) {
+    return res.status(403).json({
+      error: `Module ${mod.id} is locked. Complete module ${mod.prerequisite} first — the Academy path is taken in order.`,
+      code: 'ACADEMY_PREREQUISITE_INCOMPLETE'
+    });
+  }
+
+  const record = await getOrCreateAcademyProgress(userId, mod.id);
+  const viewed = new Set(Array.isArray(record.lessonsViewed) ? record.lessonsViewed : []);
+  viewed.add(lessonId);
+  await db.update('academy_progress', record.id, { lessonsViewed: [...viewed] });
+
+  res.json({ success: true, lessonsViewed: [...viewed] });
+});
+
+// POST submit a module practical for marking (curriculum integration,
+// Part 1). The submission is stored on the module's progress record and
+// enters the admin marking queue as 'pending-review'. What a valid
+// submission looks like per module (typed text / checklist attestation
+// / uploaded artifact) is defined by the module file and enforced by
+// validatePracticalSubmission in lib/academy.js. Resubmission is allowed
+// only from 'not-yet' — a pending submission cannot be overwritten
+// while an admin is marking it, and a passed practical is final.
+app.post('/api/academy/submit-practical', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
+  const { userId, moduleId, text, artifactUrl, checklistAttested } = req.body || {};
+
+  if (userId !== req.user.uid) {
+    return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
+  }
+
+  const teacher = db.findOne('teachers', t => t.uid === userId || t.id === userId);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  if (!teacher.academyEnrolled) {
+    return res.status(403).json({ error: "Enrollment required to access course content." });
+  }
+
+  const mod = getAcademyModule(moduleId);
+  if (!mod) {
+    return res.status(404).json({ error: "Academy module not found." });
+  }
+
+  const allProgress = db.find('academy_progress', p => p.userId === userId);
+  if (!isModuleUnlocked(allProgress, mod.id)) {
+    return res.status(403).json({
+      error: `Module ${mod.id} is locked. Complete module ${mod.prerequisite} first — the Academy path is taken in order.`,
+      code: 'ACADEMY_PREREQUISITE_INCOMPLETE'
+    });
+  }
+
+  const record = await getOrCreateAcademyProgress(userId, mod.id);
+  if (record.status === 'Completed' || record.practicalStatus === 'passed') {
+    return res.status(409).json({ error: "This practical has already been marked as a Pass." });
+  }
+  if (record.practicalStatus === 'pending-review') {
+    return res.status(409).json({ error: "Your submission is already awaiting review. You can resubmit once it has been marked." });
+  }
+
+  const validationError = validatePracticalSubmission(mod.id, { text, artifactUrl, checklistAttested });
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  await db.update('academy_progress', record.id, {
+    practicalStatus: 'pending-review',
+    practicalAttempts: (record.practicalAttempts || 0) + 1,
+    practicalSubmission: {
+      text: typeof text === 'string' ? text.trim() : '',
+      artifactUrl: typeof artifactUrl === 'string' && artifactUrl.trim() ? artifactUrl.trim() : null,
+      checklistAttested: checklistAttested === true,
+      submittedAt: new Date().toISOString()
+    }
+  });
+
+  res.json({
+    success: true,
+    practicalStatus: 'pending-review',
+    message: "Practical submitted. It will be marked against the module rubric by the EduVistar team; you will be notified of the outcome."
   });
 });
 
