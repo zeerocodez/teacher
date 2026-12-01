@@ -195,7 +195,15 @@ export default function TutorDirectory({
       'Coding & Robotics',
       'Economics',
       'Government',
-      'Literature-in-English'
+      'Literature-in-English',
+      'Yoruba Language',
+      'Igbo Language',
+      'Hausa Language',
+      'Efik Language',
+      'Ibibio Language',
+      'Christian Religious Studies',
+      'Islamic Studies',
+      'Nigerian Culture & Heritage'
     ];
     const extracted = new Set(defaultList);
     (teachers || []).forEach(t => {

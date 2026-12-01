@@ -2299,7 +2299,15 @@ export default function App() {
                 'Commerce',
                 'Government',
                 'Basic Science',
-                'Quantitative Reasoning'
+                'Quantitative Reasoning',
+                'Yoruba Language',
+                'Igbo Language',
+                'Hausa Language',
+                'Efik Language',
+                'Ibibio Language',
+                'Christian Religious Studies',
+                'Islamic Studies',
+                'Nigerian Culture & Heritage'
               ].map((subject) => (
                 <a
                   key={subject}

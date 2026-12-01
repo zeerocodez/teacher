@@ -1999,6 +1999,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <option value="Mathematics">Mathematics</option>
                     <option value="Physics">Physics</option>
                     <option value="Chemistry">Chemistry</option>
+                    <option value="Yoruba Language">Yoruba Language</option>
+                    <option value="Igbo Language">Igbo Language</option>
+                    <option value="Hausa Language">Hausa Language</option>
+                    <option value="Efik Language">Efik Language</option>
+                    <option value="Ibibio Language">Ibibio Language</option>
+                    <option value="Christian Religious Studies">Christian Religious Studies</option>
+                    <option value="Islamic Studies">Islamic Studies</option>
+                    <option value="Nigerian Culture & Heritage">Nigerian Culture &amp; Heritage</option>
                   </select>
                 </div>
                 <div>

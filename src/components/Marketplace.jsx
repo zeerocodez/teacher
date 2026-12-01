@@ -128,7 +128,15 @@ export default function Marketplace({
       'Coding & Robotics', 
       'Data Science',
       'French', 
-      'Spanish'
+      'Spanish',
+      'Yoruba Language',
+      'Igbo Language',
+      'Hausa Language',
+      'Efik Language',
+      'Ibibio Language',
+      'Christian Religious Studies',
+      'Islamic Studies',
+      'Nigerian Culture & Heritage'
     ];
 
     const standardCurricula = [
@@ -310,6 +318,14 @@ export default function Marketplace({
                 'Spanish', 
                 'Coding & Robotics', 
                 'Data Science',
+                'Yoruba Language',
+                'Igbo Language',
+                'Hausa Language',
+                'Efik Language',
+                'Ibibio Language',
+                'Christian Religious Studies',
+                'Islamic Studies',
+                'Nigerian Culture & Heritage',
                 'Others'
               ].map(subj => (
                 <button
