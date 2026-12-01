@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   Search, 
   Filter, 
@@ -36,7 +36,13 @@ export default function TutorDirectory({
   onWatchVideo,
   onRequestTutor,
   isNested = false,
-  showGradesExplainer = true
+  showGradesExplainer = true,
+  // Server-paginated mode (the standalone directory view): pages of SLIM
+  // records are fetched from GET /api/teachers?page=… with the filters
+  // applied server-side, instead of loading every teacher at once. The
+  // default legacy mode (homepage embed history, parent dashboard) keeps
+  // the original load-everything behaviour untouched.
+  serverPaginated = false
 }) {
   const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : []);
   const [loading, setLoading] = useState(false);
@@ -44,10 +50,11 @@ export default function TutorDirectory({
 
   // Keep teachers synced whenever initialTeachers prop arrives
   useEffect(() => {
+    if (serverPaginated) return;
     if (Array.isArray(initialTeachers) && initialTeachers.length > 0) {
       setTeachers(initialTeachers);
     }
-  }, [initialTeachers]);
+  }, [initialTeachers, serverPaginated]);
 
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
@@ -129,8 +136,134 @@ export default function TutorDirectory({
   }, []);
 
   useEffect(() => {
-    fetchTutors();
-  }, [fetchTutors]);
+    if (!serverPaginated) fetchTutors();
+  }, [fetchTutors, serverPaginated]);
+
+  // ── Server-paginated mode ─────────────────────────────────────────────
+  // Pages come from GET /api/teachers?page=…&pageSize=24 with every
+  // filter applied server-side BEFORE pagination, so the counts and the
+  // page slicing always reflect the filtered set — and the browser never
+  // downloads the whole catalogue.
+  const DIRECTORY_PAGE_SIZE = 24;
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const [directoryTotal, setDirectoryTotal] = useState(0);
+  const [directoryRefreshTick, setDirectoryRefreshTick] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [debouncedMaxRate, setDebouncedMaxRate] = useState(15000);
+  const lastDirectoryFilterKeyRef = useRef(null);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(searchQuery), 350);
+    return () => clearTimeout(id);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedMaxRate(maxHourlyRate), 300);
+    return () => clearTimeout(id);
+  }, [maxHourlyRate]);
+
+  const directoryFilterKey = JSON.stringify([
+    debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject,
+    selectedExperience, selectedGrade, rateFilterTier, debouncedMaxRate, sortBy
+  ]);
+
+  useEffect(() => {
+    if (!serverPaginated) return;
+    // Any filter change restarts at page 1: reset and let the page change
+    // re-run this effect, so a filter change produces exactly one fetch.
+    if (lastDirectoryFilterKeyRef.current !== directoryFilterKey) {
+      lastDirectoryFilterKeyRef.current = directoryFilterKey;
+      if (directoryPage !== 1) {
+        setDirectoryPage(1);
+        return;
+      }
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setFetchError('');
+      try {
+        const params = new URLSearchParams();
+        params.set('page', String(directoryPage));
+        params.set('pageSize', String(DIRECTORY_PAGE_SIZE));
+        if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
+        if (selectedSubject !== 'All') params.set('subject', selectedSubject);
+        if (selectedMode !== 'all') params.set('mode', selectedMode);
+        if (selectedCity !== 'All') params.set('city', selectedCity);
+        if (selectedStage !== 'All') params.set('stage', selectedStage);
+        if (selectedExperience !== 'All') params.set('experience', selectedExperience);
+        if (selectedGrade !== 'All') params.set('grade', selectedGrade);
+        // Rate tiers map onto the endpoint's minor-unit range params.
+        if (rateFilterTier === 'under_3500') params.set('rateMax', '350000');
+        else if (rateFilterTier === '3500_5000') { params.set('rateMin', '350001'); params.set('rateMax', '500000'); }
+        else if (rateFilterTier === 'above_5000') params.set('rateMin', '500001');
+        else if (rateFilterTier === 'custom') params.set('rateMax', String(debouncedMaxRate * 100));
+        else if (debouncedMaxRate < 15000) params.set('rateMax', String(debouncedMaxRate * 100));
+        if (sortBy && sortBy !== 'recommended') params.set('sort', sortBy);
+        const res = await fetch(`/api/teachers?${params.toString()}`);
+        if (!res.ok) throw new Error('Failed to load tutors from database');
+        const data = await res.json();
+        if (cancelled) return;
+        const records = Array.isArray(data?.teachers) ? data.teachers : [];
+        setTeachers(records.map(t => ({
+          ...t,
+          id: t.uid || t.id,
+          subjects: t.subjects || [],
+          curricula: t.curricula || t.curriculums || [],
+          rate: Number(t.rate) > 0 ? Number(t.rate) : 400000,
+          // Unrated stays unrated (null) — never defaulted to 5 stars.
+          rating: (t.rating != null && Number.isFinite(Number(t.rating))) ? Number(t.rating) : null,
+          reviewsCount: t.reviewsCount || 0
+        })));
+        setDirectoryTotal(Number.isFinite(Number(data?.total)) ? Number(data.total) : 0);
+      } catch (err) {
+        if (cancelled) return;
+        console.warn('TutorDirectory page fetch failed:', err);
+        setTeachers([]);
+        setDirectoryTotal(0);
+        setFetchError('Unable to load the tutor list. Please check your connection and retry.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+    // Filter states are tracked through directoryFilterKey; the raw
+    // states are read at fetch time on purpose.
+  }, [serverPaginated, directoryPage, directoryFilterKey, directoryRefreshTick]);
+
+  const directoryTotalPages = Math.max(1, Math.ceil(directoryTotal / DIRECTORY_PAGE_SIZE));
+
+  const directoryPageNumbers = useMemo(() => {
+    const total = directoryTotalPages;
+    const current = directoryPage;
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const wanted = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+    const sorted = [...wanted].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+    const out = [];
+    let prev = 0;
+    for (const p of sorted) {
+      if (prev && p - prev > 1) out.push('…');
+      out.push(p);
+      prev = p;
+    }
+    return out;
+  }, [directoryTotalPages, directoryPage]);
+
+  const goToDirectoryPage = (nextPage) => {
+    const target = Math.min(Math.max(1, nextPage), directoryTotalPages);
+    if (target === directoryPage) return;
+    setDirectoryPage(target);
+    const el = document.getElementById('directory');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleRefresh = () => {
+    if (serverPaginated) {
+      setDirectoryRefreshTick(t => t + 1);
+    } else {
+      fetchTutors();
+    }
+  };
 
   // Distinct list of subjects dynamically extracted from loaded teachers
   const availableSubjects = useMemo(() => {
@@ -153,6 +286,13 @@ export default function TutorDirectory({
       'Christian Religious Studies',
       'Nigerian Culture & Heritage'
     ];
+    if (serverPaginated) {
+      // The full catalogue is not loaded in this mode, so the options are
+      // the standard list plus the 'Others' bucket — teachers whose
+      // subjects sit outside the standard list (the server applies the
+      // same rule Marketplace uses for its Others filter).
+      return ['All', ...defaultList, 'Others'];
+    }
     const extracted = new Set(defaultList);
     (teachers || []).forEach(t => {
       if (Array.isArray(t.subjects)) {
@@ -162,10 +302,13 @@ export default function TutorDirectory({
       }
     });
     return ['All', ...Array.from(extracted)];
-  }, [teachers]);
+  }, [teachers, serverPaginated]);
 
   // Filtering and Sorting Pipeline
   const filteredAndSortedTutors = useMemo(() => {
+    // Server-paginated mode: the server already applied every filter and
+    // the sort before slicing this page — render the page as delivered.
+    if (serverPaginated) return [...(teachers || [])];
     let list = [...(teachers || [])];
 
     // STRICT VETTING & ADMIN APPROVAL GATE:
@@ -322,7 +465,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, serverPaginated]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -389,7 +532,7 @@ export default function TutorDirectory({
 
           <button
             type="button"
-            onClick={fetchTutors}
+            onClick={handleRefresh}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             title="Refresh database records"
@@ -404,9 +547,9 @@ export default function TutorDirectory({
       {fetchError && (
         <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 text-xs flex items-center justify-between">
           <span>{fetchError}</span>
-          <button 
-            type="button" 
-            onClick={fetchTutors} 
+          <button
+            type="button"
+            onClick={handleRefresh}
             className="font-bold underline ml-3 cursor-pointer"
           >
             Retry
@@ -664,7 +807,11 @@ export default function TutorDirectory({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-brand-moss/5 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-sans text-xs text-brand-charcoal/60">
-              Showing <b className="text-brand-moss font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}
+              {serverPaginated ? (
+                <>Showing <b className="text-brand-moss font-bold">{filteredAndSortedTutors.length}</b> of <b className="text-brand-moss font-bold">{directoryTotal}</b> available {directoryTotal === 1 ? 'tutor' : 'tutors'}</>
+              ) : (
+                <>Showing <b className="text-brand-moss font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}</>
+              )}
             </span>
 
             {isFiltered && (
@@ -762,186 +909,19 @@ export default function TutorDirectory({
       ) : viewMode === 'grid' ? (
         /* GRID VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-up">
-          {filteredAndSortedTutors.map((tutor) => {
-            const exp = getTutorExperience(tutor);
-            const tutorId = tutor.username || tutor.uid || tutor.id;
-            const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
-
-            return (
-              <div
-                key={tutor.id || tutor.uid}
-                className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group overflow-hidden"
-              >
-                <div>
-                  {/* Top Header: Avatar, Name, Trust Badge & Hourly Rate */}
-                  <div className="flex items-start justify-between gap-3 mb-4 min-w-0">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="relative shrink-0">
-                        <img
-                          src={getTeacherAvatar(tutor.avatar, tutor.name)}
-                          alt={tutor.name || 'Tutor'}
-                          className="w-14 h-14 rounded-full object-cover border-2 border-brand-cream/80 shadow-xs group-hover:scale-105 transition-transform"
-                          onError={handleAvatarError(tutor.name)}
-                        />
-                        {tutor.online !== false && (
-                          <span 
-                            className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-xs" 
-                            title="Online & Available" 
-                          />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <h4 
-                            onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                            className="font-heading font-bold text-base text-brand-moss group-hover:text-brand-clay transition-colors truncate cursor-pointer"
-                            title={tutor.name}
-                          >
-                            {tutor.name}
-                          </h4>
-                          {tutor.verified && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Identity Verified & Vetted" />
-                          )}
-                        </div>
-                        <p className="font-mono text-2xs text-brand-charcoal/50 truncate block" title={`@${tutor.username}`}>
-                          @{tutor.username || (tutor.name ? tutor.name.toLowerCase().replace(/\s+/g, '') : 'tutor')}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Hourly Rate Display — the block may shrink and the
-                        rate may wrap: a nowrap rate in a shrink-0 block
-                        overflowed narrow cards and clipped at the edge. */}
-                    <div className="text-right min-w-0 pl-2">
-                      <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
-                        {safeFormatCurrency(convertedRate, selectedCurrency)}
-                      </span>
-                      <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
-                    </div>
-                  </div>
-
-                  {/* Clean Metadata Line (Anti-Pill Discipline) */}
-                  <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans">
-                    <span className="flex items-center gap-1 text-amber-700 font-bold">
-                      <Star className="w-3.5 h-3.5 fill-current" />
-                      {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
-                    </span>
-                    <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                    <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
-                    {exp && (
-                      <>
-                        <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                        <span className="font-medium text-brand-moss">{exp.label}</span>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Delivery Mode & Trust Shield Badges */}
-                  <div className="flex items-center gap-1.5 flex-wrap mb-3 font-sans">
-                    <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-moss/5 text-brand-moss font-bold border border-brand-moss/10 flex items-center gap-1">
-                      {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? '🏡 Home' : ''}
-                      {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') && (tutor.lessonModes?.includes('online') || tutor.online !== false) ? ' + ' : ''}
-                      {(tutor.lessonModes?.includes('online') || tutor.online !== false || !Array.isArray(tutor.lessonModes) || !tutor.lessonModes.includes('home')) ? '💻 Online' : ''}
-                      {tutor.location ? ` · ${tutor.location.split(',')[0]}` : ''}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => setTrustModalTutor(tutor)}
-                      className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
-                      title="Click to view security audit"
-                    >
-                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      <span>{Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? 'Trust Shield 4/4' : 'Trust Shield 3/3'}</span>
-                    </button>
-                  </div>
-
-                  {/* Biography Snippet */}
-                  {tutor.bio && (
-                    <p className="font-sans text-xs text-brand-charcoal/75 leading-relaxed line-clamp-2 mb-4">
-                      {tutor.bio}
-                    </p>
-                  )}
-
-                  {/* Specialized Subjects List */}
-                  <div className="mb-4">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 font-bold block mb-1.5">
-                      SPECIALIZATIONS
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(tutor.subjects && tutor.subjects.length > 0 ? tutor.subjects : ['Private Tutoring']).slice(0, 3).map((sub, i) => (
-                        <span 
-                          key={i} 
-                          className="font-sans text-[11px] font-medium px-2 py-0.5 rounded-lg bg-brand-cream/60 border border-brand-moss/10 text-brand-moss"
-                        >
-                          {sub}
-                        </span>
-                      ))}
-                      {(tutor.subjects || []).length > 3 && (
-                        <span className="font-mono text-[10px] text-brand-charcoal/40 self-center">
-                          +{tutor.subjects.length - 3} more
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Curricula Line */}
-                  <div className="text-2xs font-sans text-brand-charcoal/60 mb-5 flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-brand-clay shrink-0" />
-                    <span className="truncate">
-                      Curriculum: {Array.isArray(tutor.curricula) ? tutor.curricula.slice(0, 2).join(', ') : 'WAEC, Cambridge'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Teacher Grade — prominent, with the WHY one tap away */}
-                <div className="mb-3">
-                  <TeacherGradeBadge teacher={tutor} />
-                </div>
-
-                {/* Card Actions Footer — Book Lesson and View Profile sit
-                    two-up in a grid (each always half the card), and the
-                    intro-video action gets its own full-width row. The old
-                    single flex row let the video button's long label crush
-                    the flex-1 Book Lesson button into a narrow vertical
-                    pill ("BOO/ESSO") on cards that have a video. */}
-                <div className="pt-4 border-t border-brand-moss/5">
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onBookClick && onBookClick(tutor)}
-                      className="btn-magnetic w-full py-2.5 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="w-full py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
-                      title="View Full Public Profile"
-                    >
-                      View Profile
-                    </button>
-                  </div>
-
-                  {isRealTeacherVideo(tutor.videoUrl) && (
-                    <button
-                      type="button"
-                      onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
-                      title="View teacher's intro video"
-                      aria-label="View teacher's intro video"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span>View teacher's intro video</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {filteredAndSortedTutors.map((tutor) => (
+            <TeacherCard
+              key={tutor.id || tutor.uid}
+              tutor={tutor}
+              selectedCurrency={selectedCurrency}
+              formatCurrency={formatCurrency}
+              convertMinor={convertMinor}
+              onBookClick={onBookClick}
+              onTeacherSelect={onTeacherSelect}
+              onWatchVideo={onWatchVideo}
+              onTrustClick={setTrustModalTutor}
+            />
+          ))}
         </div>
       ) : (
         /* LIST VIEW */
@@ -1074,6 +1054,50 @@ export default function TutorDirectory({
         </div>
       )}
 
+      {/* Page controls — server-paginated mode only. The server slices
+          the filtered set, so these pages always cover the full result
+          count shown above, not just the records on screen. */}
+      {serverPaginated && directoryTotalPages > 1 && (
+        <nav className="mt-10 flex items-center justify-center gap-2 flex-wrap" aria-label="Directory pages">
+          <button
+            type="button"
+            disabled={directoryPage <= 1 || loading}
+            onClick={() => goToDirectoryPage(directoryPage - 1)}
+            className="px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            ← Prev
+          </button>
+          {directoryPageNumbers.map((p, i) => (
+            p === '…' ? (
+              <span key={`gap-${i}`} className="px-1 text-brand-charcoal/40 text-xs">…</span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                disabled={loading}
+                onClick={() => goToDirectoryPage(p)}
+                aria-current={p === directoryPage ? 'page' : undefined}
+                className={`min-w-9 px-2.5 py-2 rounded-xl text-xs font-heading font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+                  p === directoryPage
+                    ? 'bg-brand-moss text-white shadow-xs'
+                    : 'bg-white border border-brand-moss/10 text-brand-moss hover:border-brand-clay/50'
+                }`}
+              >
+                {p}
+              </button>
+            )
+          ))}
+          <button
+            type="button"
+            disabled={directoryPage >= directoryTotalPages || loading}
+            onClick={() => goToDirectoryPage(directoryPage + 1)}
+            className="px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Next →
+          </button>
+        </nav>
+      )}
+
       {/* Escrow Trust Assurance Footer Banner */}
       <div className="mt-14 bg-brand-moss text-brand-cream rounded-[2.5rem] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-md">
         <div className="flex items-center gap-4">
@@ -1116,5 +1140,212 @@ export default function TutorDirectory({
       )}
 
     </section>
+  );
+}
+
+// ── Teacher grid card ─────────────────────────────────────────────────────
+// The single card design rendered by the directory grid above and by the
+// homepage showcase (TutorShowcase imports it from here so the two
+// surfaces can never drift apart). It reads only card-level fields, so a
+// full public record and a slim showcase/directory record render
+// identically. (Defined after the directory itself: the card markup
+// lives with the directory that owns the design.)
+export function TeacherCard({
+  tutor,
+  selectedCurrency = 'NGN',
+  formatCurrency,
+  convertMinor,
+  onBookClick,
+  onTeacherSelect,
+  onWatchVideo,
+  onTrustClick
+}) {
+  const safeConvertMinor = (ngnMinor, curr) => {
+    if (convertMinor) return convertMinor(ngnMinor, curr);
+    return ngnMinor;
+  };
+
+  const safeFormatCurrency = (amountInMinor, curr = selectedCurrency) => {
+    if (formatCurrency) return formatCurrency(amountInMinor, curr);
+    const val = amountInMinor / 100;
+    return `₦${val.toLocaleString()}`;
+  };
+
+  const exp = getTutorExperience(tutor);
+  const tutorId = tutor.username || tutor.uid || tutor.id;
+  const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
+
+  return (
+    <div
+      className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group overflow-hidden"
+    >
+      <div>
+        {/* Top Header: Avatar, Name, Trust Badge & Hourly Rate */}
+        <div className="flex items-start justify-between gap-3 mb-4 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="relative shrink-0">
+              <img
+                src={getTeacherAvatar(tutor.avatar, tutor.name)}
+                alt={tutor.name || 'Tutor'}
+                className="w-14 h-14 rounded-full object-cover border-2 border-brand-cream/80 shadow-xs group-hover:scale-105 transition-transform"
+                onError={handleAvatarError(tutor.name)}
+              />
+              {tutor.online !== false && (
+                <span 
+                  className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-xs" 
+                  title="Online & Available" 
+                />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h4 
+                  onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+                  className="font-heading font-bold text-base text-brand-moss group-hover:text-brand-clay transition-colors truncate cursor-pointer"
+                  title={tutor.name}
+                >
+                  {tutor.name}
+                </h4>
+                {tutor.verified && (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Identity Verified & Vetted" />
+                )}
+              </div>
+              <p className="font-mono text-2xs text-brand-charcoal/50 truncate block" title={`@${tutor.username}`}>
+                @{tutor.username || (tutor.name ? tutor.name.toLowerCase().replace(/\s+/g, '') : 'tutor')}
+              </p>
+            </div>
+          </div>
+
+          {/* Hourly Rate Display — the block may shrink and the
+              rate may wrap: a nowrap rate in a shrink-0 block
+              overflowed narrow cards and clipped at the edge. */}
+          <div className="text-right min-w-0 pl-2">
+            <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
+              {safeFormatCurrency(convertedRate, selectedCurrency)}
+            </span>
+            <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
+          </div>
+        </div>
+
+        {/* Clean Metadata Line (Anti-Pill Discipline) */}
+        <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans">
+          <span className="flex items-center gap-1 text-amber-700 font-bold">
+            <Star className="w-3.5 h-3.5 fill-current" />
+            {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
+          </span>
+          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+          <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
+          {exp && (
+            <>
+              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+              <span className="font-medium text-brand-moss">{exp.label}</span>
+            </>
+          )}
+        </div>
+
+        {/* Delivery Mode & Trust Shield Badges */}
+        <div className="flex items-center gap-1.5 flex-wrap mb-3 font-sans">
+          <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-moss/5 text-brand-moss font-bold border border-brand-moss/10 flex items-center gap-1">
+            {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? '🏡 Home' : ''}
+            {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') && (tutor.lessonModes?.includes('online') || tutor.online !== false) ? ' + ' : ''}
+            {(tutor.lessonModes?.includes('online') || tutor.online !== false || !Array.isArray(tutor.lessonModes) || !tutor.lessonModes.includes('home')) ? '💻 Online' : ''}
+            {tutor.location ? ` · ${tutor.location.split(',')[0]}` : ''}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => onTrustClick && onTrustClick(tutor)}
+            className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
+            title="Click to view security audit"
+          >
+            <ShieldCheck className="w-3 h-3 text-emerald-600" />
+            <span>{Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? 'Trust Shield 4/4' : 'Trust Shield 3/3'}</span>
+          </button>
+        </div>
+
+        {/* Biography Snippet */}
+        {tutor.bio && (
+          <p className="font-sans text-xs text-brand-charcoal/75 leading-relaxed line-clamp-2 mb-4">
+            {tutor.bio}
+          </p>
+        )}
+
+        {/* Specialized Subjects List */}
+        <div className="mb-4">
+          <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 font-bold block mb-1.5">
+            SPECIALIZATIONS
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {(tutor.subjects && tutor.subjects.length > 0 ? tutor.subjects : ['Private Tutoring']).slice(0, 3).map((sub, i) => (
+              <span 
+                key={i} 
+                className="font-sans text-[11px] font-medium px-2 py-0.5 rounded-lg bg-brand-cream/60 border border-brand-moss/10 text-brand-moss"
+              >
+                {sub}
+              </span>
+            ))}
+            {(tutor.subjects || []).length > 3 && (
+              <span className="font-mono text-[10px] text-brand-charcoal/40 self-center">
+                +{tutor.subjects.length - 3} more
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Curricula Line */}
+        <div className="text-2xs font-sans text-brand-charcoal/60 mb-5 flex items-center gap-1.5">
+          <Award className="w-3.5 h-3.5 text-brand-clay shrink-0" />
+          <span className="truncate">
+            Curriculum: {Array.isArray(tutor.curricula) ? tutor.curricula.slice(0, 2).join(', ') : 'WAEC, Cambridge'}
+          </span>
+        </div>
+      </div>
+
+      {/* Teacher Grade — prominent, with the WHY one tap away */}
+      <div className="mb-3">
+        <TeacherGradeBadge teacher={tutor} />
+      </div>
+
+      {/* Card Actions Footer — Book Lesson and View Profile sit
+          two-up in a grid (each always half the card), and the
+          intro-video action gets its own full-width row. The old
+          single flex row let the video button's long label crush
+          the flex-1 Book Lesson button into a narrow vertical
+          pill ("BOO/ESSO") on cards that have a video. */}
+      <div className="pt-4 border-t border-brand-moss/5">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onBookClick && onBookClick(tutor)}
+            className="btn-magnetic w-full py-2.5 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+            className="w-full py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+            title="View Full Public Profile"
+          >
+            View Profile
+          </button>
+        </div>
+
+        {isRealTeacherVideo(tutor.videoUrl) && (
+          <button
+            type="button"
+            onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
+            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+            title="View teacher's intro video"
+            aria-label="View teacher's intro video"
+          >
+            <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+            <span>View teacher's intro video</span>
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

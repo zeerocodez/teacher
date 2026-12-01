@@ -47,6 +47,7 @@ import { SEED_TEACHERS } from './data/seedTeachers';
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
 const TutorDirectory = lazyWithRecovery(() => import('./components/TutorDirectory'));
+const TutorShowcase = lazyWithRecovery(() => import('./components/TutorShowcase'));
 const SessionEngine = lazyWithRecovery(() => import('./components/SessionEngine'));
 const ParentDashboard = lazyWithRecovery(() => import('./components/ParentDashboard'));
 const Academy = lazyWithRecovery(() => import('./components/Academy'));
@@ -600,22 +601,49 @@ export default function App() {
     setIsMobileMenuOpen(false);
   };
 
+  // Booking needs the teacher's FULL public record — above all the
+  // availability grid the BookingModal builds slots from. Cards in the
+  // homepage showcase and the server-paginated directory carry SLIM
+  // records (no availability), so hydrate on demand from the existing
+  // single-teacher endpoint before the modal (or a pending booking)
+  // ever sees the record. Full records pass through untouched, and a
+  // failed fetch falls back to the record as passed (the modal already
+  // tolerates a missing grid with default slots).
+  const ensureFullTeacherRecord = async (teacher) => {
+    if (!teacher || teacher.availability) return teacher;
+    const uid = teacher.uid || teacher.id;
+    if (!uid) return teacher;
+    try {
+      const res = await fetch(`${API_BASE}/teachers/${uid}`);
+      if (res.ok) {
+        const full = await res.json();
+        if (full && typeof full === 'object') {
+          return { ...teacher, ...full, id: full.uid || full.id || teacher.id };
+        }
+      }
+    } catch (err) {
+      console.warn('Teacher record hydration failed; booking with the card record:', err);
+    }
+    return teacher;
+  };
+
   // State handlers: Booking Modal opens immediately with selected educator
-  const handleBookClick = (teacher, student, preselectedSlots = []) => {
+  const handleBookClick = async (teacher, student, preselectedSlots = []) => {
     if (!teacher) return;
+    const fullTeacher = await ensureFullTeacherRecord(teacher);
     if (!currentUser) {
       // Remember the booking intent so it resumes after sign-in, and open the
       // auth modal on a REAL tab ('register' — AuthModal has no 'signup' tab;
       // the old 'signup' value rendered a blank form and silently dropped
       // the booking, which is why parents reported an unresponsive button).
-      setPendingBooking({ teacher, student: student || null, preselectedSlots: preselectedSlots || [] });
-      setSelectedTeacherForBooking(teacher);
+      setPendingBooking({ teacher: fullTeacher, student: student || null, preselectedSlots: preselectedSlots || [] });
+      setSelectedTeacherForBooking(fullTeacher);
       setAuthRole('Parent');
       setAuthTab('register');
       setIsAuthOpen(true);
       return;
     }
-    setSelectedTeacherForBooking(teacher);
+    setSelectedTeacherForBooking(fullTeacher);
     setSelectedStudentForBooking(student || null);
     setBookingPreselectedSlots(preselectedSlots || []);
     setIsBookingOpen(true);
@@ -642,6 +670,21 @@ export default function App() {
     window.history.pushState({}, '', `${basePath}/teacher/${username}`);
     setCurrentView('teacher_profile');
     setProfileUsername(username);
+  };
+
+  // The full tutor directory is its own view (currentView 'tutors'):
+  // the homepage carries only the rotating showcase, and every nav link
+  // or anchor that used to scroll to the embedded directory now opens
+  // this view instead.
+  const handleViewAllTutors = (e) => {
+    if (e) e.preventDefault();
+    setCurrentView('tutors');
+    setIsMobileMenuOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById('directory');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      ScrollTrigger.refresh();
+    }, 80);
   };
 
   const handleOpenChat = (session) => {
@@ -1187,7 +1230,7 @@ export default function App() {
           </div>
           
           <div className="hidden lg:flex items-center gap-6 font-sans font-semibold text-xs uppercase tracking-wider text-white/80">
-            <a href="#directory" className="hover:text-brand-clay transition-colors hover-lift">Tutor Directory</a>
+            <a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors hover-lift">Tutor Directory</a>
             {currentUser && hasCapability(currentUser, 'Teacher') && (
               <a href="#academy" className="hover:text-brand-clay transition-colors hover-lift">{t('navAcademy')}</a>
             )}
@@ -1592,12 +1635,8 @@ export default function App() {
             {/* Mobile Nav Links */}
             <div className="flex flex-col gap-2.5 font-sans font-bold text-xs uppercase tracking-wider text-white/80 border-t border-white/5 pt-3">
                 <a 
-                  href="#directory" 
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    const el = document.getElementById('directory');
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  }} 
+                  href="#directory"
+                  onClick={handleViewAllTutors} 
                   className="hover:text-brand-clay transition-colors py-1"
                 >
                   Tutor Directory
@@ -1864,7 +1903,27 @@ export default function App() {
             </div>
           )
         )}
-        <div className={currentUser && currentView === 'dashboard' ? 'hidden' : ''}>
+        {/* Full Tutor Directory View — the complete catalogue as its own
+            view: server-paginated (24 per page) with server-side filters,
+            so it scales to any teacher count. Reached via the homepage
+            showcase's "View All Tutors" and every directory nav link. */}
+        {currentView === 'tutors' && (
+          <div className="scroll-mt-24">
+            <Suspense fallback={<LoadingFallback />}>
+              <TutorDirectory
+                serverPaginated
+                selectedCurrency={selectedCurrency}
+                onBookClick={handleBookClick}
+                formatCurrency={formatCurrency}
+                convertMinor={convertMinor}
+                onTeacherSelect={handleTutorProfileSelect}
+                onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
+                onRequestTutor={() => setIsRequestTutorOpen(true)}
+              />
+            </Suspense>
+          </div>
+        )}
+        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' ? 'hidden' : ''}>
           {/* Cinematic opening shot Hero */}
       <section className="relative min-h-[88dvh] sm:h-[95dvh] w-full overflow-hidden flex items-end justify-start md:justify-end pb-16 sm:pb-20 px-6 md:px-16 lg:px-24">
         <div 
@@ -1888,7 +1947,7 @@ export default function App() {
           <div className="hero-fade flex flex-col sm:flex-row gap-3.5 justify-start md:justify-end w-full">
             <a 
               href="#directory"
-              onClick={scrollToSection('directory')}
+              onClick={handleViewAllTutors}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-7 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Find Verified Tutors</span>
@@ -1961,7 +2020,7 @@ export default function App() {
           <div className="trust-fade flex flex-col sm:flex-row gap-4 justify-center items-center w-full mt-10">
             <a 
               href="#marketplace"
-              onClick={scrollToSection('marketplace')}
+              onClick={handleViewAllTutors}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90"
             >
               <span>Browse Tutors &amp; Their Grades →</span>
@@ -1976,7 +2035,7 @@ export default function App() {
           </div>
 
           <div className="trust-fade my-8 flex justify-center">
-            <a href="#marketplace" onClick={scrollToSection('marketplace')} className="w-12 h-12 rounded-full border border-white/20 hover:border-brand-clay hover:text-brand-clay transition-all duration-300 flex items-center justify-center text-white/60 animate-bounce">
+            <a href="#marketplace" onClick={handleViewAllTutors} className="w-12 h-12 rounded-full border border-white/20 hover:border-brand-clay hover:text-brand-clay transition-all duration-300 flex items-center justify-center text-white/60 animate-bounce">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
               </svg>
@@ -2139,7 +2198,7 @@ export default function App() {
             <div className="pt-4">
               <a 
                 href="#marketplace"
-                onClick={scrollToSection('marketplace')}
+                onClick={handleViewAllTutors}
                 className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90 w-fit"
               >
                 <span>Find a Teacher Now</span>
@@ -2311,7 +2370,7 @@ export default function App() {
                 <a
                   key={subject}
                   href="#directory"
-                  onClick={scrollToSection('directory')}
+                  onClick={handleViewAllTutors}
                   className="font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
                 >
                   {subject}
@@ -2332,7 +2391,7 @@ export default function App() {
               <a
                 key={exam.label}
                 href="#directory"
-                onClick={scrollToSection('directory')}
+                onClick={handleViewAllTutors}
                 className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm hover-lift block cursor-pointer"
               >
                 <span className="font-heading font-bold text-brand-moss text-base block">{exam.label}</span>
@@ -2344,7 +2403,7 @@ export default function App() {
           <div className="text-center mt-10">
             <a
               href="#directory"
-              onClick={scrollToSection('directory')}
+              onClick={handleViewAllTutors}
               className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 inline-flex items-center justify-center gap-2 hover:bg-brand-clay/90"
             >
               <span>Browse Tutors by Subject</span>
@@ -2354,28 +2413,32 @@ export default function App() {
         </div>
       </section>
 
-      {/* Tutor Directory Discovery Engine (Pillars 1, 2, 3, 4, 7) */}
+      {/* Tutor Showcase (Pillars 1, 2, 3, 4, 7) — the homepage shows a
+          rotating selection of up to 8 tutors (slim records, a new
+          rotation daily), NOT the whole catalogue: the payload stays
+          flat at any teacher count. The complete catalogue is the
+          directory view (currentView 'tutors'), opened by the
+          showcase's "View All Tutors" and the directory nav links. */}
       <div id="marketplace" className="scroll-mt-24">
         <Suspense fallback={<LoadingFallback />}>
-          <TutorDirectory
-            teachers={teachers}
+          <TutorShowcase
             selectedCurrency={selectedCurrency}
-            onBookClick={handleBookClick}
             formatCurrency={formatCurrency}
             convertMinor={convertMinor}
+            onBookClick={handleBookClick}
             onTeacherSelect={handleTutorProfileSelect}
             onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-            onRequestTutor={() => setIsRequestTutorOpen(true)}
-            showGradesExplainer={false}
+            onViewAll={handleViewAllTutors}
           />
         </Suspense>
       </div>
 
-      {/* The tutor catalogue appears ONCE on the homepage: the
-          TutorDirectory above, inside the #marketplace anchor. The
-          Marketplace component is deliberately NOT rendered here — it
-          re-listed the same teachers with a second search/filter grid,
-          a second educator count and a rotating "Featured" re-listing.
+      {/* The tutor catalogue appears ONCE for a homepage visitor: the
+          showcase above, inside the #marketplace anchor, with the full
+          directory one click away in its own view. The Marketplace
+          component is deliberately NOT rendered here — it re-listed the
+          same teachers with a second search/filter grid, a second
+          educator count and a rotating "Featured" re-listing.
           It remains in use nested inside the parent dashboard. */}
 
       {/* AI Academy */}
@@ -2623,12 +2686,14 @@ export default function App() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
               <a 
                 href="#marketplace"
+                onClick={handleViewAllTutors}
                 className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90"
               >
                 Find My Child's Teacher →
               </a>
               <a 
-                href="#marketplace" 
+                href="#marketplace"
+                onClick={handleViewAllTutors}
                 className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-transparent text-white border border-white/30 hover:bg-white/10 px-8 py-4 rounded-full"
               >
                 View Tutors &amp; Their Grades
@@ -2674,7 +2739,7 @@ export default function App() {
                   <li className="flex items-center gap-2">✓ No subscription, no package to finish</li>
                 </ul>
               </div>
-              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
+              <a href="#marketplace" onClick={handleViewAllTutors} className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
                 See Tutors &amp; Rates
               </a>
             </div>
@@ -2719,7 +2784,7 @@ export default function App() {
                   <li className="flex items-center gap-2">✓ Full wallet history in your dashboard</li>
                 </ul>
               </div>
-              <a href="#marketplace" className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
+              <a href="#marketplace" onClick={handleViewAllTutors} className="btn-magnetic w-full py-3.5 px-6 rounded-full border border-brand-moss text-brand-moss font-bold hover:bg-brand-clay hover:border-brand-clay hover:text-white transition-colors text-xs uppercase tracking-wider text-center mt-8">
                 Find a Tutor
               </a>
             </div>
@@ -2815,8 +2880,8 @@ export default function App() {
           <div>
             <h4 className="font-heading font-semibold text-xs text-brand-clay mb-4 uppercase tracking-widest">Products</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
-              <li><a href="#directory" className="hover:text-brand-clay transition-colors block">Tutor Directory</a></li>
-              <li><a href="#marketplace" className="hover:text-brand-clay transition-colors block">Find Teachers</a></li>
+              <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block">Tutor Directory</a></li>
+              <li><a href="#marketplace" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block">Find Teachers</a></li>
               <li><a href="#academy" className="hover:text-brand-clay transition-colors block">ELITE TEACHERS ACADEMY</a></li>
             </ul>
           </div>
@@ -2929,10 +2994,7 @@ export default function App() {
         <div className="fixed bottom-3 left-3 right-3 z-40 lg:hidden flex items-center justify-between gap-1.5 p-2 bg-brand-charcoal/90 backdrop-blur-md border border-white/15 rounded-full shadow-2xl animate-fade-in font-sans">
           <button
             type="button"
-            onClick={() => {
-              const el = document.getElementById('directory');
-              if (el) el.scrollIntoView({ behavior: 'smooth' });
-            }}
+            onClick={handleViewAllTutors}
             className="flex-1 py-2 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-[10px] uppercase tracking-wider text-center flex items-center justify-center gap-1 transition-all cursor-pointer"
           >
             <Search className="w-3 h-3 text-brand-clay" />

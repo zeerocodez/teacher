@@ -85,10 +85,17 @@ test('homepage grade section (App.jsx) renders GRADE_EXPLAINER', () => {
 
 // ---------- homepage shows the explainer once, not twice ----------
 test('homepage suppresses the directory copy of the explainer; dashboard keeps it', () => {
+  // Homepage scale redesign (owner directive): the homepage no longer
+  // embeds TutorDirectory — it renders TutorShowcase, which carries no
+  // grades explainer at all, so the homepage's own grade section remains
+  // the single copy. The standalone directory view and the parent
+  // dashboard keep the directory's explainer at its default ON.
   const app = readSrc('src/App.jsx');
+  assert.ok(app.includes('<TutorShowcase'), 'homepage must render the tutor showcase');
+  const showcase = readSrc('src/components/TutorShowcase.jsx');
   assert.ok(
-    app.includes('showGradesExplainer={false}'),
-    'App.jsx homepage must pass showGradesExplainer={false} to TutorDirectory (its own grade section already explains grades)'
+    !showcase.includes('HowGradesWork'),
+    'the showcase must not render a second grades explainer on the homepage'
   );
   const dir = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(dir.includes('showGradesExplainer = true'), 'TutorDirectory must default the explainer ON');
