@@ -609,7 +609,7 @@ export default function Academy({
             </h2>
             <div className="h-[2px] w-24 bg-brand-clay mx-auto my-6" />
             <p className="font-sans text-brand-cream/70 max-w-xl mx-auto text-sm leading-relaxed">
-              Unlock international tutoring placements. We vet and certify our educators in digital pedagogy, global curriculum alignment, and communication professionalism.
+              EduVistar's teacher training academy. Every educator on the platform is vetted before approval, and the Academy certifies teachers against a 12-module readiness curriculum — professional conduct, child safeguarding, data privacy, and the craft of teaching online and in the home.
             </p>
             <p className="font-sans text-brand-cream/50 max-w-xl mx-auto text-xs leading-relaxed mt-4">
               The full path is twelve modules in four stages — about 14¾ hours of lessons, quizzes and marked practical work, taken in order.
@@ -781,11 +781,11 @@ export default function Academy({
             <div className="lg:col-span-7 space-y-6">
               <span className="font-mono text-[10px] text-brand-clay font-bold tracking-widest uppercase block">ENROLL IN PROFESSIONAL PATHWAY</span>
               <h3 className="font-heading font-extrabold text-2xl sm:text-4xl text-white leading-tight">
-                Unlock The Gold "Elite Certified" Status & Boost Placement clicks by 15%
+                Complete The 12-Module Curriculum & Earn Your Academy Certificate
               </h3>
-              
+
               <p className="font-sans text-xs text-brand-cream/70 leading-relaxed">
-                Platform stats show that parents prioritize vetted educators. Tutors who complete our Elite training modules see higher booking conversions, command 35% higher average billing rates, and obtain direct placement opportunities inside partnered schools.
+                Academy certification is EduVistar's proof that a teacher has met our readiness standard: every module — professional conduct, child safeguarding, data privacy, and the craft of teaching online and in the home — passed with a certifying quiz and a marked practical. Certification is also the Academy requirement for Grade A, EduVistar's highest trust grade.
               </p>
 
               <div className="space-y-3.5 pt-4">
