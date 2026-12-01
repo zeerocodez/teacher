@@ -2117,7 +2117,12 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
   try {
     const teachers = db.find('teachers');
     const approvedTeachers = teachers.filter(t => t.verified === true || t.status === 'verified' || t.status === 'active').length;
-    const pendingTeachers = teachers.filter(t => t.status === 'pending_approval' || t.status === 'onboarding' || t.status === 'needs_revision' || t.status === 'info_requested').length;
+    // Pending = awaiting a vetting decision — the same two-status definition
+    // the admin vetting pipeline uses. needs_revision / info_requested are
+    // applications an admin has already decided and returned to the teacher;
+    // the pipeline counts them separately under "Needs Revision", so they do
+    // not belong in this figure.
+    const pendingTeachers = teachers.filter(t => t.status === 'pending_approval' || t.status === 'onboarding').length;
     const parents = db.find('parents');
     const users = db.find('users');
     const parentUsers = users.filter(u => u.role === 'Parent');
@@ -2131,17 +2136,24 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
     const slaWarnings = 0; // Artificial overdue warnings removed
 
     const totalProcessed = approvedTeachers + teachers.filter(t => t.status === 'rejected').length;
-    const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : 88;
+    // No processed applications yet → no approval rate exists. Report null
+    // (the client renders an unknown state) rather than a placeholder figure.
+    const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : null;
 
     res.json({
-      approvedTeachers: Math.max(approvedTeachers, 12),
+      approvedTeachers,
       pendingTeachers,
       totalTeachers: teachers.length,
       registeredParents,
       activeStudents,
       slaWarnings: 0,
       approvalRate,
-      avgDecisionTime: 14, // hours
+      // No honest average decision time can be computed: the decision
+      // endpoint (POST /api/admin/applications/respond) records no decision
+      // timestamp, and db.update's updatedAt is a generic last-edit stamp
+      // moved by ANY record change (profile edits, backfills, onboarding
+      // saves), not by decisions. Report null — never a constant.
+      avgDecisionTime: null,
       walletBalance: adminWallet.balance || 0,
       disputesCount: disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length,
       totalSessions: sessions.length

@@ -922,17 +922,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  // Dynamic Admin Platform Statistics
-  const [adminStats, setAdminStats] = useState({
-    approvedTeachers: 14,
-    pendingTeachers: 6,
-    totalTeachers: 20,
-    registeredParents: 14,
-    activeStudents: 8,
-    slaWarnings: 0,
-    approvalRate: 85,
-    avgDecisionTime: 14
-  });
+  // Dynamic Admin Platform Statistics. Null until the first successful
+  // /admin/stats response: the stat cards render an unknown state ("—")
+  // instead of placeholder numbers, so a failed stats request can never
+  // sit on screen masquerading as real platform figures.
+  const [adminStats, setAdminStats] = useState(null);
 
   // Teachers View Modes: 'pipeline' (Vetting Applications) or 'directory' (All Registered Teachers)
   const [teacherViewMode, setTeacherViewMode] = useState('pipeline');
@@ -1388,8 +1382,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       
       // Refresh dynamic metrics
       fetch(`${API_BASE}/admin/stats`, { headers: getAuthHeaders() })
-        .then(r => r.json())
-        .then(s => setAdminStats(s))
+        .then(r => (r.ok ? r.json() : null))
+        .then(s => { if (s) setAdminStats(s); })
         .catch(() => {});
     } catch (err) {
       console.warn("Failed to apply decision:", err);
@@ -1823,7 +1817,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Approved Teachers
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats.approvedTeachers || applications.filter(a => a.verified || a.status === 'verified').length || 14}
+              {adminStats?.approvedTeachers ?? '—'}
             </span>
             <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
               ✓ Active on Platform
@@ -1839,7 +1833,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Registered Parents
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats.registeredParents !== undefined ? adminStats.registeredParents : parentsList.length}
+              {adminStats?.registeredParents ?? '—'}
             </span>
             <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
               ✓ Verified Client Accounts
@@ -1855,7 +1849,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Active Students
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats.activeStudents !== undefined ? adminStats.activeStudents : 0}
+              {adminStats?.activeStudents ?? '—'}
             </span>
             <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">
               Enrolled Learners
@@ -1890,7 +1884,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Pending Vetting
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-clay block mt-1">
-              {applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length || adminStats.pendingTeachers || 0}
+              {pendingApps.length}
             </span>
             <span className="font-mono text-[8px] text-amber-700 font-bold block mt-1">
               Ready for Audit
@@ -1903,7 +1897,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Approval Rate
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats.approvalRate || 88}%
+              {adminStats?.approvalRate != null ? `${adminStats.approvalRate}%` : '—'}
             </span>
             <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
               ✓ Benchmark &gt;75%
@@ -1916,7 +1910,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               Avg Decision Time
             </span>
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats.avgDecisionTime || 14}h
+              {adminStats?.avgDecisionTime != null ? `${adminStats.avgDecisionTime}h` : '—'}
             </span>
             <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
               ✓ Target &lt;24h
