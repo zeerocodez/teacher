@@ -77,7 +77,11 @@ export function computeMissingDocItems(teacher) {
   const t = teacher || {};
   const missing = [];
 
-  if (!hasRealDocUrl(t.govIdUrl ?? t.govId)) missing.push('Government ID');
+  // A teacher whose identity is already verified automatically (Dojah
+  // NIN + selfie, server-written `verification` record) has satisfied the
+  // Government ID requirement — never nag them to upload the document.
+  const idAutoVerified = Boolean(t.verification && typeof t.verification === 'object' && t.verification.status === 'verified');
+  if (!hasRealDocUrl(t.govIdUrl ?? t.govId) && !idAutoVerified) missing.push('Government ID');
   if (!hasRealDocUrl(t.degreeUrl ?? t.degree)) missing.push('Degree / qualification');
   if (!hasRealDocUrl(t.cvUrl)) missing.push('CV');
   if (!hasSocialLink(t)) missing.push('A social or professional profile link (e.g. LinkedIn)');

@@ -39,6 +39,18 @@ export function isPhotoStandardMet(t) {
   // A real hosted photo (not a placeholder/monogram/unsplash stock) counts.
   return hasUrl(a) && !/unsplash|ui-avatars|placeholder|placehold/i.test(a);
 }
+// Automated identity verification (Dojah, Phase 1): the teacher record's
+// `verification` object is written ONLY by the server-side verification
+// service after a provider check against the national identity database.
+// A 'verified' overall status means the NIN resolved AND the live selfie
+// matched the government record (combined check, or NIN + liveness as
+// separate passes). 'review' / 'failed' / 'pending' never count.
+export function hasAutomatedIdentityVerification(t) {
+  return Boolean(
+    t && t.verification && typeof t.verification === 'object' &&
+    t.verification.status === 'verified'
+  );
+}
 export function yearsExperienceOf(t) {
   const y = Number(t?.yearsExperience ?? t?.experienceYears ?? t?.experience);
   return Number.isFinite(y) ? y : 0;
@@ -86,8 +98,9 @@ export function getTeacherGrade(teacher) {
     return `${label} not yet verified.`;
   };
 
+  const idAutoVerified = hasAutomatedIdentityVerification(t);
   const criteria = [
-    { key: 'identity', label: 'Government ID verified by admin', met: docChecked(t.govIdUrl ?? t.govId, shield.identityVerified), detail: docDetail(t.govIdUrl ?? t.govId, shield.identityVerified, 'ID document on file and checked during vetting.', 'Government ID') },
+    { key: 'identity', label: 'Government ID verified', met: idAutoVerified || docChecked(t.govIdUrl ?? t.govId, shield.identityVerified), detail: idAutoVerified ? 'Identity verified automatically against the national identity database (NIN check + selfie match).' : docDetail(t.govIdUrl ?? t.govId, shield.identityVerified, 'ID document on file and checked during vetting.', 'Government ID') },
     { key: 'degree', label: 'Degree / qualification verified', met: docChecked(t.degreeUrl ?? t.degree, shield.credentialsVerified), detail: docDetail(t.degreeUrl ?? t.degree, shield.credentialsVerified, 'Degree certificate on file and checked during vetting.', 'Degree / qualification') },
     { key: 'cv', label: 'CV verified by admin', met: docChecked(t.cvUrl, shield.credentialsVerified), detail: docDetail(t.cvUrl, shield.credentialsVerified, 'CV on file and reviewed during vetting.', 'CV') },
     { key: 'video', label: 'Intro video meets the EduVistar standard (~1 minute, teaching on camera, clean background, clear audio)', met: videoSubmitted, detail: videoSubmitted ? (videoStandard ? 'Intro video submitted and declared to the EduVistar standard.' : 'Intro video on profile.') : 'No intro video submitted yet (required for Grade A).' },

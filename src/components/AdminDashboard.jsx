@@ -415,6 +415,30 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     return computeVettingPrechecks(selectedApp, [...(applications || []), ...(platformUsers || [])]);
   }, [selectedApp, applications, platformUsers]);
 
+  // Automated identity verification (Dojah) — the record is written only
+  // by the server-side verification service. An "exception" is any case a
+  // human must decide: overall review/failed, or any single check in
+  // review/failed even if another check passed.
+  const hasVerificationException = (app) => {
+    const v = app?.verification;
+    if (!v || typeof v !== 'object') return false;
+    if (v.status === 'review' || v.status === 'failed') return true;
+    const checks = v.checks || {};
+    return ['nin', 'ninSelfie', 'liveness'].some(k => checks[k]?.status === 'review' || checks[k]?.status === 'failed');
+  };
+  const verificationChipFor = (app) => {
+    const v = app?.verification;
+    if (!v || typeof v !== 'object' || !v.status || v.status === 'none') return null;
+    const styles = {
+      verified: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+      pending: 'bg-sky-50 border-sky-200 text-sky-800',
+      review: 'bg-amber-50 border-amber-200 text-amber-800',
+      failed: 'bg-red-50 border-red-200 text-red-800',
+    };
+    const labels = { verified: 'ID: Verified', pending: 'ID: Processing', review: 'ID: Review', failed: 'ID: Failed' };
+    return { style: styles[v.status] || 'bg-brand-moss/5 border-brand-moss/10 text-brand-moss/70', label: labels[v.status] || `ID: ${v.status}` };
+  };
+
   const filteredTeachersForUserTab = useMemo(() => {
     if (!applications) return [];
     if (!userSearchQuery.trim()) return applications;
@@ -630,7 +654,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   // Teachers View Modes: 'pipeline' (Vetting Applications) or 'directory' (All Registered Teachers)
   const [teacherViewMode, setTeacherViewMode] = useState('pipeline');
-  const [pipelineFilter, setPipelineFilter] = useState('all'); // 'all' | 'pending' | 'sla' | 'revision'
+  const [pipelineFilter, setPipelineFilter] = useState('all'); // 'all' | 'pending' | 'sla' | 'revision' | 'id_exceptions' | 'all_apps'
   const [directorySearch, setDirectorySearch] = useState('');
   const [directoryFilter, setDirectoryFilter] = useState('all'); // 'all' | 'verified' | 'pending' | 'grade_a' | 'grade_b'
   const [showAdminAlertsDropdown, setShowAdminAlertsDropdown] = useState(false);
@@ -2221,6 +2245,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 {[
                   { id: 'all', label: `All Pending (${applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length})` },
                   { id: 'revision', label: `Needs Revision (${applications.filter(a => a.status === 'needs_revision' || a.status === 'info_requested').length})` },
+                  { id: 'id_exceptions', label: `ID Check Exceptions (${applications.filter(a => hasVerificationException(a)).length})` },
                   { id: 'all_apps', label: `All Candidates (${applications.length})` }
                 ].map(filter => (
                   <button
@@ -2250,6 +2275,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         {applications.filter(a => {
                           if (pipelineFilter === 'sla') return a.slaHoursElapsed > 24;
                           if (pipelineFilter === 'revision') return a.status === 'needs_revision' || a.status === 'info_requested';
+                          if (pipelineFilter === 'id_exceptions') return hasVerificationException(a);
                           if (pipelineFilter === 'all_apps') return true;
                           return a.status === 'pending_approval' || a.status === 'onboarding';
                         }).length} applicants showing
@@ -2259,6 +2285,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     {applications.filter(a => {
                       if (pipelineFilter === 'sla') return a.slaHoursElapsed > 24 && (a.status === 'pending_approval' || a.status === 'onboarding');
                       if (pipelineFilter === 'revision') return a.status === 'needs_revision' || a.status === 'info_requested';
+                      if (pipelineFilter === 'id_exceptions') return hasVerificationException(a);
                       if (pipelineFilter === 'all_apps') return true;
                       return a.status === 'pending_approval' || a.status === 'onboarding';
                     }).length === 0 ? (
@@ -2280,12 +2307,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         {applications.filter(a => {
                           if (pipelineFilter === 'sla') return a.slaHoursElapsed > 24 && (a.status === 'pending_approval' || a.status === 'onboarding');
                           if (pipelineFilter === 'revision') return a.status === 'needs_revision' || a.status === 'info_requested';
+                          if (pipelineFilter === 'id_exceptions') return hasVerificationException(a);
                           if (pipelineFilter === 'all_apps') return true;
                           return a.status === 'pending_approval' || a.status === 'onboarding';
                         }).map(app => {
                           const isPending = app.status === 'pending_approval' || app.status === 'onboarding';
                           const isRevision = app.status === 'needs_revision' || app.status === 'info_requested';
                           const isVerified = app.verified || app.status === 'verified';
+                          const vChip = verificationChipFor(app);
                           
                           return (
                             <div 
@@ -2345,6 +2374,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <span className="font-mono text-[8px] font-bold py-0.5 px-2 rounded border uppercase bg-brand-moss/5 border-brand-moss/10 text-brand-moss/70">
                                   {app.submittedTime || `${app.slaHoursElapsed || 1}h ago`}
                                 </span>
+
+                                {vChip && (
+                                  <span className={`font-mono text-[8px] font-bold py-0.5 px-2 rounded-full border uppercase tracking-wider ${vChip.style}`}>
+                                    {vChip.label}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           );
@@ -2597,6 +2632,64 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           )}
                           <p className="text-[9px] text-brand-charcoal/45">
                             Computed from this application and the loaded account lists. Document contents are never auto-verified — an admin still reviews every document by eye before approving.
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Automated identity verification (Dojah) — written
+                          only by the server verification service after a
+                          check against the national identity database. A
+                          'Verified' result satisfies the Government ID
+                          grade criterion on its own; Review / Failed
+                          cases are the exception queue and need an admin
+                          decision (approve on other evidence, ask for a
+                          retry, or reject) through the normal vetting
+                          actions. */}
+                      {selectedApp.verification && typeof selectedApp.verification === 'object' && selectedApp.verification.status && selectedApp.verification.status !== 'none' && (
+                        <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
+                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-brand-clay" /> Automated Identity Verification
+                            {(() => { const chip = verificationChipFor(selectedApp); return chip ? (
+                              <span className={`font-mono text-[8px] font-bold py-0.5 px-2 rounded-full border uppercase tracking-wider ${chip.style}`}>{chip.label}</span>
+                            ) : null; })()}
+                          </h5>
+                          <div className="grid grid-cols-2 gap-2 text-[10px]">
+                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Name on national record</span>
+                              <span className="font-bold block mt-1 text-brand-charcoal">{selectedApp.verification.verifiedName || '—'}</span>
+                            </div>
+                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Provider / Reference</span>
+                              <span className="font-mono font-bold block mt-1 text-brand-charcoal break-all">
+                                {selectedApp.verification.provider || 'dojah'}{selectedApp.verification.referenceId ? ` · ${selectedApp.verification.referenceId}` : ''}
+                              </span>
+                            </div>
+                          </div>
+                          <ul className="space-y-1">
+                            {[
+                              { key: 'nin', label: 'NIN check' },
+                              { key: 'ninSelfie', label: 'NIN + selfie match' },
+                              { key: 'liveness', label: 'Liveness check' },
+                            ].map(({ key, label }) => {
+                              const c = selectedApp.verification.checks?.[key];
+                              if (!c) return null;
+                              return (
+                                <li key={key} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/5 rounded-lg px-2.5 py-1.5">
+                                  <span className="font-bold text-brand-charcoal/80">{label}</span>
+                                  <span className="font-mono text-[9px] text-brand-charcoal/55">
+                                    {c.status}
+                                    {typeof c.confidence === 'number' ? ` · confidence ${c.confidence}%` : ''}
+                                    {c.reasonCode ? ` · ${c.reasonCode}` : ''}
+                                    {c.checkedAt ? ` · ${new Date(c.checkedAt).toLocaleString()}` : ''}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                          <p className="text-[9px] text-brand-charcoal/45">
+                            Checked against the national identity database via Dojah with the teacher's recorded consent
+                            {selectedApp.verification.consentAt ? ` (${new Date(selectedApp.verification.consentAt).toLocaleString()})` : ''}.
+                            Only the result and reference are stored — never the NIN or the selfie.
                           </p>
                         </div>
                       )}

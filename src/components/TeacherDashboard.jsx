@@ -8,6 +8,7 @@ import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
+import IdentityVerificationCard from './IdentityVerificationCard';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 
 export default function TeacherDashboard({
@@ -978,6 +979,11 @@ export default function TeacherDashboard({
             })()}
           </section>
         )}
+
+        {/* Automated identity verification (Dojah) — self-hides entirely
+            while the feature is off server-side. A pass here satisfies the
+            Government ID criterion in the grade checklist above. */}
+        {teacherProfile && <IdentityVerificationCard />}
 
         {/* TAB 1: OVERVIEW & BOOKINGS */}
         {activeTab === 'overview' && (
