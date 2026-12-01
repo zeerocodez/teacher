@@ -30,6 +30,7 @@ import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/uti
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
+import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 
 dotenv.config();
@@ -1162,10 +1163,16 @@ function sanitizePublicTeacher(t, extra = {}) {
     previousUsernames,
     ...publicFields
   } = t;
-  return {
+  const result = {
     ...publicFields,
     ...extra
   };
+  // Bios stored while the old global entity encoder was live are
+  // entity-encoded (sometimes several layers deep); decode on the way
+  // out so public surfaces show the real characters. Clean bios contain
+  // no entity sequences and pass through unchanged (src/utils/bioText.js).
+  if (typeof result.bio === 'string') result.bio = decodeBioEntities(result.bio);
+  return result;
 }
 
 // The directory's approval gate, shared by the single-profile public routes
@@ -1633,7 +1640,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       subjects: Array.isArray(subjects) ? subjects : [],
       curricula: Array.isArray(curricula) ? curricula : [],
       languages: Array.isArray(languages) ? languages : ['English'],
-      bio: bio ? sanitizeText(bio) : '',
+      bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
       videoUrl: videoUrl !== undefined ? videoUrl : '',
       classroomLink: classroomLink !== undefined ? classroomLink : '',
@@ -1678,7 +1685,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
     curricula: Array.isArray(curricula) ? curricula : teacher.curricula,
     languages: Array.isArray(languages) ? languages : teacher.languages,
-    bio: bio !== undefined ? sanitizeText(bio) : teacher.bio,
+    bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
     videoUrl: videoUrl !== undefined ? videoUrl : teacher.videoUrl,
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
@@ -1837,7 +1844,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     classroomLink: classroomLink ? sanitizeText(classroomLink) : "",
     recordingTool: recordingTool ? sanitizeText(recordingTool) : "",
     rate: rate ? parseInt(rate, 10) : 0,
-    bio: bio ? sanitizeText(bio) : "",
+    bio: bio ? decodeBioEntities(sanitizeText(bio)) : "",
     subjects: subjects || [],
     curricula: curricula || [],
     languages: languages || [],
@@ -2319,7 +2326,7 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
         ? curricula.map(c => String(c).trim()).filter(Boolean)
         : String(curricula).split(',').map(c => c.trim()).filter(Boolean);
     }
-    if (bio !== undefined) updates.bio = String(bio).trim();
+    if (bio !== undefined) updates.bio = decodeBioEntities(String(bio).trim());
     if (rate !== undefined) updates.rate = parseInt(rate, 10);
     if (hourlyRate !== undefined) updates.hourlyRate = parseInt(hourlyRate, 10);
     if (name !== undefined) updates.name = String(name).trim();
@@ -2673,7 +2680,10 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   const commission = completedSessions.reduce((sum, s) => sum + Math.round(s.cost * (commissionRate / 100)), 0);
 
   res.json({
-    teacher,
+    // The teacher's own editing surfaces read the bio from this payload:
+    // decode it here too, so a legacy-encoded bio shows (and re-saves)
+    // as the real characters instead of re-storing the entities.
+    teacher: { ...teacher, bio: decodeBioEntities(teacher.bio) },
     walletBalance: wallet.balance,
     escrowBalance,
     earnedThisMonth,

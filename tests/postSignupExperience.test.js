@@ -209,6 +209,12 @@ test('B: sign-up copy promises the dashboard, not an immediate onboarding screen
 
 process.env.VERCEL = '1';
 process.env.NODE_ENV = 'test';
+// Part C exercises the pre-existing academy enrolment flow, which is an
+// active-mode flow since the PR #39 launch gate — same declared harness
+// change launchBlockers.test.js carries. This file's branch predated the
+// gate, so the header was missing and test C failed ACADEMY_INACTIVE on
+// main. Harness only: no test logic changes.
+process.env.ACADEMY_ACTIVE = 'true';
 process.env.JWT_SECRET = ['post-signup', 'experience', 'test', 'key'].join('-');
 process.env.DB_ENCRYPTION_KEY = 'post-signup-experience-test-key';
 
