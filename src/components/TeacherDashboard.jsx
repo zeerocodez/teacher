@@ -2,12 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions } from '../utils/mediaStandards';
+import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import IntroVideoScript from './IntroVideoScript';
+import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
+import TeacherShareCard from './TeacherShareCard';
+import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 
 export default function TeacherDashboard({
   currentUser,
@@ -47,6 +51,8 @@ export default function TeacherDashboard({
   const [commNextFocus, setCommNextFocus] = useState('');
   const [commSubmitting, setCommSubmitting] = useState(false);
   const [commSuccessMsg, setCommSuccessMsg] = useState('');
+  const [commDrafting, setCommDrafting] = useState(false);
+  const [commDraftNote, setCommDraftNote] = useState('');
 
   // Tab State
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
@@ -210,6 +216,9 @@ export default function TeacherDashboard({
   const [videoDurationOk, setVideoDurationOk] = useState(false);
   const [photoStandardOk, setPhotoStandardOk] = useState(false);
 
+  // Profile photo awaiting the teacher's best-photo confirmation (modal).
+  const [pendingPhoto, setPendingPhoto] = useState(null);
+
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -224,17 +233,34 @@ export default function TeacherDashboard({
       e.target.value = '';
       return;
     }
+    // Added step: the teacher confirms this is their best photo
+    // (zoom/rotate + three checks) before anything is uploaded.
+    setPendingPhoto({ file });
+    e.target.value = '';
+  };
+
+  const confirmAvatarUpload = async ({ zoom, rotation }) => {
+    if (!pendingPhoto) return;
+    const { file } = pendingPhoto;
+    setPendingPhoto(null);
     setAvatarUploading(true);
     setAvatarUploadProgress(10);
     try {
-      const url = await uploadFileHosted(file, { type: 'image', onProgress: setAvatarUploadProgress });
+      const edited = await applyPhotoEdit(file, { zoom, rotation });
+      // The edited crop must still meet the standard — re-check before upload.
+      const dims = await probeImageDimensions(edited);
+      const check = checkPhotoDimensions(dims.width, dims.height);
+      if (!check.ok) {
+        alert(check.message);
+        return;
+      }
+      const url = await uploadFileHosted(edited, { type: 'image', onProgress: setAvatarUploadProgress });
       setAvatar(url); // hosted URL only
       setPhotoStandardOk(true);
     } catch (err) {
       alert(`Photo upload failed — your previous photo was kept. ${err.message}`);
     } finally {
       setAvatarUploading(false);
-      e.target.value = '';
     }
   };
 
@@ -339,8 +365,31 @@ export default function TeacherDashboard({
     }
   };
 
+  // Academy status for the Academy tab: the real curriculum structure and
+  // the server-verified certification state come from the server — the tab
+  // hardcodes neither module titles nor progress.
+  const [academyStatus, setAcademyStatus] = useState(null);
+
+  const fetchAcademyStatus = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/academy/status/${currentUser.uid}`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        setAcademyStatus(await res.json());
+      }
+    } catch {
+      // The tab still renders its pre-launch notice without the list.
+    }
+  };
+
   useEffect(() => {
     fetchData();
+  }, [currentUser]);
+
+  useEffect(() => {
+    fetchAcademyStatus();
   }, [currentUser]);
 
   const handleProfileSubmit = async (e) => {
@@ -349,6 +398,16 @@ export default function TeacherDashboard({
     if (!isBioValid(bio)) {
       setProfileMessage(`⚠️ ${bioErrorMessage(bio)}`);
       return;
+    }
+    // Username changes are validated client-side with the same rules the
+    // server enforces; the server stays the final word (e.g. "taken") and
+    // its error is shown verbatim below.
+    if (normalizeUsername(username) !== normalizeUsername(teacherProfile?.username || '')) {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) {
+        setProfileMessage(`⚠️ ${verdict.error}`);
+        return;
+      }
     }
     setLoading(true);
 
@@ -389,7 +448,8 @@ export default function TeacherDashboard({
         }
         fetchData();
       } else {
-        setProfileMessage('Error updating profile details.');
+        const errData = await response.json().catch(() => null);
+        setProfileMessage(errData?.error ? `⚠️ ${errData.error}` : 'Error updating profile details.');
       }
     } catch (err) {
       console.error('Error saving profile:', err);
@@ -534,7 +594,43 @@ export default function TeacherDashboard({
     setCommEngagement(session.communicationBook?.studentEngagement || 'Attentive & Cooperative');
     setCommNextFocus(session.communicationBook?.nextFocus || '');
     setCommSuccessMsg('');
+    setCommDraftNote('');
     setIsCommBookModalOpen(true);
+  };
+
+  // Draft with AI (L4-3): fills the form from the session record for the
+  // teacher to review and edit. The draft is NEVER saved or sent by this
+  // action — only the normal Save button persists it.
+  const handleDraftWithAi = async () => {
+    if (!commSession || commDrafting) return;
+    setCommDrafting(true);
+    setCommDraftNote('');
+    try {
+      const res = await fetch(`${API_BASE}/ai/commbook-draft`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ sessionId: commSession.id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.draft) {
+        alert(data.error || 'Could not generate a draft. Please write the entry manually.');
+        return;
+      }
+      const d = data.draft;
+      if (d.classSummary) setCommClassSummary(d.classSummary);
+      if (d.topicsCovered) setCommTopics(d.topicsCovered);
+      if (d.homework) setCommHomework(d.homework);
+      if (d.studentEngagement) setCommEngagement(d.studentEngagement);
+      if (d.nextFocus) setCommNextFocus(d.nextFocus);
+      setCommDraftNote(data.aiGenerated
+        ? '🤖 AI draft — review before saving. Check every line: it is based only on your lesson notes and past entries.'
+        : '📋 Template draft from session notes — not AI. Review and personalise before saving.');
+    } catch (err) {
+      console.error(err);
+      alert('⚠️ Network error: Could not generate a draft. Please write the entry manually.');
+    } finally {
+      setCommDrafting(false);
+    }
   };
 
   const handleSaveCommBook = async (e) => {
@@ -1416,6 +1512,10 @@ export default function TeacherDashboard({
         {/* TAB 2: FACULTY PROFILE */}
         {activeTab === 'profile' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Your public page — share kit (link, share buttons, PNG card) */}
+            <div className="lg:col-span-12">
+              <TeacherShareCard teacher={teacherProfile} />
+            </div>
             {/* Profile Builder */}
             <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">PROFILE BUILDER</span>
@@ -1454,6 +1554,25 @@ export default function TeacherDashboard({
                         className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-8 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono"
                       />
                     </div>
+                    <p className="font-mono text-[10px] text-brand-charcoal/50 mt-1.5 break-all">
+                      Your page: eduvistar.com/teacher/{normalizeUsername(username) || 'your-name'}
+                    </p>
+                    {(() => {
+                      // Live feedback, same rules the server enforces
+                      // (src/utils/teacherUsername.js). Only nags when the
+                      // name actually changed — a legacy username the
+                      // teacher hasn't touched stays quiet.
+                      if (normalizeUsername(username) === normalizeUsername(teacherProfile?.username || '')) return null;
+                      const verdict = validateUsername(username);
+                      return verdict.ok ? null : (
+                        <p className="text-[11px] text-red-600 mt-1">{verdict.error}</p>
+                      );
+                    })()}
+                    {normalizeUsername(username) !== normalizeUsername(teacherProfile?.username || '') && (
+                      <p className="text-[10px] text-brand-charcoal/50 mt-1">
+                        Renaming is safe: your old link keeps working and redirects to the new one, and nobody else can ever claim it.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Location</label>
@@ -1656,6 +1775,9 @@ export default function TeacherDashboard({
                   <ul className="list-disc pl-4 text-[11px] font-sans text-brand-charcoal/70 space-y-0.5">
                     {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
+                  <div className="pt-2 mt-1 border-t border-brand-moss/10">
+                    <IntroVideoScript />
+                  </div>
                   <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
                   <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
@@ -2638,61 +2760,84 @@ export default function TeacherDashboard({
           </div>
         )}
 
-        {/* TAB 6: AI ACADEMY */}
+        {/* TAB 6: AI ACADEMY — launch-gated by the server's `active` flag
+            (ACADEMY_ACTIVE). While inactive this tab previews the real
+            curriculum (module structure served by the server) with honest
+            pre-launch framing; once the Academy launches it reports the
+            teacher's real progress instead. Either way it states the
+            teacher's server-verified certification state only when the
+            record actually shows one, makes no progress claims of its
+            own, and offers no certificate download — certificates are
+            viewed and downloaded by the EduVista administration team. */}
         {activeTab === 'academy' && (
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-8 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">ACADEMIC MODULE PROGRESSION</span>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER TRAINING PROGRAMME</span>
               <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">EduVista Teacher Academy</h3>
-              <p className="font-sans text-xs text-brand-charcoal/60 mt-1">Complete structural teaching modules and receive certificate credentials.</p>
+              {academyStatus?.active ? (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is open. Work through the modules in the Academy to earn your certification — your curriculum and progress are below.</p>
+              ) : (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is not yet active. Classes and training launch soon — the full curriculum is previewed below so you know what to expect.</p>
+              )}
             </div>
 
-            {/* Modules list progress */}
-            <div className="space-y-4">
-              {[
-                { title: 'Module 1: Platform Billing & Escrow Rules', status: 'Available', score: null },
-                { title: 'Module 2: Direct Interactive Teaching Methods', status: 'Available', score: null },
-                { title: 'Module 3: Deploying Gemini AI Tools in class', status: 'Available', score: null },
-                { title: 'Module 4: Student Motivation Techniques', status: 'Available', score: null },
-                { title: 'Module 5: Dispute Claims Management', status: 'Available', score: null },
-                { title: 'Module 6: Capstone Teaching Roleplay Practice', status: 'Available', score: null }
-              ].map((m, idx) => (
-                <div key={idx} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="font-bold text-brand-moss block">{m.title}</span>
-                    <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {idx+1} Vetting Program</span>
-                  </div>
+            {academyStatus?.active ? (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Now Open</span>
+                  The EduVista Teacher Academy has launched. Open the Academy from the main navigation to enroll and work through the modules; teachers who complete every module are certified, and certificates are issued by the EduVista administration team.
+                </div>
+              </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Launching Soon</span>
+                  The EduVista Teacher Academy has not launched yet, so enrollment is closed and no certificate can be earned before launch. When classes begin, teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+                </div>
+              </div>
+            )}
 
-                  <div className="text-right shrink-0">
-                    <span className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
-                      m.status === 'Passed'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : m.status === 'In Progress'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                        : 'bg-rose-50 border-rose-200 text-rose-800'
-                    }`}>
-                      {m.status} {m.score ? `(${m.score})` : ''}
+            {/* Curriculum preview — real module structure from the server */}
+            {academyStatus?.modules?.length > 0 && (
+              <div className="space-y-4">
+                {academyStatus.modules.map((m) => (
+                  <div key={m.id} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="font-bold text-brand-moss block">{m.title}</span>
+                      <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {m.id}{m.tools ? ` · ${m.tools}` : ''}</span>
+                    </div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/40 border-brand-moss/10 text-brand-charcoal/50 shrink-0">
+                      {academyStatus?.active ? 'Open' : 'Preview'}
                     </span>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Certificate sharing */}
-            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div className="space-y-1">
-                <h4 className="font-heading font-bold text-base text-white">Academy Certifications</h4>
-                <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
-                  You have successfully completed 3 of 6 training levels. Your final certificate will release upon passing the Capstone Roleplay test.
-                </p>
+                ))}
               </div>
+            )}
 
-              <button
-                disabled
-                className="py-3 px-6 bg-brand-cream/20 text-brand-cream rounded-full font-heading font-bold text-[10px] uppercase tracking-wider opacity-50 shrink-0"
-              >
-                Download Certificate PDF
-              </button>
+            {/* Certification status — factual, from the server record only.
+                Certificates are an admin-issued document: no download is
+                offered on the teacher side. */}
+            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream">
+              <div className="space-y-1">
+                <h4 className="font-heading font-bold text-base text-white">Academy Certification</h4>
+                {academyStatus?.certified ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    Our records show you have completed all {academyStatus.totalModules} modules of the EduVista Teacher Academy
+                    {academyStatus.completedAt ? `, completed on ${new Date(academyStatus.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
+                    Your certificate is held by the EduVista administration team, who can view and download it on request.
+                  </p>
+                ) : academyStatus?.active ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is open. Complete all {academyStatus?.totalModules || 6} modules in the Academy to earn your certification — the EduVista administration team will issue your certificate once our records show every module completed.
+                  </p>
+                ) : (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is not yet active, so no certificates are being issued yet. When classes launch, teachers who complete all {academyStatus?.totalModules || 6} modules will be certified, and the EduVista administration team will issue their certificates.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -2984,6 +3129,22 @@ export default function TeacherDashboard({
               </div>
             )}
 
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleDraftWithAi}
+                disabled={commDrafting || commSubmitting}
+                className="w-full py-2.5 px-4 rounded-full border border-brand-clay/40 bg-brand-clay/10 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider cursor-pointer hover:bg-brand-clay/20 transition-all disabled:opacity-50"
+              >
+                {commDrafting ? 'Drafting from your lesson notes…' : '🤖 Draft with AI'}
+              </button>
+              {commDraftNote && (
+                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl text-xs font-bold mt-3 animate-fade-in">
+                  {commDraftNote}
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleSaveCommBook} className="space-y-4 font-sans text-xs">
               <div>
                 <label className="block font-heading font-bold text-xs uppercase tracking-wider text-brand-moss mb-1">
@@ -3093,6 +3254,15 @@ export default function TeacherDashboard({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Profile photo best-photo confirmation (added step before upload) */}
+      {pendingPhoto && (
+        <PhotoConfirmModal
+          file={pendingPhoto.file}
+          onCancel={() => setPendingPhoto(null)}
+          onConfirm={confirmAvatarUpload}
+        />
       )}
 
     </section>

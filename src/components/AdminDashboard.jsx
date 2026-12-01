@@ -53,6 +53,35 @@ import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
+// Announcement composer prefill — the Teacher Share Kit launch message.
+// {firstName} and {pageUrl} are substituted per recipient on the server
+// (server/lib/announcements.js); the admin can edit everything before
+// sending. Copy is final as written: no earnings figures, no invented
+// statistics.
+const ANNOUNCEMENT_PREFILL_SUBJECT = 'Your EduVistar page is live — share it and get booked';
+const ANNOUNCEMENT_PREFILL_BODY = `Hello {firstName},
+
+Your EduVistar page is now your personal shopfront — and it is live.
+
+Your page: {pageUrl}
+
+Find it in your dashboard under Profile → "Your public page", where you can:
+• Copy your unique link (or pick a cleaner username right there — your old link keeps working)
+• Download your share card — your photo, subjects and link in one image, made for WhatsApp and Instagram
+• Share in one tap to WhatsApp, Facebook or X
+
+Post your link and card wherever parents are. Parents who open your page book you directly, and every completed lesson pays into your wallet.
+
+The teachers who share their pages will be the teachers who get booked.
+
+— The EduVista Africa team`;
+const ANNOUNCEMENT_PREFILL_NOTIFICATION = 'Your public page is live — copy your link and download your share card under Profile → Your public page, and share them to get booked.';
+const ANNOUNCEMENT_AUDIENCE_LABELS = {
+  approved_teachers: 'Approved teachers',
+  all_teachers: 'All teachers',
+  parents: 'Parents'
+};
+
 export default function AdminDashboard({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
   const API_BASE = '/api';
 
@@ -66,6 +95,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   const [docError, setDocError] = useState('');
 
+  // Academy certificate (admin-only): the certificate data is fetched from
+  // GET /api/admin/teachers/:id/certificate, which re-verifies certification
+  // against the server's academy_progress records before issuing anything.
+  // The PDF is produced by the browser's print dialog (Save as PDF) over a
+  // print-isolated rendering of the certificate — the same print pattern
+  // the Academy page already uses; there is no PDF library in this repo.
+  const [certData, setCertData] = useState(null);
+  const [certError, setCertError] = useState('');
+  const [certLoading, setCertLoading] = useState(false);
+
   // Vetting documents are served by the authenticated /uploads guard
   // (Admin or owning teacher only). A plain <a href> navigation cannot
   // carry the Authorization header — and on Vercel, /uploads requests
@@ -77,6 +116,17 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const openVettingDocument = async (url, { download = false } = {}) => {
     setDocError('');
     try {
+      // Durable-storage documents: the record holds a private Vercel
+      // Blob URL, which is not openable directly (the store is private).
+      // Fetch it through the same authenticated /uploads guard, by file
+      // name — the server streams the bytes once the guard authorises.
+      try {
+        const parsed = new URL(String(url));
+        if (parsed.hostname.endsWith('.blob.vercel-storage.com')) {
+          const segments = parsed.pathname.split('/').filter(Boolean);
+          if (segments.length) url = `/uploads/${segments[segments.length - 1]}`;
+        }
+      } catch { /* not an absolute URL — fall through */ }
       if (!String(url).startsWith('/uploads/')) {
         // Externally hosted document (e.g. a Drive/Dropbox link the
         // teacher supplied) — open as before.
@@ -112,6 +162,30 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
     } catch {
       setDocError('Could not open this document — network error. Please try again.');
+    }
+  };
+
+  const openCertificate = async (teacher, { download = false } = {}) => {
+    setCertError('');
+    setCertLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${teacher.uid || teacher.id}/certificate`, {
+        headers: getAuthHeaders()
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCertError((body && body.error) || `Could not load the certificate (server returned ${res.status}).`);
+        return;
+      }
+      setCertData(body.certificate);
+      if (download) {
+        // Let the certificate render before opening the print dialog.
+        setTimeout(() => window.print(), 400);
+      }
+    } catch {
+      setCertError('Could not load the certificate — network error. Please try again.');
+    } finally {
+      setCertLoading(false);
     }
   };
 
@@ -267,6 +341,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [selectedViewEmail, setSelectedViewEmail] = useState(null);
   const [emailLogsLoading, setEmailLogsLoading] = useState(false);
 
+  // Announcement composer state (prefilled with the share-kit launch copy)
+  const [annAudience, setAnnAudience] = useState('approved_teachers');
+  const [annSubject, setAnnSubject] = useState(ANNOUNCEMENT_PREFILL_SUBJECT);
+  const [annBody, setAnnBody] = useState(ANNOUNCEMENT_PREFILL_BODY);
+  const [annNotifText, setAnnNotifText] = useState(ANNOUNCEMENT_PREFILL_NOTIFICATION);
+  const [annCount, setAnnCount] = useState(null);
+  const [annSending, setAnnSending] = useState(false);
+  const [annResult, setAnnResult] = useState(null);
+
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
   const [userDirectoryTab, setUserDirectoryTab] = useState('parents'); // 'parents' | 'teachers'
@@ -349,6 +432,38 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     } catch (e) {
       console.error(e);
       triggerToast("Failed to clear parent data.");
+    }
+  };
+
+  // Permanently delete one user account (server cascades to their
+  // teacher/parent profile, children, wallet, notifications and Academy
+  // progress, and refuses accounts with money still in motion).
+  const [deletingUserUid, setDeletingUserUid] = useState(null);
+  const handleDeleteUser = async (target) => {
+    if (!target?.uid || deletingUserUid) return;
+    const label = target.email ? `${target.name || 'User'} (${target.email})` : (target.name || target.uid);
+    if (!window.confirm(`Permanently delete ${label}?\n\nThis removes the account completely — their teacher/parent profile, registered children and wallet will also be removed. This cannot be undone.`)) return;
+    setDeletingUserUid(target.uid);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(target.uid)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const removed = data.removed || {};
+        const total = Object.values(removed).reduce((sum, n) => sum + (Number(n) || 0), 0);
+        triggerToast(`✓ Deleted ${target.email || target.name || target.uid} — ${total} record(s) removed.`);
+        fetchAdminData();
+        fetchEmailData();
+      } else {
+        triggerToast(data.error || "Failed to delete user.");
+      }
+    } catch (e) {
+      console.error(e);
+      triggerToast("Failed to delete user. Please check your connection.");
+    } finally {
+      setDeletingUserUid(null);
     }
   };
 
@@ -573,6 +688,64 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Announcement composer: live recipient count for the chosen audience.
+  useEffect(() => {
+    if (activeSubSection !== 'emails') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/admin/announcements/count?audience=${annAudience}`, { headers: getAuthHeaders() });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled) setAnnCount(data.recipients);
+        }
+      } catch {
+        if (!cancelled) setAnnCount(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeSubSection, annAudience]);
+
+  const handleSendAnnouncement = async (e) => {
+    e.preventDefault();
+    if (!annSubject.trim() || !annBody.trim()) {
+      alert("Announcement subject and body are required.");
+      return;
+    }
+    const countLabel = annCount === null ? 'the selected audience' : `${annCount} recipient${annCount === 1 ? '' : 's'}`;
+    const confirmed = window.confirm(
+      `Send this announcement to ${countLabel} (${ANNOUNCEMENT_AUDIENCE_LABELS[annAudience]})?\n\nEach recipient gets an email and an in-app notification. An identical re-send within 10 minutes is ignored.`
+    );
+    if (!confirmed) return;
+
+    setAnnSending(true);
+    setAnnResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/announcements`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          audience: annAudience,
+          subject: annSubject,
+          body: annBody,
+          notificationText: annNotifText
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAnnResult(data);
+        fetchEmailData();
+      } else {
+        alert(`Failed to send announcement: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error sending announcement.");
+    } finally {
+      setAnnSending(false);
+    }
+  };
+
   // Dynamic Admin Platform Statistics
   const [adminStats, setAdminStats] = useState({
     approvedTeachers: 14,
@@ -674,6 +847,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             rating: app.rating,
             reviewsCount: app.reviewsCount || 0,
             backgroundCheckVerified: app.backgroundCheckVerified === true,
+            academyCompleted: app.academyCompleted === true,
+            academyCompletedAt: app.academyCompletedAt || null,
             videoStandardMet: app.videoStandardMet === true,
             photoStandardMet: app.photoStandardMet === true,
             slaHoursElapsed: hoursElapsed,
@@ -2650,6 +2825,51 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         </div>
                       </div>
+
+                      {/* Academy Certification — shown only when this
+                          teacher's record says they are Academy certified.
+                          Viewing/downloading the certificate is an admin
+                          function: the document itself is fetched from the
+                          admin-only certificate endpoint, which re-verifies
+                          certification from the server's academy_progress
+                          records before issuing anything. */}
+                      {selectedApp.academyCompleted && (
+                        <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Award className="w-4 h-4 text-brand-clay" /> Academy Certification
+                          </h5>
+                          <p className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed">
+                            This teacher has completed the EduVista Teacher Academy
+                            {selectedApp.academyCompletedAt
+                              ? ` — completed on ${new Date(selectedApp.academyCompletedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                              : ''}
+                            . Certificates are issued by the administration team:
+                          </p>
+                          {certError && (
+                            <p role="alert" className="font-sans text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                              {certError}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp)}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View Certificate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp, { download: true })}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Video introduction — SAME shared player parents use,
                           so "admin can see it but parents can't" cannot recur. */}
@@ -4842,6 +5062,100 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </form>
               </div>
 
+              {/* Announcement Composer */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">ANNOUNCEMENT BUILDER</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Announce to Teachers & Parents</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    Sends an email and an in-app bell notification to every member of the chosen audience. Fixture and test accounts are always excluded. In the body, <span className="font-mono">{'{firstName}'}</span> and <span className="font-mono">{'{pageUrl}'}</span> are replaced per teacher with their own name and public page link.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSendAnnouncement} className="space-y-4 pt-2">
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Audience
+                    </label>
+                    <select
+                      value={annAudience}
+                      onChange={(e) => { setAnnAudience(e.target.value); setAnnResult(null); }}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    >
+                      <option value="approved_teachers">Approved teachers</option>
+                      <option value="all_teachers">All teachers</option>
+                      <option value="parents">Parents</option>
+                    </select>
+                    <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1.5">
+                      {annCount === null
+                        ? 'Counting recipients…'
+                        : `${annCount} recipient${annCount === 1 ? '' : 's'} will receive this announcement.`}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Subject
+                    </label>
+                    <input
+                      type="text"
+                      value={annSubject}
+                      onChange={(e) => setAnnSubject(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      Email Body
+                    </label>
+                    <textarea
+                      rows="12"
+                      value={annBody}
+                      onChange={(e) => setAnnBody(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-y"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                      In-App Notification Text
+                    </label>
+                    <textarea
+                      rows="3"
+                      value={annNotifText}
+                      onChange={(e) => setAnnNotifText(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-none"
+                    />
+                  </div>
+
+                  {annResult && (
+                    <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                      {annResult.duplicate ? (
+                        <p className="font-bold text-brand-moss">Already sent — an identical announcement went out within the last 10 minutes, so nothing was re-sent.</p>
+                      ) : (
+                        <p className="font-bold text-brand-moss">Announcement sent to {annResult.recipients} recipients.</p>
+                      )}
+                      <p>Emails sent: {annResult.emailsSent} · Emails failed: {annResult.emailsFailed} · In-app notifications: {annResult.notificationsCreated}</p>
+                      {annResult.skippedNoProvider > 0 && (
+                        <p>No mail provider is configured, so {annResult.skippedNoProvider} emails were not sent — the in-app notifications still went out.</p>
+                      )}
+                      {annResult.skippedNoEmail > 0 && (
+                        <p>{annResult.skippedNoEmail} recipients have no email address on file (notification only).</p>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={annSending || annCount === 0}
+                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10"
+                  >
+                    {annSending ? "Sending announcement..." : `Send Announcement${annCount !== null ? ` (${annCount})` : ''}`}
+                  </button>
+                </form>
+              </div>
+
             </div>
           </div>
         </div>
@@ -5061,6 +5375,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <span>Joined: {parent.createdAt ? new Date(parent.createdAt).toLocaleDateString() : 'Active'}</span>
                         <span className="text-emerald-700 font-bold">NDPR Protected</span>
                       </div>
+
+                      {parent.uid !== currentUser?.uid && (
+                        <div className="pt-3 mt-3 border-t border-brand-moss/5 flex justify-end">
+                          <button
+                            type="button"
+                            disabled={deletingUserUid === parent.uid}
+                            onClick={() => handleDeleteUser({ uid: parent.uid, name: parent.name, email: parent.email, role: 'Parent' })}
+                            className="py-1.5 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                            title="Permanently delete this account"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>{deletingUserUid === parent.uid ? 'Deleting…' : 'Delete User'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -5143,6 +5472,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       >
                         Public Card ↗
                       </a>
+                      {(teacher.uid || teacher.id) !== currentUser?.uid && (
+                        <button
+                          type="button"
+                          disabled={deletingUserUid === (teacher.uid || teacher.id)}
+                          onClick={() => handleDeleteUser({ uid: teacher.uid || teacher.id, name: teacher.name, email: teacher.email, role: 'Teacher' })}
+                          className="py-1.5 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                          title="Permanently delete this account"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>{deletingUserUid === (teacher.uid || teacher.id) ? 'Deleting…' : 'Delete'}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -5608,6 +5949,89 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ACADEMY CERTIFICATE MODAL — renders ONLY the data returned by the
+          admin-only certificate endpoint (real name, real completion date,
+          record-derived reference). "Download Certificate PDF" opens the
+          browser print dialog over a print-isolated rendering of the
+          certificate (see the @media print rules below), so the saved PDF
+          contains the certificate alone. */}
+      {certData && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/50 backdrop-blur-xs" onClick={() => setCertData(null)} />
+          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2rem] p-6 w-full max-w-3xl relative z-10 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div
+              id="academy-certificate-print"
+              className="bg-[#FAF8F5] text-brand-charcoal border-8 border-brand-clay rounded-[2rem] p-8 md:p-12 relative"
+              style={{ borderStyle: 'double' }}
+            >
+              <div className="absolute top-5 left-5 right-5 bottom-5 border border-brand-moss/10 pointer-events-none" />
+              <div className="text-center space-y-5 relative z-10">
+                <span className="font-mono text-[10px] tracking-widest text-brand-clay font-bold block uppercase">
+                  EduVista Africa
+                </span>
+                <h3 className="font-heading font-extrabold text-2xl md:text-3xl text-brand-moss tracking-tight uppercase leading-snug">
+                  {certData.programme}
+                </h3>
+                <p className="font-sans text-xs italic text-brand-charcoal/60">
+                  This certificate of completion is proudly awarded to
+                </p>
+                <div className="py-2 border-b-2 border-brand-clay/40 max-w-md mx-auto">
+                  <h4 className="font-heading font-bold text-2xl md:text-3xl text-brand-moss tracking-tight">
+                    {certData.teacherName}
+                  </h4>
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed max-w-lg mx-auto">
+                  For successfully completing all {certData.totalModules} modules of the {certData.programme}:
+                </p>
+                <ul className="font-sans text-[11px] text-brand-charcoal/80 space-y-1 max-w-md mx-auto text-left inline-block">
+                  {certData.modules.map((m) => (
+                    <li key={m.id}>Module {m.id}: {m.title}</li>
+                  ))}
+                </ul>
+                <div className="pt-6 border-t border-brand-moss/10 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[9px] text-brand-charcoal/60 text-left">
+                  <div>
+                    DATE COMPLETED:{' '}
+                    <span className="font-bold text-brand-charcoal">
+                      {certData.completedAt
+                        ? new Date(certData.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+                        : 'Not recorded'}
+                    </span>
+                  </div>
+                  <div>
+                    CERTIFICATE REFERENCE: <span className="font-bold text-brand-charcoal">{certData.reference}</span>
+                  </div>
+                  <div>
+                    ISSUED BY: <span className="font-bold text-brand-charcoal">EduVista Administration</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setCertData(null)}
+                className="py-2.5 px-6 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 font-mono text-[9px] uppercase tracking-wider font-bold rounded-full"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+              </button>
+            </div>
+          </div>
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              #academy-certificate-print, #academy-certificate-print * { visibility: visible; }
+              #academy-certificate-print { position: fixed; inset: 0; }
+            }
+          `}</style>
         </div>
       )}
 

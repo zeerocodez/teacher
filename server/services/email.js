@@ -1,60 +1,45 @@
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
+import { db } from '../db.js';
 
-let DATA_DIR = path.join(process.cwd(), 'server', 'data');
-if (process.env.VERCEL) {
-  DATA_DIR = path.join('/tmp', 'eduvista_data');
-}
-
-// Ensure data directory exists (robust fallback to /tmp for read-only environments)
-try {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-} catch (err) {
-  console.warn("Read-only filesystem detected for email service, falling back to /tmp/eduvista_data");
-  DATA_DIR = path.join('/tmp', 'eduvista_data');
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-  } catch (tmpErr) {
-    console.error("Failed to create temp directory for email service:", tmpErr);
-  }
-}
-
-const EMAIL_LOG_FILE = path.join(DATA_DIR, 'sent_emails.json');
 const APP_URL = (process.env.APP_URL || process.env.CLIENT_ORIGIN || (process.env.VERCEL ? 'https://eduvistar.com' : '${APP_URL}')).replace(/\/+$/, '');
 
-// Helper to read sent emails log
+// ── Sent-email audit log (database-backed) ─────────────────────────────────
+// Records live in the 'sentEmails' db collection, NOT in a local file: the
+// old sent_emails.json sat in per-instance /tmp storage on Vercel, so the
+// admin panel read an empty file from a different instance than the one
+// that sent the mail. Reads go through the db layer's cache like every
+// other collection read in this codebase (cf. GET /api/admin/users), so
+// this stays synchronous for existing callers. Logging is best-effort by
+// contract: a logging failure must never throw into, or delay, a send.
+const EMAIL_LOG_COLLECTION = 'sentEmails';
+
 export function readSentEmails() {
-  if (!fs.existsSync(EMAIL_LOG_FILE)) {
-    try {
-      fs.writeFileSync(EMAIL_LOG_FILE, JSON.stringify([], null, 2));
-    } catch (err) {
-      console.error("Error creating sent emails file:", err.message);
-    }
-    return [];
-  }
   try {
-    const data = fs.readFileSync(EMAIL_LOG_FILE, 'utf8');
-    return JSON.parse(data || '[]');
+    return db.find(EMAIL_LOG_COLLECTION, () => true);
   } catch (err) {
-    console.error("Error reading sent emails file:", err);
+    console.error("Error reading sent emails log:", err);
     return [];
   }
 }
 
-// Helper to write sent emails log
-function writeSentEmails(emails) {
+// Insert the record when the send starts. Never rejects — callers chain
+// the completion update onto this promise so the update cannot overtake
+// the insert in the backing store.
+async function logEmailInsert(record) {
   try {
-    fs.writeFileSync(EMAIL_LOG_FILE, JSON.stringify(emails, null, 2));
-    return true;
+    await db.insert(EMAIL_LOG_COLLECTION, record);
   } catch (err) {
-    console.error("Error writing sent emails file:", err);
-    return false;
+    console.error("Failed to record email in the audit log:", err);
+  }
+}
+
+// Patch the record once the send resolves (sent / failed). Never rejects.
+async function logEmailUpdate(id, updates) {
+  try {
+    await db.update(EMAIL_LOG_COLLECTION, id, updates);
+  } catch (err) {
+    console.error("Failed to update email audit record:", err);
   }
 }
 
@@ -177,7 +162,9 @@ async function sendViaZeptomailAPI(to, subject, textBody, htmlBody) {
 }
 
 /**
- * Sends a transactional email by logging it in the console, writing to sent_emails.json, and sending via SMTP or Zeptomail REST API.
+ * Sends a transactional email by logging it in the console, recording it
+ * in the database-backed audit log ('sentEmails' collection), and sending
+ * via SMTP or Zeptomail REST API.
  */
 export function sendTransactionalEmail(to, subject, templateName, templateData) {
   const emailId = `email_${crypto.randomUUID()}`;
@@ -406,6 +393,53 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Best regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'docs_incomplete') {
+    const missingItems = Array.isArray(templateData.missingItems) ? templateData.missingItems : [];
+    body = `Hello ${templateData.displayName},\n\nYour EduVistar teacher profile is not complete yet, so it currently shows to parents as Provisional (Freemium) — not verified.\n\nStill outstanding on your profile:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your profile: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Teacher Profile</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Your teacher profile is not complete yet.</h2>
+      <p>Hello <strong>${templateData.displayName}</strong>,</p>
+      <p>Your EduVistar teacher profile currently shows to parents as <strong>Provisional (Freemium)</strong> — not verified — because some of your documentation is still outstanding:</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Still outstanding on your profile:</h3>
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          ${missingItems.map(item => `<li style="margin-bottom: 8px;">${item}</li>`).join('')}
+        </ul>
+      </div>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        Once everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.
+      </p>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/dashboard">Complete Your Profile</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+  } else if (templateName === 'announcement') {
+    // Admin announcement (POST /api/admin/announcements). templateData.body
+    // is the admin's copy with {firstName} / {pageUrl} ALREADY substituted
+    // per recipient by server/lib/announcements.js — render it as-is.
+    const announcementBody = typeof templateData.body === 'string' ? templateData.body : '';
+    const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const bodyHtml = announcementBody
+      .split(/\n{2,}/)
+      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .join('\n');
+    body = announcementBody;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Announcement</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">${escapeHtml(subject)}</h2>
+      ${bodyHtml}
+      ${templateData.pageUrl ? `
+      <div style="text-align: center;">
+        <a class="button" href="${templateData.pageUrl}">View Your Page</a>
+      </div>
+      <p style="margin-top: 16px; font-size: 13px; text-align: center;">${escapeHtml(templateData.pageUrl)}</p>` : ''}
+    `);
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;
@@ -441,10 +475,19 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     status: 'pending'
   };
 
-  // 1. Write to local sent_emails.json log
-  const sentEmails = readSentEmails();
-  sentEmails.push(emailRecord);
-  writeSentEmails(sentEmails);
+  // 1. Record in the database-backed audit log. With no provider
+  // configured the final status is known right now, so it is set on the
+  // record BEFORE the insert (a single write, no follow-up update);
+  // otherwise the record starts as 'pending' and the send callbacks
+  // below patch it by id once the provider responds. The insert promise
+  // never rejects, and the completion updates chain onto it so an
+  // update can never land before the insert in the backing store.
+  const mailConfigured = isMailConfigured();
+  if (!mailConfigured) {
+    emailRecord.status = 'not_sent_no_provider';
+    emailRecord.provider = 'none';
+  }
+  const logReady = logEmailInsert(emailRecord);
 
   // 2. Print beautiful ASCII card to terminal for local auditing
   console.log(`
@@ -465,17 +508,8 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
   // actually configured. With no keys set, say so plainly (console +
   // the log record's status) instead of attempting a doomed send with
   // empty credentials or leaving the record looking "sent".
-  if (!isMailConfigured()) {
+  if (!mailConfigured) {
     console.warn(`[EMAIL] No mail provider configured (set ZEPTOMAIL_API_KEY, or SMTP_PASS for the SMTP fallback) — email to ${to} ("${subject}") was NOT sent. Recorded as not_sent_no_provider.`);
-    const currentEmails = readSentEmails();
-    const idx = currentEmails.findIndex(e => e.id === emailId);
-    if (idx !== -1) {
-      currentEmails[idx].status = 'not_sent_no_provider';
-      currentEmails[idx].provider = 'none';
-      writeSentEmails(currentEmails);
-    }
-    emailRecord.status = 'not_sent_no_provider';
-    emailRecord.provider = 'none';
     return emailRecord;
   }
 
@@ -484,24 +518,18 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     sendViaZeptomailAPI(to, subject, body, htmlBody)
       .then(info => {
         console.log(`[Zeptomail API] Email successfully sent to ${to} (Resp: ${JSON.stringify(info)})`);
-        const currentEmails = readSentEmails();
-        const idx = currentEmails.findIndex(e => e.id === emailId);
-        if (idx !== -1) {
-          currentEmails[idx].status = 'sent';
-          currentEmails[idx].provider = 'zeptomail_api';
-          currentEmails[idx].providerResponse = info;
-          writeSentEmails(currentEmails);
-        }
+        void logReady.then(() => logEmailUpdate(emailId, {
+          status: 'sent',
+          provider: 'zeptomail_api',
+          providerResponse: info
+        }));
       })
       .catch(err => {
         console.error(`[Zeptomail API] Failed to send email to ${to}:`, err);
-        const currentEmails = readSentEmails();
-        const idx = currentEmails.findIndex(e => e.id === emailId);
-        if (idx !== -1) {
-          currentEmails[idx].status = 'failed';
-          currentEmails[idx].error = err.message;
-          writeSentEmails(currentEmails);
-        }
+        void logReady.then(() => logEmailUpdate(emailId, {
+          status: 'failed',
+          error: err.message
+        }));
       });
   } else {
     // B. Fallback to SMTP
@@ -517,24 +545,18 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     })
     .then(info => {
       console.log(`[SMTP] Email successfully sent to ${to} (Message ID: ${info.messageId})`);
-      const currentEmails = readSentEmails();
-      const idx = currentEmails.findIndex(e => e.id === emailId);
-      if (idx !== -1) {
-        currentEmails[idx].status = 'sent';
-        currentEmails[idx].provider = 'smtp';
-        currentEmails[idx].messageId = info.messageId;
-        writeSentEmails(currentEmails);
-      }
+      void logReady.then(() => logEmailUpdate(emailId, {
+        status: 'sent',
+        provider: 'smtp',
+        messageId: info.messageId
+      }));
     })
     .catch(err => {
       console.error(`[SMTP] Failed to send email to ${to}:`, err);
-      const currentEmails = readSentEmails();
-      const idx = currentEmails.findIndex(e => e.id === emailId);
-      if (idx !== -1) {
-        currentEmails[idx].status = 'failed';
-        currentEmails[idx].error = err.message;
-        writeSentEmails(currentEmails);
-      }
+      void logReady.then(() => logEmailUpdate(emailId, {
+        status: 'failed',
+        error: err.message
+      }));
     });
   }
 

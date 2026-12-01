@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import helmet from 'helmet';
 import path from 'path';
 import fs from 'fs';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { rateLimit } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
@@ -14,11 +15,18 @@ import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml } from './lib/security.js';
-import { createAuthenticateToken } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
+import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
+import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
+import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
+import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
+import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
+import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
+import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
+import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -62,7 +70,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-o29Ii2G5b1FCzt0wEyyC+V4HTvSoOPccdrDHsHHZmUs='"],
+      scriptSrc: ["'self'", "'sha256-CudaTtPyU4kj0HpViZeKwR7FyGVWXagZWyERKqvlAG0='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -138,10 +146,12 @@ app.use(cors({
   credentials: true
 }));
 
-// Path normalization middleware for Vercel serverless rewrites
+// Path normalization middleware for Vercel serverless rewrites.
+// /teacher/ is exempt: it is a PAGE route (per-teacher SEO meta injection),
+// not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/')) {
       req.url = '/api' + req.url;
     }
     next();
@@ -306,8 +316,35 @@ async function initDefaultCreds() {
   }
 }
 
+// Owner accounts must always carry the Admin role. The seed guarantees
+// below only CREATE these records when missing (and sit behind the
+// ALLOW_DEV_SEEDS gate), so an owner email that was registered as a
+// regular account (e.g. zeerocodes@gmail.com signed up as a Parent) kept
+// the wrong role forever — and fresh login trusts the stored role, so
+// the owner was locked out of the admin dashboard. This enforcement runs
+// on EVERY boot, before the seeds gate: it only promotes EXISTING
+// records, never creates accounts, and never touches credentials. ALL
+// records matching an owner email are promoted, because login matches by
+// email (findOne) and any unpromoted duplicate could win the match.
+const OWNER_ADMIN_EMAILS = ['zeerocodes@gmail.com', 'edeteffiong20002@gmail.com', 'admin@eduvista.com'];
+
+async function enforceOwnerAdminRoles() {
+  for (const email of OWNER_ADMIN_EMAILS) {
+    const matches = db.find('users', u => (u.email || '').toLowerCase() === email);
+    for (const record of matches) {
+      if (record.role !== 'Admin') {
+        await db.update('users', record.id || record.uid, { role: 'Admin' });
+        console.log(`Owner admin enforcement: promoted ${email} (uid ${record.uid || record.id}) from role '${record.role}' to 'Admin'.`);
+      }
+    }
+  }
+}
+
 // Initialize Database & Seed Guarantees
 async function guaranteeInitialProfiles() {
+  // Owner-role enforcement first: it must run even when dev seeding is off.
+  await enforceOwnerAdminRoles();
+
   // In production, never seed accounts with default/insecure passwords
   if (process.env.ALLOW_DEV_SEEDS !== 'true') {
     if (process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
@@ -574,11 +611,30 @@ function requireRole(roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: "Unauthorized." });
     if (req.user.role === 'Admin') return next();
-    if (!roles.includes(req.user.role)) {
+    // Capability check, not primary-role check: a dual-capability account
+    // (e.g. a tutor who is also a parent) passes any gate naming one of its
+    // capabilities. For single-capability users capabilitiesFor() returns
+    // exactly [role], so their behaviour is unchanged.
+    const caps = capabilitiesFor(req.user);
+    if (!roles.some(r => caps.includes(r))) {
       return res.status(403).json({ error: "Access forbidden. Insufficient permissions." });
     }
     next();
   };
+}
+
+// Academy launch gate (Emmanuel, 1 Dec 2026): the Academy is not yet
+// active. While ACADEMY_ACTIVE is not exactly "true", every Academy
+// MUTATION refuses here — before any handler runs — so no enrollment is
+// written, no academy_progress record is created or advanced, and no
+// certification can be earned. The enroll handler's mock subscription
+// charge therefore never runs while gated either. Admin requests bypass
+// the gate so Emmanuel can test the full flow pre-launch. Read paths
+// (status, module list, forum list) are deliberately NOT gated: they
+// power the honest pre-launch preview.
+function academyLaunchGate(req, res, next) {
+  if (isAcademyActive() || req.user?.role === 'Admin') return next();
+  return res.status(403).json({ error: "The Academy is not yet active.", code: ACADEMY_INACTIVE_CODE });
 }
 
 function requireOwnerOrAdmin(req, res, next) {
@@ -670,6 +726,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       email: sanitizedEmail,
       displayName: sanitizedDisplayName,
       role: finalRole,
+      roles: capabilitiesFor({ role: finalRole }),
       country: sanitizedCountry,
       status: "active",
       avatar: userAvatar,
@@ -695,15 +752,23 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
 
       let finalUsername;
       if (requestedUsername) {
-        const cleanUsername = requestedUsername.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/(^-|-$)/g, '');
-        if (!cleanUsername) {
-          return res.status(400).json({ error: "Username must contain alphanumeric characters or hyphens." });
+        // The shared share-kit rules (src/utils/teacherUsername.js) are
+        // the gate for EVERY way a teacher record gets its username —
+        // registration included, not just renames via /teachers/profile:
+        // strict shape (3–30 chars, letter start, single hyphens, never
+        // an email address, never a reserved platform word) and
+        // uniqueness across current usernames AND reserved aliases, so
+        // the name a teacher signs up with is their canonical public
+        // link from day one and can never squat on a link already in
+        // circulation.
+        const verdict = validateUsername(requestedUsername);
+        if (!verdict.ok) {
+          return res.status(400).json({ error: verdict.error });
         }
-        const existingTeacher = db.findOne('teachers', t => t.username === cleanUsername);
-        if (existingTeacher) {
+        if (isUsernameTaken(db.find('teachers'), verdict.username)) {
           return res.status(400).json({ error: "This username is taken. Please choose a unique username." });
         }
-        finalUsername = cleanUsername;
+        finalUsername = verdict.username;
       } else {
         return res.status(400).json({ error: "Public username is required for teachers." });
       }
@@ -782,7 +847,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ uid, role: finalRole, email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
 
     // Trigger transactional Welcome email
     try {
@@ -826,7 +891,7 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Invalid password credentials." });
     }
 
-    const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
 
     res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
@@ -881,7 +946,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
     let user = db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid));
 
     if (user) {
-      const token = jwt.sign({ uid: user.uid, role: user.role, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
       return res.json({ ...sanitizeUserRecord(user), token, isNewUser: false });
     }
 
@@ -907,6 +972,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       email: verifiedEmail,
       displayName: verifiedName,
       role: finalRole,
+      roles: capabilitiesFor({ role: finalRole }),
       country: "Nigeria",
       status: "active",
       avatar: cleanAvatar,
@@ -919,7 +985,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       let baseUsername = sanitizedUsername || verifiedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
       let finalUsername = baseUsername;
       let counter = 1;
-      while (db.findOne('teachers', t => t.username === finalUsername)) {
+      while (db.findOne('teachers', t => t.username === finalUsername || teacherHasAlias(t, finalUsername))) {
         finalUsername = `${baseUsername}-${counter}`;
         counter++;
       }
@@ -977,7 +1043,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       console.warn("Welcome email trigger notice (google):", e.message);
     }
 
-    const token = jwt.sign({ uid: userUid, role: finalRole, email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ uid: userUid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
@@ -1089,6 +1155,11 @@ function sanitizePublicTeacher(t, extra = {}) {
     bvn,
     passportNumber,
     nationalId,
+    // Rename bookkeeping (share kit): previous usernames stay reserved and
+    // keep resolving server-side, but the alias list itself is not public
+    // data — the teacher sees it in their own dashboard response and
+    // admins see the raw record; public callers never do.
+    previousUsernames,
     ...publicFields
   } = t;
   return {
@@ -1281,9 +1352,19 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   // L4-2 smart matching: rank the roster against this request NOW, at
   // submission, and persist the shortlist on the record. Matching is
   // best-effort — a matcher failure must never lose the parent's request.
+  // Self-match guard: when the requester is a registered tutor-parent,
+  // their own teacher profile is removed from the roster first — a user
+  // is never matched to themselves.
+  const requesterAccount = findRequesterAccount(cleanRequest);
+  const ownTeacherProfile = requesterAccount
+    ? db.findOne('teachers', t => t.uid === requesterAccount.uid)
+    : null;
+  const matchRoster = ownTeacherProfile
+    ? db.find('teachers', t => t.uid !== ownTeacherProfile.uid)
+    : db.find('teachers');
   let matches = [];
   try {
-    matches = matchTutorsForRequest(cleanRequest, db.find('teachers'), { limit: 5 });
+    matches = matchTutorsForRequest(cleanRequest, matchRoster, { limit: 5 });
   } catch (matchErr) {
     console.error('[CONCIERGE] Smart matching failed (request still saved):', matchErr);
   }
@@ -1312,7 +1393,7 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     // Acknowledge the parent in-app when their request details match a
     // registered account. Wording is honest: an advisor still reviews the
     // shortlist before anyone is assigned.
-    const parentAccount = findRequesterAccount(cleanRequest);
+    const parentAccount = requesterAccount;
     if (parentAccount) {
       await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Request Received',
         `We received your request for ${subjectsLabel} (${cleanRequest.studentClass}). `
@@ -1529,12 +1610,24 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
   const submittedYears = normalizeYearsExperience(yearsExperience);
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
+    // A first profile save that CLAIMS a public username must pass the
+    // same share-kit rules as a rename (src/utils/teacherUsername.js):
+    // strict shape, and uniqueness across current usernames AND reserved
+    // previous usernames, so a new record can never squat on a link that
+    // is already in circulation.
+    if (username !== undefined && username !== null && String(username).trim() !== '') {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) return res.status(400).json({ error: verdict.error });
+      if (isUsernameTaken(db.find('teachers'), verdict.username)) {
+        return res.status(400).json({ error: USERNAME_ERRORS.taken });
+      }
+    }
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
     teacher = await db.insert('teachers', {
       id: uid,
       uid,
       name: name ? sanitizeText(name) : (user?.displayName || 'Educator'),
-      username: username ? sanitizeText(username).toLowerCase().replace(/[^a-z0-9-]/g, '') : (user?.username || ''),
+      username: username ? normalizeUsername(username) : (user?.username || ''),
       location: location ? sanitizeText(location) : 'Nigeria',
       rate: rate ? parseInt(rate, 10) : 400000,
       subjects: Array.isArray(subjects) ? subjects : [],
@@ -1555,10 +1648,31 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     return res.json(teacher);
   }
 
-  const cleanUsername = username ? sanitizeText(username).toLowerCase().replace(/[^a-z0-9-]/g, '') : teacher.username;
+  // Username changes go through the share-kit rules: strict validation,
+  // uniqueness across current usernames AND reserved previous usernames,
+  // and the outgoing name is kept as a permanent alias (previousUsernames)
+  // so links the teacher has already shared keep working. A save that does
+  // not change the username skips all of this — availability-only saves
+  // from the scheduling panel are unaffected.
+  let cleanUsername = teacher.username;
+  let renamedPreviousUsernames;
+  if (username !== undefined && username !== null && String(username).trim() !== '') {
+    const requested = normalizeUsername(username);
+    const current = teacher.username ? normalizeUsername(teacher.username) : '';
+    if (requested !== current) {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) return res.status(400).json({ error: verdict.error });
+      if (isUsernameTaken(db.find('teachers'), verdict.username, teacher.id)) {
+        return res.status(400).json({ error: USERNAME_ERRORS.taken });
+      }
+      cleanUsername = verdict.username;
+      renamedPreviousUsernames = nextPreviousUsernames(teacher, verdict.username);
+    }
+  }
   const updated = await db.update('teachers', teacher.id, {
     name: name ? sanitizeText(name) : teacher.name,
     username: cleanUsername || teacher.username,
+    ...(renamedPreviousUsernames !== undefined ? { previousUsernames: renamedPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : teacher.location,
     rate: rate !== undefined ? parseInt(rate, 10) : teacher.rate,
     subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
@@ -1613,7 +1727,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 
 // POST onboarding submissions (Teacher Onboarding)
-app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
+app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
   const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
@@ -1625,9 +1739,48 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     return res.status(400).json({ error: `A teacher bio of at least ${MIN_BIO_CHARS} characters is required — parents read it on your profile, and shorter bios are not listed in the marketplace.` });
   }
 
-  const teacher = db.findOne('teachers', t => t.uid === uid);
+  let teacher = db.findOne('teachers', t => t.uid === uid);
   if (!teacher) {
-    return res.status(404).json({ error: "Teacher profile not found." });
+    // Same account, both functions: a Parent account starting teacher
+    // onboarding has no teachers record yet (records are created at
+    // Teacher registration). Create it now with the same defaults the
+    // registration path uses — the update below then applies the full
+    // onboarding form, and the account is granted the Teacher capability
+    // after a successful submit. A uid with no user account at all keeps
+    // the historical 404.
+    const accountUser = db.findOne('users', u => u.uid === uid);
+    if (!accountUser) {
+      return res.status(404).json({ error: "Teacher profile not found." });
+    }
+    let baseUsername = (name || accountUser.displayName || 'tutor').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
+    let provisionalUsername = baseUsername;
+    let counter = 1;
+    while (db.findOne('teachers', t => t.username === provisionalUsername || teacherHasAlias(t, provisionalUsername))) {
+      provisionalUsername = `${baseUsername}-${counter}`;
+      counter++;
+    }
+    teacher = await db.insert('teachers', {
+      uid,
+      username: provisionalUsername,
+      name: sanitizeText(name),
+      location: "Nigeria",
+      subjects: [],
+      curricula: [],
+      rate: 0,
+      rating: 5.0,
+      reviewsCount: 0,
+      badges: [],
+      bio: "",
+      avatar: "",
+      coverImage: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=600&auto=format&fit=crop",
+      online: true,
+      availability: {},
+      languages: ["English"],
+      verified: false,
+      status: "onboarding",
+      stats: { sessionsTaught: 0, responseRate: 100 },
+      leaderboardOptIn: true
+    });
   }
 
   // Handle username selection
@@ -1637,7 +1790,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     if (cleanUsername.length < 3) {
       return res.status(400).json({ error: "Username must be at least 3 characters long." });
     }
-    const existing = db.findOne('teachers', t => t.username === cleanUsername && t.uid !== uid);
+    const existing = db.findOne('teachers', t => (t.username === cleanUsername || teacherHasAlias(t, cleanUsername)) && t.uid !== uid);
     if (existing) {
       return res.status(400).json({ error: "This username is already taken. Please choose another." });
     }
@@ -1647,7 +1800,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     let baseUsername = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     finalUsername = baseUsername;
     let counter = 1;
-    while (db.findOne('teachers', t => t.username === finalUsername && t.uid !== uid)) {
+    while (db.findOne('teachers', t => (t.username === finalUsername || teacherHasAlias(t, finalUsername)) && t.uid !== uid)) {
       finalUsername = `${baseUsername}-${counter}`;
       counter++;
     }
@@ -1664,9 +1817,15 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
   const submittedYears = normalizeYearsExperience(yearsExperience);
   const resolvedYears = submittedYears !== null ? submittedYears : applicationYearsExperience(teacher);
 
+  // If (re-)onboarding changes the username, the outgoing name becomes a
+  // permanent alias (share kit) so links already shared keep resolving.
+  const onboardPreviousUsernames = teacher.username && normalizeUsername(teacher.username) !== finalUsername
+    ? nextPreviousUsernames(teacher, finalUsername)
+    : undefined;
   const updated = await db.update('teachers', teacher.id, {
     name: sanitizeText(name),
     username: finalUsername,
+    ...(onboardPreviousUsernames !== undefined ? { previousUsernames: onboardPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : "Nigeria",
     whatsapp: whatsapp ? sanitizeText(whatsapp) : "",
     linkedin: linkedin ? sanitizeText(linkedin) : (socialLinks?.linkedin || ""),
@@ -1703,6 +1862,21 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher']), r
     sendTransactionalEmail(admin.email, "New Teacher Registration", "alert", {
       message: `A new teacher, ${sanitizeText(name)}, has completed onboarding and is pending approval. Please review their profile.`
     });
+  }
+
+  // Grant the Teacher capability to an account that onboarded from a
+  // non-Teacher primary role (e.g. a parent who is now also a tutor). The
+  // primary `role` is NOT changed — capabilities are additive, and the
+  // refreshed user is returned so the client can update its session in
+  // place instead of forcing a re-login. A freshly signed authToken rides
+  // along: the caller's existing JWT predates the grant, and on the JWT
+  // auth path its payload is what capability checks see.
+  const accountUser = db.findOne('users', u => u.uid === uid);
+  if (accountUser && !hasCapability(accountUser, 'Teacher')) {
+    const newRoles = [...capabilitiesFor(accountUser), 'Teacher'];
+    const grantedUser = await db.update('users', accountUser.id, { roles: newRoles });
+    const authToken = jwt.sign({ uid: accountUser.uid, role: accountUser.role, roles: newRoles, email: accountUser.email }, JWT_SECRET, { expiresIn: '7d' });
+    return res.json({ ...updated, user: sanitizeUserRecord(grantedUser || { ...accountUser, roles: newRoles }), authToken });
   }
 
   res.json(updated);
@@ -1881,6 +2055,53 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
     console.error("Error listing admin teacher applications:", err);
     res.status(500).json({ error: "Failed to retrieve teacher applications." });
   }
+});
+
+// GET one teacher's Academy certificate (Admin only). Certificate viewing
+// and downloading is an admin function. Certification is re-verified here
+// from the server's own academy_progress records (lib/academy.js) — the
+// teacher record's academyCompleted flag and the badge list are NOT
+// sufficient proof on their own (an admin Grade A approval grants
+// badge-ai-cert manually, and a flag without records must not mint a
+// certificate). Every field in the response comes from the real record:
+// the teacher's name, the completion date recorded when the final module
+// was passed, and a reference derived deterministically from the
+// teacher's uid + that completion date. Nothing is invented.
+app.get('/api/admin/teachers/:id/certificate', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const { id } = req.params;
+  const teacher = db.findOne('teachers', t => t.uid === id || t.id === id);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+
+  const teacherUid = teacher.uid || teacher.id;
+  const progress = db.find('academy_progress', p => p.userId === teacherUid);
+  if (!isAcademyCertified(progress)) {
+    return res.status(404).json({ error: "No Academy certificate exists for this teacher. Certification requires server-verified completion of all 6 EduVista Teacher Academy modules." });
+  }
+
+  const completedDates = progress
+    .filter(p => p.status === 'Completed' && p.completedAt)
+    .map(p => p.completedAt)
+    .sort();
+  const completedAt = teacher.academyCompletedAt || completedDates[completedDates.length - 1] || null;
+  const reference = 'EVA-' + crypto.createHash('sha256')
+    .update(`${teacherUid}|${completedAt || ''}`)
+    .digest('hex')
+    .slice(0, 12)
+    .toUpperCase();
+
+  res.json({
+    certificate: {
+      teacherName: teacher.name || '',
+      teacherUid,
+      programme: 'EduVista Teacher Academy',
+      modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title })),
+      totalModules: ACADEMY_TOTAL_MODULES,
+      completedAt,
+      reference
+    }
+  });
 });
 
 // GET all B2B Schools list
@@ -2146,14 +2367,76 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
 });
 
 // GET teacher by SEO-friendly username
+// GET /teacher/:username — serve the SPA shell with per-teacher SEO meta
+// injected (title, description, canonical, OG/Twitter tags). Until now
+// every teacher page shipped the homepage head and the homepage canonical.
+// Falls back to the unmodified shell whenever the teacher is unknown or
+// the built template is unavailable, so behaviour never regresses below
+// the old static serve. The JSON-LD block bytes are never altered (CSP
+// hash pin — see server/lib/teacherMeta.js). On Vercel this route is
+// reached via the /teacher/:username rewrite in vercel.json.
+let spaTemplateCache = null;
+function readSpaTemplate() {
+  if (spaTemplateCache) return spaTemplateCache;
+  const candidates = [
+    path.join(__dirname, '..', 'dist', 'index.html'),
+    ...(process.env.NODE_ENV === 'production' ? [path.join(__dirname, '..', 'index.html')] : [])
+  ];
+  for (const candidate of candidates) {
+    try {
+      spaTemplateCache = fs.readFileSync(candidate, 'utf8');
+      return spaTemplateCache;
+    } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+
+app.get('/teacher/:username', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  try {
+    const clean = decodeURIComponent(req.params.username || '').replace(/^@/, '').toLowerCase().trim();
+    // Share kit: a teacher's PREVIOUS username (an alias recorded on a
+    // rename) permanently redirects to the canonical URL, so links they
+    // shared before renaming never die. The canonical name itself serves
+    // the page with that teacher's meta, as before.
+    const byName = findTeacherByUsername(db.find('teachers'), clean);
+    const nameHit = byName.teacher ? byName : findTeacherByUsername(SEED_TEACHERS, clean);
+    if (nameHit.teacher && nameHit.viaAlias) {
+      const canonical = nameHit.teacher.username ? normalizeUsername(nameHit.teacher.username) : '';
+      if (canonical && canonical !== clean && isApprovedTeacher(nameHit.teacher)) {
+        return res.redirect(301, `/teacher/${encodeURIComponent(canonical)}`);
+      }
+    }
+    const matches = t =>
+      (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+      (t.uid && t.uid.toLowerCase() === clean) ||
+      (t.id && String(t.id).toLowerCase() === clean) ||
+      (t.name && t.name.toLowerCase() === clean);
+    const teacher = nameHit.teacher || db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
+    if (!teacher || !isApprovedTeacher(teacher) || !teacher.username) {
+      return res.send(template);
+    }
+    const meta = buildTeacherMeta(sanitizePublicTeacher(teacher));
+    return res.send(injectTeacherMeta(template, meta));
+  } catch {
+    return res.send(template);
+  }
+});
+
 app.get('/api/teachers/by-username/:username', (req, res) => {
   const rawParam = req.params.username || '';
   const clean = decodeURIComponent(rawParam).replace(/^@/, '').toLowerCase().trim();
 
   // Search strategy:
-  // 1. Case-insensitive search in database
-  let teacher = db.findOne('teachers', t => 
+  // 1. Case-insensitive search in database. A teacher's previous usernames
+  // (share-kit aliases) resolve to the same teacher, and the response
+  // carries the canonical username — so the SPA lands on the one true
+  // profile no matter which of the teacher's links was shared.
+  let teacher = db.findOne('teachers', t =>
     (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+    teacherHasAlias(t, clean) ||
     (t.uid && t.uid.toLowerCase() === clean) ||
     (t.id && String(t.id).toLowerCase() === clean) ||
     (t.name && t.name.toLowerCase() === clean)
@@ -2161,8 +2444,9 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
 
   // 2. Fall back to SEED_TEACHERS
   if (!teacher) {
-    teacher = SEED_TEACHERS.find(t => 
+    teacher = SEED_TEACHERS.find(t =>
       (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+      teacherHasAlias(t, clean) ||
       (t.uid && t.uid.toLowerCase() === clean) ||
       (t.id && String(t.id).toLowerCase() === clean) ||
       (t.name && t.name.toLowerCase() === clean)
@@ -2230,7 +2514,10 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
   let parent = db.findOne('parents', p => p.uid === uid);
   if (!parent) {
     const user = db.findOne('users', u => u.uid === uid);
-    if (user && (user.role === 'Parent' || req.user.role === 'Parent')) {
+    // Capability, not primary role: a tutor exercising their Parent
+    // capability gets their parent record created on first use, exactly
+    // like a Parent-primary account.
+    if (user && (hasCapability(user, 'Parent') || hasCapability(req.user, 'Parent'))) {
       parent = {
         uid,
         children: [],
@@ -2345,7 +2632,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
-    if (user && (user.role === 'Teacher' || req.user.role === 'Teacher')) {
+    if (user && (hasCapability(user, 'Teacher') || hasCapability(req.user, 'Teacher'))) {
       teacher = {
         id: uid,
         uid: uid,
@@ -2577,19 +2864,23 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
     return res.status(404).json({ error: "Assignment not found." });
   }
 
-  // Verify Role: Must be Parent or Student
-  if (req.user.role !== 'Parent' && req.user.role !== 'Student') {
+  // Verify capability: Must hold the Parent or Student capability (a
+  // tutor-parent submits for their own child via the Parent capability).
+  if (req.user.role !== 'Admin' && !hasCapability(req.user, 'Parent') && !hasCapability(req.user, 'Student')) {
     return res.status(403).json({ error: "Access forbidden. Only students or parents can submit homework." });
   }
 
   // Verify Ownership: Requester must be the Student themselves or the Parent of the student
   const student = db.findOne('students', s => s.name.toLowerCase() === assignment.studentName.toLowerCase());
   if (req.user.role !== 'Admin') {
-    if (req.user.role === 'Student' && (!student || student.uid !== req.user.uid)) {
-      return res.status(403).json({ error: "Access forbidden. You are not the student assigned to this homework." });
-    }
-    if (req.user.role === 'Parent' && (!student || student.parentUid !== req.user.uid)) {
-      return res.status(403).json({ error: "Access forbidden. You are not the parent of the student assigned to this homework." });
+    const isTheStudent = !!student && student.uid === req.user.uid;
+    const isTheirParent = !!student && student.parentUid === req.user.uid;
+    if (!isTheStudent && !isTheirParent) {
+      return res.status(403).json({
+        error: hasCapability(req.user, 'Parent') && !hasCapability(req.user, 'Student')
+          ? "Access forbidden. You are not the parent of the student assigned to this homework."
+          : "Access forbidden. You are not the student assigned to this homework."
+      });
     }
   }
 
@@ -2632,106 +2923,138 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     return res.status(400).json({ error: "Booking sessions with demo content tutors is disabled." });
   }
 
+  // Self-booking guard: dual-capability accounts (tutors who are also
+  // parents) may book OTHER teachers for their children — never themselves.
+  if (teacherId === req.user.uid) {
+    return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
+  }
+
   if (!slots || !Array.isArray(slots) || slots.length === 0) {
     return res.status(400).json({ error: "No slots selected." });
   }
 
-  // Double-booking check
-  const existingBookings = db.find('sessions', s => s.teacherId === teacherId && s.status !== 'Cancelled');
+  // Fixed duration: every lesson is exactly one hour. A client-supplied
+  // duration that says otherwise is rejected, never honoured.
   for (const slot of slots) {
-    const isDoubleBooked = existingBookings.some(eb => 
-      eb.slot && 
-      eb.slot.time === slot.time &&
-      (
-        eb.slot.day === slot.day || 
-        (eb.slot.dateString && eb.slot.dateString === slot.dateString) ||
-        (eb.slot.dateString && slot.day && slot.day.includes(eb.slot.dateString)) ||
-        (slot.dateString && eb.slot.day && eb.slot.day.includes(slot.dateString))
-      )
-    );
-    if (isDoubleBooked) {
-      return res.status(400).json({ error: `The slot "${slot.day} at ${slot.time}" is already booked for this teacher.` });
+    const durationError = slotDurationError(slot);
+    if (durationError) {
+      return res.status(400).json({ error: durationError });
     }
   }
 
-  // Price is read from the TEACHER RECORD on the server — never the client.
-  const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-  if (!teacherProfile) {
-    return res.status(404).json({ error: "Teacher not found." });
-  }
-  // Approval gate (F-15): existence is not enough — a pending, rejected,
-  // onboarding or needs-revision teacher must not be bookable, or escrow
-  // could be locked to an unvetted teacher by anyone who knows their uid,
-  // bypassing the directory's approval gate. Uses the same canonical
-  // isApprovedTeacher() check as the public directory/profile routes.
-  if (!isApprovedTeacher(teacherProfile)) {
-    return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
-  }
-  const pricing = computeBookingTotal(teacherProfile, slots);
-  if (!pricing) {
-    return res.status(400).json({ error: "This teacher has no valid rate set yet, so booking is unavailable." });
-  }
-  const { costPerSession, totalCost } = pricing;
+  // Slot exclusivity + escrow + session creation run inside a per-teacher
+  // lock: the conflict check and the inserts are one atomic step on this
+  // instance, so two simultaneous requests for the same slot cannot both
+  // pass the check before either writes (the previous check ran unlocked
+  // and only compared time strings for exact equality).
+  const bookingOutcome = await withLock(`booking:teacher:${teacherId}`, async () => {
+    // Price is read from the TEACHER RECORD on the server — never the client.
+    const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+    if (!teacherProfile) {
+      return { error: { status: 404, message: "Teacher not found." } };
+    }
+    // Self-booking guard (record-id form): the client may address the teacher
+    // by record id rather than uid — resolve to the profile first, then apply
+    // the same rule.
+    if (teacherProfile.uid === req.user.uid) {
+      return { error: { status: 400, message: "You cannot book a session with yourself. Please choose another tutor for your child." } };
+    }
+    // Approval gate (F-15): existence is not enough — a pending, rejected,
+    // onboarding or needs-revision teacher must not be bookable, or escrow
+    // could be locked to an unvetted teacher by anyone who knows their uid,
+    // bypassing the directory's approval gate. Uses the same canonical
+    // isApprovedTeacher() check as the public directory/profile routes.
+    if (!isApprovedTeacher(teacherProfile)) {
+      return { error: { status: 403, message: "This teacher is not currently approved for bookings." } };
+    }
 
-  // 1+2. Check wallet and lock escrow — serialised per wallet so two
-  // concurrent bookings cannot both spend the same balance.
-  const wallet = await withLock(`wallet:${parentId}`, async () => {
-    const w = db.findOne('wallets', w => w.uid === parentId);
-    if (!w || w.balance < totalCost) return null;
-    return db.update('wallets', w.id, {
-      balance: w.balance - totalCost,
-      escrow: w.escrow + totalCost
+    // Double-booking check: 60-minute interval overlap against the teacher's
+    // ACTIVE sessions (pending, scheduled, … — only cancelled / rejected /
+    // refunded / expired sessions free their slot), plus duplicates inside
+    // this very request.
+    const existingBookings = db.find('sessions', s => s.teacherId === teacherId);
+    const conflict = findSlotConflict(existingBookings, teacherId, slots);
+    if (conflict) {
+      return { error: { status: 409, message: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` } };
+    }
+
+    const pricing = computeBookingTotal(teacherProfile, slots);
+    if (!pricing) {
+      return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };
+    }
+    const { costPerSession, totalCost } = pricing;
+
+    // 1+2. Check wallet and lock escrow — serialised per wallet so two
+    // concurrent bookings cannot both spend the same balance.
+    const wallet = await withLock(`wallet:${parentId}`, async () => {
+      const w = db.findOne('wallets', w => w.uid === parentId);
+      if (!w || w.balance < totalCost) return null;
+      return db.update('wallets', w.id, {
+        balance: w.balance - totalCost,
+        escrow: w.escrow + totalCost
+      });
     });
+    if (!wallet) {
+      return { error: { status: 400, message: "Insufficient wallet balance." } };
+    }
+    const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
+    const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
+    const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
+
+    // 3. Create Session Records with Secure Handshake PIN
+    const createdSessions = [];
+    let lastSession = null;
+    for (const slot of slots) {
+      const arrivalPin = generateArrivalPin();
+      const newSession = await db.insert('sessions', {
+        teacherId,
+        teacherName,
+        studentId,
+        studentName,
+        parentId,
+        cost: costPerSession,
+        slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
+        durationMinutes: SESSION_DURATION_MINUTES,
+        fundingSource: "wallet",
+        status: "Pending Confirmation",
+        arrivalPin,
+        handshakeVerified: false,
+        clockedIn: false,
+        clockLog: [],
+        recordingConsent: { teacher: true, parent: true },
+        subject: subject || defaultSubject,
+        curriculum: curriculum || defaultCurriculum,
+        classLink: teacherClassLink
+      });
+      createdSessions.push(newSession);
+      lastSession = newSession;
+    }
+
+    // 4. Log Transaction
+    if (lastSession) {
+      await db.insert('transactions', {
+        amount: totalCost,
+        amountMinorUnits: totalCost,
+        currency: "NGN",
+        commission: 0,
+        status: "secured",
+        fromUserId: parentId,
+        toUserId: teacherId,
+        sessionId: lastSession.id,
+        paymentProcessor: "escrow",
+        payoutStatus: "locked"
+      });
+    }
+
+    return { teacherProfile, wallet, createdSessions, lastSession, costPerSession };
   });
-  if (!wallet) {
-    return res.status(400).json({ error: "Insufficient wallet balance." });
+
+  if (bookingOutcome.error) {
+    return res.status(bookingOutcome.error.status).json({ error: bookingOutcome.error.message });
   }
+  const { teacherProfile, wallet, createdSessions, lastSession } = bookingOutcome;
+  const costPerSession = bookingOutcome.costPerSession;
   const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
-  const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
-  const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
-
-  // 3. Create Session Records with Secure Handshake PIN
-  const createdSessions = [];
-  let lastSession = null;
-  for (const slot of slots) {
-    const arrivalPin = generateArrivalPin();
-    const newSession = await db.insert('sessions', {
-      teacherId,
-      teacherName,
-      studentId,
-      studentName,
-      parentId,
-      cost: costPerSession,
-      slot,
-      status: "Pending Confirmation",
-      arrivalPin,
-      handshakeVerified: false,
-      clockedIn: false,
-      clockLog: [],
-      recordingConsent: { teacher: true, parent: true },
-      subject: subject || defaultSubject,
-      curriculum: curriculum || defaultCurriculum,
-      classLink: teacherClassLink
-    });
-    createdSessions.push(newSession);
-    lastSession = newSession;
-  }
-
-  // 4. Log Transaction
-  if (lastSession) {
-    await db.insert('transactions', {
-      amount: totalCost,
-      amountMinorUnits: totalCost,
-      currency: "NGN",
-      commission: 0,
-      status: "secured",
-      fromUserId: parentId,
-      toUserId: teacherId,
-      sessionId: lastSession.id,
-      paymentProcessor: "escrow",
-      payoutStatus: "locked"
-    });
-  }
 
   const cost = costPerSession;
   const slot = slots[0];
@@ -2814,6 +3137,127 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   });
 });
 
+// Refund a still-pending booking IN FULL and move it to a terminal status.
+// Shared by teacher decline ('Rejected') and the 24h no-response expiry
+// ('Expired') so both paths reverse escrow identically:
+//  - wallet-funded: the parent's escrow hold returns to their balance;
+//  - card-funded (Paystack): the teacher-escrow payout share and the admin
+//    commission share are reversed and the parent is credited the full cost
+//    to their wallet — no commission is kept on a lesson that never happens.
+// Serialised per session and status-guarded: only a session still in
+// "Pending Confirmation" can be refunded, so a double decline / decline
+// racing the expiry sweep can never refund twice. The funding source is the
+// one stamped at creation; legacy sessions without the stamp fall back to
+// the same escrow-balance heuristic releaseSessionEscrow uses.
+async function refundPendingBooking(session, { newStatus, reason }) {
+  return withLock(`escrow-refund:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (fresh.status !== 'Pending Confirmation') {
+      return { refunded: false, session: fresh };
+    }
+    const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
+    const commissionRate = config.commissionRate || 15;
+    const commission = Math.round(fresh.cost * (commissionRate / 100));
+    const payout = fresh.cost - commission;
+
+    const parentWallet = db.findOne('wallets', w => w.uid === fresh.parentId);
+    const fundingSource = fresh.fundingSource
+      || (parentWallet && Number(parentWallet.escrow) >= fresh.cost ? 'wallet' : 'card');
+
+    if (fundingSource === 'wallet') {
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost,
+          escrow: Math.max(0, Number(parentWallet.escrow) - fresh.cost)
+        });
+      }
+    } else {
+      const teacherWallet = db.findOne('wallets', w => w.uid === fresh.teacherId);
+      if (teacherWallet) {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+          escrow: Math.max(0, Number(teacherWallet.escrow) - payout)
+        });
+      }
+      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
+      const adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
+      if (adminWallet) {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
+          balance: Math.max(0, Number(adminWallet.balance) - commission)
+        });
+      }
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost
+        });
+      } else {
+        await db.insert('wallets', { uid: fresh.parentId, balance: fresh.cost, escrow: 0 });
+      }
+    }
+
+    const updated = await db.update('sessions', fresh.id, {
+      status: newStatus,
+      refundedAt: new Date().toISOString(),
+      refundReason: reason
+    });
+    await db.insert('transactions', {
+      amount: fresh.cost,
+      amountMinorUnits: fresh.cost,
+      currency: "NGN",
+      commission: 0,
+      status: "refunded",
+      type: "booking_refund",
+      fromUserId: fresh.teacherId,
+      toUserId: fresh.parentId,
+      sessionId: fresh.id,
+      paymentProcessor: "escrow",
+      payoutStatus: "refunded",
+      refundReason: reason,
+      date: new Date().toISOString()
+    });
+    return { refunded: true, session: updated };
+  });
+}
+
+// A booking the teacher never responds to must not hold the parent's money
+// or the teacher's slot hostage: after 24 hours in "Pending Confirmation"
+// it expires with the same full refund as a decline, and the slot frees.
+const PENDING_BOOKING_TTL_MS = 24 * 60 * 60 * 1000;
+async function runPendingBookingExpiryCron(now = new Date()) {
+  const cutoff = now.getTime() - PENDING_BOOKING_TTL_MS;
+  const stale = db.find('sessions', s =>
+    s.status === 'Pending Confirmation' &&
+    s.createdAt &&
+    new Date(s.createdAt).getTime() <= cutoff
+  );
+  let expiredCount = 0;
+  for (const session of stale) {
+    try {
+      const result = await refundPendingBooking(session, { newStatus: 'Expired', reason: 'teacher_no_response_24h' });
+      if (result.refunded) {
+        expiredCount++;
+        await createNotification(
+          session.parentId,
+          "booking_expired",
+          "Booking Expired — Refunded",
+          `Your booking request with ${session.teacherName} expired without a response from the teacher. ₦${(session.cost / 100).toLocaleString()} has been refunded in full to your wallet.`
+        );
+        await createNotification(
+          session.teacherId,
+          "booking_expired",
+          "Booking Request Expired",
+          `A booking request for ${session.slot?.day || 'a scheduled day'} at ${session.slot?.time || ''} expired because it was not confirmed within 24 hours. The parent has been refunded and the slot is open again.`
+        );
+      }
+    } catch (err) {
+      console.error(`[BOOKING EXPIRY] Failed to expire session ${session.id}:`, err);
+    }
+  }
+  if (expiredCount > 0) {
+    console.log(`[BOOKING EXPIRY] Expired ${expiredCount} unanswered booking(s) at ${now.toISOString()}`);
+  }
+  return { expiredCount, checkedAt: now.toISOString() };
+}
+
 // POST Respond to booking requests (manual confirmation)
 app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { sessionId, action } = req.body;
@@ -2828,6 +3272,14 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
 
   if (session.teacherId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. You are not the teacher of this session." });
+  }
+
+  // Only a still-pending request can be responded to. Before this guard, a
+  // "Reject" against an already-scheduled (e.g. card-paid) session credited
+  // the parent's wallet without any matching escrow hold — money from
+  // nowhere — and a double response could refund twice.
+  if (session.status !== 'Pending Confirmation') {
+    return res.status(400).json({ error: "This booking request has already been responded to." });
   }
 
   if (action === "Confirm") {
@@ -2856,18 +3308,11 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
 
     return res.json(updated);
   } else if (action === "Reject") {
-    // Release escrow back to parent
-    const wallet = db.findOne('wallets', w => w.uid === session.parentId);
-    if (wallet) {
-      await db.update('wallets', wallet.id, {
-        balance: wallet.balance + session.cost,
-        escrow: Math.max(0, wallet.escrow - session.cost)
-      });
-    }
-
-    const updated = await db.update('sessions', session.id, {
-      status: "Rejected"
-    });
+    // Full refund to the parent, reversing whichever escrow hold funded
+    // this booking (parent-wallet hold, or the card path's teacher-escrow
+    // payout + admin commission). No commission on a lesson that never
+    // happens; the slot frees immediately with the status change.
+    const { session: updated } = await refundPendingBooking(session, { newStatus: 'Rejected', reason: 'teacher_declined' });
     await createNotification(
       session.parentId,
       "booking_rejected",
@@ -4043,10 +4488,45 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Weekly digest sweep failed (escrow result unaffected):", digestErr);
       digest = { ran: false, error: 'digest_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest });
+    // Teacher documentation reminders: piggybacks on this daily cron —
+    // emails teachers whose vetting documentation is still incomplete,
+    // listing exactly what they still have to provide. Self-limited to
+    // one reminder per teacher per 7 days inside the sweep. Fully
+    // isolated like the digest above.
+    let docReminders = { ran: false };
+    try {
+      docReminders = await maybeRunDocReminders({ db });
+    } catch (docErr) {
+      console.error("Doc reminder sweep failed (escrow result unaffected):", docErr);
+      docReminders = { ran: false, error: 'doc_reminders_failed' };
+    }
+    // Pending-booking expiry: bookings a teacher never responded to within
+    // 24h are refunded in full and their slots freed. Fully isolated like
+    // the sweeps above — a failure here never changes the escrow outcome.
+    let bookingExpiry = { expiredCount: 0 };
+    try {
+      bookingExpiry = await runPendingBookingExpiryCron();
+    } catch (expiryErr) {
+      console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
+      bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, bookingExpiry });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });
+  }
+});
+
+// POST Manual Trigger of Teacher Documentation Reminders (Admin)
+// Body may include { force: true } to bypass the per-teacher 7-day
+// cooldown — it never bypasses the mail-configuration check.
+app.post('/api/admin/doc-reminders/run', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const summary = await runDocReminders({ db, force: req.body?.force === true });
+    res.json({ success: true, ...summary });
+  } catch (err) {
+    console.error("Doc reminders manual run error:", err);
+    res.status(500).json({ error: "Failed to run documentation reminders." });
   }
 });
 
@@ -4114,6 +4594,28 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     const safeName = isDocumentUpload
       ? `doc-${req.user.uid}-${Date.now()}-${cleanBaseName}`
       : `${Date.now()}_${cleanBaseName}`;
+    // Durable document storage: when Vercel Blob is configured
+    // (BLOB_READ_WRITE_TOKEN set), identity documents are stored in the
+    // private Blob store and the client persists the returned Blob URL on
+    // the teacher record (govIdUrl / degreeUrl / cvUrl) — the same fields
+    // that hold the local path today. The local uploads dir on Vercel is
+    // per-instance /tmp and its files 404 once the instance recycles.
+    // If the Blob write fails we fall back to the local write so an
+    // upload is never lost outright; the failure is logged loudly.
+    if (isDocumentUpload && isBlobStorageEnabled()) {
+      try {
+        const blobUrl = await storeDocumentBlob(safeName, buffer, fileType || ALLOWED[ext][0]);
+        return res.json({
+          success: true,
+          url: blobUrl,
+          fileName: fileName || safeName,
+          fileType: fileType || ALLOWED[ext][0],
+          fileSize: buffer.length
+        });
+      } catch (blobErr) {
+        console.error("Blob storage upload failed; falling back to local uploads dir:", blobErr);
+      }
+    }
     const destinationPath = path.join(uploadsDir, safeName);
     fs.writeFileSync(destinationPath, buffer);
     res.json({
@@ -4149,8 +4651,21 @@ function protectedUploadOwnerUid(fileName) {
   }
   const suffix = `/uploads/${fileName}`;
   const teacher = db.findOne('teachers', t =>
-    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)));
+    DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)) ||
+    // Durable-storage mode: the vetting field holds a private Blob URL
+    // whose final segment is this file's name — same protection applies.
+    DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
   return teacher ? (teacher.uid || teacher.id) : null;
+}
+
+// The private Blob URL a teacher record references for this file name,
+// or null. Used only AFTER uploadsGuard has authorised the request.
+function teacherBlobDocumentUrl(fileName) {
+  const teacher = db.findOne('teachers', t =>
+    DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
+  if (!teacher) return null;
+  const field = DOCUMENT_REF_FIELDS.find(f => isBlobUrl(teacher[f]) && blobFileNameFromUrl(teacher[f]) === fileName);
+  return field ? teacher[field] : null;
 }
 
 function isProtectedUpload(fileName) {
@@ -4178,7 +4693,41 @@ function uploadsGuard(req, res, next) {
   });
 }
 
-app.use('/uploads', uploadsGuard, express.static(uploadsDir, {
+// Durable documents (Blob mode): when a vetting field references a
+// private Blob URL and no local file exists, stream the bytes from Blob
+// server-side. This runs AFTER uploadsGuard, so the request has already
+// been authorised exactly like a local document (Admin or owning
+// teacher); the Blob URL itself is never a serving path and the store
+// stays private. Local files always win, so documents uploaded before
+// Blob was enabled — and uploads that fell back to local after a Blob
+// error — keep serving exactly as before.
+async function blobDocumentFallback(req, res, next) {
+  if (!isBlobStorageEnabled()) return next();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let fileName = '';
+  try { fileName = decodeURIComponent((req.path || '').replace(/^\/+/, '')); } catch { fileName = ''; }
+  if (!fileName || fileName.includes('/')) return next();
+  if (fs.existsSync(path.join(uploadsDir, fileName))) return next();
+  const blobUrl = teacherBlobDocumentUrl(fileName);
+  if (!blobUrl) return next();
+  try {
+    const doc = await fetchDocumentBlob(blobUrl);
+    if (!doc) return next();
+    res.setHeader('Content-Type', doc.contentType);
+    if (doc.size != null) res.setHeader('Content-Length', doc.size);
+    // Mirror express.static's headers below: never let an uploaded file
+    // execute/render as a page on our domain.
+    if (!/\.(png|jpe?g|webp|gif)$/i.test(fileName)) res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.method === 'HEAD') return res.end();
+    Readable.fromWeb(doc.stream).pipe(res);
+  } catch (err) {
+    console.error("Blob document fetch failed:", err);
+    return next();
+  }
+}
+
+app.use('/uploads', uploadsGuard, blobDocumentFallback, express.static(uploadsDir, {
   setHeaders: (res, filePath) => {
     // Never let an uploaded file execute/render as a page on our domain.
     if (!/\.(png|jpe?g|webp|gif)$/i.test(filePath)) res.setHeader('Content-Disposition', 'attachment');
@@ -4457,7 +5006,7 @@ app.post('/api/reviews/reply', authenticateToken, requireRole(['Teacher']), asyn
 // --- 5. ACADEMY & ELITE TEACHERS ACADEMY ENDPOINTS ---
 
 // POST Enroll in Academy (Subscription Paywall)
-app.post('/api/academy/enroll', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/enroll', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { userId, plan, cardDetails } = req.body;
 
   if (userId !== req.user.uid) {
@@ -4508,12 +5057,28 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
   }
 
   const progress = db.find('academy_progress', p => p.userId === userId);
+  // Certification is derived here from the server's own verified progress
+  // records (lib/academy.js) — never from anything the client claims. The
+  // module structure is served so surfaces like the dashboard Academy tab
+  // can show the real curriculum without hardcoding titles client-side.
+  const certified = isAcademyCertified(progress);
+  const completedDates = progress
+    .filter(p => p.status === 'Completed' && p.completedAt)
+    .map(p => p.completedAt)
+    .sort();
   res.json({
+    active: isAcademyActive(),
     enrolled: !!teacher.academyEnrolled,
     plan: teacher.academyPlan || null,
     enrolledAt: teacher.academyEnrolledAt || null,
     completedModules: progress.filter(p => p.status === 'Completed').map(p => p.moduleId),
-    xp: progress.length * 200
+    xp: progress.length * 200,
+    totalModules: ACADEMY_TOTAL_MODULES,
+    modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title, tools: m.tools })),
+    certified,
+    completedAt: certified
+      ? (teacher.academyCompletedAt || completedDates[completedDates.length - 1] || null)
+      : null
   });
 });
 
@@ -4535,7 +5100,7 @@ app.get('/api/academy/modules', authenticateToken, requireRole(['Teacher']), (re
   res.json({ modules: getAcademyModulesForClient() });
 });
 
-app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/submit-quiz', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { userId, moduleId, answerText } = req.body;
 
   if (userId !== req.user.uid) {
@@ -4616,7 +5181,7 @@ app.post('/api/academy/submit-quiz', authenticateToken, requireRole(['Teacher'])
 });
 
 // POST Gemini Roleplay Classroom Simulation Endpoint
-app.post('/api/academy/roleplay', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/academy/roleplay', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
   const { scenario, message, history } = req.body;
   if (!scenario || !message) {
     return res.status(400).json({ error: "scenario and message are required." });
@@ -4723,7 +5288,7 @@ app.get('/api/academy/forum', (req, res) => {
 });
 
 // POST create forum post or comment
-app.post('/api/academy/forum', authenticateToken, async (req, res) => {
+app.post('/api/academy/forum', authenticateToken, academyLaunchGate, async (req, res) => {
   const { title, content, parentId } = req.body;
   if (!content) {
     return res.status(400).json({ error: "Content is required." });
@@ -4764,8 +5329,39 @@ app.post('/api/academy/forum', authenticateToken, async (req, res) => {
 // --- 7. NOTIFICATION, DISPUTE & REPORT ENDPOINTS ---
 
 // GET notifications list
-app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) => {
+app.get('/api/notifications/:uid', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
   const { uid } = req.params;
+
+  // Placeholder nudge (L4-3): when a teacher loads their notifications,
+  // surface Communication Book placeholders older than 24h — one
+  // notification per entry, fired once. `placeholderNudgedAt` is stamped
+  // on the entry (standalone record + the session's embedded copy) BEFORE
+  // notifying, so repeat loads never re-notify.
+  try {
+    const targetUser = db.findOne('users', u => u.uid === uid || u.id === uid);
+    if (targetUser?.role === 'Teacher') {
+      const stale = findStalePlaceholders(db, uid);
+      for (const entry of stale) {
+        const nudgedAt = new Date().toISOString();
+        await db.update('communication_books', entry.id, { placeholderNudgedAt: nudgedAt });
+        const session = db.findOne('sessions', s => s.id === entry.sessionId);
+        if (session?.communicationBook) {
+          await db.update('sessions', session.id, {
+            communicationBook: { ...session.communicationBook, placeholderNudgedAt: nudgedAt }
+          });
+        }
+        await createNotification(
+          uid,
+          'commbook_report_pending',
+          'Lesson Report Still Pending',
+          `The Communication Book report for your ${entry.subject || 'lesson'} lesson with ${entry.studentName || 'your student'} is still unwritten, over a day after the session. Open the session and tap "Draft with AI" to start from your lesson notes.`
+        );
+      }
+    }
+  } catch (err) {
+    console.error("Placeholder nudge sweep failed:", err);
+  }
+
   const list = db.find('notifications', n => n.userId === uid);
   list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   res.json(list);
@@ -4805,10 +5401,89 @@ app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res
   res.json(users.map(sanitizeUserRecord));
 });
 
-// GET all sent emails (Admin only)
-app.get('/api/admin/emails', authenticateToken, requireRole(['Admin']), (req, res) => {
+// DELETE one user and their own footprint (Admin only)
+// Purpose: removing test/seed accounts and erasure requests. The guards
+// below make it impossible to silently destroy live financial history —
+// an account with money in motion must be settled first, so in practice
+// only clean (e.g. test) accounts can be deleted. Records that belong to
+// OTHER users' history (sessions, transactions, reviews, disputes where
+// this user was merely the counterparty) are deliberately NOT touched.
+app.delete('/api/admin/users/:uid', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
-    const emails = readSentEmails();
+    const { uid } = req.params;
+    const user = db.findOne('users', u => u.uid === uid);
+    const teacherRecord = db.findOne('teachers', t => t.uid === uid);
+    const parentRecord = db.findOne('parents', p => p.uid === uid);
+    if (!user && !teacherRecord && !parentRecord) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    // Guard: never delete your own account through this endpoint.
+    if (req.user.uid === uid) {
+      return res.status(400).json({ error: "You cannot delete your own admin account." });
+    }
+
+    // Guard: admin accounts are never deletable here.
+    const targetRoles = [user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])];
+    if (targetRoles.includes('Admin')) {
+      return res.status(403).json({ error: "Admin accounts cannot be deleted." });
+    }
+
+    // Guard: wallet must be empty — a non-zero balance or escrow hold
+    // means real money is still attached to this account.
+    const wallet = db.findOne('wallets', w => w.uid === uid);
+    if (wallet && (Number(wallet.balance) > 0 || Number(wallet.escrow) > 0)) {
+      return res.status(409).json({ error: "This user still has wallet funds (balance or escrow). Settle the wallet before deleting the account." });
+    }
+
+    // Guard: no session with money still in motion, on either side of the
+    // booking. Uses the platform's own escrow vocabulary: Scheduled /
+    // Pending Confirmation hold escrow, Completed without escrowReleased
+    // is inside the 24h release window, Disputed freezes the funds.
+    const moneyActiveSession = db.findOne('sessions', s =>
+      (s.parentId === uid || s.teacherId === uid) &&
+      (s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Disputed' ||
+        (s.status === 'Completed' && !s.escrowReleased))
+    );
+    if (moneyActiveSession) {
+      return res.status(409).json({ error: "This user has a session with money still in motion (escrow held, awaiting release, or disputed). Settle it before deleting the account." });
+    }
+
+    // Guard: a pending payout request means money is owed to this teacher.
+    const pendingPayout = db.findOne('payout_requests', p => p.teacherId === uid && p.status === 'pending');
+    if (pendingPayout) {
+      return res.status(409).json({ error: "This teacher has a payout request still pending. Resolve it before deleting the account." });
+    }
+
+    // Cascade: everything keyed by this uid that is the user's OWN
+    // footprint. db.delete removes one record per call, so loop.
+    const removed = { users: 0, teachers: 0, parents: 0, students: 0, wallets: 0, notifications: 0, academy_progress: 0 };
+    const deleteAll = async (collection, predicate, key) => {
+      for (const record of db.find(collection, predicate)) {
+        if (await db.delete(collection, record.id || record.uid)) removed[key]++;
+      }
+    };
+    await deleteAll('students', s => s.parentUid === uid, 'students');
+    await deleteAll('notifications', n => n.userId === uid, 'notifications');
+    await deleteAll('academy_progress', p => p.userId === uid, 'academy_progress');
+    await deleteAll('wallets', w => w.uid === uid, 'wallets');
+    await deleteAll('teachers', t => t.uid === uid, 'teachers');
+    await deleteAll('parents', p => p.uid === uid, 'parents');
+    await deleteAll('users', u => u.uid === uid, 'users');
+
+    res.json({ deleted: true, uid, removed });
+  } catch (err) {
+    console.error("Error deleting user:", err);
+    res.status(500).json({ error: "Failed to delete user." });
+  }
+});
+
+// GET all sent emails (Admin only) — reads the database-backed audit
+// log ('sentEmails' collection via the mailer service), so records are
+// visible platform-wide instead of living in one instance's /tmp file.
+app.get('/api/admin/emails', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const emails = await readSentEmails();
     res.json(emails);
   } catch (err) {
     res.status(500).json({ error: "Failed to read sent emails logs." });
@@ -4867,6 +5542,52 @@ app.post('/api/admin/emails/send-notification', authenticateToken, requireRole([
     res.json({ success: true, sentCount: targets.length });
   } catch (err) {
     res.status(500).json({ error: "Failed to broadcast notification." });
+  }
+});
+
+// POST admin announcement (Admin only) — one send fans out to an email
+// per recipient (existing mailer, 'announcement' template) plus an in-app
+// notification per recipient. Recipient hygiene mirrors the doc-reminder
+// sweep (fixtures / inactive / test-pattern addresses excluded). An
+// identical audience+subject+body re-sent within 10 minutes returns the
+// prior result with duplicate:true instead of double-sending.
+app.post('/api/admin/announcements', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { audience = 'approved_teachers', subject, body, notificationText } = req.body || {};
+  if (!ANNOUNCEMENT_AUDIENCES.includes(audience)) {
+    return res.status(400).json({ error: `Audience must be one of: ${ANNOUNCEMENT_AUDIENCES.join(', ')}.` });
+  }
+  if (!subject || !String(subject).trim() || !body || !String(body).trim()) {
+    return res.status(400).json({ error: "Announcement subject and body are required." });
+  }
+  try {
+    const result = await sendAnnouncement({
+      db,
+      audience,
+      subject: String(subject).trim(),
+      body: String(body),
+      notificationText: notificationText ? String(notificationText) : undefined,
+      createNotification,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error("Admin announcement error:", err);
+    res.status(500).json({ error: "Failed to send announcement." });
+  }
+});
+
+// GET announcement recipient count for an audience (Admin only) — powers
+// the composer's recipient-count preview / send confirmation.
+app.get('/api/admin/announcements/count', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const audience = req.query.audience || 'approved_teachers';
+  if (!ANNOUNCEMENT_AUDIENCES.includes(audience)) {
+    return res.status(400).json({ error: `Audience must be one of: ${ANNOUNCEMENT_AUDIENCES.join(', ')}.` });
+  }
+  try {
+    const recipients = resolveAnnouncementRecipients({ db, audience });
+    res.json({ audience, recipients: recipients.length });
+  } catch (err) {
+    console.error("Admin announcement count error:", err);
+    res.status(500).json({ error: "Failed to count announcement recipients." });
   }
 });
 
@@ -5123,6 +5844,45 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
+});
+
+// POST Generate a Communication Book DRAFT for the teacher to review (L4-3)
+// The draft is returned to the entry form only — it is NEVER saved or sent
+// here. The teacher edits it and saves through the existing save routes,
+// which is also what clears the entry's placeholder flag.
+app.post('/api/ai/commbook-draft', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+  const { sessionId, entryId } = req.body || {};
+  let session = null;
+  if (entryId) {
+    const entry = db.findOne('communication_books', cb => cb.id === entryId);
+    if (!entry) return res.status(404).json({ error: "Communication Book entry not found." });
+    session = db.findOne('sessions', s => s.id === entry.sessionId);
+  } else if (sessionId) {
+    session = db.findOne('sessions', s => s.id === sessionId);
+  }
+  if (!session) {
+    return res.status(404).json({ error: "Session not found." });
+  }
+  if (session.teacherId !== req.user.uid && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Access denied. Not the assigned tutor." });
+  }
+
+  try {
+    const { draft, aiGenerated, source } = await generateCommBookDraft({ db, session });
+    res.json({
+      success: true,
+      sessionId: session.id,
+      draft,
+      aiGenerated,
+      source,
+      note: aiGenerated
+        ? 'AI draft — review and edit before saving.'
+        : 'Template draft built from the session record — not AI. Review and edit before saving.'
+    });
+  } catch (err) {
+    console.error("CommBook draft generation error:", err);
+    res.status(500).json({ error: "Failed to generate a draft. Please write the entry manually." });
+  }
 });
 
 // POST Submit Parent Review for Teacher
@@ -5522,5 +6282,5 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
   });
 }
 
-export { ensureDb, runAutomatedEscrowReleaseCron };
+export { ensureDb, runAutomatedEscrowReleaseCron, enforceOwnerAdminRoles };
 export default app;

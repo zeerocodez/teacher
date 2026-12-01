@@ -144,6 +144,24 @@ export function isCorrectAcademyAnswer(moduleId, answerText) {
   return presented.length === wanted.length && crypto.timingSafeEqual(presented, wanted);
 }
 
+// ---------------------------------------------------------------------------
+// Launch gate (Emmanuel, 1 Dec 2026): the Academy is NOT YET ACTIVE —
+// classes and training launch only once he says so. Until then no teacher
+// may enroll, advance progress, or earn certification. The Academy is
+// active ONLY when ACADEMY_ACTIVE is exactly "true" in the environment;
+// absent or anything else means inactive, so production is gated the
+// moment this ships with no env change needed. Launch day is one
+// deliberate act: set ACADEMY_ACTIVE=true in Vercel Production and
+// redeploy. The gate is enforced server-side in server.js
+// (academyLaunchGate) on every Academy mutation route; Admin requests
+// bypass it so Emmanuel can test the full flow pre-launch.
+// ---------------------------------------------------------------------------
+export const ACADEMY_INACTIVE_CODE = 'ACADEMY_INACTIVE';
+
+export function isAcademyActive(env = process.env) {
+  return env.ACADEMY_ACTIVE === 'true';
+}
+
 // Certification requires server-verified completion records for every
 // academy module — nothing the client claims counts toward this.
 export function countVerifiedCompletedModules(progressRecords) {
