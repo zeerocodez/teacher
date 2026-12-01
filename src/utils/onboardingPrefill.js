@@ -1,0 +1,149 @@
+// TeacherOnboarding prefill + submit-payload construction.
+//
+// Why this exists: TeacherOnboarding used to initialise only the
+// display name and avatar from the signed-in USER record, so a teacher
+// who had just come through the sign-up wizard was asked for their
+// username, WhatsApp, socials, rate and everything else a second time —
+// even though registration had already saved it all on the TEACHER
+// record. Worse, POST /api/teachers/onboard overwrites most fields
+// with whatever the form sends (blank in → blank stored), so a blank
+// form was not just annoying, it was destructive.
+//
+// The two functions here are the contract that fixes both halves:
+//   - onboardingStateFromTeacher(record) maps a persisted teacher
+//     record onto the form's initial state, field by field, so nothing
+//     already saved is ever asked for again;
+//   - buildOnboardPayload(form, persisted) builds the onboard request
+//     body, falling back to the persisted record for any field the
+//     form still holds blank — empty form state can never clobber a
+//     saved value. Fields the wizard itself validates as required
+//     (name, bio, subjects, availability, rate) are always the form's
+//     own; the fallback covers the fields onboarding would otherwise
+//     silently blank: username, WhatsApp, socials, location, classroom
+//     details and the document/video URLs.
+
+export const ONBOARDING_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+export function emptyAvailability() {
+  return Object.fromEntries(ONBOARDING_WEEK_DAYS.map(day => [day, []]));
+}
+
+const str = (v) => (typeof v === 'string' ? v : '');
+
+// A form value wins when it is a non-blank string; otherwise the
+// persisted value (when itself non-blank) survives.
+function keepStr(formValue, persistedValue) {
+  if (str(formValue).trim()) return formValue;
+  if (str(persistedValue).trim()) return persistedValue;
+  return formValue;
+}
+
+function socialFormFrom(links) {
+  const l = links && typeof links === 'object' ? links : {};
+  return {
+    instagram: str(l.instagram),
+    x: str(l.x),
+    facebook: str(l.facebook),
+    tiktok: str(l.tiktok),
+    youtube: str(l.youtube),
+  };
+}
+
+function hasAnySlot(availability) {
+  if (!availability || typeof availability !== 'object') return false;
+  return Object.values(availability).some(slots => Array.isArray(slots) && slots.length > 0);
+}
+
+// Map a persisted teacher record to TeacherOnboarding's initial form
+// state. `currentUser` (the auth record) is only a fallback for the
+// name/avatar — the teacher record is the source of truth.
+export function onboardingStateFromTeacher(teacher, currentUser) {
+  const t = teacher || {};
+  const links = t.socialLinks && typeof t.socialLinks === 'object' ? t.socialLinks : {};
+  const availability = emptyAvailability();
+  if (t.availability && typeof t.availability === 'object') {
+    for (const day of ONBOARDING_WEEK_DAYS) {
+      if (Array.isArray(t.availability[day])) availability[day] = [...t.availability[day]];
+    }
+  }
+  return {
+    name: str(t.name) || str(currentUser?.displayName),
+    username: str(t.username),
+    location: str(t.location) || 'Lagos, Nigeria',
+    whatsapp: str(t.whatsapp),
+    linkedin: str(t.linkedin) || str(links.linkedin),
+    socialLinks: socialFormFrom(links),
+    bio: str(t.bio),
+    avatar: str(t.avatar) || str(currentUser?.avatar),
+    subjects: Array.isArray(t.subjects) ? [...t.subjects] : [],
+    curricula: Array.isArray(t.curricula) ? [...t.curricula] : [],
+    currency: str(t.currency) || 'NGN',
+    lessonModes: Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? [...t.lessonModes] : ['online'],
+    timezone: str(t.timezone) || 'Africa/Lagos',
+    classroomLink: str(t.classroomLink),
+    recordingTool: str(t.recordingTool),
+    // The record stores minor units (kobo); the form works in major.
+    rate: Number(t.rate) > 0 ? Math.round(Number(t.rate) / 100) : 4000,
+    availability,
+    videoUrl: str(t.videoUrl),
+    govIdUrl: str(t.govIdUrl),
+    degreeUrl: str(t.degreeUrl),
+    cvUrl: str(t.cvUrl),
+    videoStandardMet: t.videoStandardMet === true,
+  };
+}
+
+// Build the POST /api/teachers/onboard body from the form state, with
+// persisted-record fallbacks so a blank field can never erase a saved
+// one. `form.rate` is in MAJOR units; the endpoint stores minor units.
+export function buildOnboardPayload(form, persisted) {
+  const f = form || {};
+  const p = persisted || {};
+  const pLinks = p.socialLinks && typeof p.socialLinks === 'object' ? p.socialLinks : {};
+
+  // Social links fall back PER FIELD, like everything else here: a
+  // network the form left blank keeps its saved URL instead of being
+  // erased by the submit.
+  const linkedin = keepStr(f.linkedin, p.linkedin || pLinks.linkedin);
+  const fLinks = f.socialLinks && typeof f.socialLinks === 'object' ? f.socialLinks : {};
+  const socialLinks = {
+    instagram: keepStr(fLinks.instagram, pLinks.instagram),
+    x: keepStr(fLinks.x, pLinks.x),
+    facebook: keepStr(fLinks.facebook, pLinks.facebook),
+    tiktok: keepStr(fLinks.tiktok, pLinks.tiktok),
+    youtube: keepStr(fLinks.youtube, pLinks.youtube),
+    ...(linkedin ? { linkedin } : {}),
+  };
+
+  const availability = hasAnySlot(f.availability) || !hasAnySlot(p.availability)
+    ? f.availability
+    : p.availability;
+
+  return {
+    uid: f.uid,
+    name: f.name,
+    username: keepStr(f.username, p.username),
+    location: keepStr(f.location, p.location),
+    whatsapp: keepStr(f.whatsapp, p.whatsapp),
+    linkedin,
+    socialLinks,
+    videoStandardMet: f.videoStandardMet === true,
+    photoStandardMet: Boolean(keepStr(f.avatar, p.avatar)),
+    currency: f.currency,
+    rate: Math.round((Number(f.rate) || 0) * 100), // convert to minor units
+    timezone: f.timezone,
+    classroomLink: keepStr(f.classroomLink, p.classroomLink),
+    recordingTool: keepStr(f.recordingTool, p.recordingTool),
+    bio: f.bio,
+    subjects: f.subjects,
+    curricula: f.curricula,
+    languages: ['English'],
+    availability,
+    lessonModes: f.lessonModes,
+    videoUrl: keepStr(f.videoUrl, p.videoUrl),
+    avatar: keepStr(f.avatar, p.avatar),
+    govIdUrl: keepStr(f.govIdUrl, p.govIdUrl),
+    degreeUrl: keepStr(f.degreeUrl, p.degreeUrl),
+    cvUrl: keepStr(f.cvUrl, p.cvUrl),
+  };
+}

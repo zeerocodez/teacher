@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
@@ -8,6 +8,7 @@ import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [step, setStep] = useState(1);
@@ -74,6 +75,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Profile photo awaiting the teacher's best-photo confirmation (modal).
   const [pendingPhoto, setPendingPhoto] = useState(null);
 
+  // The teacher's persisted record, loaded on mount (see
+  // loadPersistedRecord below): the form PREFILLS from it — nothing
+  // saved at sign-up is asked for again — and the submit payload falls
+  // back to it for any field left blank, because /api/teachers/onboard
+  // overwrites blank fields destructively. Until the load resolves,
+  // the final submit stays disabled so a blank form can never be sent
+  // over a saved record by accident.
+  const [persistedRecord, setPersistedRecord] = useState(null);
+  const [recordLoaded, setRecordLoaded] = useState(false);
+  const [recordLoadError, setRecordLoadError] = useState(false);
+
   const handleFileUpload = async (e, type, setter) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -136,6 +148,70 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     };
   };
+
+  // Load the teacher's own persisted record and prefill every field
+  // from it. The dashboard endpoint is owner-only and returns the full
+  // record (no approval gate), unlike the public by-uid route.
+  const applyPersistedRecord = (teacher) => {
+    const s = onboardingStateFromTeacher(teacher, currentUser);
+    setName(s.name);
+    setUsername(s.username);
+    setLocation(s.location);
+    setWhatsapp(s.whatsapp);
+    setLinkedin(s.linkedin);
+    setSocialLinks(s.socialLinks);
+    setBio(s.bio);
+    setAvatar(s.avatar);
+    setSelectedSubjects(s.subjects);
+    setSelectedCurricula(s.curricula);
+    setCurrency(s.currency);
+    setLessonModes(s.lessonModes);
+    setTimezone(s.timezone);
+    setClassroomLink(s.classroomLink);
+    setRecordingTool(s.recordingTool);
+    setRate(s.rate);
+    setAvailability(s.availability);
+    setVideoUrl(s.videoUrl);
+    setGovIdUrl(s.govIdUrl);
+    setDegreeUrl(s.degreeUrl);
+    setCvUrl(s.cvUrl);
+    if (s.videoStandardMet) setVideoStandardDeclared(true);
+  };
+
+  const loadPersistedRecord = async () => {
+    if (!currentUser?.uid) {
+      setRecordLoaded(true);
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/teachers/dashboard/${currentUser.uid}`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.teacher) {
+          setPersistedRecord(data.teacher);
+          applyPersistedRecord(data.teacher);
+        }
+        setRecordLoaded(true);
+        setRecordLoadError(false);
+      } else if (res.status === 404) {
+        // No teacher record yet (e.g. a parent becoming a tutor): the
+        // blank form is correct — submitting onboarding creates it.
+        setRecordLoaded(true);
+        setRecordLoadError(false);
+      } else {
+        setRecordLoadError(true);
+      }
+    } catch {
+      setRecordLoadError(true);
+    }
+  };
+
+  useEffect(() => {
+    loadPersistedRecord();
+    // Runs once per signed-in teacher; the Retry button re-runs it.
+  }, [currentUser?.uid]);
 
   const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning"];
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
@@ -209,25 +285,26 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setError('');
     setLoading(true);
 
-    const payload = {
+    // The payload builder falls back to the persisted record for any
+    // field still blank here, so submitting can never erase data the
+    // teacher saved at sign-up (the endpoint overwrites blanks).
+    const payload = buildOnboardPayload({
       uid: currentUser.uid,
       name,
       username,
       location,
       whatsapp,
       linkedin,
-      socialLinks: { ...socialLinks, ...(linkedin ? { linkedin } : {}) },
+      socialLinks,
       videoStandardMet: videoDurationOk || videoStandardDeclared,
-      photoStandardMet: Boolean(avatar),
       currency,
-      rate: Math.round(rate * 100), // convert to minor units
+      rate, // major units — the builder converts to minor units
       timezone,
       classroomLink,
       recordingTool,
       bio,
       subjects: selectedSubjects,
       curricula: selectedCurricula,
-      languages: ["English"],
       availability,
       lessonModes,
       videoUrl,
@@ -235,7 +312,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       govIdUrl,
       degreeUrl,
       cvUrl
-    };
+    }, persistedRecord);
 
     try {
       const response = await fetch(`${API_BASE}/teachers/onboard`, {
@@ -295,6 +372,25 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-xs py-3 px-4 rounded-xl mb-6 font-mono">
             ⚠️ {error}
+          </div>
+        )}
+
+        {!recordLoaded && !recordLoadError && (
+          <div className="bg-brand-moss/5 border border-brand-moss/10 text-brand-moss text-xs py-3 px-4 rounded-xl mb-6 font-sans">
+            Loading the details you saved at sign-up…
+          </div>
+        )}
+
+        {recordLoadError && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs py-3 px-4 rounded-xl mb-6 font-sans flex items-center justify-between gap-3">
+            <span>We could not load the details you saved at sign-up. To protect them, submitting is paused until they load.</span>
+            <button
+              type="button"
+              onClick={() => { setRecordLoadError(false); loadPersistedRecord(); }}
+              className="shrink-0 py-1.5 px-4 rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider"
+            >
+              Retry
+            </button>
           </div>
         )}
 
@@ -899,7 +995,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           ) : (
             <button
               onClick={handleSubmit}
-              disabled={loading || !videoUrl || !govIdUrl || !degreeUrl || !cvUrl || !agreedToTerms}
+              disabled={loading || !recordLoaded || !videoUrl || !govIdUrl || !degreeUrl || !cvUrl || !agreedToTerms}
               className="flex-1 py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-brand-clay/10 transition-all disabled:opacity-40"
             >
               {loading ? 'Submitting Application...' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />
