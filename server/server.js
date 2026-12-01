@@ -23,6 +23,7 @@ import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraf
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
+import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
@@ -2143,7 +2144,11 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         uid: t.uid || t.id,
         name: t.name || 'Verified Educator',
         username: t.username || '',
-        email: t.email || '',
+        // Signup email: the linked users record is authoritative, the
+        // teacher record's own field is the fallback (same resolution as
+        // the announcement recipients). ADMIN payload only — public
+        // teacher payloads stay email-free via sanitizePublicTeacher.
+        email: resolveTeacherSignupEmail({ db, teacher: t }),
         whatsapp: t.whatsapp || '',
         linkedin: t.linkedin || '',
         location: t.location || 'Nigeria',
@@ -6024,6 +6029,41 @@ app.get('/api/admin/announcements/count', authenticateToken, requireRole(['Admin
   } catch (err) {
     console.error("Admin announcement count error:", err);
     res.status(500).json({ error: "Failed to count announcement recipients." });
+  }
+});
+
+// POST direct email to ONE teacher (Admin only) — the dossier composer's
+// send. Deliberately unlike announcements: no audience hygiene exclusions
+// (the admin is writing to a specific teacher in front of them), no
+// duplicate guard, no in-app notification. The send goes through the
+// shared mailer, so it lands in the 'sentEmails' audit log under the
+// 'admin_direct_email' template. With no provider configured the mailer
+// records not_sent_no_provider and the response says so (sent: false).
+app.post('/api/admin/teachers/:id/email', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const { subject, message } = req.body || {};
+  try {
+    const { teacherId, to, record } = await sendAdminTeacherEmail({
+      db,
+      teacherId: req.params.id,
+      subject,
+      message,
+    });
+    res.json({
+      success: true,
+      teacherId,
+      to,
+      status: record?.status || 'pending',
+      sent: Boolean(record) && record.status !== 'not_sent_no_provider',
+      email: record || null,
+    });
+  } catch (err) {
+    // Coded lib errors carry a client-safe publicMessage + httpStatus;
+    // anything else is a plain 500 with a static message.
+    if (err.publicMessage && err.httpStatus) {
+      return res.status(err.httpStatus).json({ error: err.publicMessage });
+    }
+    console.error("Admin teacher email error:", err);
+    res.status(500).json({ error: "Failed to send email." });
   }
 });
 

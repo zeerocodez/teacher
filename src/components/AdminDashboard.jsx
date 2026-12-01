@@ -43,7 +43,8 @@ import {
   ArrowRight,
   Sliders,
   Save,
-  Edit3
+  Edit3,
+  Send
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
@@ -51,6 +52,7 @@ import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
+import { buildWhatsAppLink } from '../utils/whatsappLink';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
 // Announcement composer prefill — the Teacher Share Kit launch message.
@@ -289,6 +291,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       });
       setIsEditingProfile(false);
       setEditSuccessMsg('');
+      setTeacherEmailSubject('');
+      setTeacherEmailMessage('');
+      setTeacherEmailResult(null);
+      setTeacherWhatsAppMessage('');
     }
   }, [selectedApp]);
 
@@ -407,6 +413,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [annCount, setAnnCount] = useState(null);
   const [annSending, setAnnSending] = useState(false);
   const [annResult, setAnnResult] = useState(null);
+
+  // Per-teacher contact composer (dossier): a direct email to the selected
+  // teacher's signup address, and a WhatsApp hand-off message.
+  const [teacherEmailSubject, setTeacherEmailSubject] = useState('');
+  const [teacherEmailMessage, setTeacherEmailMessage] = useState('');
+  const [teacherEmailSending, setTeacherEmailSending] = useState(false);
+  const [teacherEmailResult, setTeacherEmailResult] = useState(null); // { ok, text }
+  const [teacherWhatsAppMessage, setTeacherWhatsAppMessage] = useState('');
 
   // Years-of-experience backfill panel state. yearsPlan holds the last
   // dry-run response (nothing was written); yearsResult holds the last
@@ -810,6 +824,46 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       alert("Network connection error sending announcement.");
     } finally {
       setAnnSending(false);
+    }
+  };
+
+  // Per-teacher direct email: POSTs to the admin-only endpoint, which
+  // sends via the shared mailer (and lands in the sent-emails log). The
+  // result line is honest about the no-provider case — the mailer records
+  // not_sent_no_provider and the endpoint reports sent:false.
+  const handleSendTeacherEmail = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!selectedApp) return;
+    if (!teacherEmailSubject.trim() || !teacherEmailMessage.trim()) {
+      setTeacherEmailResult({ ok: false, text: 'Subject and message are required.' });
+      return;
+    }
+    setTeacherEmailSending(true);
+    setTeacherEmailResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${selectedApp.uid || selectedApp.id}/email`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ subject: teacherEmailSubject, message: teacherEmailMessage })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.sent) {
+          setTeacherEmailResult({ ok: true, text: `Email sent to ${data.to}. It is recorded in the sent-emails log.` });
+          setTeacherEmailSubject('');
+          setTeacherEmailMessage('');
+        } else {
+          setTeacherEmailResult({ ok: false, text: 'No mail provider is configured, so this email was NOT sent. The attempt is recorded in the sent-emails log.' });
+        }
+        fetchEmailData();
+      } else {
+        setTeacherEmailResult({ ok: false, text: data.error || 'Failed to send email.' });
+      }
+    } catch (err) {
+      console.error(err);
+      setTeacherEmailResult({ ok: false, text: 'Network connection error sending email.' });
+    } finally {
+      setTeacherEmailSending(false);
     }
   };
 
@@ -2752,16 +2806,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <Edit3 className="w-2.5 h-2.5" />
                                 {isEditingProfile ? 'Cancel Edit' : 'Edit Subjects & Profile'}
                               </button>
-                              {selectedApp.whatsapp && (
-                                <a
-                                  href={`https://wa.me/${selectedApp.whatsapp.replace(/[^0-9]/g, '')}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full transition-colors"
-                                >
-                                  <Phone className="w-2.5 h-2.5" /> WhatsApp Direct
-                                </a>
-                              )}
                               {selectedApp.email && (
                                 <a
                                   href={`mailto:${selectedApp.email}`}
@@ -2782,6 +2826,93 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               )}
                             </div>
                           </div>
+                        </div>
+                      </div>
+
+                      {/* Contact Teacher — direct email to the signup address
+                          + WhatsApp hand-off. The WhatsApp section replaces
+                          the old "WhatsApp Direct" chip: with an empty
+                          message it is the same open-chat link; with a typed
+                          message the text rides along prefilled. It opens in
+                          the admin's own WhatsApp — there is no WhatsApp API
+                          send behind it. */}
+                      <div className="bg-brand-cream/50 border border-brand-moss/15 rounded-2xl p-4 space-y-4 font-sans text-xs shadow-sm">
+                        <h5 className="font-heading font-bold text-brand-moss text-xs flex items-center gap-1.5">
+                          <Send className="w-3.5 h-3.5 text-brand-clay" /> Contact Teacher
+                        </h5>
+
+                        {/* Direct email */}
+                        <form onSubmit={handleSendTeacherEmail} className="space-y-2">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                            Email{selectedApp.email
+                              ? <> — sends to <span className="text-brand-moss font-bold normal-case tracking-normal">{selectedApp.email}</span></>
+                              : ' — no email on file'}
+                          </p>
+                          {selectedApp.email ? (
+                            <>
+                              <input
+                                type="text"
+                                value={teacherEmailSubject}
+                                onChange={(e) => setTeacherEmailSubject(e.target.value)}
+                                placeholder="Subject"
+                                maxLength={200}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              <textarea
+                                value={teacherEmailMessage}
+                                onChange={(e) => setTeacherEmailMessage(e.target.value)}
+                                placeholder="Write your message to this teacher…"
+                                rows={4}
+                                maxLength={5000}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              {teacherEmailResult && (
+                                <p className={`text-[11px] px-3 py-2 rounded-xl border ${teacherEmailResult.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+                                  {teacherEmailResult.text}
+                                </p>
+                              )}
+                              <button
+                                type="submit"
+                                disabled={teacherEmailSending}
+                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-brand-moss/90 transition-all disabled:opacity-50 cursor-pointer"
+                              >
+                                <Mail className="w-3 h-3" /> {teacherEmailSending ? 'Sending…' : 'Send Email'}
+                              </button>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-brand-charcoal/60">No email address on file for this teacher — email is unavailable.</p>
+                          )}
+                        </form>
+
+                        {/* WhatsApp hand-off */}
+                        <div className="space-y-2 pt-3 border-t border-brand-moss/10">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                            WhatsApp{selectedApp.whatsapp ? ' — opens in your WhatsApp' : ' — no phone on file'}
+                          </p>
+                          {selectedApp.whatsapp ? (
+                            <>
+                              <textarea
+                                value={teacherWhatsAppMessage}
+                                onChange={(e) => setTeacherWhatsAppMessage(e.target.value)}
+                                placeholder="Type a message (optional — leave empty to just open the chat)"
+                                rows={3}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              <a
+                                href={buildWhatsAppLink(selectedApp.whatsapp, teacherWhatsAppMessage)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-emerald-600 text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-emerald-700 transition-all"
+                              >
+                                <Phone className="w-3 h-3" /> {teacherWhatsAppMessage.trim() ? 'Send via WhatsApp' : 'Open WhatsApp Chat'}
+                              </a>
+                              <p className="text-[10px] text-brand-charcoal/50">
+                                Opens WhatsApp with this teacher's number{teacherWhatsAppMessage.trim() ? ' and your message prefilled' : ''} — the message sends from your own WhatsApp.
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-brand-charcoal/60">No phone number on file for this teacher — WhatsApp is unavailable.</p>
+                          )}
                         </div>
                       </div>
 
@@ -3420,7 +3551,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-brand-moss/5">
                               {teacher.whatsapp && (
                                 <a
-                                  href={`https://wa.me/${teacher.whatsapp.replace(/[^0-9]/g, '')}`}
+                                  href={buildWhatsAppLink(teacher.whatsapp)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full transition-colors"
@@ -3433,7 +3564,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   href={`mailto:${teacher.email}`}
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full transition-colors"
                                 >
-                                  <Mail className="w-2.5 h-2.5" /> Email
+                                  <Mail className="w-2.5 h-2.5" /> {teacher.email}
                                 </a>
                               )}
                               {teacher.username && (
@@ -3451,6 +3582,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                           {/* Action Footer */}
                           <div className="space-y-2 pt-3 border-t border-brand-moss/10">
+                            {/* Email Teacher — opens the dossier, whose Contact
+                                Teacher composer sends to the signup address */}
+                            <button
+                              onClick={() => {
+                                setSelectedApp(teacher);
+                                setTeacherViewMode('pipeline');
+                              }}
+                              disabled={!teacher.email}
+                              title={teacher.email ? `Email ${teacher.email}` : 'No email address on file for this teacher'}
+                              className="w-full py-2 px-3 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Mail className="w-3.5 h-3.5" /> {teacher.email ? 'Email Teacher' : 'No Email on File'}
+                            </button>
+
                             {/* Inspect Dossier Button */}
                             <button
                               onClick={() => {
