@@ -735,7 +735,7 @@ function requireOwnerOrAdmin(req, res, next) {
 
 function sanitizeUserRecord(u) {
   if (!u) return u;
-  const { passwordHash, salt, ...safe } = u;
+  const { passwordHash, salt, passwordResetTokenHash, passwordResetExpiresAt, ...safe } = u;
   return safe;
 }
 
@@ -981,6 +981,116 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
   } catch (err) {
     console.error("Auth login error:", err);
     res.status(500).json({ error: "Login encountered an unexpected issue." });
+  }
+});
+
+// --- Password reset (forgot password) ---
+// The server-side PBKDF2 hash is the credential /api/auth/login actually
+// verifies. Firebase Auth holds a copy of the same password (created by
+// the client at registration), but login never consults it — so a
+// Firebase-only reset (sendPasswordResetEmail) would change a password
+// the login endpoint ignores while leaving the verified one untouched,
+// and the user still could not sign in. The reset therefore runs here:
+// a single-use token (SHA-256 hashed at rest, 1-hour expiry) is emailed
+// via the transactional mailer, and on completion the new password is
+// written to BOTH stores — the server hash, plus a best-effort Firebase
+// Admin update — so the two copies cannot drift apart.
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+
+function passwordResetUrl(rawToken) {
+  const base = (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'https://eduvistar.com').replace(/\/+$/, '');
+  return `${base}/?reset_token=${rawToken}`;
+}
+
+app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    if (!email || typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ error: "Email is required." });
+    }
+    // The response is identical whether or not the email matches an
+    // account — this endpoint must not reveal which emails are
+    // registered.
+    const generic = { ok: true, message: "If an account exists for that email, a password reset link is on its way." };
+    const user = db.findOne('users', u => (u.email || '').toLowerCase() === email.trim().toLowerCase());
+    // Only accounts with a password credential can reset one. Google-only
+    // accounts carry no passwordHash/salt (see the F-01 guard in
+    // /api/auth/login) and keep signing in with Google.
+    if (user && user.passwordHash && user.salt) {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      // Storing the new hash overwrites any earlier token, so requesting
+      // a fresh link invalidates the previous one.
+      await db.update('users', user.id || user.uid, {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: Date.now() + PASSWORD_RESET_TTL_MS
+      });
+      try {
+        sendTransactionalEmail(user.email, "Reset your EduVistar password", "password_reset", {
+          displayName: user.displayName,
+          resetUrl: passwordResetUrl(rawToken)
+        });
+      } catch (e) {
+        console.warn("Password reset email trigger notice:", e.message);
+      }
+    }
+    return res.json(generic);
+  } catch (err) {
+    console.error("Forgot password error:", err);
+    res.status(500).json({ error: "Password reset encountered an unexpected issue. Please try again." });
+  }
+});
+
+app.post('/api/auth/reset-password', authRateLimiter, async (req, res) => {
+  try {
+    const { token, password } = req.body || {};
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: "This reset link is invalid or has expired. Please request a new one." });
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ error: "Password must be at least 8 characters." });
+    }
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const user = db.findOne('users', u => u.passwordResetTokenHash && timingSafeEqualStr(String(u.passwordResetTokenHash), tokenHash));
+    if (!user) {
+      return res.status(400).json({ error: "This reset link is invalid or has expired. Please request a new one." });
+    }
+    if (!user.passwordResetExpiresAt || Date.now() > Number(user.passwordResetExpiresAt)) {
+      // Burn the expired token so it cannot be replayed later.
+      await db.update('users', user.id || user.uid, { passwordResetTokenHash: null, passwordResetExpiresAt: null });
+      return res.status(400).json({ error: "This reset link is invalid or has expired. Please request a new one." });
+    }
+
+    const pwDetails = await hashPassword(password);
+    await db.update('users', user.id || user.uid, {
+      salt: pwDetails.salt,
+      passwordHash: pwDetails.hash,
+      passwordResetTokenHash: null,
+      passwordResetExpiresAt: null
+    });
+
+    // Best-effort: keep the Firebase Auth copy of the password in sync —
+    // the client signs in to Firebase first, then the backend. A failure
+    // here must not fail the reset: the server hash above is the
+    // credential /api/auth/login verifies, and the client's backend
+    // fallback path covers a stale Firebase copy.
+    if (getApps().length > 0) {
+      try {
+        await getAuth().updateUser(user.uid, { password });
+      } catch (byUidErr) {
+        try {
+          const fbUser = await getAuth().getUserByEmail(user.email);
+          await getAuth().updateUser(fbUser.uid, { password });
+        } catch (byEmailErr) {
+          console.warn("Password reset: Firebase password sync skipped:", byEmailErr.message);
+        }
+      }
+    }
+
+    res.json({ ok: true, message: "Your password has been updated. You can now log in." });
+  } catch (err) {
+    console.error("Reset password error:", err);
+    res.status(500).json({ error: "Password reset encountered an unexpected issue. Please try again." });
   }
 });
 
