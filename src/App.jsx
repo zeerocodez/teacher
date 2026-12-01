@@ -164,6 +164,7 @@ export default function App() {
     setActiveView(null);
   }, [currentUser ? currentUser.uid : null]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authResetToken, setAuthResetToken] = useState('');
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedChatSession, setSelectedChatSession] = useState(null);
@@ -470,6 +471,17 @@ export default function App() {
       }
     });
     return () => unsubscribe();
+  }, []);
+
+  // Password reset links land here (/?reset_token=…): open the auth
+  // modal straight into its set-a-new-password view.
+  useEffect(() => {
+    const resetToken = new URLSearchParams(window.location.search).get('reset_token');
+    if (resetToken) {
+      setAuthResetToken(resetToken);
+      setAuthTab('login');
+      setIsAuthOpen(true);
+    }
   }, []);
 
   // Check for referral code and register hit
@@ -2868,12 +2880,13 @@ export default function App() {
       </ErrorBoundary>
 
       <Suspense fallback={<ModalLoadingFallback />}>
-        <AuthModal 
-          isOpen={isAuthOpen} 
-          onClose={() => setIsAuthOpen(false)} 
+        <AuthModal
+          isOpen={isAuthOpen}
+          onClose={() => { setIsAuthOpen(false); setAuthResetToken(''); }}
           onSuccess={handleAuthSuccess}
           initialTab={authTab}
           initialRole={authRole}
+          resetToken={authResetToken}
         />
       </Suspense>
 

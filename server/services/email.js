@@ -440,6 +440,17 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 16px; font-size: 13px; text-align: center;">${escapeHtml(templateData.pageUrl)}</p>` : ''}
     `);
+  } else if (templateName === 'password_reset') {
+    const resetUrl = templateData.resetUrl || `${APP_URL}/`;
+    body = `Hello ${templateData.displayName || 'User'},\n\nWe received a request to reset the password for your EduVistar account. Use the link below within 1 hour to choose a new password:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email — your password will not change.\n\nWarm regards,\nThe EduVistar Team`;
+    htmlBody = getHtmlWrapper(subject, `
+      <h2>Reset your password</h2>
+      <p>Hello <strong>${templateData.displayName || 'User'}</strong>,</p>
+      <p>We received a request to reset the password for your EduVistar account. Choose a new password using the button below — the link expires in 1 hour.</p>
+      <p><a class="button" href="${resetUrl}">Reset Password</a></p>
+      <p style="font-size: 13px; color: #4A4A4A;">If you did not request this, you can ignore this email — your password will not change.</p>
+      <p>Warm regards,<br>The EduVistar Team</p>
+    `);
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;
