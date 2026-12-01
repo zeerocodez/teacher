@@ -189,8 +189,66 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Academy practical marking queue (curriculum integration, Part 1):
+  // pending practical submissions from GET /api/admin/academy/practicals,
+  // marked via POST /api/admin/academy/practicals/:recordId/mark.
+  const [practicalQueue, setPracticalQueue] = useState([]);
+  const [practicalQueueLoaded, setPracticalQueueLoaded] = useState(false);
+  const [expandedPractical, setExpandedPractical] = useState(null);
+  const [practicalFeedback, setPracticalFeedback] = useState({});
+  const [practicalMarkMsg, setPracticalMarkMsg] = useState('');
+  const [practicalMarking, setPracticalMarking] = useState(null);
+
+  const fetchPracticalQueue = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/admin/academy/practicals`, { headers: getAuthHeaders() });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body) setPracticalQueue(body.practicals || []);
+    } catch {
+      // Queue keeps its previous contents on a network error.
+    } finally {
+      setPracticalQueueLoaded(true);
+    }
+  };
+
+  const markPractical = async (item, decision) => {
+    const feedback = (practicalFeedback[item.recordId] || '').trim();
+    if (decision === 'not-yet' && !feedback) {
+      setPracticalMarkMsg('Feedback is required when returning a practical as Not yet — tell the teacher exactly what to fix.');
+      return;
+    }
+    setPracticalMarkMsg('');
+    setPracticalMarking(item.recordId);
+    try {
+      const res = await fetch(`${API_BASE}/admin/academy/practicals/${item.recordId}/mark`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ decision, feedback })
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setPracticalMarkMsg((body && body.error) || `Could not record the marking (server returned ${res.status}).`);
+        return;
+      }
+      setPracticalMarkMsg(decision === 'passed'
+        ? `Marked as passed for ${item.teacherName} — ${item.moduleTitle}.`
+        : `Returned to ${item.teacherName} with feedback — ${item.moduleTitle}.`);
+      setExpandedPractical(null);
+      await fetchPracticalQueue();
+    } catch {
+      setPracticalMarkMsg('Could not record the marking — network error. Please try again.');
+    } finally {
+      setPracticalMarking(null);
+    }
+  };
+
   // Active sub-section view
   const [activeSubSection, setActiveSubSection] = useState('financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
+
+  useEffect(() => {
+    if (activeSubSection === 'vetting') fetchPracticalQueue();
+    // eslint-disable-next-line
+  }, [activeSubSection]);
   const [b2bSubTab, setB2bSubTab] = useState('accounts'); // 'accounts' | 'api_manager'
   
   // Interactive mock lists
@@ -2286,6 +2344,105 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 Audit credentials, verify background clearance, and approve educator tiers.
               </p>
             </div>
+          </div>
+
+          {/* ACADEMY PRACTICAL MARKING QUEUE */}
+          <div className="bg-white border border-brand-moss/10 rounded-3xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap justify-between items-start gap-3">
+              <div>
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">EDUVISTAR ACADEMY</span>
+                <h4 className="font-heading font-bold text-lg text-brand-moss">Practical Marking Queue ({practicalQueue.length} awaiting)</h4>
+                <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
+                  Mark each submitted practical against its module rubric and pass standard. A passed practical plus a passed quiz completes the module and unlocks the next one.
+                </p>
+              </div>
+              <button onClick={fetchPracticalQueue} className="py-2 px-4 rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
+                Refresh queue
+              </button>
+            </div>
+            {practicalMarkMsg && (
+              <div className="bg-brand-sand/60 border border-brand-moss/10 text-brand-charcoal p-3 rounded-xl font-sans text-xs">{practicalMarkMsg}</div>
+            )}
+            {!practicalQueueLoaded ? (
+              <button onClick={fetchPracticalQueue} className="py-2 px-5 rounded-full border border-brand-moss/20 text-brand-moss font-heading font-bold text-[10px] uppercase tracking-wider">
+                Load pending practicals
+              </button>
+            ) : practicalQueue.length === 0 ? (
+              <p className="font-sans text-xs text-brand-charcoal/60">No practicals are waiting for marking right now.</p>
+            ) : (
+              <div className="space-y-3">
+                {practicalQueue.map(item => (
+                  <div key={item.recordId} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-wrap justify-between items-start gap-3">
+                      <div>
+                        <span className="font-heading font-bold text-sm text-brand-charcoal block">{item.teacherName} — Module {item.moduleId}: {item.moduleTitle}</span>
+                        <span className="font-sans text-2xs text-brand-charcoal/60 block">
+                          Practical: {item.practicalTitle} · Submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : '—'} · Quiz {item.quizPassed ? 'passed ✓' : 'not yet passed'}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setExpandedPractical(expandedPractical === item.recordId ? null : item.recordId)}
+                        className="py-1.5 px-4 rounded-full bg-brand-clay text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0"
+                      >
+                        {expandedPractical === item.recordId ? 'Close' : 'Review submission'}
+                      </button>
+                    </div>
+                    {expandedPractical === item.recordId && (
+                      <div className="space-y-3 border-t border-brand-moss/10 pt-3">
+                        {item.submission?.text && (
+                          <div>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Teacher's written submission</span>
+                            <p className="font-sans text-xs text-brand-charcoal/85 leading-relaxed whitespace-pre-line bg-brand-sand/40 rounded-xl p-3">{item.submission.text}</p>
+                          </div>
+                        )}
+                        {item.submission?.artifactUrl && (
+                          <div>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Uploaded evidence</span>
+                            <a href={item.submission.artifactUrl} target="_blank" rel="noopener noreferrer" className="font-sans text-xs text-brand-clay underline break-all">{item.submission.artifactUrl}</a>
+                          </div>
+                        )}
+                        {item.submission?.checklistAttested && (
+                          <p className="font-sans text-xs text-brand-charcoal/75">☑ The teacher attested completion of the module's checklist / pledge in full.</p>
+                        )}
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Rubric &amp; pass standard</span>
+                          {(item.rubric || []).map((r, i) => (
+                            <p key={i} className="font-sans text-2xs text-brand-charcoal/75 leading-relaxed">
+                              <span className="font-semibold text-brand-charcoal">{r.criterion}:</span> {r.pass}
+                            </p>
+                          ))}
+                          <p className="font-sans text-2xs text-brand-charcoal/60 leading-relaxed pt-1">
+                            <span className="font-semibold">Pass standard:</span> {item.passStandard}
+                          </p>
+                        </div>
+                        <textarea
+                          value={practicalFeedback[item.recordId] || ''}
+                          onChange={(e) => setPracticalFeedback(prev => ({ ...prev, [item.recordId]: e.target.value }))}
+                          placeholder="Feedback for the teacher (required for Not yet — name the exact gap and what to redo)"
+                          className="w-full bg-white border border-brand-moss/15 rounded-xl p-3 font-sans text-xs h-20 resize-y focus:outline-none focus:border-brand-clay"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            disabled={practicalMarking === item.recordId}
+                            onClick={() => markPractical(item, 'passed')}
+                            className="py-2 px-5 rounded-full bg-emerald-600 text-white font-heading font-bold text-[10px] uppercase tracking-wider disabled:opacity-50"
+                          >
+                            Pass
+                          </button>
+                          <button
+                            disabled={practicalMarking === item.recordId}
+                            onClick={() => markPractical(item, 'not-yet')}
+                            className="py-2 px-5 rounded-full bg-rose-600 text-white font-heading font-bold text-[10px] uppercase tracking-wider disabled:opacity-50"
+                          >
+                            Not yet — return with feedback
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* DUAL-VIEW SUB-SECTION SWITCHER */}

@@ -64,15 +64,20 @@ const api = async (method, url, { token, body } = {}) => {
 const ROOT = process.cwd();
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-// The correct answer TEXT per module (same key launchBlockers pins).
-const CORRECT = {
-  1: 'Ensures parents and students have a single source of truth for syllabi, live lesson links, and grades.',
-  6: 'Optimising profile SEO keywords, sharing copyable parent referral links, and building high-trust verified reviews.',
+// Correct answers are derived from the curriculum source files so this
+// suite can never drift from the shipped content: the legacy certifying
+// answer (options[0]) and the 5-question bank's correct answers.
+const CURRICULUM_DIR = path.join(ROOT, 'server/lib/academy-curriculum');
+const loadModuleFile = (moduleId) => {
+  const file = fs.readdirSync(CURRICULUM_DIR).find(f => f.startsWith(`module-${String(moduleId).padStart(2, '0')}-`));
+  return JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, file), 'utf8'));
 };
+const CORRECT = { 1: loadModuleFile(1).options[0], 6: loadModuleFile(6).options[0] };
+const bankAnswers = (moduleId) => loadModuleFile(moduleId).quizBank.map(q => q.correctAnswer);
 
 const ADMIN = `${RUN}_admin`;
 const T_NEW = `${RUN}_new_teacher`;       // not enrolled
-const T_ALMOST = `${RUN}_almost_teacher`; // enrolled, modules 1–5 done — one quiz short
+const T_ALMOST = `${RUN}_almost_teacher`; // enrolled, modules 1–5 of 12 done
 const FORUM_TITLE = `${RUN} gated forum thread`;
 
 before(async () => {
@@ -127,7 +132,7 @@ test('gate inactive: enroll refuses with ACADEMY_INACTIVE and writes no enrollme
 });
 
 // ---------- inactive: quiz refused, no progress, no certification ----------
-test('gate inactive: submit-quiz refuses — the final correct answer earns nothing', async () => {
+test('gate inactive: submit-quiz refuses — a correct answer earns nothing', async () => {
   const res = await api('POST', '/api/academy/submit-quiz', {
     token: tokenFor(T_ALMOST, 'Teacher'),
     body: { userId: T_ALMOST, moduleId: 6, answerText: CORRECT[6] },
@@ -179,10 +184,11 @@ test('gate inactive: Admin bypasses — enroll, quiz and forum writes all work',
 
   const quiz = await api('POST', '/api/academy/submit-quiz', {
     token: adminTok,
-    body: { userId: ADMIN, moduleId: 1, answerText: CORRECT[1] },
+    body: { userId: ADMIN, moduleId: 1, answers: bankAnswers(1) },
   });
   assert.equal(quiz.status, 200);
   assert.equal(quiz.json.success, true);
+  assert.equal(quiz.json.quizPassed, true);
   assert.ok(db.findOne('academy_progress', p => p.userId === ADMIN && p.moduleId === 1), 'admin progress is written under the bypass');
 
   const forum = await api('POST', '/api/academy/forum', {
@@ -193,8 +199,8 @@ test('gate inactive: Admin bypasses — enroll, quiz and forum writes all work',
   assert.equal(forum.json.success, true);
 });
 
-// ---------- active mode: the pre-existing flow works unchanged ----------
-test('gate active: with ACADEMY_ACTIVE=true, enroll + final quiz complete the flow', async () => {
+// ---------- active mode: the full flow works with the gate open ----------
+test('gate active: with ACADEMY_ACTIVE=true, enroll + quiz + practical + marking complete the flow', async () => {
   process.env.ACADEMY_ACTIVE = 'true';
   try {
     const statusBefore = await api('GET', `/api/academy/status/${T_NEW}`, { token: tokenFor(T_NEW, 'Teacher') });
@@ -208,16 +214,35 @@ test('gate active: with ACADEMY_ACTIVE=true, enroll + final quiz complete the fl
     assert.equal(enroll.json.success, true);
     assert.equal(db.findOne('teachers', t => t.uid === T_NEW).academyEnrolled, true);
 
-    const last = await api('POST', '/api/academy/submit-quiz', {
+    // T_ALMOST holds verified completions for modules 1–5; seed 6–11 the
+    // same way, then drive the final module end to end.
+    for (const id of [6, 7, 8, 9, 10, 11]) {
+      await db.insert('academy_progress', { userId: T_ALMOST, moduleId: id, status: 'Completed', score: 100, completedAt: new Date().toISOString() });
+    }
+    const quiz = await api('POST', '/api/academy/submit-quiz', {
       token: tokenFor(T_ALMOST, 'Teacher'),
-      body: { userId: T_ALMOST, moduleId: 6, answerText: CORRECT[6] },
+      body: { userId: T_ALMOST, moduleId: 12, answers: bankAnswers(12) },
     });
-    assert.equal(last.status, 200);
-    assert.equal(last.json.success, true);
-    assert.equal(last.json.academyCompleted, true, 'the one-short teacher certifies once the gate is open');
+    assert.equal(quiz.status, 200);
+    assert.equal(quiz.json.quizPassed, true);
+    assert.equal(quiz.json.academyCompleted, false, 'the quiz alone never certifies — the practical is still owed');
+
+    const practical = await api('POST', '/api/academy/submit-practical', {
+      token: tokenFor(T_ALMOST, 'Teacher'),
+      body: { userId: T_ALMOST, moduleId: 12, text: 'Baseline check: fractions diagnostic, 6 of 10 secure. Strength: number bonds. Gap: equivalent fractions. Next steps: re-teach equivalence with the bar model on Tuesday; ten-minute home practice nightly. I will re-check on Friday and report the outcome.' },
+    });
+    assert.equal(practical.status, 200);
+    const record = db.findOne('academy_progress', p => p.userId === T_ALMOST && p.moduleId === 12);
+    const marked = await api('POST', `/api/admin/academy/practicals/${record.id}/mark`, {
+      token: tokenFor(ADMIN, 'Admin'),
+      body: { decision: 'passed' },
+    });
+    assert.equal(marked.status, 200);
+    assert.equal(marked.json.academyCompleted, true, 'quiz + marked practical on the final module certifies');
 
     const statusAfter = await api('GET', `/api/academy/status/${T_ALMOST}`, { token: tokenFor(T_ALMOST, 'Teacher') });
     assert.equal(statusAfter.json.certified, true);
+    assert.equal(statusAfter.json.completedModules.length, 12);
   } finally {
     delete process.env.ACADEMY_ACTIVE;
   }

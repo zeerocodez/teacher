@@ -1,0 +1,115 @@
+{
+  "id": 2,
+  "title": "Child Safeguarding",
+  "tools": "EduVistar safeguarding reporting, parent/guardian communication",
+  "desc": "Safeguarding is every EduVistar teacher's personal, non-negotiable duty. This module covers safe lesson settings online and in the home, communication rules with children, prohibited behaviour, and exactly how to handle a disclosure and report concerns immediately.",
+  "track": "core",
+  "prerequisite": 1,
+  "estimatedMinutes": 70,
+  "lessons": [
+    {
+      "id": "2.1",
+      "title": "Why safeguarding comes first",
+      "body": "Safeguarding means protecting children from harm, abuse, neglect, and unsafe situations, and acting properly when you are worried about a child. It comes before subject teaching, before examination results, and before any business concern. A lesson can be repeated. A harm that a trusted adult saw and ignored cannot be undone so easily. Every EduVistar teacher carries safeguarding as a personal duty, not as someone else's job.\n\nThis duty applies to every teacher, in every setting. It applies in a parent's home, in an online lesson, in messages connected to a lesson, and in the small moments before and after teaching. You do not need to be a social worker, a lawyer, or a counsellor to safeguard a child. You need to notice, to take concerns seriously, to avoid creating risk yourself, and to report worries early through the proper channel so people whose role is to help can act.\n\nNigeria has child-protection law, including the Child Rights Act and state child-protection laws. You do not need to memorise legal detail or decide whether a law has been broken. That judgement is not yours to make alone. Your responsibility is simpler and more urgent: create a safe lesson, behave in ways that never put a child at risk, and pass on concerns promptly. Waiting for proof before reporting is a mistake. A report is a request for the right people to look carefully, not an accusation you must prove.\n\nChildren disclose harm, or show signs of harm, to adults they see regularly and trust. A tutor often meets a child in a quieter setting than a classroom of forty pupils. That closeness is a strength for learning, and it is why your conduct matters so much. A child must experience you as safe: predictable, respectful, never violent, never shaming, and never asking them to keep secrets from their parent or guardian.\n\nSafeguarding also protects you. Clear rules about where you teach, who is present, how you communicate, and what you report protect a good teacher from misunderstanding and false claims. Never treat safeguarding steps as an insult to your character. They are the professional frame that lets parents trust you in their home or on their child's screen. In this module, learn the rules as non-negotiable habits: safe settings, safe communication, no punishment or humiliation, consent for images, and immediate reporting when you are worried."
+    },
+    {
+      "id": "2.2",
+      "title": "Safe settings: online and in the home",
+      "body": "The setting of a lesson is your first safeguarding decision. For home lessons, a parent, guardian, or another responsible adult should be present or nearby. Never teach a child alone behind a closed door. Teach in a shared or open area of the home where another adult can reasonably see or hear that a normal lesson is taking place. If you arrive and the arrangement would leave you completely alone and out of sight with a child, politely ask for the lesson to take place in an open area or with an adult nearby before you begin.\n\nThis rule is firm even when a parent suggests otherwise. A parent may say a locked or closed room will help the child concentrate, or that they trust you completely. Thank them for their trust, explain that EduVistar's safeguarding rule requires an adult to be present or nearby and the lesson to be in an open setting, and offer a practical alternative, such as a quiet corner of a living area with fewer distractions. Do not make an exception because the family is kind, wealthy, familiar, or in a hurry.\n\nOnline lessons need the same care. Teach through platform-approved channels, from a suitable setting, with an appropriate background. A parent or guardian should know the lesson is happening and be reachable. Keep the lesson to the booked time and subject. Do not move an online lesson to a personal account, an unapproved app, or a private arrangement the parent and platform cannot see. If technology fails, reconnect through the agreed, approved route and inform the parent through the platform.\n\nPhysical safety in the home matters too. Sit where you can work comfortably without unnecessary physical contact with the child. Normal, brief, appropriate contact connected to teaching, such as handing over a book, is different from hugging, tickling, lap-sitting, or any contact a child seems uncomfortable with. Follow the child's cues and the parent's expectations. Never be alone with a child in a bedroom or bathroom, and never help a child change clothes as part of tutoring.\n\nIf a setting feels unsafe for the child or for you, pause the lesson and communicate with the parent and EduVistar through the platform. Do not quietly adapt to an unsafe arrangement week after week. A safe setting is not a preference to negotiate each visit. It is the condition under which an EduVistar lesson should take place at all."
+    },
+    {
+      "id": "2.3",
+      "title": "Communication rules with children",
+      "body": "All communication with a child about lessons should go through the parent or guardian and the platform. That single rule prevents most safeguarding problems in communication. Homework, timetable changes, progress, materials, and concerns are shared through the proper channels where a parent can see them and a record exists. A child should never become your private messaging contact.\n\nNever move a child to your personal social media, personal chat, or private accounts. If a student asks to follow your personal Instagram, TikTok, or similar account so you can help with homework there, decline kindly and redirect them. Explain that lesson help happens in lessons and through the platform and parent, and let the parent know through proper channels if needed. Do not follow, friend, or privately message a child on personal accounts, even when your intention is purely to help with schoolwork.\n\nYour language with children must always be respectful and safe. Never use physical punishment, threats, or humiliation to make a child work. Do not shout insults, call a child stupid or lazy, compare them cruelly with siblings, or threaten to tell others about their mistakes to shame them. Correct work firmly and specifically: name what is wrong, show what to do, and let the child try again. Discipline connected to a lesson should be calm, brief, and reported to the parent if a pattern continues.\n\nAvoid gifts, secrets, and special private arrangements with a child. Do not give personal gifts or money, ask a child to keep your conversations secret, promise special treatment outside agreed lessons, or single out a child for private attention unrelated to learning. Small, transparent encouragement approved in the open, such as praise in a lesson, is different. The test is simple: would this still look appropriate if the parent and EduVistar could see it clearly? If not, do not do it.\n\nNever take or share photos or videos of a child without the parent or guardian's clear consent. That includes celebration photos, lesson screenshots, and short clips meant to advertise your teaching. Consent for one use is not consent for every use, a point covered again in the privacy module. If a child sends you an image or message that worries you, do not delete it or handle it privately. Keep the record and report through EduVistar so the concern can be handled properly."
+    },
+    {
+      "id": "2.4",
+      "title": "Recognising concerns and reporting them",
+      "body": "You may become worried about a child in different ways. A child may tell you something directly. You may notice injuries, fear, sudden changes in behaviour, hunger, poor care, sexualised language far beyond their age, or a strong reaction to a particular person or place. One sign alone may have an innocent explanation, and it is not your job to investigate or reach a final conclusion. It is your job to take what you saw or heard seriously and report it early.\n\nIf a child tells you something worrying, this is called a disclosure. Listen calmly. Let the child speak in their own words, without rushing, correcting, or showing shock. Do not interrogate the child with repeated or leading questions. A few gentle prompts to understand that something serious is being told are enough. Do not promise to keep it secret. You can say, kindly and clearly, that you are glad they told you, that it is not their fault, and that you must tell people whose job is to help keep them safe.\n\nAs soon as you can after the lesson, write down what was said and what you observed, using the child's own words where you remember them. Record the date, time, and setting. Keep your notes factual: what was said and seen, not guesses about who is guilty or what must have happened. Then report it to EduVistar immediately through the platform. Do not wait until the next lesson, discuss it with other parents or teachers for opinions, or confront an alleged abuser yourself.\n\nIf a child is in immediate danger, contact emergency services on 112 in Nigeria and the parent or guardian where it is safe to do so. Safety in the moment comes before paperwork. If contacting a parent might increase danger because the concern involves that parent or household, use emergency services and EduVistar's reporting route and let the responsible authorities guide the next steps. When in doubt about urgency, act as if it is urgent and report.\n\nReporting a concern is not betraying a family or deciding that abuse has happened. It is passing a worry to the people responsible for assessing it. Never let embarrassment, fear of losing a booking, loyalty to a parent, or uncertainty stop you. A report made in good faith, early and factually, is exactly what a safeguarding teacher does. When you are worried, report. EduVistar would rather receive a concern that turns out to be explainable than miss the one that was not."
+    }
+  ],
+  "question": "During a lesson, a child tells you something worrying that suggests they may be harmed at home. What should you do?",
+  "options": [
+    "Listen calmly, do not promise to keep it secret, write down what was said, and report it to EduVistar immediately through the platform",
+    "Promise to keep it secret so the child keeps trusting you, and say nothing to anyone",
+    "Question the child closely until you are sure what happened, then decide whether to report"
+  ],
+  "correctAnswerHash": "6509fa19dfa8a3661f4788c6ab50a2bc96c58581e7615ff4c8d6510ee1efa12c",
+  "quizBank": [
+    {
+      "question": "A parent asks you to teach their child in a locked room so the child 'concentrates better'. What is the correct response?",
+      "options": [
+        "Agree, because the parent knows their child best",
+        "Politely refuse that arrangement, explain that a responsible adult must be present or nearby and lessons must not happen alone behind a closed door, and suggest a quiet open area instead",
+        "Agree only if the child says they are comfortable"
+      ],
+      "correctAnswer": "Politely refuse that arrangement, explain that a responsible adult must be present or nearby and lessons must not happen alone behind a closed door, and suggest a quiet open area instead",
+      "rationale": "Lesson 2.2 states the never-alone rule is firm even when a parent suggests otherwise; offer a practical open setting instead."
+    },
+    {
+      "question": "A 13-year-old asks to follow your personal Instagram so you can help with homework there. What should you do?",
+      "options": [
+        "Accept, as long as you only discuss homework",
+        "Decline kindly, keep all lesson help through the platform and the parent/guardian, and never move a child to personal social media or private chats",
+        "Accept but tell the child not to tell their parent, to avoid misunderstanding"
+      ],
+      "correctAnswer": "Decline kindly, keep all lesson help through the platform and the parent/guardian, and never move a child to personal social media or private chats",
+      "rationale": "Lesson 2.3 requires all communication to go through the parent/guardian and the platform, never personal social media or private chats."
+    },
+    {
+      "question": "Which of these is allowed when managing a child's behaviour in a lesson?",
+      "options": [
+        "Physical punishment if the parent has given permission",
+        "Threatening to humiliate the child in front of classmates",
+        "Calm, firm correction that names what is wrong, shows what to do, and lets the child try again"
+      ],
+      "correctAnswer": "Calm, firm correction that names what is wrong, shows what to do, and lets the child try again",
+      "rationale": "Lesson 2.3 prohibits physical punishment, threats, and humiliation, and teaches calm, specific correction instead."
+    },
+    {
+      "question": "You want to post a short video of a successful lesson on your own page to attract clients. What must happen first?",
+      "options": [
+        "Nothing, if the child's face is happy and the parent likes you",
+        "The parent or guardian must give clear consent before you take or share photos or videos of the child",
+        "The child alone must say yes"
+      ],
+      "correctAnswer": "The parent or guardian must give clear consent before you take or share photos or videos of the child",
+      "rationale": "Lessons 2.3 and 2.1 require the parent/guardian's clear consent before taking or sharing any photo or video of a child."
+    },
+    {
+      "question": "A child appears to be in immediate danger right now. What should you do?",
+      "options": [
+        "Wait until the next lesson to see if things improve",
+        "Contact emergency services on 112 in Nigeria, and the parent or guardian where it is safe to do so, and report to EduVistar",
+        "Investigate the household yourself before telling anyone"
+      ],
+      "correctAnswer": "Contact emergency services on 112 in Nigeria, and the parent or guardian where it is safe to do so, and report to EduVistar",
+      "rationale": "Lesson 2.4 states immediate danger means contacting emergency services on 112 and the parent/guardian where safe, alongside reporting to EduVistar."
+    }
+  ],
+  "practical": {
+    "title": "Safeguarding Scenarios + Pledge",
+    "task": "Part (a): Write a response to each scenario. Scenario 1: During a home lesson, the child says something that suggests they are being harmed at home. Scenario 2: A parent asks you to teach in a locked room so the child 'concentrates'. Scenario 3: A 13-year-old student asks to follow your personal Instagram so you can 'help with homework there'. Part (b): Complete the signed safeguarding pledge in the Academy: tick-box commitments to never teach a child alone behind a closed door, to keep communication through the parent/guardian and the platform, never to use physical punishment, threats or humiliation, never to take or share a child's photo or video without clear parent/guardian consent, to avoid gifts, secrets and private arrangements, and to report concerns and disclosures to EduVistar immediately without promising secrecy.",
+    "submission": "Typed responses to all three scenarios in the Academy, plus the completed tick-box safeguarding pledge.",
+    "verification": "mixed",
+    "rubric": [
+      {
+        "criterion": "Never-alone rule",
+        "pass": "Refuses the locked/closed-door arrangement and requires a responsible adult present or nearby in an open setting"
+      },
+      {
+        "criterion": "Communication kept safe",
+        "pass": "Keeps communication on the platform and through the parent/guardian; never moves the child to personal social media or private chats"
+      },
+      {
+        "criterion": "Disclosure handling",
+        "pass": "Listens calmly, does not promise secrecy, does not interrogate, records what was said, and reports to EduVistar immediately"
+      },
+      {
+        "criterion": "Consent respected",
+        "pass": "Applies parent/guardian consent rules and avoids gifts, secrets, and private arrangements"
+      }
+    ],
+    "passStandard": "ZERO tolerance: any unsafe choice in any scenario = not yet. The teacher re-studies the module and resubmits."
+  }
+}

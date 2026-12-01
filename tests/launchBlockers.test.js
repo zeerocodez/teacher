@@ -86,13 +86,22 @@ test('escapeHtml neutralises markup, quotes and ampersands', () => {
 });
 
 // ---------- unit: academy answer key (F-07) ----------
-const CORRECT = {
-  1: 'Ensures parents and students have a single source of truth for syllabi, live lesson links, and grades.',
-  2: 'Supplying specific curriculum criteria (like WAEC codes), student grade levels, and structured grading rubrics.',
-  3: 'Keeping lectures under 5 minutes, focusing on single core concepts, and attaching interactive pre-tests.',
-  4: 'Sending structured weekly summaries, maintaining good video lighting/eye-contact, and resolving disputes calmly.',
-  5: 'Aligning rates with high-status certifications, highlighting specialized curriculum expertise, and displaying verified parent reviews.',
-  6: 'Optimising profile SEO keywords, sharing copyable parent referral links, and building high-trust verified reviews.',
+// Correct answers are derived from the curriculum source files so this
+// suite can never drift from the shipped content.
+const CURRICULUM_DIR = path.join(process.cwd(), 'server/lib/academy-curriculum');
+const loadModuleFile = (moduleId) => {
+  const file = fs.readdirSync(CURRICULUM_DIR).find(f => f.startsWith(`module-${String(moduleId).padStart(2, '0')}-`));
+  return JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, file), 'utf8'));
+};
+const CORRECT = Object.fromEntries(
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(id => [id, loadModuleFile(id).options[0]])
+);
+const bankAnswers = (moduleId) => loadModuleFile(moduleId).quizBank.map(q => q.correctAnswer);
+const PRACTICAL_TEXT = 'Prepared in full against the module task: the work is written out, checked against every rubric line, and ready for marking.';
+const practicalBody = (moduleId) => {
+  if (moduleId === 2 || moduleId === 6) return { text: PRACTICAL_TEXT, checklistAttested: true };
+  if (moduleId === 7) return { artifactUrl: 'https://example.test/mock-lesson.mp4' };
+  return { text: PRACTICAL_TEXT };
 };
 
 test('academy: correct answer TEXT passes for every module; indices and wrong text fail', () => {
@@ -112,7 +121,9 @@ test('academy: certification needs verified records for ALL modules (dupes/unkno
   assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5].map(rec)), false);
   assert.equal(academy.isAcademyCertified([1, 1, 1, 1, 1, 1].map(rec)), false);
   assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5, 99].map(rec)), false);
-  assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5, 6].map(rec)), true);
+  assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5, 6].map(rec)), false, 'the retired six-module set no longer certifies');
+  assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(rec)), false, '11 of 12 is not certified');
+  assert.equal(academy.isAcademyCertified([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(rec)), true);
   assert.equal(academy.countVerifiedCompletedModules([1, 2, 2, 3].map(rec)), 3);
 });
 
@@ -291,26 +302,38 @@ test('F-06b: progress report requires parent/teacher relationship to the student
 });
 
 // ---------- F-07: academy endpoints ----------
-test('F-07: quiz endpoint rejects index answers, grades answer text, badge only after all 6 modules', async () => {
+test('F-07: quiz endpoint rejects index answers, grades the question bank, badge only after all 12 modules complete (quiz + practical)', async () => {
   const uid = `${RUN}_academy_teacher`;
   await db.insert('teachers', { uid, username: `${RUN}acadteacher`, name: 'Academy Teacher', status: 'verified', verified: true, academyEnrolled: true, badges: [] });
   const tok = tokenFor(uid, 'Teacher');
+  const adminTok = tokenFor(ADMIN, 'Admin');
 
   const indexAttempt = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: 1, answer: 0 } });
   assert.equal(indexAttempt.status, 400, 'bare index answer must be rejected');
 
-  const wrong = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: 1, answerText: 'Speeds up internet latency during live Zoom video conferencing sessions.' } });
+  const wrong = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: 1, answers: ['x', 'x', 'x', 'x', 'x'] } });
   assert.equal(wrong.status, 200);
   assert.equal(wrong.json.success, false);
+  assert.equal(wrong.json.quizPassed, false);
 
-  for (const id of [1, 2, 3, 4, 5]) {
-    const r = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: id, answerText: CORRECT[id] } });
-    assert.equal(r.json.success, true, `module ${id}`);
-  }
-  assert.ok(!db.findOne('teachers', t => t.uid === uid).badges.includes('badge-ai-cert'), 'no badge before all 6 modules');
+  const completeModule = async (id) => {
+    const quiz = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: id, answers: bankAnswers(id) } });
+    assert.equal(quiz.json.quizPassed, true, `module ${id} quiz`);
+    assert.equal(quiz.json.moduleComplete, false, `module ${id}: a passed quiz alone must not complete the module`);
+    const sub = await api('POST', '/api/academy/submit-practical', { token: tok, body: { userId: uid, moduleId: id, ...practicalBody(id) } });
+    assert.equal(sub.status, 200, `module ${id} practical submit`);
+    const record = db.findOne('academy_progress', p => p.userId === uid && p.moduleId === id);
+    const marked = await api('POST', `/api/admin/academy/practicals/${record.id}/mark`, { token: adminTok, body: { decision: 'passed' } });
+    assert.equal(marked.status, 200, `module ${id} marking`);
+    assert.equal(marked.json.moduleComplete, true, `module ${id} completes once quiz + practical are both passed`);
+    return marked;
+  };
 
-  const last = await api('POST', '/api/academy/submit-quiz', { token: tok, body: { userId: uid, moduleId: 6, answerText: CORRECT[6] } });
-  assert.equal(last.json.success, true);
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) await completeModule(id);
+  assert.ok(!db.findOne('teachers', t => t.uid === uid).badges.includes('badge-ai-cert'), 'no badge before all 12 modules');
+  assert.notEqual(db.findOne('teachers', t => t.uid === uid).academyCompleted, true, 'no certification at 11 of 12');
+
+  const last = await completeModule(12);
   assert.equal(last.json.academyCompleted, true);
   assert.ok(db.findOne('teachers', t => t.uid === uid).badges.includes('badge-ai-cert'));
 });
