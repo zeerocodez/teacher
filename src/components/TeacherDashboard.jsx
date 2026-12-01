@@ -909,9 +909,9 @@ export default function TeacherDashboard({
     }
   };
 
-  const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning"];
+  const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning", "Yoruba Language", "Igbo Language", "Hausa Language", "Efik Language", "Ibibio Language", "Christian Religious Studies", "Nigerian Culture & Heritage"];
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
-  const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "French", "Swahili"];
+  const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "Efik", "Ibibio", "French", "Swahili"];
 
   // What the finished application still needs (subjects, bio, documents,
   // intro video) — drives the "Complete Your Application" entry into
