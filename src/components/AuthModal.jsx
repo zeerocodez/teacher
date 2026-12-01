@@ -70,7 +70,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // Teacher Onboarding signup states
   const [signupStep, setSignupStep] = useState(1);
   const [whatsapp, setWhatsapp] = useState('');
-  const [nin, setNin] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
   const [rate, setRate] = useState(4000); // ₦4,000 hourly default
@@ -130,7 +129,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         uid: firebaseUser?.uid,
         eliteCertificate,
         whatsapp,
-        nin,
         linkedin,
         socialLinks,
         rate,
@@ -202,8 +200,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         setUsername(verdict.username);
         setSignupStep(2);
       } else if (signupStep === 2) {
-        if (!whatsapp || !nin) {
-          setError('WhatsApp number and NIN are required.');
+        if (!whatsapp) {
+          setError('WhatsApp number is required.');
           return;
         }
         const mergedSocial = { ...socialLinks, ...(linkedin ? { linkedin } : {}) };
@@ -274,7 +272,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             uid: firebaseUser?.uid, 
             eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
             whatsapp: role === 'Teacher' ? whatsapp : undefined,
-            nin: role === 'Teacher' ? nin : undefined,
             linkedin: role === 'Teacher' ? linkedin : undefined,
             socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
             rate: role === 'Teacher' ? rate : undefined,
@@ -342,7 +339,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               referredBy: refCode || undefined, 
               eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
               whatsapp: role === 'Teacher' ? whatsapp : undefined,
-              nin: role === 'Teacher' ? nin : undefined,
               linkedin: role === 'Teacher' ? linkedin : undefined,
               socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
               rate: role === 'Teacher' ? rate : undefined,
@@ -957,7 +953,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             </>
           )}
 
-          {/* TEACHER WIZARD: STEP 2 (CONTACT & VERIFICATION) */}
+          {/* TEACHER WIZARD: STEP 2 (CONTACT & PROFILES) */}
           {activeTab === 'register' && role === 'Teacher' && signupStep === 2 && (
             <div className="space-y-4 animate-fade-up">
               <div>
@@ -970,21 +966,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="e.g. +234 813 645 1607"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">National ID (NIN) / Gov ID Number</label>
-                <div className="relative flex items-center">
-                  <Shield className="absolute left-4 w-4 h-4 text-brand-moss/40" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 12049485761"
-                    value={nin}
-                    onChange={(e) => setNin(e.target.value)}
                     className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                   />
                 </div>

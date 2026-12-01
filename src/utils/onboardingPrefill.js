@@ -22,6 +22,8 @@
 //     silently blank: username, WhatsApp, socials, location, classroom
 //     details and the document/video URLs.
 
+import { normalizeSocialUrl } from './socialLinks.js';
+
 export const ONBOARDING_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export function emptyAvailability() {
@@ -104,14 +106,18 @@ export function buildOnboardPayload(form, persisted) {
   // Social links fall back PER FIELD, like everything else here: a
   // network the form left blank keeps its saved URL instead of being
   // erased by the submit.
-  const linkedin = keepStr(f.linkedin, p.linkedin || pLinks.linkedin);
+  // Social URLs are stored canonical (shared normaliser): scheme-less
+  // input typed in the form ("linkedin.com/in/name") is stored as the
+  // full https:// URL; already-canonical persisted values pass through
+  // unchanged, so prefill → submit round-trips byte-identically.
+  const linkedin = normalizeSocialUrl(keepStr(f.linkedin, p.linkedin || pLinks.linkedin));
   const fLinks = f.socialLinks && typeof f.socialLinks === 'object' ? f.socialLinks : {};
   const socialLinks = {
-    instagram: keepStr(fLinks.instagram, pLinks.instagram),
-    x: keepStr(fLinks.x, pLinks.x),
-    facebook: keepStr(fLinks.facebook, pLinks.facebook),
-    tiktok: keepStr(fLinks.tiktok, pLinks.tiktok),
-    youtube: keepStr(fLinks.youtube, pLinks.youtube),
+    instagram: normalizeSocialUrl(keepStr(fLinks.instagram, pLinks.instagram)),
+    x: normalizeSocialUrl(keepStr(fLinks.x, pLinks.x)),
+    facebook: normalizeSocialUrl(keepStr(fLinks.facebook, pLinks.facebook)),
+    tiktok: normalizeSocialUrl(keepStr(fLinks.tiktok, pLinks.tiktok)),
+    youtube: normalizeSocialUrl(keepStr(fLinks.youtube, pLinks.youtube)),
     ...(linkedin ? { linkedin } : {}),
   };
 

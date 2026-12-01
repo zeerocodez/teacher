@@ -25,12 +25,17 @@
 // session-less registration aborts before anything is stored — there
 // is deliberately no fabricated fallback session here.
 import { normalizeUsername } from './teacherUsername.js';
+import { normalizeSocialUrl, normalizeSocialLinks } from './socialLinks.js';
 
 // Assemble the POST /api/auth/register body for a teacher sign-up.
 // `rate` is in MAJOR units (e.g. ₦4,000) — the register endpoint
 // converts to minor units when it creates the record. No file URLs are
 // ever part of sign-up: documents and the intro video are onboarding's
 // job, and the endpoint rejects temporary blob:/data: URLs anyway.
+// The NIN / Gov ID NUMBER is likewise NOT collected at sign-up
+// (Emmanuel, 1 Dec 2026): it is identity material, collected after
+// sign-up through the consent-based verification step — sign-up never
+// sends a `nin` key.
 export function buildTeacherRegisterPayload({
   email,
   name,
@@ -41,7 +46,6 @@ export function buildTeacherRegisterPayload({
   uid,
   eliteCertificate,
   whatsapp,
-  nin,
   linkedin,
   socialLinks,
   rate,
@@ -50,7 +54,11 @@ export function buildTeacherRegisterPayload({
   classroomLink,
   recordingTool,
 } = {}) {
-  const mergedSocial = { ...(socialLinks || {}), ...(linkedin ? { linkedin } : {}) };
+  // Social URLs are stored canonical: a teacher who typed
+  // "www.linkedin.com/in/name" or "linkedin.com/in/name" gets the full
+  // https:// URL stored, exactly as if they had typed it in full.
+  const normalizedLinkedin = linkedin ? normalizeSocialUrl(linkedin) : linkedin;
+  const mergedSocial = { ...normalizeSocialLinks(socialLinks || {}), ...(normalizedLinkedin ? { linkedin: normalizedLinkedin } : {}) };
   return {
     email,
     displayName: name,
@@ -62,8 +70,7 @@ export function buildTeacherRegisterPayload({
     ...(uid ? { uid } : {}),
     eliteCertificate,
     whatsapp,
-    nin,
-    linkedin,
+    linkedin: normalizedLinkedin,
     socialLinks: mergedSocial,
     rate,
     currency,
