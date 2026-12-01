@@ -83,7 +83,6 @@ const WIZARD = {
   uid: undefined,
   eliteCertificate: 'Cambridge CELTA',
   whatsapp: '+2348012345678',
-  nin: '12345678901',
   linkedin: 'https://www.linkedin.com/in/adaeze-okafor',
   socialLinks: { instagram: 'https://instagram.com/adaeze', x: '', facebook: '', tiktok: '', youtube: '' },
   rate: 4500, // MAJOR units, as the wizard collects it
@@ -109,7 +108,7 @@ test('buildTeacherRegisterPayload carries every wizard field and no file fields'
   assert.equal(p.password, 'password123');
   assert.equal(p.eliteCertificate, 'Cambridge CELTA');
   assert.equal(p.whatsapp, '+2348012345678');
-  assert.equal(p.nin, '12345678901');
+  assert.ok(!('nin' in p), 'sign-up never sends a NIN — ID numbers are collected after sign-up, in verification');
   assert.equal(p.linkedin, WIZARD.linkedin);
   assert.deepEqual(p.socialLinks, { ...WIZARD.socialLinks, linkedin: WIZARD.linkedin });
   assert.equal(p.rate, 4500, 'rate travels in major units — register converts to minor');
@@ -204,7 +203,7 @@ test('POST /api/auth/register persists the full wizard payload on the teacher re
   assert.equal(t.username, `${RUN}adaeze`);
   assert.equal(t.name, 'Adaeze Okafor');
   assert.equal(t.whatsapp, '+2348012345678');
-  assert.equal(t.nin, '12345678901');
+  assert.equal(t.nin, '', 'no NIN is collected at sign-up — the record carries an empty nin until post-sign-up verification');
   assert.equal(t.linkedin, WIZARD.linkedin);
   assert.equal(t.socialLinks.instagram, 'https://instagram.com/adaeze');
   assert.equal(t.socialLinks.linkedin, WIZARD.linkedin);
@@ -458,6 +457,9 @@ test('AuthModal: documents/video are out of sign-up; the full payload and userna
   assert.ok(src.includes('buildTeacherRegisterPayload'), 'sign-up persists via the full-payload builder');
   assert.ok(src.includes('validateUsername'), 'sign-up validates the username with the shared rules');
   assert.ok(src.includes("signupStep === 3"), 'the final wizard step submits the teacher sign-up');
+  assert.ok(!src.includes('National ID (NIN)'), 'the NIN / Gov ID number field is out of sign-up — it is collected after sign-up, in verification');
+  assert.ok(!src.includes('setNin'), 'no NIN state remains in the wizard');
+  assert.ok(!src.includes('NIN are required'), 'step 2 no longer gates on a NIN');
 });
 
 test('TeacherOnboarding: prefill + protected submit are wired to the persisted record', () => {
@@ -466,4 +468,83 @@ test('TeacherOnboarding: prefill + protected submit are wired to the persisted r
   assert.ok(src.includes('onboardingStateFromTeacher'), 'prefill goes through the field mapper');
   assert.ok(src.includes('buildOnboardPayload'), 'submit goes through the no-clobber payload builder');
   assert.ok(src.includes('!recordLoaded'), 'submit stays disabled until the saved record has loaded');
+});
+
+// ---------- 10. scheme-less social URLs are normalised before storage ----------
+// Emmanuel (1 Dec, same build as the NIN deferral): teachers type
+// "www.linkedin.com/in/name" or "linkedin.com/in/name" without the
+// https:// scheme — sign-up and onboarding must accept those and store
+// the canonical full URL.
+test('buildTeacherRegisterPayload normalises scheme-less social URLs to canonical https:// URLs', () => {
+  const p = buildTeacherRegisterPayload({
+    ...WIZARD,
+    linkedin: 'www.linkedin.com/in/adaeze-okafor',
+    socialLinks: { instagram: 'instagram.com/adaeze', x: '', facebook: '', tiktok: '', youtube: '' },
+  });
+  assert.equal(p.linkedin, 'https://www.linkedin.com/in/adaeze-okafor', 'www.-prefixed input gains the scheme, host preserved as typed');
+  assert.equal(p.socialLinks.linkedin, 'https://www.linkedin.com/in/adaeze-okafor');
+  assert.equal(p.socialLinks.instagram, 'https://instagram.com/adaeze', 'bare-domain input gains the scheme');
+  assert.equal(p.socialLinks.x, '', 'blank fields stay blank');
+});
+
+test('buildTeacherRegisterPayload leaves full https:// social URLs byte-identical', () => {
+  const p = buildTeacherRegisterPayload(WIZARD);
+  assert.equal(p.linkedin, WIZARD.linkedin);
+  assert.equal(p.socialLinks.instagram, 'https://instagram.com/adaeze');
+  assert.deepEqual(p.socialLinks, { ...WIZARD.socialLinks, linkedin: WIZARD.linkedin });
+});
+
+test('POST /api/auth/register stores scheme-less socials in canonical form', async () => {
+  const payload = buildTeacherRegisterPayload({
+    ...WIZARD,
+    email: `${RUN}schemeless@example.com`,
+    username: `${RUN}adaezetwo`,
+    linkedin: 'linkedin.com/in/adaeze-okafor',
+    socialLinks: { instagram: 'www.instagram.com/adaeze', x: '', facebook: '', tiktok: '', youtube: '' },
+  });
+  const reg = await api('POST', '/api/auth/register', { body: payload });
+  assert.equal(reg.status, 200, reg.text);
+  const dash = await api('GET', `/api/teachers/dashboard/${reg.json.uid}`, { token: reg.json.token });
+  assert.equal(dash.status, 200, dash.text);
+  assert.equal(dash.json.teacher.linkedin, 'https://linkedin.com/in/adaeze-okafor');
+  assert.equal(dash.json.teacher.socialLinks.instagram, 'https://www.instagram.com/adaeze');
+  assert.equal(dash.json.teacher.socialLinks.linkedin, 'https://linkedin.com/in/adaeze-okafor');
+});
+
+test('buildOnboardPayload normalises scheme-less form socials and round-trips canonical persisted values unchanged', () => {
+  const form = {
+    uid: 'uid-1',
+    name: 'Adaeze Okafor',
+    username: 'adaeze-maths',
+    location: 'Lagos, Nigeria',
+    whatsapp: '+2349099999999',
+    linkedin: 'www.linkedin.com/in/new',
+    socialLinks: { instagram: 'instagram.com/new', x: '', facebook: '', tiktok: '', youtube: '' },
+    videoStandardMet: true,
+    currency: 'NGN',
+    rate: 6000,
+    timezone: 'Africa/Lagos',
+    classroomLink: 'https://zoom.us/new',
+    recordingTool: 'zoom-cloud',
+    bio: 'A sufficiently long bio for onboarding.',
+    subjects: ['Physics'],
+    curricula: ['Nigerian'],
+    availability: { Monday: ['9:00 AM'] },
+    lessonModes: ['online'],
+    videoUrl: '',
+    avatar: '',
+    govIdUrl: '',
+    degreeUrl: '',
+    cvUrl: '',
+  };
+  const p = buildOnboardPayload(form, PERSISTED);
+  assert.equal(p.linkedin, 'https://www.linkedin.com/in/new', 'scheme-less form LinkedIn is stored canonical');
+  assert.equal(p.socialLinks.instagram, 'https://instagram.com/new', 'bare-domain form Instagram is stored canonical');
+
+  // Prefill round-trip: canonical persisted values come back through
+  // onboardingStateFromTeacher → buildOnboardPayload byte-identical.
+  const state = onboardingStateFromTeacher(PERSISTED, null);
+  const roundTripped = buildOnboardPayload({ ...form, linkedin: state.linkedin, socialLinks: state.socialLinks }, PERSISTED);
+  assert.equal(roundTripped.linkedin, WIZARD.linkedin);
+  assert.equal(roundTripped.socialLinks.instagram, 'https://instagram.com/adaeze');
 });
