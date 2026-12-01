@@ -81,18 +81,32 @@ test('isApprovedTeacherRecord mirrors the directory approval gate', () => {
 });
 
 // ---------- unit: academy client payload carries no answer key ----------
-test('academy payload: 6 modules, shuffled options, no correctness fields', () => {
+// Part 1 (curriculum integration) redesigned the payload: each module
+// now serves its lessons, its 5-question quiz bank and its practical.
+// The security invariant is unchanged and stronger: NOTHING in the
+// payload marks any answer as correct — no correctAnswer, no hashes,
+// and no rationales (which name the correct answer in prose).
+test('academy payload: 12 modules with lessons, quiz bank and practical — no correctness fields anywhere', () => {
   const payload = academy.getAcademyModulesForClient();
-  assert.equal(payload.length, 6);
+  assert.equal(payload.length, 12);
+  const raw = JSON.stringify(payload);
+  assert.ok(!raw.includes('correctAnswer'), 'no correctAnswer anywhere in the payload');
+  assert.ok(!raw.includes('correctAnswerHash'), 'no answer hashes in the payload');
+  assert.ok(!raw.includes('rationale'), 'rationales name the correct answer — they stay server-side');
   for (const m of payload) {
-    assert.deepEqual(Object.keys(m).sort(), ['desc', 'id', 'options', 'question', 'title', 'tools']);
-    assert.equal(m.options.length, 3);
-    // The correct answer text is present as content (it is one of the
-    // options) but NOTHING marks it as correct.
+    assert.equal(m.lessons.length, 4, `module ${m.id} lessons`);
+    assert.equal(m.quiz.questions.length, 5, `module ${m.id} quiz questions`);
+    assert.equal(m.quiz.passRequired, 4, `module ${m.id} pass mark`);
     const src = academy.ACADEMY_MODULES.find(x => x.id === m.id);
-    assert.deepEqual([...m.options].sort(), [...src.options].sort());
-    assert.ok(m.options.every(o => typeof o === 'string'), 'options must be bare strings — no per-option correctness flags');
-    assert.ok(!Object.keys(m).some(k => /correct|answer/i.test(k)), 'payload must not carry correctness fields');
+    for (const q of m.quiz.questions) {
+      assert.deepEqual(Object.keys(q).sort(), ['options', 'question'], 'question objects carry no correctness fields');
+      assert.ok(q.options.every(o => typeof o === 'string'), 'options must be bare strings — no per-option correctness flags');
+      // The served options are exactly the file's option set (shuffled).
+      const srcQ = src.quizBank.find(x => x.question === q.question);
+      assert.ok(srcQ, `module ${m.id} question comes from the bank`);
+      assert.deepEqual([...q.options].sort(), [...srcQ.options].sort());
+    }
+    assert.ok(m.practical && m.practical.task && m.practical.passStandard, `module ${m.id} practical served for the workspace`);
   }
 });
 
@@ -253,14 +267,20 @@ test('F-16: an In Progress (clocked-in) session can be completed by its teacher'
 });
 
 // ---------- Academy modules endpoint ----------
-test('academy modules endpoint: enrolled teacher gets questions with no answer key', async () => {
+test('academy modules endpoint: enrolled teacher gets lessons and quiz questions with no answer key', async () => {
   await db.insert('teachers', { uid: TEACHER, name: 'Academy Teacher', status: 'verified', verified: true, academyEnrolled: true, badges: [] });
   const res = await api('GET', '/api/academy/modules', { token: teacherToken });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.modules.length, 6);
+  assert.equal(res.json.modules.length, 12);
+  const raw = JSON.stringify(res.json);
+  assert.ok(!raw.includes('correctAnswer') && !raw.includes('correctAnswerHash') && !raw.includes('rationale'), 'no answer key anywhere in the response');
   for (const m of res.json.modules) {
-    assert.ok(m.question && Array.isArray(m.options) && m.options.length === 3);
-    assert.ok(!('correctAnswer' in m) && !('answerIndex' in m) && !('correct' in m));
+    assert.equal(m.lessons.length, 4);
+    assert.equal(m.quiz.questions.length, 5);
+    for (const q of m.quiz.questions) {
+      assert.ok(Array.isArray(q.options) && q.options.length >= 3);
+      assert.ok(!('correctAnswer' in q) && !('answerIndex' in q) && !('correct' in q));
+    }
   }
 });
 

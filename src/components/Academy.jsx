@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Cpu, Award, BookOpen, Star, CheckCircle, ChevronRight, HelpCircle, 
-  Lock, Play, ShieldAlert, Sparkles, Send, MessageSquare, Loader, Download, 
-  Users, PlusCircle, CreditCard, Clock, Globe
+import {
+  Cpu, Award, BookOpen, Star, CheckCircle, ChevronRight, HelpCircle,
+  Lock, ShieldAlert, Sparkles, Send, MessageSquare, Loader, Download,
+  Users, PlusCircle, CreditCard, Clock, Globe, Upload, ClipboardCheck
 } from 'lucide-react';
+import { uploadFileHosted } from '../utils/upload.js';
 
 export default function Academy({ 
   currentUser, 
@@ -44,18 +45,26 @@ export default function Academy({
   // Progress states
   const [activeModule, setActiveModule] = useState(1);
   const [completedModules, setCompletedModules] = useState([]);
+  const [totalModules, setTotalModules] = useState(12);
   const [xp, setXp] = useState(0);
-  
-  // Video Simulator states
-  const [watchingVideo, setWatchingVideo] = useState(false);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [videoWatched, setVideoWatched] = useState({}); // moduleId -> boolean
-  
-  // Quiz states
-  const [quizAnswer, setQuizAnswer] = useState(null);
-  const [quizSubmitted, setQuizSubmitted] = useState(false);
-  const [quizResult, setQuizResult] = useState(null);
+
+  // Lesson reader state: which lesson is expanded in the workspace.
+  const [openLesson, setOpenLesson] = useState(null);
+
+  // Quiz states: answers are kept per module as an array of selected
+  // answer TEXTS in question order; the server grades the whole bank.
+  const [quizAnswers, setQuizAnswers] = useState({}); // moduleId -> [answerText]
+  const [quizOutcome, setQuizOutcome] = useState(null); // { passed, message } from the server
   const [quizError, setQuizError] = useState(null);
+  const [quizBusy, setQuizBusy] = useState(false);
+
+  // Practical states: the submission form for the active module.
+  const [practicalText, setPracticalText] = useState('');
+  const [practicalArtifactUrl, setPracticalArtifactUrl] = useState('');
+  const [practicalChecklist, setPracticalChecklist] = useState(false);
+  const [practicalBusy, setPracticalBusy] = useState(false);
+  const [practicalMsg, setPracticalMsg] = useState(null); // { ok, text }
+  const [artifactUploading, setArtifactUploading] = useState(false);
   
   // Roleplay simulator states
   const [selectedScenario, setSelectedScenario] = useState('classroom_distraction');
@@ -75,48 +84,50 @@ export default function Academy({
   const chatEndRef = useRef(null);
 
   // Public curriculum overview — titles, tools and descriptions only.
-  // The quiz content itself (question + options) is NOT shipped in this
-  // bundle any more: it is served by GET /api/academy/modules to
-  // enrolled teachers, with options shuffled server-side and no
+  // The learning content itself (lessons, quiz questions, practicals) is
+  // NOT shipped in this bundle: it is served by GET /api/academy/modules
+  // to enrolled teachers, with quiz options shuffled server-side and no
   // correctness markers, and answers are graded only by the server
   // (server/lib/academy.js). Previously the questions sat here with the
   // correct answer as option 0, which published the answer key.
   const MODULE_OVERVIEW = [
-    { id: 1, title: "Digital Classroom Setup", tools: "Google Classroom, Zoom, Notion", desc: "Master layout setups to orchestrate your workspace cleanly. Synchronize class documents, schedule live sessions, and structure curriculum dashboards for parent accountability." },
-    { id: 2, title: "AI-Powered Lesson Planning", tools: "Gemini, ChatGPT, Canva AI", desc: "Write optimized system prompt frameworks to generate detailed 10-week syllabus matrices. Learn to build customized slide decks and automated exercise worksheets." },
-    { id: 3, title: "Video Content for Teachers", tools: "Loom, CapCut, HeyGen", desc: "Produce bite-sized educational video bytes. Learn screen-recording, digital pacing, basic transitions, and AI avatars to drive student engagement outside standard hours." },
-    { id: 4, title: "Online Communication & Professionalism", tools: "Email etiquette, video presence", desc: "Ensure elite positioning by formatting transactional email updates correctly. Master lighting, audio clarity, micro-expressions, and resolving delicate disputes." },
-    { id: 5, title: "Pricing & Positioning Globally", tools: "Rate setting, profile optimization", desc: "Price your skills competitively on the global stage. Structure your hourly billing against verified certifications, specialities, and review trust marks." },
-    { id: 6, title: "Growing Your Student Base", tools: "SEO profiles, referrals, social proof", desc: "Leverage marketplace search algorithms to maximize page views. Implement programmatic referral code structures and translate feedback into social proof assets." }
+    { id: 1, title: "Professional Conduct & the EduVistar Standard", tools: "EduVistar teacher standards, platform messaging", desc: "The professional standard every EduVistar teacher is held to: reliability, honesty about money and progress, respectful boundaries, and keeping all booking, communication, and payment through the platform. This foundation module prepares you for safeguarding and privacy duties in the modules that follow." },
+    { id: 2, title: "Child Safeguarding", tools: "EduVistar safeguarding reporting, parent/guardian communication", desc: "Safeguarding is every EduVistar teacher's personal, non-negotiable duty. This module covers safe lesson settings online and in the home, communication rules with children, prohibited behaviour, and exactly how to handle a disclosure and report concerns immediately." },
+    { id: 3, title: "Data Privacy & Confidentiality", tools: "Device security basics, platform records", desc: "Teachers handle children's and parents' personal data every day. This module explains the Nigeria Data Protection Act 2023 in plain language, the practical habits that keep records safe on devices and on paper, and the red lines for photos, screenshots, and sharing." },
+    { id: 4, title: "Lesson Preparation", tools: "Lesson plan template, curriculum guides, AI assistants (Gemini/ChatGPT)", desc: "Learn how to prepare lessons that actually move a child forward: start from a clear learning objective, match the work to the curriculum and the child's current level, build a step-by-step plan for the full session, and use AI tools to help you prepare without ever putting a child's privacy or accuracy at risk." },
+    { id: 5, title: "Time Management & Reliability", tools: "Calendar/planner, platform schedule", desc: "Build a teaching week you can actually keep: treat booked lessons as fixed appointments, time a 60-minute session so practice and checking are never squeezed out, handle lateness and cancellations the right way through the platform, and protect your preparation time and rest so quality holds as your student load grows." },
+    { id: 6, title: "Digital Tools & Virtual Classrooms", tools: "Video calling (Zoom/Google Meet), Google Classroom, digital whiteboard", desc: "Set up an online classroom that starts on time and survives real life: the essential toolkit, a calm pre-lesson routine, confident sharing of materials and whiteboard work, and honest backup plans for the power cuts and connection failures every Nigerian teacher knows." },
+    { id: 7, title: "Online Teaching Skills", tools: "Video platform, digital whiteboard, short explainer videos", desc: "Learn how to teach well through a screen: how to be present on camera, explain one idea at a time, check real understanding, and use short videos and materials to keep learning going between lessons. This module is for teachers taking online lessons on EduVistar." },
+    { id: 8, title: "Home Tutoring Professionalism", tools: "Teacher ID/profile, lesson materials, platform check-in", desc: "Learn how to carry yourself professionally and safely in a family's home: how to prepare before you go, arrive and set up correctly, conduct yourself during the lesson, and end the visit well. Safeguarding rules for home lessons are firm and apply every time." },
+    { id: 9, title: "Classroom Management", tools: "Lesson routines, platform session tools", desc: "Learn how to keep lessons calm, focused, and fair: set expectations and routines early, prevent disruption before it starts, handle problems without punishment or humiliation, and manage one-to-one lessons and small groups well, online and in person." },
+    { id: 10, title: "Student Engagement", tools: "Questioning techniques, practice activities", desc: "Engagement means the student's mind is at work, not that the lesson is entertaining or the teacher is performing. This module teaches you to recognise real engagement, ask questions that make students think, build active practice into every lesson, and give feedback that motivates students to keep trying." },
+    { id: 11, title: "Communication with Parents", tools: "Platform messaging, progress updates", desc: "Parents are partners in their child's learning, and steady, honest communication is how that partnership works. This module covers building trust through structured updates, handling difficult conversations early and kindly, and keeping clear boundaries on channels, hours, privacy and escalation." },
+    { id: 12, title: "Assessment & Reporting", tools: "Marking rubrics, platform records, progress reports", desc: "Assessment is how you know your teaching worked, and records are the evidence behind every report and plan. This module covers checking learning as you teach, marking fairly against a standard, writing honest parent progress reports from recorded evidence, and using results to plan what comes next." }
   ];
   const modules = MODULE_OVERVIEW;
 
-  // Quiz content fetched from the API once the teacher is enrolled:
-  // { [moduleId]: { question, options } } — options arrive pre-shuffled
-  // from the server; the client never learns which one is correct.
-  const [quizByModule, setQuizByModule] = useState({});
+  // Full module content fetched from the API once the teacher is
+  // enrolled: { [moduleId]: { lessons, quiz, practical, state,
+  // myProgress } } — quiz options arrive pre-shuffled from the server;
+  // the client never learns which answers are correct.
+  const [moduleContent, setModuleContent] = useState({});
+  const fetchModuleContent = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/academy/modules`, { headers: getAuthHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.modules)) {
+        const map = {};
+        for (const m of data.modules) map[m.id] = m;
+        setModuleContent(map);
+      }
+    } catch { /* the workspace shows an unavailable note until content loads */ }
+  };
   useEffect(() => {
     if (!enrolled) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE}/academy/modules`, { headers: getAuthHeaders() });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled && Array.isArray(data.modules)) {
-          const map = {};
-          for (const m of data.modules) map[m.id] = { question: m.question, options: m.options };
-          setQuizByModule(map);
-        }
-      } catch { /* the quiz area shows an unavailable note until content loads */ }
-    })();
-    return () => { cancelled = true; };
+    fetchModuleContent();
+    // eslint-disable-next-line
   }, [enrolled]);
-
-  const [shuffledOptions, setShuffledOptions] = useState([]);
-  useEffect(() => {
-    setShuffledOptions([...(quizByModule[activeModule]?.options || [])]);
-  }, [activeModule, quizByModule]);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('eduvista_token');
@@ -142,6 +153,7 @@ export default function Academy({
         setAcademyActive(data.active === true);
         setCurriculum(data.modules || []);
         setCompletedModules(data.completedModules || []);
+        setTotalModules(data.totalModules || 12);
         setXp(data.xp || 0);
       }
     } catch (err) {
@@ -281,33 +293,50 @@ export default function Academy({
     }, 2000);
   };
 
-  // Simulate Video player course watching
-  const startVideoWatch = () => {
-    setWatchingVideo(true);
-    setVideoProgress(0);
-    
-    const interval = setInterval(() => {
-      setVideoProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setWatchingVideo(false);
-          setVideoWatched(v => ({ ...v, [activeModule]: true }));
-          return 100;
-        }
-        return prev + 10;
+  // Reset transient per-module UI whenever the teacher switches
+  // modules: the lesson reader closes and quiz/practical messages clear.
+  // (The previous practical submission itself stays visible in the
+  // practical status panel, so a returned 'not yet' can be revised.)
+  useEffect(() => {
+    setOpenLesson(null);
+    setQuizOutcome(null);
+    setQuizError(null);
+    setPracticalMsg(null);
+    const sub = moduleContent[activeModule]?.myProgress?.practicalSubmission;
+    setPracticalText(sub?.text || '');
+    setPracticalArtifactUrl(sub?.artifactUrl || '');
+    setPracticalChecklist(sub?.checklistAttested === true);
+    // moduleContent is read for the prefill only — it is deliberately
+    // not a dependency, so a background refetch never wipes typed work.
+    // eslint-disable-next-line
+  }, [activeModule]);
+
+  // Mark one lesson as read. Lesson progress is evidence of engagement
+  // (it drives the module's in-progress state) — completion itself is
+  // decided only by the quiz + practical, server-side.
+  const handleMarkLessonRead = async (lessonId) => {
+    try {
+      const res = await fetch(`${API_BASE}/academy/lesson-progress`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ userId: currentUser.uid, moduleId: activeModule, lessonId })
       });
-    }, 500);
+      if (res.ok) fetchModuleContent();
+    } catch { /* the lesson stays unmarked; the teacher can retry */ }
   };
 
-  // Submit Quiz answer. The client holds NO answer key: the selected
-  // answer's text goes to the server, which grades it against its own
-  // key and returns the verdict. A network failure therefore completes
-  // nothing — the old local fallback that marked modules complete (and
-  // unlocked the badge) entirely client-side is gone.
+  // Submit the module quiz. The client holds NO answer key: the five
+  // selected answer texts go to the server, which grades the whole bank
+  // against its own hashes and returns the verdict. A network failure
+  // therefore completes nothing — no local fallback marks progress.
   const handleQuizSubmit = async (e) => {
     e.preventDefault();
-    if (quizAnswer === null) return;
+    const answers = quizAnswers[activeModule] || [];
+    const total = moduleContent[activeModule]?.quiz?.totalQuestions || 0;
+    if (answers.filter(Boolean).length !== total || total === 0) return;
     setQuizError(null);
+    setQuizOutcome(null);
+    setQuizBusy(true);
     try {
       const res = await fetch(`${API_BASE}/academy/submit-quiz`, {
         method: 'POST',
@@ -315,36 +344,82 @@ export default function Academy({
         body: JSON.stringify({
           userId: currentUser.uid,
           moduleId: activeModule,
-          answerText: quizAnswer
+          answers
         })
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setQuizError(data?.error || 'Could not submit your answer. Please try again.');
+        setQuizError(data?.error || 'Could not submit your quiz. Please try again.');
         return;
       }
-      setQuizSubmitted(true);
-      setQuizResult(Boolean(data.success));
+      setQuizOutcome({ passed: Boolean(data.success), message: data.message || '' });
       if (data.success) {
-        if (!completedModules.includes(activeModule)) {
-          setCompletedModules(prev => [...prev, activeModule]);
-          setXp(prev => prev + 200);
-        }
-        if (data.academyCompleted || data.completedCount >= 6) {
-          onUnlockBadge('badge-ai-cert');
-        }
+        fetchModuleContent();
+        fetchStatus();
       }
     } catch (err) {
-      setQuizError('Connection error: your answer was not submitted. Please retry.');
+      setQuizError('Connection error: your quiz was not submitted. Please retry.');
+    } finally {
+      setQuizBusy(false);
     }
   };
 
   const handleNextModule = () => {
-    setQuizAnswer(null);
-    setQuizSubmitted(false);
-    setQuizResult(null);
+    setQuizOutcome(null);
     setQuizError(null);
-    setActiveModule(prev => Math.min(prev + 1, 6));
+    setActiveModule(prev => Math.min(prev + 1, totalModules));
+  };
+
+  // Submit the module practical for admin marking. What a valid
+  // submission needs (typed work / checklist attestation / uploaded
+  // artifact) is enforced by the server per module; this form collects
+  // all three and lets the server judge.
+  const handlePracticalSubmit = async (e) => {
+    e.preventDefault();
+    setPracticalMsg(null);
+    setPracticalBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/academy/submit-practical`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          userId: currentUser.uid,
+          moduleId: activeModule,
+          text: practicalText,
+          artifactUrl: practicalArtifactUrl || undefined,
+          checklistAttested: practicalChecklist
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setPracticalMsg({ ok: false, text: data?.error || 'Could not submit your practical. Please try again.' });
+        return;
+      }
+      setPracticalMsg({ ok: true, text: data.message || 'Practical submitted for marking.' });
+      fetchModuleContent();
+      fetchStatus();
+    } catch (err) {
+      setPracticalMsg({ ok: false, text: 'Connection error: your practical was not submitted. Please retry.' });
+    } finally {
+      setPracticalBusy(false);
+    }
+  };
+
+  // Upload a practical artifact (the Module 7 mock-lesson video, or
+  // Module 6 photo/screenshot evidence) through the existing hosted
+  // upload path, then hold the returned URL for the submission.
+  const handleArtifactFile = async (file, kind) => {
+    if (!file) return;
+    setArtifactUploading(true);
+    setPracticalMsg(null);
+    try {
+      const url = await uploadFileHosted(file, { type: kind === 'video' ? 'video' : 'auto' });
+      setPracticalArtifactUrl(url);
+    } catch (err) {
+      setPracticalMsg({ ok: false, text: err.message || 'Upload failed. Please try again.' });
+    } finally {
+      setArtifactUploading(false);
+    }
   };
 
   // Submit chat message to Roleplay API
@@ -645,7 +720,7 @@ export default function Academy({
           {enrolled && (
             <div className="flex items-center gap-2 bg-brand-cream/5 border border-brand-cream/10 rounded-full px-2.5 py-1.5 self-end md:self-auto overflow-x-auto whitespace-nowrap max-w-full scrollbar-none">
               {['modules', 'roleplay', 'forum', 'certificate'].map(tab => {
-                const isCertLocked = tab === 'certificate' && completedModules.length < 6;
+                const isCertLocked = tab === 'certificate' && completedModules.length < totalModules;
                 return (
                   <button
                     key={tab}
@@ -687,8 +762,8 @@ export default function Academy({
                 <div className="flex items-start gap-3">
                   <CheckCircle className="w-5 h-5 text-emerald-400 mt-0.5" />
                   <div>
-                    <span className="font-heading font-bold text-white text-xs block">6 Curriculum Alignment Modules</span>
-                    <span className="font-sans text-2xs text-brand-cream/50 leading-relaxed">Master Google Classroom, Notion setups, and Lesson Prompt frameworks.</span>
+                    <span className="font-heading font-bold text-white text-xs block">12 Readiness Curriculum Modules</span>
+                    <span className="font-sans text-2xs text-brand-cream/50 leading-relaxed">Professional conduct, safeguarding, privacy, lesson preparation, online and home teaching, classroom management, engagement, parent communication, and assessment — each with lessons, a quiz, and a marked practical.</span>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -958,7 +1033,7 @@ export default function Academy({
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-brand-clay font-bold">{xp} XP</span>
                       <span className="text-brand-cream/20">|</span>
-                      <span className="font-mono text-xs text-brand-cream/60">{completedModules.length}/6 Completed</span>
+                      <span className="font-mono text-xs text-brand-cream/60">{completedModules.length}/{totalModules} Completed</span>
                     </div>
                   </div>
 
@@ -966,32 +1041,42 @@ export default function Academy({
                     {modules.map(mod => {
                       const isActive = activeModule === mod.id;
                       const isDone = completedModules.includes(mod.id);
+                      const mState = moduleContent[mod.id]?.state || (isDone ? 'complete' : 'available');
+                      const isLocked = mState === 'locked';
                       return (
                         <button
                           key={mod.id}
-                          onClick={() => {
-                            setActiveModule(mod.id);
-                            setQuizAnswer(null);
-                            setQuizSubmitted(false);
-                            setQuizResult(null);
-                          }}
+                          disabled={isLocked}
+                          onClick={() => setActiveModule(mod.id)}
                           className={`w-full py-4 px-5 rounded-2xl border text-left font-sans transition-all duration-300 flex justify-between items-center ${
-                            isActive
+                            isLocked
+                              ? 'border-brand-cream/5 bg-brand-charcoal/30 opacity-50 cursor-not-allowed'
+                              : isActive
                               ? 'border-brand-clay bg-brand-clay/5 ring-1 ring-brand-clay'
                               : 'border-brand-cream/10 bg-brand-charcoal/50 hover:border-brand-cream/20'
                           }`}
                         >
                           <div className="space-y-1">
-                            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-cream/40">Module 0{mod.id}</span>
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-cream/40">Module {String(mod.id).padStart(2, '0')}</span>
                             <span className="font-heading font-bold text-sm text-white block">{mod.title}</span>
+                            <span className="font-mono text-[8px] uppercase tracking-wider block">
+                              {isDone ? <span className="text-emerald-400">Complete</span>
+                                : mState === 'awaiting-review' ? <span className="text-amber-400">Practical awaiting review</span>
+                                : mState === 'in-progress' ? <span className="text-brand-clay">In progress</span>
+                                : isLocked ? <span className="text-brand-cream/40">Locked — complete the previous module</span>
+                                : <span className="text-brand-cream/50">Not started</span>}
+                            </span>
                           </div>
                           <div className="flex items-center gap-2">
-                            {isDone && (
+                            {isDone ? (
                               <span className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-mono text-[9px] font-bold">
                                 ✓
                               </span>
+                            ) : isLocked ? (
+                              <Lock className="w-4 h-4 text-brand-cream/30" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-brand-cream/30" />
                             )}
-                            <ChevronRight className="w-4 h-4 text-brand-cream/30" />
                           </div>
                         </button>
                       );
@@ -1004,132 +1089,248 @@ export default function Academy({
                   
                   {/* Module details */}
                   <div className="space-y-2 border-b border-brand-cream/10 pb-4">
-                    <span className="font-mono text-[9px] text-brand-clay tracking-widest block uppercase">MODULE 0{activeModule} // WORKSPACE</span>
+                    <span className="font-mono text-[9px] text-brand-clay tracking-widest block uppercase">MODULE {String(activeModule).padStart(2, '0')} // WORKSPACE{moduleContent[activeModule]?.track ? ` · ${moduleContent[activeModule].track.toUpperCase()} TRACK` : ''}</span>
                     <h4 className="font-heading font-bold text-xl text-white">{modules[activeModule - 1].title}</h4>
                     <p className="font-sans text-xs text-brand-cream/70 leading-relaxed">
                       {modules[activeModule - 1].desc}
                     </p>
                   </div>
 
-                  {/* Video buff module simulator */}
-                  {!videoWatched[activeModule] && !completedModules.includes(activeModule) ? (
-                    <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-3xl p-8 text-center space-y-5">
-                      <Play className="w-10 h-10 text-brand-clay mx-auto fill-brand-clay/10" />
-                      <h4 className="font-heading font-bold text-sm text-white">Pedagogical Training Video Session</h4>
-                      <p className="font-sans text-2xs text-brand-cream/60 max-w-md mx-auto">
-                        To unlock the validation exam quiz for this module, you must watch the interactive instructional video covering: <span className="font-bold text-white">{modules[activeModule - 1].tools}</span>.
-                      </p>
-                      
-                      {watchingVideo ? (
-                        <div className="space-y-3 max-w-xs mx-auto">
-                          <div className="w-full bg-brand-cream/10 rounded-full h-1.5 overflow-hidden">
-                            <div className="bg-brand-clay h-full transition-all duration-300" style={{ width: `${videoProgress}%` }} />
-                          </div>
-                          <span className="font-mono text-[9px] text-brand-cream/40 uppercase block">
-                            Streaming training byte // {videoProgress}% buffered
-                          </span>
+                  {(() => {
+                    const content = moduleContent[activeModule];
+                    const mp = content?.myProgress || { lessonsViewed: [], quizPassed: false, practicalStatus: 'not-submitted', practicalFeedback: null, practicalSubmission: null };
+                    const mState = content?.state || 'available';
+                    if (!content) {
+                      return <p className="font-sans text-xs text-brand-cream/50">Module content is loading — if this message persists, please reload the page.</p>;
+                    }
+                    if (mState === 'locked') {
+                      return (
+                        <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-3xl p-8 text-center space-y-4">
+                          <Lock className="w-8 h-8 text-brand-cream/40 mx-auto" />
+                          <h4 className="font-heading font-bold text-sm text-white">This module is locked</h4>
+                          <p className="font-sans text-2xs text-brand-cream/60 max-w-md mx-auto leading-relaxed">
+                            The Academy path is taken in order. Complete Module {content.prerequisite} — its quiz and its practical — to unlock this module.
+                          </p>
                         </div>
-                      ) : (
-                        <button
-                          onClick={startVideoWatch}
-                          className="btn-magnetic py-2.5 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-bold text-[10px] uppercase tracking-wider"
-                        >
-                          Watch Course Video (Simulated 5s)
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    /* Quiz Question view */
-                    <div className="space-y-4 animate-fade-up">
-                      <div className="flex justify-between items-center text-[10px] text-brand-cream/40 font-mono">
-                        <span className="flex items-center gap-1.5 text-white font-bold">
-                          <HelpCircle className="w-4 h-4 text-brand-clay" /> ACTIVE MODULE VALIDATION EXAM
-                        </span>
-                        <span className="text-emerald-400">✓ COURSE VIDEO COMPLETED</span>
-                      </div>
+                      );
+                    }
+                    const answers = quizAnswers[activeModule] || [];
+                    const allAnswered = answers.filter(Boolean).length === (content.quiz?.totalQuestions || 0) && (content.quiz?.totalQuestions || 0) > 0;
+                    const needsArtifact = activeModule === 7;
+                    const acceptsArtifact = activeModule === 6 || activeModule === 4;
+                    const needsChecklist = content.practical?.verification === 'mixed';
+                    return (
+                      <div className="space-y-8">
+                        {/* Lessons */}
+                        <div className="space-y-3">
+                          <span className="flex items-center gap-1.5 text-white font-bold font-mono text-[10px] uppercase tracking-wider">
+                            <BookOpen className="w-4 h-4 text-brand-clay" /> Lessons
+                          </span>
+                          {content.lessons.map(lesson => {
+                            const read = mp.lessonsViewed.includes(lesson.id);
+                            const isOpen = openLesson === lesson.id;
+                            return (
+                              <div key={lesson.id} className="bg-brand-cream/5 border border-brand-cream/10 rounded-2xl overflow-hidden">
+                                <button type="button" onClick={() => setOpenLesson(isOpen ? null : lesson.id)} className="w-full p-4 flex justify-between items-center text-left gap-3">
+                                  <span className="font-sans text-xs text-white font-semibold">{lesson.id} · {lesson.title}</span>
+                                  {read
+                                    ? <span className="font-mono text-[9px] text-emerald-400 font-bold shrink-0">✓ READ</span>
+                                    : <span className="font-mono text-[9px] text-brand-cream/40 shrink-0">{isOpen ? 'CLOSE' : 'READ'}</span>}
+                                </button>
+                                {isOpen && (
+                                  <div className="px-4 pb-4 space-y-3">
+                                    {lesson.body.split('\n\n').map((para, i) => (
+                                      <p key={i} className="font-sans text-xs text-brand-cream/75 leading-relaxed">{para}</p>
+                                    ))}
+                                    {!read && (
+                                      <button type="button" onClick={() => handleMarkLessonRead(lesson.id)} className="py-2 px-5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-[10px] uppercase tracking-wider">
+                                        Mark lesson as read
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
 
-                      <div className="bg-brand-cream/5 border border-brand-cream/10 p-4 rounded-2xl">
-                        <p className="font-sans text-xs text-white leading-relaxed font-semibold">
-                          {quizByModule[activeModule]?.question || 'Validation exam content is loading — if this message persists, please reload the page.'}
-                        </p>
-                      </div>
-
-                      <form onSubmit={handleQuizSubmit} className="space-y-3 font-sans text-xs">
-                        {shuffledOptions.map((opt, idx) => {
-                          const isSelected = quizAnswer === opt;
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              disabled={quizSubmitted}
-                              onClick={() => setQuizAnswer(opt)}
-                              className={`w-full p-4 rounded-xl border text-left leading-normal transition-all duration-300 ${
-                                isSelected
-                                  ? 'border-brand-clay bg-brand-clay/10 text-white font-semibold'
-                                  : 'border-brand-cream/10 bg-brand-cream/5 text-brand-cream/80 hover:border-brand-cream/20'
-                              }`}
-                            >
-                              <span className="font-bold block text-[10px] mb-1">OPTION 0{idx + 1}</span>
-                              {opt}
-                            </button>
-                          );
-                        })}
-
-                        {quizError && (
-                          <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
-                            ⚠️ {quizError}
+                        {/* Quiz — the module's 5-question bank, graded by the server */}
+                        <div className="space-y-4 border-t border-brand-cream/10 pt-6">
+                          <div className="flex justify-between items-center text-[10px] text-brand-cream/40 font-mono">
+                            <span className="flex items-center gap-1.5 text-white font-bold">
+                              <HelpCircle className="w-4 h-4 text-brand-clay" /> MODULE QUIZ — {content.quiz.totalQuestions} QUESTIONS
+                            </span>
+                            <span>PASS MARK: {content.quiz.passRequired}/{content.quiz.totalQuestions}</span>
                           </div>
-                        )}
-
-                        {/* Submit actions */}
-                        {!quizSubmitted ? (
-                          <button
-                            type="submit"
-                            disabled={quizAnswer === null}
-                            className={`btn-magnetic w-full py-3 rounded-full font-bold uppercase tracking-wider text-xs text-white ${
-                              quizAnswer === null
-                                ? 'bg-brand-moss/45 cursor-not-allowed shadow-none'
-                                : 'bg-brand-clay hover:bg-brand-clay/90'
-                            }`}
-                          >
-                            Submit Answer
-                          </button>
-                        ) : (
-                          <div className="space-y-4 pt-2">
-                            {quizResult ? (
-                              <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
-                                🎉 Correct! You solved the validation question. +200 XP earned.
-                              </div>
-                            ) : (
-                              <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
-                                ❌ Incorrect answer. Review the module outline and tools list, then retry.
-                              </div>
-                            )}
-                            
-                            <div className="flex gap-3">
-                              {quizResult ? (
-                                <button
-                                  type="button"
-                                  onClick={handleNextModule}
-                                  className="flex-1 py-3 bg-brand-moss hover:bg-brand-moss/80 font-bold uppercase tracking-wider text-xs text-brand-cream rounded-full"
-                                >
-                                  {activeModule < 6 ? "Proceed to Next Module" : "View Certification"}
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => { setQuizSubmitted(false); setQuizAnswer(null); setQuizResult(null); setQuizError(null); }}
-                                  className="flex-1 py-3 bg-brand-clay/10 border border-brand-clay/30 hover:bg-brand-clay/15 text-brand-clay font-bold uppercase tracking-wider text-xs rounded-full"
-                                >
-                                  Try Assessment Quiz Again
-                                </button>
-                              )}
+                          {mp.quizPassed ? (
+                            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                              ✓ QUIZ PASSED
                             </div>
+                          ) : (
+                            <form onSubmit={handleQuizSubmit} className="space-y-5 font-sans text-xs">
+                              {content.quiz.questions.map((q, qi) => (
+                                <div key={qi} className="space-y-2">
+                                  <p className="font-sans text-xs text-white leading-relaxed font-semibold">{qi + 1}. {q.question}</p>
+                                  {q.options.map((opt, oi) => {
+                                    const isSelected = answers[qi] === opt;
+                                    return (
+                                      <button
+                                        key={oi}
+                                        type="button"
+                                        onClick={() => setQuizAnswers(prev => {
+                                          const next = [...(prev[activeModule] || [])];
+                                          next[qi] = opt;
+                                          return { ...prev, [activeModule]: next };
+                                        })}
+                                        className={`w-full p-3.5 rounded-xl border text-left leading-normal transition-all duration-300 ${
+                                          isSelected
+                                            ? 'border-brand-clay bg-brand-clay/10 text-white font-semibold'
+                                            : 'border-brand-cream/10 bg-brand-cream/5 text-brand-cream/80 hover:border-brand-cream/20'
+                                        }`}
+                                      >
+                                        {opt}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ))}
+                              {quizError && (
+                                <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                                  ⚠️ {quizError}
+                                </div>
+                              )}
+                              {quizOutcome && !quizOutcome.passed && (
+                                <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                                  ❌ {quizOutcome.message}
+                                </div>
+                              )}
+                              <button
+                                type="submit"
+                                disabled={!allAnswered || quizBusy}
+                                className={`btn-magnetic w-full py-3 rounded-full font-bold uppercase tracking-wider text-xs text-white ${
+                                  !allAnswered || quizBusy
+                                    ? 'bg-brand-moss/45 cursor-not-allowed shadow-none'
+                                    : 'bg-brand-clay hover:bg-brand-clay/90'
+                                }`}
+                              >
+                                {quizBusy ? 'Submitting...' : 'Submit Quiz'}
+                              </button>
+                            </form>
+                          )}
+                          {quizOutcome?.passed && (
+                            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                              🎉 {quizOutcome.message}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Practical — submitted here, marked by an admin against the rubric */}
+                        <div className="space-y-4 border-t border-brand-cream/10 pt-6">
+                          <span className="flex items-center gap-1.5 text-white font-bold font-mono text-[10px] uppercase tracking-wider">
+                            <ClipboardCheck className="w-4 h-4 text-brand-clay" /> Practical — {content.practical.title}
+                          </span>
+                          <p className="font-sans text-xs text-brand-cream/75 leading-relaxed whitespace-pre-line">{content.practical.task}</p>
+                          <p className="font-sans text-2xs text-brand-cream/50 leading-relaxed">
+                            <span className="font-bold text-brand-cream/70">How to submit:</span> {content.practical.submission}
+                          </p>
+                          <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-2xl p-4 space-y-2">
+                            <span className="font-mono text-[9px] text-brand-clay uppercase tracking-widest font-bold block">How it is marked</span>
+                            {content.practical.rubric.map((r, i) => (
+                              <p key={i} className="font-sans text-2xs text-brand-cream/70 leading-relaxed">
+                                <span className="text-white font-semibold">{r.criterion}:</span> {r.pass}
+                              </p>
+                            ))}
+                            <p className="font-sans text-2xs text-brand-cream/50 leading-relaxed pt-1">
+                              <span className="font-bold text-brand-cream/70">Pass standard:</span> {content.practical.passStandard}
+                            </p>
                           </div>
+
+                          {mp.practicalStatus === 'passed' ? (
+                            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                              ✓ PRACTICAL PASSED
+                            </div>
+                          ) : mp.practicalStatus === 'pending-review' ? (
+                            <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 p-4 rounded-xl text-center font-mono text-[10px] font-bold">
+                              ⏳ SUBMITTED — AWAITING MARKING BY THE EDUVISTAR TEAM
+                            </div>
+                          ) : (
+                            <form onSubmit={handlePracticalSubmit} className="space-y-4 font-sans text-xs">
+                              {mp.practicalStatus === 'not-yet' && (
+                                <div className="bg-rose-500/10 border border-rose-500/20 text-rose-300 p-4 rounded-xl space-y-2">
+                                  <span className="font-mono text-[10px] font-bold block">RETURNED — NOT YET A PASS</span>
+                                  {mp.practicalFeedback && (
+                                    <p className="font-sans text-2xs leading-relaxed">Marker feedback: {mp.practicalFeedback}</p>
+                                  )}
+                                  <p className="font-sans text-2xs leading-relaxed text-rose-200/70">Your previous submission has been loaded into the form below — revise it against the feedback and resubmit.</p>
+                                </div>
+                              )}
+                              {!needsArtifact && (
+                                <textarea
+                                  value={practicalText}
+                                  onChange={(e) => setPracticalText(e.target.value)}
+                                  placeholder="Type your practical work here..."
+                                  className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl p-4 text-white focus:outline-none focus:border-brand-clay h-36 resize-y font-sans text-xs"
+                                />
+                              )}
+                              {(needsArtifact || acceptsArtifact) && (
+                                <div className="space-y-2">
+                                  <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block">
+                                    {needsArtifact ? 'Upload your recorded mock lesson (video)' : 'Upload evidence / your work as a file (optional)'}
+                                  </label>
+                                  <label className="flex items-center gap-2 cursor-pointer bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-3 text-brand-cream/70 hover:border-brand-cream/25">
+                                    <Upload className="w-4 h-4 text-brand-clay shrink-0" />
+                                    <span className="font-sans text-2xs">
+                                      {artifactUploading ? 'Uploading...' : practicalArtifactUrl ? 'Uploaded ✓ — choose a different file to replace it' : 'Choose a file to upload'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept={needsArtifact ? 'video/*' : 'image/*,video/*,.pdf'}
+                                      className="hidden"
+                                      onChange={(e) => handleArtifactFile(e.target.files?.[0], needsArtifact ? 'video' : 'media')}
+                                    />
+                                  </label>
+                                </div>
+                              )}
+                              {needsChecklist && (
+                                <label className="flex items-start gap-3 bg-brand-cream/5 border border-brand-cream/10 rounded-xl p-4 cursor-pointer">
+                                  <input type="checkbox" checked={practicalChecklist} onChange={(e) => setPracticalChecklist(e.target.checked)} className="mt-0.5" />
+                                  <span className="font-sans text-2xs text-brand-cream/75 leading-relaxed">
+                                    I confirm I have completed every item of the checklist / pledge set out in this module's task, honestly and in full.
+                                  </span>
+                                </label>
+                              )}
+                              {practicalMsg && (
+                                <div className={`${practicalMsg.ok ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-400'} border p-4 rounded-xl text-center font-mono text-[10px] font-bold`}>
+                                  {practicalMsg.text}
+                                </div>
+                              )}
+                              <button
+                                type="submit"
+                                disabled={practicalBusy || artifactUploading}
+                                className={`btn-magnetic w-full py-3 rounded-full font-bold uppercase tracking-wider text-xs text-white ${
+                                  practicalBusy || artifactUploading
+                                    ? 'bg-brand-moss/45 cursor-not-allowed shadow-none'
+                                    : 'bg-brand-clay hover:bg-brand-clay/90'
+                                }`}
+                              >
+                                {practicalBusy ? 'Submitting...' : mp.practicalStatus === 'not-yet' ? 'Resubmit Practical' : 'Submit Practical for Marking'}
+                              </button>
+                            </form>
+                          )}
+                        </div>
+
+                        {mState === 'complete' && (
+                          <button
+                            type="button"
+                            onClick={handleNextModule}
+                            className="w-full py-3 bg-brand-moss hover:bg-brand-moss/80 font-bold uppercase tracking-wider text-xs text-brand-cream rounded-full"
+                          >
+                            {activeModule < totalModules ? 'Proceed to Next Module' : 'View Certification'}
+                          </button>
                         )}
-                      </form>
-                    </div>
-                  )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -1390,7 +1591,7 @@ export default function Academy({
             )}
 
             {/* --- TAB 4: CERTIFICATE VIEW --- */}
-            {activeTab === 'certificate' && completedModules.length >= 6 && (
+            {activeTab === 'certificate' && completedModules.length >= totalModules && (
               <div className="max-w-3xl mx-auto space-y-8 animate-fade-up">
                 
                 {/* Visual Certificate Card */}
@@ -1417,7 +1618,7 @@ export default function Academy({
                     </div>
 
                     <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed max-w-lg mx-auto">
-                      For successfully completing the 6-module curriculum including digital classroom setups, AI lesson configurations, online video presence pacing, global positioning billing structures, and search optimization referrals.
+                      For successfully completing all 12 modules of the EduVistar Academy readiness curriculum — professional conduct, child safeguarding, data privacy, lesson preparation, time management, digital tools, online teaching skills, home tutoring professionalism, classroom management, student engagement, communication with parents, and assessment &amp; reporting — each with its certifying quiz and marked practical passed.
                     </p>
                   </div>
 

@@ -1,0 +1,115 @@
+{
+  "id": 11,
+  "title": "Communication with Parents",
+  "tools": "Platform messaging, progress updates",
+  "desc": "Parents are partners in their child's learning, and steady, honest communication is how that partnership works. This module covers building trust through structured updates, handling difficult conversations early and kindly, and keeping clear boundaries on channels, hours, privacy and escalation.",
+  "track": "core",
+  "prerequisite": 10,
+  "estimatedMinutes": 60,
+  "lessons": [
+    {
+      "id": "11.1",
+      "title": "Parents are partners",
+      "body": "On EduVistar, parents book teachers for online or home lessons, and parents pay and decide whether lessons continue. That commercial fact is also an educational truth: a child learns fastest when the teacher and the parent are working as partners, each doing the part only they can do. You see the child in lessons, working through problems and revealing exactly where understanding breaks down. The parent sees the child at home — their habits, confidence, distractions and the time they really have for practice. Neither view is complete alone.\n\nPartnership begins at the start, not when a problem appears. In your first conversations, agree how and when you will update the parent, what a good week of practice looks like at home, and what the parent should tell you — for example, a change at school, a difficult topic coming up in class, or a week when the family is travelling. Ask what success looks like for them: passing BECE, catching up in mathematics, reading more confidently, or preparing for WAEC. Their goal shapes your priorities, and naming it together prevents misunderstandings months later.\n\nTreat parents with the respect due to a partner, even when you know more about the subject than they do. Many parents feel anxious about their child's progress and may express it as sharp questions or silence. Both usually mean the same thing: they care and they are not sure what is happening. Clear, regular communication, covered in the next lesson, answers that anxiety far better than defensiveness. Never talk down to a parent, never hide behind technical language, and never make a parent feel blamed for a child's difficulty.\n\nPartnership also has limits, which later lessons cover in detail. You are partners in the child's learning, not friends sharing personal matters, and communication stays on the platform where booking, payment, records and messages belong. That protects the parent, the child and you. Keep your tone warm, professional and focused on the child in every message, from the first greeting to the most difficult update.\n\nWhen parents feel like partners, practical things improve. Homework is more likely to be attempted because someone at home understands why it matters. Concerns reach you early, while they are small. Renewals and recommendations follow naturally, because the parent has watched progress happen instead of being asked to trust a promise. Most importantly, the child feels supported from both sides rather than caught between home and lessons. That feeling, sustained over months, is one of the strongest advantages a private teacher can create."
+    },
+    {
+      "id": "11.2",
+      "title": "Updates that build trust",
+      "body": "Trust is built in small, regular updates, not in one long report at the end of a term. A parent who hears from you steadily does not need to wonder, worry or chase you for news. Two rhythms work together on EduVistar: a brief note after lessons where the platform supports it, and a structured periodic update that pulls several weeks together. Agree both rhythms with the parent at the start, as Lesson 11.1 advised, and then keep the rhythm even in ordinary weeks. Consistency itself is the message: this teacher is organised and watching my child closely.\n\nA brief after-lesson note can be three or four sentences. Name what you covered, one thing the child did well, and anything set for practice. \"Today we worked on changing fractions to decimals. Adaeze can now convert unit fractions confidently. She will practise six questions for Thursday.\" That takes two minutes to write and gives the parent a clear picture, a nameable success and a way to help at home. Do not write an essay after every lesson; short and regular beats long and rare.\n\nThe periodic update needs structure, because parents skim. Use the same headings each time so the parent learns where to look: what was covered, what the child can now do, what is still shaky, what comes next, and what the parent can do at home. Be specific in every section. \"We covered addition of fractions with different denominators\" is useful; \"we did fractions\" is not. \"He can now find a common denominator without help\" shows progress with evidence. \"Word problems that need two steps are still shaky\" is honest and precise.\n\nWrite in clear, plain language and a respectful tone. Avoid educational jargon where a simple word will do, and explain any term you must use. Never use blame — not of the child, not of the school, and not of the parent. Compare the child with their own earlier work, not with other children, and never mention another family's child in an update. Each family's information belongs to them alone.\n\nFinally, do not promise what you cannot control. You can promise a plan, effort, practice and honest reporting. You cannot honestly promise a particular grade or examination result. Parents respect a teacher who says \"This is where we are, this is the plan, and this is how we will know it is working\" far more than one who offers cheerful guarantees. Every update you send is also a record of your professionalism, kept through the platform — write each one as if you would be glad to read it again in three months, because you may need to."
+    },
+    {
+      "id": "11.3",
+      "title": "Difficult conversations",
+      "body": "Every teacher eventually faces a difficult conversation: a child is falling behind, behaviour in lessons is blocking learning, homework is repeatedly missed, or you need to recommend more lessons — or fewer. These conversations feel uncomfortable, so teachers delay them. Delay is the mistake that makes them truly difficult. A concern raised early, when it is small and fixable, is a helpful act of partnership. The same concern raised after months of silence feels like a betrayal, especially if it first appears near payment time or in a final report the parent did not expect.\n\nPrepare before you write or speak. Gather facts, not feelings: dates, topics, examples from the child's work, and what you have already tried. \"In the last four lessons, homework was completed once, and in lesson time Chidi needed the multiplication steps re-explained each week\" is factual and checkable. \"He is not serious\" is an opinion about character that will put any parent on the defensive. Decide in advance what plan you will propose, because a difficult message should never be only a problem. Bring a plan: extra practice of a specific kind, a change of pace, reteaching a foundation topic, a short check each lesson, or a realistic adjustment to the number of lessons, with reasons.\n\nDeliver the message privately, through the platform, to the parent — never through the child, never in front of others, and never as a public comment. Be kind in tone and exact in content. A useful shape is: what you have noticed, with evidence; why it matters for the child's goal; what you propose to do; and what the parent can do to help. Invite the parent's view, because they may know something you do not — an illness, a change at home, a problem at school — that changes the plan for the better.\n\nHandle recommendations about lesson numbers with particular honesty. If you recommend more lessons, show the evidence and the specific gap they would address, and accept the parent's decision gracefully if they decline. If fewer lessons would serve the child — because they have caught up, or because fatigue is hurting learning — say so. A teacher who will recommend fewer lessons when that is right earns deep trust, and trust is worth more than one extra booking.\n\nAfter the conversation, follow through. Do what you said you would do, update the parent on whether the plan is working, and record the concern and the plan in your platform records. If the concern is about safety or wellbeing rather than learning, do not negotiate it with the parent at all — that is an escalation matter, covered in the next lesson. For learning concerns, remember the principle that governs this whole lesson: private, factual, specific, kind, early, and always with a plan."
+    },
+    {
+      "id": "11.4",
+      "title": "Boundaries: channels, hours and escalation",
+      "body": "Good boundaries protect everyone: the child, the parent and you. The first boundary is the channel. Keep all communication with parents on the platform, where booking, payment, records and communication happen through EduVistar. Platform messages create a clear record if there is ever a disagreement about what was agreed, and they keep your personal number and personal life separate from your work. This matters even more for children: never move communication with a child onto personal channels such as your private phone or personal social media accounts. Communication about a child is with the parent or guardian, through the platform — that is a safeguarding rule, not a preference.\n\nThe second boundary is time. Agree reasonable response hours with parents at the start — for example, that you reply to routine messages within a stated period on working days — and then honour them. Parents do not expect instant replies at midnight, but they do worry when messages disappear without answer for days. If you will be unavailable for a period, say so in advance. Distinguish emergencies from routine matters: a message about a lesson starting in an hour deserves a faster response than a general question about next term, and a genuine safety concern is never routine.\n\nThe third boundary is privacy between families. Never discuss one family's child with another family — not their progress, behaviour, fees or circumstances — even if the families know each other or the children attend the same school. It can feel harmless to say \"Another parent had the same problem,\" but naming or identifying details breaks trust and breaches the family's privacy. If a parent asks about another child, decline politely and return the conversation to their own child.\n\nThe fourth boundary is escalation. Safeguarding concerns — anything suggesting a child may be unsafe, harmed or at risk — go to EduVistar immediately through the platform's channels. Do not try to investigate alone, do not promise secrecy to anyone about a safety concern, and do not negotiate it with a parent. Your duty is to pass the concern on promptly and accurately to the people responsible for acting on it. The same applies to serious disputes you cannot resolve, threats, or requests that would break platform rules: escalate rather than improvising.\n\nBoundaries are sometimes mistaken for coldness. In practice, parents experience clear boundaries as professionalism. They know how to reach you, when to expect a reply, that their child's information stays private, and that serious matters will be handled properly. Set your boundaries kindly and early, state them once without apology, and keep them consistently. A teacher who is warm within clear boundaries can sustain this work for years without exhaustion or misunderstanding — and that steadiness is exactly what families are paying for."
+    }
+  ],
+  "question": "You have noticed for three weeks that a child is falling behind. What should you do?",
+  "options": [
+    "Raise it with the parent now, privately and factually, with evidence from the child's work and a plan to fix it",
+    "Wait until the end of term or report time before mentioning it",
+    "Soften it into 'everything is fine' so the parent does not worry"
+  ],
+  "correctAnswerHash": "e9c98058dd3253c6ec3ea21f211f1c512f011354f3bad275788f10fd6f5b2e24",
+  "quizBank": [
+    {
+      "question": "What should you agree with a parent at the start of your work together?",
+      "options": [
+        "How and when you will update them, and what success looks like for their child",
+        "That you will only contact them if there is a serious problem",
+        "That the child will pass their next examination"
+      ],
+      "correctAnswer": "How and when you will update them, and what success looks like for their child",
+      "rationale": "Lesson 11.1 says partnership begins at the start by agreeing update rhythms and the parent's goal for the child."
+    },
+    {
+      "question": "Which set of headings makes a periodic progress update most useful?",
+      "options": [
+        "What was covered, what the child can now do, what is still shaky, what is next, and what the parent can do at home",
+        "A general comment that the child is doing well this term",
+        "A list of every question the child got wrong"
+      ],
+      "correctAnswer": "What was covered, what the child can now do, what is still shaky, what is next, and what the parent can do at home",
+      "rationale": "Lesson 11.2 gives this exact structure so parents can quickly see progress, gaps, next steps and their own part."
+    },
+    {
+      "question": "A parent asks how another child you teach is performing. What should you do?",
+      "options": [
+        "Decline politely and return to their own child, because each family's information is private",
+        "Share a brief comparison to reassure them",
+        "Tell them as long as you do not use the other child's full name"
+      ],
+      "correctAnswer": "Decline politely and return to their own child, because each family's information is private",
+      "rationale": "Lessons 11.2 and 11.4 state you must never discuss one family's child with another family."
+    },
+    {
+      "question": "Where should communication with parents and about children take place?",
+      "options": [
+        "On the platform, with communication about a child directed to the parent or guardian",
+        "On your personal phone and social media, for convenience",
+        "Through the child, who can pass messages home"
+      ],
+      "correctAnswer": "On the platform, with communication about a child directed to the parent or guardian",
+      "rationale": "Lesson 11.4 requires platform communication and states you must never move communication with a child onto personal channels."
+    },
+    {
+      "question": "You develop a safeguarding concern about a child. What is the correct action?",
+      "options": [
+        "Escalate it to EduVistar immediately rather than negotiating it with the parent",
+        "Discuss it with the parent first and act only if they agree",
+        "Keep it to yourself unless it happens again"
+      ],
+      "correctAnswer": "Escalate it to EduVistar immediately rather than negotiating it with the parent",
+      "rationale": "Lesson 11.4 says safeguarding concerns go to EduVistar immediately; do not investigate alone or negotiate them with a parent."
+    }
+  ],
+  "practical": {
+    "title": "Two Messages That Matter",
+    "task": "Use these facts only. Student: Funmi, Primary 5 English and Mathematics. Four lessons completed this period. Topics covered: in English, reading comprehension (finding the main idea) and writing a paragraph with a topic sentence; in Mathematics, addition and subtraction of fractions with the same denominator, and multiplication tables up to 12. What Funmi now does well: she finds the main idea in a short passage without help, writes a clear topic sentence, and adds and subtracts same-denominator fractions accurately (9/10 in the last practice). Weak area: two-step word problems in Mathematics — for example, she correctly added the fractions in a sharing problem but did not complete the second step of finding what remained, scoring 3/8 on word problems in the last two lessons. Agreed next steps: one short word-problem practice set after each lesson for three weeks, teacher will model the 'what is asked, what is given' routine each lesson, and a short re-check in the fourth lesson.",
+    "submission": "Write TWO platform messages to Funmi's parent: (a) a structured progress update covering what was covered, what Funmi can now do, what she is still working on, what comes next, and what the parent can do at home; and (b) a difficult-conversation message raising the word-problem weak area with evidence and the plan above. Write both in clear plain English, in an on-platform tone.",
+    "verification": "admin-reviewed",
+    "rubric": [
+      {
+        "criterion": "Update is structured",
+        "pass": "Message (a) clearly covers all five parts: covered / can-do / still-working-on / next steps / parent's part, using only the given facts"
+      },
+      {
+        "criterion": "Difficult message quality",
+        "pass": "Message (b) is factual, kind and specific, gives the word-problem evidence, and includes a concrete plan"
+      },
+      {
+        "criterion": "Tone and honesty",
+        "pass": "Both messages are clear plain English, on-platform in tone, with no blame and no promises that cannot be kept"
+      },
+      {
+        "criterion": "Privacy and accuracy",
+        "pass": "Messages are addressed to Funmi's parent only, mention no other child, and invent no facts beyond those provided"
+      }
+    ],
+    "passStandard": "All rubric criteria met across both messages: structured update, factual and kind difficult message with a plan, plain English, no blame, no unkeepable promises, and no invented facts."
+  }
+}

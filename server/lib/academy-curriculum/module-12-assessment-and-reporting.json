@@ -1,0 +1,115 @@
+{
+  "id": 12,
+  "title": "Assessment & Reporting",
+  "tools": "Marking rubrics, platform records, progress reports",
+  "desc": "Assessment is how you know your teaching worked, and records are the evidence behind every report and plan. This module covers checking learning as you teach, marking fairly against a standard, writing honest parent progress reports from recorded evidence, and using results to plan what comes next.",
+  "track": "core",
+  "prerequisite": 11,
+  "estimatedMinutes": 60,
+  "lessons": [
+    {
+      "id": "12.1",
+      "title": "Checking learning as you teach",
+      "body": "Assessment is how you know whether your teaching worked. It is not a separate event that happens only in a test at the end of term; it is a habit woven through every lesson. You teach an idea, you check whether it landed, and what the check shows decides what you do next. Without checks, you are guessing — and guessing usually means moving on because the explanation felt clear, while the student quietly carries a gap into the next topic, where it grows.\n\nThe quickest checks happen during the lesson itself, using the questioning and show-me techniques from Module 10. Ask the student to explain a step, complete a worked example, or attempt one question on the idea you just taught, and watch how they do it, not only whether the answer is right. A hesitant attempt with two prompts tells a different story from an independent, confident attempt, and both are useful information. Check little and often: one or two questions after each short teaching segment is better than twenty questions at the end, when errors have been repeated and energy is gone.\n\nHomework review is another form of checking, and it only works if you actually review it. When homework comes back, look for patterns rather than marking mechanically. Did the student repeat the same error? Did they manage the questions that resembled the lesson but fail the ones that required transferring the idea to a new situation? That pattern tells you whether the problem is memory, method or understanding — and each needs a different response from you in the next lesson.\n\nShort quizzes serve a different purpose: they check retention after time has passed. A brief quiz at the start of a lesson, covering last week's topic, shows what has survived in memory and what needs refreshing before you build on it. Periodic tests under honest conditions — the student working alone, without help, within a sensible time — give you and the parent a realistic picture of independent performance. Honest conditions matter: a score earned with a sibling helping or a textbook open is not evidence of learning, and treating it as evidence misleads everyone, including the student.\n\nWhatever the check, connect it to an objective. Before the lesson you knew what the student should be able to do by the end; the check simply asks, can they do that thing now, unaided? If yes, record it and move forward. If partly, note exactly which part is missing. If no, that is not a failure of character — yours or theirs — it is information that the teaching approach, pace or starting point needs to change. Teachers who check as they teach are rarely surprised by test results, because they have been collecting the evidence all along."
+    },
+    {
+      "id": "12.2",
+      "title": "Marking fairly and keeping records",
+      "body": "Fair marking begins with a standard that exists before you see the student's work: the lesson objective or a simple rubric stating what a good answer must contain. Mark against that standard, not against other children. A score should mean \"this is how much of the required work is correct,\" not \"this is how this child compares with a stronger classmate.\" Comparison marking is unfair to both children and useless to parents, because it hides what their own child can and cannot yet do.\n\nMark the work itself, and show your working as a teacher. Where marks are lost, give the reason in a short note the student can understand: \"Method correct, arithmetic error in the final step — check subtraction,\" or \"Point made, but no evidence from the passage.\" Then show or elicit the correction. A corrected answer, worked through by the student, turns marking into teaching. A page of red crosses with no reasons teaches only that the student failed, and many students respond by hiding future work from you instead of learning from it.\n\nBe consistent. The same quality of answer should earn the same mark in week one and week six, for a child you find easy to teach and a child you find difficult. If you use a rubric, keep it visible while you mark, and if an answer surprises you — much better or much worse than expected — mark it a second time before recording the result. Consistency is what makes your records trustworthy when a parent, quite reasonably, asks how a grade was arrived at.\n\nKeep accurate records of every assessment, however small. For each one record the date, the topic, the score or result, and a brief note on what the result showed. Keep these records through the platform's records where available, organised so you can find a child's history quickly. Records are the evidence behind every report you will write, every difficult conversation you will have, and every plan you will make. A teacher with good records never has to rely on memory or general impressions.\n\nRecords are also the child's personal data, and that carries a duty from Module 3: handle them privately and safely. Store assessment results securely, do not leave them where others can see them, do not discuss them with anyone except that child's own parent or guardian, and never share one child's results with another family — not even as encouragement or comparison. If you keep any working notes outside the platform, protect them the same way and transfer the essential record onto the platform. Privacy is not an extra step after the real work; with children's data, privacy is part of the real work."
+    },
+    {
+      "id": "12.3",
+      "title": "Writing a parent progress report",
+      "body": "A progress report is the structured periodic update from Module 11, written with more care because it becomes the formal record of a period of learning. Parents keep reports, compare them over time, and make decisions — about continuing lessons, about school choices, about where to focus effort at home — based on what you write. That is why a report must be built from your recorded evidence of the child's actual work and assessments over the period, and from nothing else. Not from your general impression, not from hope, and never from what the parent wishes to hear.\n\nUse a clear structure and keep it the same each period. State the period covered and the topics taught. Describe strengths with evidence: not \"excellent in mathematics,\" but \"multiplication of fractions is now secure — 8/10 and 9/10 in the last two checks, completed without prompts.\" Describe areas to improve with the same honesty and evidence: \"Two-step word problems remain developing — 3/8 in the most recent set; the first step is usually correct, the second is often missed.\" Then state what you will do next, and what the parent can do at home. A parent who finishes your report should know exactly where their child stands and what happens next.\n\nHonesty is the heart of a good report. A report that says \"excellent\" while the child is failing betrays the parent's trust and damages the platform's name as well as yours — and the truth will surface at school or in an examination, where it will do far more harm. Honesty does not mean harshness. You can write truthfully and kindly by describing work, not character: what the child can do, what they cannot yet do, and the plan for closing the gap. Most parents can accept difficult news delivered with evidence and a plan; what they cannot forgive is discovering they were misled.\n\nAvoid inflated claims and vague praise. Words like \"brilliant,\" \"perfect\" and \"fully mastered\" should appear only when the records truly support them, and even then the evidence should accompany them. Equally, do not invent: never report a topic that was not taught, a score that was not recorded, or an improvement you have not actually checked. If part of the period was disrupted — missed lessons, illness, a late start — say so briefly, so the evidence is read in context.\n\nBefore you send a report, re-read it against your records line by line. Does every claim match a dated assessment or a piece of work you can point to? Is it addressed to this child's parent only, with no other child's information inside? Does it end with next steps for you and a realistic part for the parent at home? If yes, send it through the platform and keep your copy with the records. A report written this way does more than inform: it proves, period after period, that this child's learning is in careful, honest hands."
+    },
+    {
+      "id": "12.4",
+      "title": "Using results to plan what comes next",
+      "body": "Assessment earns its place in your teaching only when it changes what you do next. A folder of scores that never influences a lesson plan is administration, not assessment. The final skill in this module — and in this Academy path — is closing the loop: reading your results and records, deciding what they mean, and turning them into the next objectives, the next lessons and the next checks. This is where assessment connects back to lesson preparation, because every plan you write should begin from evidence about what the student has actually learned.\n\nStart with the simplest response: reteach what the checks show was not learned. If a quiz reveals that most errors came from one step — converting units, finding a common denominator, identifying the main idea — do not simply repeat the original explanation louder. Reteach differently: use a new example, a diagram, a worked example with steps to complete, or teach-back to find where the reasoning breaks. Then check again with fresh questions. Moving on past an unlearned foundation does not save time; it borrows difficulty from every future topic that depends on it.\n\nAdjust pace to the evidence as well. A student who masters each check quickly may be ready for extension work, harder applications or a faster route through the syllabus. A student whose checks show fragile understanding needs smaller steps and more practice at each stage, and that is a professional judgement to make confidently and explain to the parent with your records. Pace is not a race and not a fixed timetable; it is your response to what this child is showing you, week by week.\n\nSet the next objectives from the results. Choose a small number of specific, checkable goals for the coming period — \"solve two-step word problems independently\" is an objective; \"improve in mathematics\" is a wish. Record the objectives, teach toward them, and let your next report measure the child against them. Over several periods this creates a visible story of progress that parents can follow and that you can defend with evidence at every point.\n\nFor exam classes, shape the final stretch of preparation around the real demands of WAEC or BECE. As the examination approaches, build in past-question style practice and timed conditions, so students learn to manage both the content and the clock, and mark that practice against the same standards you have used all along. Present this honestly to parents as preparation practice that builds familiarity and stamina — not as a guarantee of any result. Used this way, assessment stops being a judgement at the end of learning and becomes the engine of learning itself: check, understand, plan, teach, and check again."
+    }
+  ],
+  "question": "What should a parent progress report be based on?",
+  "options": [
+    "The recorded evidence of the child's actual work and assessments over the period",
+    "Your general impression of how the child seems to be doing",
+    "What the parent hopes to hear about their child's progress"
+  ],
+  "correctAnswerHash": "5594a462e3b7bd0ccaa3bf5aa8611295c60fef264c2bd13d8ad5bd06b71054c6",
+  "quizBank": [
+    {
+      "question": "When is the best time to check whether a new idea has been learned?",
+      "options": [
+        "Little and often during the lesson, right after each short teaching segment",
+        "Only in a test at the end of the term",
+        "At the start of the next school year"
+      ],
+      "correctAnswer": "Little and often during the lesson, right after each short teaching segment",
+      "rationale": "Lesson 12.1 teaches checking little and often during lessons so errors are caught while there is time to fix them."
+    },
+    {
+      "question": "Against what should you mark a student's work?",
+      "options": [
+        "The lesson objective or rubric, not against other children",
+        "The strongest child you teach, as the standard",
+        "Your mood and general impression of the student"
+      ],
+      "correctAnswer": "The lesson objective or rubric, not against other children",
+      "rationale": "Lesson 12.2 states marking must be against the objective or rubric that existed before marking, never by comparison with other children."
+    },
+    {
+      "question": "Who may you share a child's assessment results with?",
+      "options": [
+        "Only that child's own parent or guardian",
+        "Another parent, as encouragement for their child",
+        "Anyone who asks about the child's progress"
+      ],
+      "correctAnswer": "Only that child's own parent or guardian",
+      "rationale": "Lessons 12.2 and the Module 3 privacy rule state assessment results are the child's personal data, shared only with that child's parent/guardian."
+    },
+    {
+      "question": "A report says a child is 'excellent' while the records show failing scores. What is the problem?",
+      "options": [
+        "The report is dishonest and betrays the parent's trust; reports must match recorded evidence",
+        "Nothing — reports should always sound positive",
+        "The parent should be told only at examination time"
+      ],
+      "correctAnswer": "The report is dishonest and betrays the parent's trust; reports must match recorded evidence",
+      "rationale": "Lesson 12.3 warns that inflated reports betray trust and that every claim must match dated records."
+    },
+    {
+      "question": "Checks show a foundation step was not learned, and the next topic depends on it. What should you do?",
+      "options": [
+        "Reteach that step in a different way, then check again with fresh questions before moving on",
+        "Move on anyway to keep to the timetable",
+        "Repeat the identical explanation more loudly"
+      ],
+      "correctAnswer": "Reteach that step in a different way, then check again with fresh questions before moving on",
+      "rationale": "Lesson 12.4 teaches closing the loop: reteach unlearned material differently and re-check, rather than building on a missing foundation."
+    }
+  ],
+  "practical": {
+    "title": "Mark It and Report It",
+    "task": "STUDENT WORK — Tunde, JSS2 Mathematics, topic: fractions. Work submitted (show your marking on each): Q1. 1/2 + 1/4 = ? Tunde wrote: 2/6. Q2. 3/5 - 1/5 = ? Tunde wrote: 2/5. Q3. Write 7/4 as a mixed number. Tunde wrote: 1 3/4. Q4. Which is larger, 2/3 or 3/5? Show your working. Tunde wrote: 2/3 is larger (no working shown). MARKING RUBRIC (8 marks total, 2 per question): Q1 — 2 marks for 3/4 with correct common-denominator method, 1 mark for correct method with one arithmetic slip, 0 for adding denominators. Q2 — 2 marks for 2/5, 0 otherwise. Q3 — 2 marks for 1 3/4, 0 otherwise. Q4 — 2 marks for correct answer WITH valid working (e.g. common denominator 15: 10/15 vs 9/15), 1 mark for correct answer with no working, 0 for wrong answer. ASSESSMENT RECORDS FOR THE PERIOD (use ONLY these): Period: 4 lessons, 3–24 November. Topics covered: addition/subtraction of fractions with different denominators; mixed numbers; comparing fractions. Records: 10 Nov class check, adding fractions: 4/10. 17 Nov homework, mixed numbers: 7/10. 21 Nov quiz, comparing fractions: 6/10. Teacher note 24 Nov: 'Tunde converts to mixed numbers confidently; still adds denominators directly when denominators differ.'",
+    "submission": "Submit (a) the marked work: for each question give the mark awarded under the rubric, the correction where needed, and the reason for any marks lost; state the total out of 8. And (b) a parent progress report for Tunde's parent only, built ONLY from the provided records, with these sections: period covered, topics covered, strengths with evidence, areas to improve with evidence, what you will do next, and what the parent can do at home.",
+    "verification": "admin-reviewed",
+    "rubric": [
+      {
+        "criterion": "Marking matches the rubric and corrects errors accurately",
+        "pass": "Marks follow the rubric exactly (Q1 0 with denominator error corrected to 3/4, Q2 2, Q3 2, Q4 1 for no working; total 5/8) and corrections/reasons are accurate"
+      },
+      {
+        "criterion": "Report claims match the records exactly",
+        "pass": "Every claim in the report is supported by the provided records — nothing inflated and nothing invented"
+      },
+      {
+        "criterion": "Report completeness",
+        "pass": "Report contains all required sections: period, topics, strengths with evidence, areas to improve with evidence, teacher's next steps, parent's part at home"
+      },
+      {
+        "criterion": "Child's data handled correctly",
+        "pass": "Report is addressed to Tunde's parent/guardian only and contains no other child's information"
+      }
+    ],
+    "passStandard": "Rubric met. Any invented or inflated claim in the report = not yet, resubmit."
+  }
+}
