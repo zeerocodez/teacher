@@ -362,8 +362,31 @@ export default function TeacherDashboard({
     }
   };
 
+  // Academy status for the Academy tab: the real curriculum structure and
+  // the server-verified certification state come from the server — the tab
+  // hardcodes neither module titles nor progress.
+  const [academyStatus, setAcademyStatus] = useState(null);
+
+  const fetchAcademyStatus = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/academy/status/${currentUser.uid}`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        setAcademyStatus(await res.json());
+      }
+    } catch {
+      // The tab still renders its pre-launch notice without the list.
+    }
+  };
+
   useEffect(() => {
     fetchData();
+  }, [currentUser]);
+
+  useEffect(() => {
+    fetchAcademyStatus();
   }, [currentUser]);
 
   const handleProfileSubmit = async (e) => {
@@ -2717,61 +2740,64 @@ export default function TeacherDashboard({
           </div>
         )}
 
-        {/* TAB 6: AI ACADEMY */}
+        {/* TAB 6: AI ACADEMY — pre-launch. The Academy is not yet active:
+            classes and training launch soon. This tab previews the real
+            curriculum (module structure served by the server) and states
+            the teacher's server-verified certification state only when
+            the record actually shows one. It makes no progress claims and
+            offers no certificate download — certificates are viewed and
+            downloaded by the EduVista administration team. */}
         {activeTab === 'academy' && (
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-8 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">ACADEMIC MODULE PROGRESSION</span>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER TRAINING PROGRAMME</span>
               <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">EduVista Teacher Academy</h3>
-              <p className="font-sans text-xs text-brand-charcoal/60 mt-1">Complete structural teaching modules and receive certificate credentials.</p>
+              <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is not yet active. Classes and training launch soon — the full curriculum is previewed below so you know what to expect.</p>
             </div>
 
-            {/* Modules list progress */}
-            <div className="space-y-4">
-              {[
-                { title: 'Module 1: Platform Billing & Escrow Rules', status: 'Available', score: null },
-                { title: 'Module 2: Direct Interactive Teaching Methods', status: 'Available', score: null },
-                { title: 'Module 3: Deploying Gemini AI Tools in class', status: 'Available', score: null },
-                { title: 'Module 4: Student Motivation Techniques', status: 'Available', score: null },
-                { title: 'Module 5: Dispute Claims Management', status: 'Available', score: null },
-                { title: 'Module 6: Capstone Teaching Roleplay Practice', status: 'Available', score: null }
-              ].map((m, idx) => (
-                <div key={idx} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="font-bold text-brand-moss block">{m.title}</span>
-                    <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {idx+1} Vetting Program</span>
-                  </div>
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+              <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Launching Soon</span>
+                The EduVista Teacher Academy has not launched yet, so enrollment is closed and no certificate can be earned before launch. When classes begin, teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+              </div>
+            </div>
 
-                  <div className="text-right shrink-0">
-                    <span className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
-                      m.status === 'Passed'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : m.status === 'In Progress'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                        : 'bg-rose-50 border-rose-200 text-rose-800'
-                    }`}>
-                      {m.status} {m.score ? `(${m.score})` : ''}
+            {/* Curriculum preview — real module structure from the server */}
+            {academyStatus?.modules?.length > 0 && (
+              <div className="space-y-4">
+                {academyStatus.modules.map((m) => (
+                  <div key={m.id} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="font-bold text-brand-moss block">{m.title}</span>
+                      <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {m.id}{m.tools ? ` · ${m.tools}` : ''}</span>
+                    </div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/40 border-brand-moss/10 text-brand-charcoal/50 shrink-0">
+                      Preview
                     </span>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Certificate sharing */}
-            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div className="space-y-1">
-                <h4 className="font-heading font-bold text-base text-white">Academy Certifications</h4>
-                <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
-                  You have successfully completed 3 of 6 training levels. Your final certificate will release upon passing the Capstone Roleplay test.
-                </p>
+                ))}
               </div>
+            )}
 
-              <button
-                disabled
-                className="py-3 px-6 bg-brand-cream/20 text-brand-cream rounded-full font-heading font-bold text-[10px] uppercase tracking-wider opacity-50 shrink-0"
-              >
-                Download Certificate PDF
-              </button>
+            {/* Certification status — factual, from the server record only.
+                Certificates are an admin-issued document: no download is
+                offered on the teacher side. */}
+            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream">
+              <div className="space-y-1">
+                <h4 className="font-heading font-bold text-base text-white">Academy Certification</h4>
+                {academyStatus?.certified ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    Our records show you have completed all {academyStatus.totalModules} modules of the EduVista Teacher Academy
+                    {academyStatus.completedAt ? `, completed on ${new Date(academyStatus.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
+                    Your certificate is held by the EduVista administration team, who can view and download it on request.
+                  </p>
+                ) : (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is not yet active, so no certificates are being issued yet. When classes launch, teachers who complete all {academyStatus?.totalModules || 6} modules will be certified, and the EduVista administration team will issue their certificates.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}

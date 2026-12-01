@@ -95,6 +95,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   const [docError, setDocError] = useState('');
 
+  // Academy certificate (admin-only): the certificate data is fetched from
+  // GET /api/admin/teachers/:id/certificate, which re-verifies certification
+  // against the server's academy_progress records before issuing anything.
+  // The PDF is produced by the browser's print dialog (Save as PDF) over a
+  // print-isolated rendering of the certificate — the same print pattern
+  // the Academy page already uses; there is no PDF library in this repo.
+  const [certData, setCertData] = useState(null);
+  const [certError, setCertError] = useState('');
+  const [certLoading, setCertLoading] = useState(false);
+
   // Vetting documents are served by the authenticated /uploads guard
   // (Admin or owning teacher only). A plain <a href> navigation cannot
   // carry the Authorization header — and on Vercel, /uploads requests
@@ -152,6 +162,30 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
     } catch {
       setDocError('Could not open this document — network error. Please try again.');
+    }
+  };
+
+  const openCertificate = async (teacher, { download = false } = {}) => {
+    setCertError('');
+    setCertLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${teacher.uid || teacher.id}/certificate`, {
+        headers: getAuthHeaders()
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCertError((body && body.error) || `Could not load the certificate (server returned ${res.status}).`);
+        return;
+      }
+      setCertData(body.certificate);
+      if (download) {
+        // Let the certificate render before opening the print dialog.
+        setTimeout(() => window.print(), 400);
+      }
+    } catch {
+      setCertError('Could not load the certificate — network error. Please try again.');
+    } finally {
+      setCertLoading(false);
     }
   };
 
@@ -813,6 +847,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             rating: app.rating,
             reviewsCount: app.reviewsCount || 0,
             backgroundCheckVerified: app.backgroundCheckVerified === true,
+            academyCompleted: app.academyCompleted === true,
+            academyCompletedAt: app.academyCompletedAt || null,
             videoStandardMet: app.videoStandardMet === true,
             photoStandardMet: app.photoStandardMet === true,
             slaHoursElapsed: hoursElapsed,
@@ -2789,6 +2825,51 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         </div>
                       </div>
+
+                      {/* Academy Certification — shown only when this
+                          teacher's record says they are Academy certified.
+                          Viewing/downloading the certificate is an admin
+                          function: the document itself is fetched from the
+                          admin-only certificate endpoint, which re-verifies
+                          certification from the server's academy_progress
+                          records before issuing anything. */}
+                      {selectedApp.academyCompleted && (
+                        <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Award className="w-4 h-4 text-brand-clay" /> Academy Certification
+                          </h5>
+                          <p className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed">
+                            This teacher has completed the EduVista Teacher Academy
+                            {selectedApp.academyCompletedAt
+                              ? ` — completed on ${new Date(selectedApp.academyCompletedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                              : ''}
+                            . Certificates are issued by the administration team:
+                          </p>
+                          {certError && (
+                            <p role="alert" className="font-sans text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                              {certError}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp)}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View Certificate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp, { download: true })}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Video introduction — SAME shared player parents use,
                           so "admin can see it but parents can't" cannot recur. */}
@@ -5868,6 +5949,89 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ACADEMY CERTIFICATE MODAL — renders ONLY the data returned by the
+          admin-only certificate endpoint (real name, real completion date,
+          record-derived reference). "Download Certificate PDF" opens the
+          browser print dialog over a print-isolated rendering of the
+          certificate (see the @media print rules below), so the saved PDF
+          contains the certificate alone. */}
+      {certData && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/50 backdrop-blur-xs" onClick={() => setCertData(null)} />
+          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2rem] p-6 w-full max-w-3xl relative z-10 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div
+              id="academy-certificate-print"
+              className="bg-[#FAF8F5] text-brand-charcoal border-8 border-brand-clay rounded-[2rem] p-8 md:p-12 relative"
+              style={{ borderStyle: 'double' }}
+            >
+              <div className="absolute top-5 left-5 right-5 bottom-5 border border-brand-moss/10 pointer-events-none" />
+              <div className="text-center space-y-5 relative z-10">
+                <span className="font-mono text-[10px] tracking-widest text-brand-clay font-bold block uppercase">
+                  EduVista Africa
+                </span>
+                <h3 className="font-heading font-extrabold text-2xl md:text-3xl text-brand-moss tracking-tight uppercase leading-snug">
+                  {certData.programme}
+                </h3>
+                <p className="font-sans text-xs italic text-brand-charcoal/60">
+                  This certificate of completion is proudly awarded to
+                </p>
+                <div className="py-2 border-b-2 border-brand-clay/40 max-w-md mx-auto">
+                  <h4 className="font-heading font-bold text-2xl md:text-3xl text-brand-moss tracking-tight">
+                    {certData.teacherName}
+                  </h4>
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed max-w-lg mx-auto">
+                  For successfully completing all {certData.totalModules} modules of the {certData.programme}:
+                </p>
+                <ul className="font-sans text-[11px] text-brand-charcoal/80 space-y-1 max-w-md mx-auto text-left inline-block">
+                  {certData.modules.map((m) => (
+                    <li key={m.id}>Module {m.id}: {m.title}</li>
+                  ))}
+                </ul>
+                <div className="pt-6 border-t border-brand-moss/10 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[9px] text-brand-charcoal/60 text-left">
+                  <div>
+                    DATE COMPLETED:{' '}
+                    <span className="font-bold text-brand-charcoal">
+                      {certData.completedAt
+                        ? new Date(certData.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+                        : 'Not recorded'}
+                    </span>
+                  </div>
+                  <div>
+                    CERTIFICATE REFERENCE: <span className="font-bold text-brand-charcoal">{certData.reference}</span>
+                  </div>
+                  <div>
+                    ISSUED BY: <span className="font-bold text-brand-charcoal">EduVista Administration</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setCertData(null)}
+                className="py-2.5 px-6 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 font-mono text-[9px] uppercase tracking-wider font-bold rounded-full"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+              </button>
+            </div>
+          </div>
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              #academy-certificate-print, #academy-certificate-print * { visibility: visible; }
+              #academy-certificate-print { position: fixed; inset: 0; }
+            }
+          `}</style>
         </div>
       )}
 

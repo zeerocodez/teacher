@@ -17,7 +17,7 @@ import b2bRoutes from './routes/b2b.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
-import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, getAcademyModulesForClient } from './lib/academy.js';
+import { isCorrectAcademyAnswer, countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
@@ -2025,6 +2025,53 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
     console.error("Error listing admin teacher applications:", err);
     res.status(500).json({ error: "Failed to retrieve teacher applications." });
   }
+});
+
+// GET one teacher's Academy certificate (Admin only). Certificate viewing
+// and downloading is an admin function. Certification is re-verified here
+// from the server's own academy_progress records (lib/academy.js) — the
+// teacher record's academyCompleted flag and the badge list are NOT
+// sufficient proof on their own (an admin Grade A approval grants
+// badge-ai-cert manually, and a flag without records must not mint a
+// certificate). Every field in the response comes from the real record:
+// the teacher's name, the completion date recorded when the final module
+// was passed, and a reference derived deterministically from the
+// teacher's uid + that completion date. Nothing is invented.
+app.get('/api/admin/teachers/:id/certificate', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const { id } = req.params;
+  const teacher = db.findOne('teachers', t => t.uid === id || t.id === id);
+  if (!teacher) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+
+  const teacherUid = teacher.uid || teacher.id;
+  const progress = db.find('academy_progress', p => p.userId === teacherUid);
+  if (!isAcademyCertified(progress)) {
+    return res.status(404).json({ error: "No Academy certificate exists for this teacher. Certification requires server-verified completion of all 6 EduVista Teacher Academy modules." });
+  }
+
+  const completedDates = progress
+    .filter(p => p.status === 'Completed' && p.completedAt)
+    .map(p => p.completedAt)
+    .sort();
+  const completedAt = teacher.academyCompletedAt || completedDates[completedDates.length - 1] || null;
+  const reference = 'EVA-' + crypto.createHash('sha256')
+    .update(`${teacherUid}|${completedAt || ''}`)
+    .digest('hex')
+    .slice(0, 12)
+    .toUpperCase();
+
+  res.json({
+    certificate: {
+      teacherName: teacher.name || '',
+      teacherUid,
+      programme: 'EduVista Teacher Academy',
+      modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title })),
+      totalModules: ACADEMY_TOTAL_MODULES,
+      completedAt,
+      reference
+    }
+  });
 });
 
 // GET all B2B Schools list
@@ -4962,12 +5009,27 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
   }
 
   const progress = db.find('academy_progress', p => p.userId === userId);
+  // Certification is derived here from the server's own verified progress
+  // records (lib/academy.js) — never from anything the client claims. The
+  // module structure is served so surfaces like the dashboard Academy tab
+  // can show the real curriculum without hardcoding titles client-side.
+  const certified = isAcademyCertified(progress);
+  const completedDates = progress
+    .filter(p => p.status === 'Completed' && p.completedAt)
+    .map(p => p.completedAt)
+    .sort();
   res.json({
     enrolled: !!teacher.academyEnrolled,
     plan: teacher.academyPlan || null,
     enrolledAt: teacher.academyEnrolledAt || null,
     completedModules: progress.filter(p => p.status === 'Completed').map(p => p.moduleId),
-    xp: progress.length * 200
+    xp: progress.length * 200,
+    totalModules: ACADEMY_TOTAL_MODULES,
+    modules: ACADEMY_MODULES.map(m => ({ id: m.id, title: m.title, tools: m.tools })),
+    certified,
+    completedAt: certified
+      ? (teacher.academyCompletedAt || completedDates[completedDates.length - 1] || null)
+      : null
   });
 });
 
