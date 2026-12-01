@@ -14,6 +14,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { db, seedDatabase, connectDb } from './db.js';
 import paymentRoutes from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
+import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
@@ -291,6 +292,7 @@ app.use(globalRateLimiter);
 
 app.use('/api/payments', paymentRoutes);
 app.use('/api/b2b/schools', b2bRoutes);
+app.use('/api/verification', createVerificationRoutes(JWT_SECRET));
 
 const pbkdf2Promise = (password, salt, iterations, keylen, digest) => {
   return new Promise((resolve, reject) => {
@@ -1382,6 +1384,10 @@ function sanitizePublicTeacher(t, extra = {}) {
     bvn,
     passportNumber,
     nationalId,
+    // The automated-verification record (provider reference, per-check
+    // outcomes, verified legal name) is owner/admin data — public callers
+    // get only the derived boolean below.
+    verification,
     // Rename bookkeeping (share kit): previous usernames stay reserved and
     // keep resolving server-side, but the alias list itself is not public
     // data — the teacher sees it in their own dashboard response and
@@ -1391,6 +1397,7 @@ function sanitizePublicTeacher(t, extra = {}) {
   } = t;
   const result = {
     ...publicFields,
+    identityVerified: Boolean(verification && verification.status === 'verified'),
     ...extra
   };
   // Bios stored while the old global entity encoder was live are
