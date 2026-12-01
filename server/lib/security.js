@@ -137,6 +137,140 @@ export async function withLock(key, fn) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Booking slot integrity — shared by EVERY booking creation path (wallet
+// booking in server.js, paid checkout + webhook fulfilment in
+// routes/payments.js) so the rules can never drift between paths.
+//
+// Rules (Emmanuel, 1 Dec 2026):
+//  - A teacher's time is a sequence of 60-minute slots. Every booking is
+//    exactly SESSION_DURATION_MINUTES long.
+//  - Once a slot is filled it cannot be booked again: a new booking whose
+//    [start, start+60min) interval overlaps an ACTIVE booking for the same
+//    teacher is a conflict. Back-to-back slots (10:00–11:00, 11:00–12:00)
+//    do NOT conflict.
+//  - A booking stops blocking its slot only in a terminal-inactive status
+//    (cancelled, rejected/declined, refunded, expired). Every other status —
+//    including statuses this module does not know — fails closed and keeps
+//    blocking, so a future status can never silently free a paid slot.
+// ---------------------------------------------------------------------------
+export const SESSION_DURATION_MINUTES = 60;
+
+export const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired']);
+
+export function isActiveBookingStatus(status) {
+  return !INACTIVE_BOOKING_STATUSES.has(status);
+}
+
+// "9:00 AM" / "12:30 PM" / "14:00" -> minutes after midnight, or null.
+export function parseSlotTimeToMinutes(time) {
+  if (typeof time !== 'string') return null;
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(time.trim());
+  if (!m) return null;
+  let hours = Number(m[1]);
+  const minutes = Number(m[2]);
+  if (minutes > 59) return null;
+  const meridiem = m[3] ? m[3].toUpperCase() : null;
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
+  } else if (hours > 23) {
+    return null;
+  }
+  return hours * 60 + minutes;
+}
+
+// The slot's calendar day as a UTC-midnight timestamp, or null. Prefers the
+// ISO dateString ("2026-12-08"); falls back to parsing the display day
+// ("Mon, Dec 8, 2026" / "Wednesday").
+export function slotDayStartMs(slot) {
+  if (!slot || typeof slot !== 'object') return null;
+  if (typeof slot.dateString === 'string') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(slot.dateString.trim());
+    if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  if (typeof slot.day === 'string' && slot.day.trim()) {
+    const parsed = Date.parse(slot.day);
+    if (Number.isFinite(parsed)) {
+      const d = new Date(parsed);
+      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+  }
+  return null;
+}
+
+// [startMs, endMs) for a slot, or null when the slot cannot be placed on a
+// timeline (legacy records with unparseable day/time).
+export function slotIntervalMs(slot) {
+  const dayStart = slotDayStartMs(slot);
+  const minutes = parseSlotTimeToMinutes(slot?.time);
+  if (dayStart === null || minutes === null) return null;
+  const duration = Number(slot.durationMinutes) > 0 ? Number(slot.durationMinutes) : SESSION_DURATION_MINUTES;
+  const start = dayStart + minutes * 60000;
+  return { start, end: start + duration * 60000 };
+}
+
+function legacySlotKey(slot) {
+  if (!slot || typeof slot !== 'object') return null;
+  const day = slot.dateString || slot.day;
+  if (!day || !slot.time) return null;
+  return `${String(day).trim().toLowerCase()}|${String(slot.time).trim().toUpperCase()}`;
+}
+
+// Do two slots occupy overlapping time? Interval overlap when both parse;
+// otherwise the legacy identity check (same day + same time string) so old
+// records still block their slot.
+export function slotsOverlap(a, b) {
+  const ia = slotIntervalMs(a);
+  const ib = slotIntervalMs(b);
+  if (ia && ib) return ia.start < ib.end && ib.start < ia.end;
+  const ka = legacySlotKey(a);
+  const kb = legacySlotKey(b);
+  return ka !== null && ka === kb;
+}
+
+// A client may not smuggle in a non-60-minute lesson: any explicit duration
+// (durationMinutes, duration in minutes, or an endTime) that does not equal
+// exactly one hour is rejected. Absent duration fields are fine — the
+// server stamps SESSION_DURATION_MINUTES itself.
+export function slotDurationError(slot) {
+  if (!slot || typeof slot !== 'object') return 'Invalid slot.';
+  if (slot.durationMinutes != null && Number(slot.durationMinutes) !== SESSION_DURATION_MINUTES) {
+    return `Every lesson is exactly ${SESSION_DURATION_MINUTES} minutes long.`;
+  }
+  if (slot.duration != null && Number(slot.duration) !== SESSION_DURATION_MINUTES) {
+    return `Every lesson is exactly ${SESSION_DURATION_MINUTES} minutes long.`;
+  }
+  if (slot.endTime != null) {
+    const start = parseSlotTimeToMinutes(slot.time);
+    const end = parseSlotTimeToMinutes(slot.endTime);
+    if (start === null || end === null || end - start !== SESSION_DURATION_MINUTES) {
+      return `Every lesson is exactly ${SESSION_DURATION_MINUTES} minutes long.`;
+    }
+  }
+  return null;
+}
+
+// First conflict between the requested slots and a teacher's existing
+// sessions, or between the requested slots themselves (the same slot twice
+// in one request). Returns { slot, session } for an existing-session
+// conflict, { slot, duplicate: true } for an intra-request duplicate, or
+// null when every requested slot is free.
+export function findSlotConflict(existingSessions, teacherId, slots, excludeSessionId = null) {
+  const actives = (existingSessions || []).filter(s =>
+    s && s.teacherId === teacherId && s.id !== excludeSessionId && isActiveBookingStatus(s.status) && s.slot
+  );
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    for (let j = 0; j < i; j++) {
+      if (slotsOverlap(slots[j], slot)) return { slot, duplicate: true };
+    }
+    const hit = actives.find(s => slotsOverlap(s.slot, slot));
+    if (hit) return { slot, session: hit };
+  }
+  return null;
+}
+
 // Idempotency registry (in-process; documented limit — see report).
 const seenIdempotencyKeys = new Map();
 export function claimIdempotencyKey(key, ttlMs = 10 * 60 * 1000) {

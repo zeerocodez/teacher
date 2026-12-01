@@ -166,9 +166,13 @@ export default function TeacherPublicProfile({
   };
 
   const isCalendarSlotBooked = (dateString, time) => {
-    return (bookedSessions || []).some(session => 
+    // Mirrors the server slot rule: an ACTIVE booking (not cancelled /
+    // rejected / refunded / expired) holding this teacher's slot makes it
+    // unavailable. Slot identity here is the calendar day + start time of
+    // a fixed 60-minute lesson.
+    return (bookedSessions || []).some(session =>
       (session.teacherId === teacher?.id || session.teacherId === teacher?.uid) &&
-      session.status !== 'Cancelled' &&
+      !['Cancelled', 'Rejected', 'Refunded', 'Expired'].includes(session.status) &&
       session.slot &&
       (session.slot.dateString === dateString || session.slot.day === dateString || (session.slot.day && session.slot.day.includes(dateString))) &&
       session.slot.time === time

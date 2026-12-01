@@ -199,14 +199,49 @@ export default function BookingModal({
 
   const formattedTotalRate = safeFormatCurrency(safeConvertMinor(totalRateMinor, activeCurrency), activeCurrency);
 
+  // A slot renders unavailable when an ACTIVE booking for this teacher
+  // overlaps its 60-minute window (mirrors the server rule in
+  // server/lib/security.js). Cancelled / rejected / refunded / expired
+  // bookings free their slot; back-to-back hours do not block each other.
+  const INACTIVE_BOOKING_STATUSES = ['Cancelled', 'Rejected', 'Refunded', 'Expired'];
+  const slotStartMs = (s) => {
+    if (!s || !s.time) return null;
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(s.time).trim());
+    if (!m) return null;
+    let hours = Number(m[1]);
+    const meridiem = m[3] ? m[3].toUpperCase() : null;
+    if (meridiem) hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
+    else if (hours > 23) return null;
+    let dayStart = null;
+    if (s.dateString) {
+      const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.dateString);
+      if (dm) dayStart = Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
+    }
+    if (dayStart === null && s.day) {
+      const parsed = Date.parse(s.day);
+      if (Number.isFinite(parsed)) {
+        const d = new Date(parsed);
+        dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      }
+    }
+    if (dayStart === null) return null;
+    return dayStart + (hours * 60 + Number(m[2])) * 60000;
+  };
   const isSlotBooked = (slot) => {
-    return (bookedSessions || []).some(session => 
-      (session.teacherId === teacher?.id || session.teacherId === teacher?.uid) &&
-      session.status !== 'Cancelled' &&
-      session.slot &&
-      (session.slot.dateString === slot.dateString || session.slot.day === slot.day || (session.slot.day && session.slot.day.includes(slot.dateString))) &&
-      session.slot.time === slot.time
-    );
+    const slotStart = slotStartMs(slot);
+    return (bookedSessions || []).some(session => {
+      if (!(session.teacherId === teacher?.id || session.teacherId === teacher?.uid)) return false;
+      if (INACTIVE_BOOKING_STATUSES.includes(session.status)) return false;
+      if (!session.slot) return false;
+      const bookedStart = slotStartMs(session.slot);
+      if (slotStart !== null && bookedStart !== null) {
+        const bookedEnd = bookedStart + (Number(session.slot.durationMinutes) > 0 ? Number(session.slot.durationMinutes) : 60) * 60000;
+        return slotStart < bookedEnd && bookedStart < slotStart + 60 * 60000;
+      }
+      // Legacy fallback for unparseable slots: same day + same time string.
+      return (session.slot.dateString === slot.dateString || session.slot.day === slot.day || (session.slot.day && slot.dateString && session.slot.day.includes(slot.dateString))) &&
+        session.slot.time === slot.time;
+    });
   };
 
   // Format Card Number (adds spaces every 4 digits)
