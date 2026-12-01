@@ -850,12 +850,14 @@ export default function TutorDirectory({
                       </div>
                     </div>
 
-                    {/* Hourly Rate Display */}
-                    <div className="text-right shrink-0 pl-2">
-                      <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none whitespace-nowrap">
+                    {/* Hourly Rate Display — the block may shrink and the
+                        rate may wrap: a nowrap rate in a shrink-0 block
+                        overflowed narrow cards and clipped at the edge. */}
+                    <div className="text-right min-w-0 pl-2">
+                      <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
                         {safeFormatCurrency(convertedRate, selectedCurrency)}
                       </span>
-                      <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1 whitespace-nowrap">/ hour</span>
+                      <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
                     </div>
                   </div>
 
@@ -934,30 +936,37 @@ export default function TutorDirectory({
                   <TeacherGradeBadge teacher={tutor} />
                 </div>
 
-                {/* Card Actions Footer */}
-                <div className="pt-4 border-t border-brand-moss/5 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onBookClick && onBookClick(tutor)}
-                    className="btn-magnetic flex-1 py-2.5 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <Calendar className="w-3.5 h-3.5" /> Book Lesson
-                  </button>
+                {/* Card Actions Footer — Book Lesson and View Profile sit
+                    two-up in a grid (each always half the card), and the
+                    intro-video action gets its own full-width row. The old
+                    single flex row let the video button's long label crush
+                    the flex-1 Book Lesson button into a narrow vertical
+                    pill ("BOO/ESSO") on cards that have a video. */}
+                <div className="pt-4 border-t border-brand-moss/5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onBookClick && onBookClick(tutor)}
+                      className="btn-magnetic w-full py-2.5 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                    className="py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
-                    title="View Full Public Profile"
-                  >
-                    View Profile
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+                      className="w-full py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                      title="View Full Public Profile"
+                    >
+                      View Profile
+                    </button>
+                  </div>
 
                   {isRealTeacherVideo(tutor.videoUrl) && (
                     <button
                       type="button"
                       onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="inline-flex items-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+                      className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
                       title="View teacher's intro video"
                       aria-label="View teacher's intro video"
                     >

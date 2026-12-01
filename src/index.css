@@ -23,14 +23,16 @@
   }
 }
 
-/* Global Noise Overlay */
+/* Global Noise Overlay — inset by edges, never 100vw/100vh: the vw unit
+   includes the scrollbar width and made this fixed layer a standing
+   horizontal-overflow contributor (masked only by overflow-x: hidden). */
 body::after {
   content: "";
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  right: 0;
+  bottom: 0;
   pointer-events: none;
   z-index: 9999;
   opacity: 0.05;

@@ -23,6 +23,7 @@
 //     details and the document/video URLs.
 
 import { normalizeSocialUrl } from './socialLinks.js';
+import { normalizeYearsExperience } from './yearsExperience.js';
 
 export const ONBOARDING_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -137,6 +138,11 @@ export function buildOnboardPayload(form, persisted) {
     photoStandardMet: Boolean(keepStr(f.avatar, p.avatar)),
     currency: f.currency,
     rate: Math.round((Number(f.rate) || 0) * 100), // convert to minor units
+    // Years of experience: the form's sane value wins; a blank/invalid
+    // form value falls back to the persisted one, so a re-onboard can
+    // never wipe it. Null when neither exists — the endpoint treats an
+    // absent/invalid value as "keep what is on record".
+    yearsExperience: normalizeYearsExperience(f.yearsExperience) ?? normalizeYearsExperience(p.yearsExperience),
     timezone: f.timezone,
     classroomLink: keepStr(f.classroomLink, p.classroomLink),
     recordingTool: keepStr(f.recordingTool, p.recordingTool),

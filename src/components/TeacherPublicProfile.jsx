@@ -29,6 +29,7 @@ import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
 import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
+import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 
 export default function TeacherPublicProfile({ 
   username, 
@@ -201,9 +202,11 @@ export default function TeacherPublicProfile({
           }
           setTeacher(data);
           
-          // SEO Metadata optimization on mount
-          document.title = `${data.name || 'Tutor'} | Online Home Tutoring & Lessons | EduVista`;
-          
+          // SEO metadata on mount — composed by the same shared helper
+          // the server head injection uses, so the browser tab and the
+          // crawler-facing head always carry identical strings.
+          document.title = buildTeacherSeoTitle(data);
+
           // Update or insert SEO meta description tag
           let metaDesc = document.querySelector('meta[name="description"]');
           if (!metaDesc) {
@@ -211,8 +214,7 @@ export default function TeacherPublicProfile({
             metaDesc.setAttribute('name', 'description');
             document.head.appendChild(metaDesc);
           }
-          const subjects = Array.isArray(data.subjects) ? data.subjects.join(', ') : 'subjects';
-          metaDesc.setAttribute('content', `Book premium online home tutoring and private lessons with ${data.name || 'this tutor'} on EduVista. Specializes in ${subjects}. Vetted credentials, secure escrow payment protection.`);
+          metaDesc.setAttribute('content', buildTeacherSeoDescription(data));
         } else {
           // No demo/seed fallback: a missing teacher is an honest not-found.
           const errData = await response.json().catch(() => ({}));
@@ -259,10 +261,10 @@ export default function TeacherPublicProfile({
   // Clean up SEO tags when unmounting
   useEffect(() => {
     return () => {
-      document.title = 'EduVista | Premium 1-on-1 Online Home Tutoring & Private Lessons';
+      document.title = HOMEPAGE_TITLE;
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
-        metaDesc.setAttribute('content', 'Connect with certified, background-checked private tutors for online home tutoring and personalized academic lessons.');
+        metaDesc.setAttribute('content', HOMEPAGE_DESCRIPTION);
       }
     };
   }, [username]);

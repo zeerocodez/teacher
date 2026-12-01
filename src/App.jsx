@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -41,24 +41,24 @@ import { getTeacherAvatar } from './utils/avatar';
 import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
+import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
-const BookingModal = lazy(() => import('./components/BookingModal'));
+const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
-const Marketplace = lazy(() => import('./components/Marketplace'));
-const TutorDirectory = lazy(() => import('./components/TutorDirectory'));
-const SessionEngine = lazy(() => import('./components/SessionEngine'));
-const ParentDashboard = lazy(() => import('./components/ParentDashboard'));
-const Academy = lazy(() => import('./components/Academy'));
-const AuthModal = lazy(() => import('./components/AuthModal'));
-const ChatPanel = lazy(() => import('./components/ChatPanel'));
-const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'));
-const TeacherOnboarding = lazy(() => import('./components/TeacherOnboarding'));
-const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
-const TeacherPublicProfile = lazy(() => import('./components/TeacherPublicProfile'));
-const StudentPortal = lazy(() => import('./components/StudentPortal'));
-const PrivacyModal = lazy(() => import('./components/PrivacyModal'));
-const RequestTutorModal = lazy(() => import('./components/RequestTutorModal'));
+const TutorDirectory = lazyWithRecovery(() => import('./components/TutorDirectory'));
+const SessionEngine = lazyWithRecovery(() => import('./components/SessionEngine'));
+const ParentDashboard = lazyWithRecovery(() => import('./components/ParentDashboard'));
+const Academy = lazyWithRecovery(() => import('./components/Academy'));
+const AuthModal = lazyWithRecovery(() => import('./components/AuthModal'));
+const ChatPanel = lazyWithRecovery(() => import('./components/ChatPanel'));
+const TeacherDashboard = lazyWithRecovery(() => import('./components/TeacherDashboard'));
+const TeacherOnboarding = lazyWithRecovery(() => import('./components/TeacherOnboarding'));
+const AdminDashboard = lazyWithRecovery(() => import('./components/AdminDashboard'));
+const TeacherPublicProfile = lazyWithRecovery(() => import('./components/TeacherPublicProfile'));
+const StudentPortal = lazyWithRecovery(() => import('./components/StudentPortal'));
+const PrivacyModal = lazyWithRecovery(() => import('./components/PrivacyModal'));
+const RequestTutorModal = lazyWithRecovery(() => import('./components/RequestTutorModal'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -164,6 +164,7 @@ export default function App() {
     setActiveView(null);
   }, [currentUser ? currentUser.uid : null]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authResetToken, setAuthResetToken] = useState('');
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedChatSession, setSelectedChatSession] = useState(null);
@@ -218,6 +219,13 @@ export default function App() {
   const [supportLoading, setSupportLoading] = useState(false);
   const [activeToast, setActiveToast] = useState(null);
   const prevUnreadCountRef = useRef(0);
+  // React-owned pin spacer for the #protocol ScrollTrigger pin (see the
+  // protocol pin effect and the wrapper div around the section below).
+  // GSAP must pin INTO this element instead of wrapping the section in
+  // its own .pin-spacer div: that reparents a React-managed node, and
+  // React's next sibling insertion before the section then throws
+  // "Failed to execute 'insertBefore' on 'Node'" (NotFoundError).
+  const protocolSpacerRef = useRef(null);
 
   // Vetted Teachers Database state (Source of Truth initialized with all 18 authentic verified educators)
   const [teachers, setTeachers] = useState(SEED_TEACHERS);
@@ -332,28 +340,17 @@ export default function App() {
         }
       }
 
-      // Check onboarding status if user holds the teacher capability.
-      // The else branch must NOT force-close onboarding for a signed-in
-      // parent: they open it deliberately via "Become a Tutor" before they
-      // hold the Teacher capability, and a background refetch (this effect
-      // re-runs on any currentUser refresh) would otherwise slam it shut.
-      if (currentUser && hasCapability(currentUser, 'Teacher')) {
-        try {
-          const profileRes = await fetch(`${API_BASE}/teachers/${currentUser.uid}`, {
-            headers: getAuthHeaders()
-          });
-          if (profileRes.ok) {
-            const data = await profileRes.json();
-            if (data.status === 'onboarding') {
-              setIsTutorOnboarding(true);
-            } else {
-              setIsTutorOnboarding(false);
-            }
-          }
-        } catch (e) {
-          console.warn("Failed to check onboarding status from API");
-        }
-      } else if (!currentUser || !hasCapability(currentUser, 'Parent')) {
+      // Destination rule (Emmanuel, 1 Dec 2026): a signed-in teacher
+      // lands on their dashboard — this background refetch must never
+      // auto-route them into (or out of) onboarding based on their
+      // record's status. Onboarding opens only by deliberate action:
+      // "Become a Tutor" / "Register as a Tutor", or the dashboard's
+      // "Complete Your Application". The flag is reset here only when
+      // nobody with the Parent capability is signed in (signed out,
+      // Admin, Student), so a stale onboarding view can never leak
+      // into the next session — and a signed-in parent's deliberate
+      // "Become a Tutor" opening is never slammed shut by a refetch.
+      if (!currentUser || !hasCapability(currentUser, 'Parent')) {
         setIsTutorOnboarding(false);
       }
     } catch (err) {
@@ -474,6 +471,17 @@ export default function App() {
       }
     });
     return () => unsubscribe();
+  }, []);
+
+  // Password reset links land here (/?reset_token=…): open the auth
+  // modal straight into its set-a-new-password view.
+  useEffect(() => {
+    const resetToken = new URLSearchParams(window.location.search).get('reset_token');
+    if (resetToken) {
+      setAuthResetToken(resetToken);
+      setAuthTab('login');
+      setIsAuthOpen(true);
+    }
   }, []);
 
   // Check for referral code and register hit
@@ -692,9 +700,12 @@ export default function App() {
     if (cleanUser.role === 'Admin') {
       setCurrentView('dashboard');
     } else if (cleanUser.role === 'Teacher') {
-      if (cleanUser.status === 'onboarding' || (!cleanUser.subjects?.length && !cleanUser.subject)) {
-        setIsTutorOnboarding(true);
-      }
+      // Emmanuel's rule (1 Dec 2026): once a teacher signs up — and
+      // likewise when they sign back in — they land on their teacher
+      // dashboard. Finishing the application (documents, intro video)
+      // happens from the dashboard via "Complete Your Application",
+      // not as an imposed first screen.
+      setIsTutorOnboarding(false);
       setCurrentView('dashboard');
     } else if (cleanUser.role === 'Parent' && options.isRegistration) {
       // Emmanuel's rule (30 Nov 2026): a brand-new parent goes straight to
@@ -1101,6 +1112,7 @@ export default function App() {
       const cards = gsap.utils.toArray('.protocol-stack');
       if (cards.length === 0) return;
       if (!document.querySelector('#protocol')) return;
+      if (!protocolSpacerRef.current) return;
 
       // Position cards 1 and 2 below card 0 initially
       gsap.set(cards.slice(1), { yPercent: 100 });
@@ -1111,6 +1123,14 @@ export default function App() {
           start: 'top top',
           end: () => `+=${window.innerHeight * 2}`,
           pin: true,
+          // Pin into the React-rendered wrapper around #protocol (its
+          // parent), never a GSAP-created spacer: with a native spacer
+          // GSAP leaves the section's DOM parent untouched, so React's
+          // fiber/DOM sibling model stays true and later commits (the
+          // lazy Academy section resolving directly above this one,
+          // sign-in re-renders, view switches) cannot hit the
+          // insertBefore NotFoundError the floating spacer caused.
+          pinSpacer: protocolSpacerRef.current,
           scrub: true,
           anticipatePin: 1
         }
@@ -1803,6 +1823,7 @@ export default function App() {
                       selectedCurrency={selectedCurrency}
                       formatCurrency={formatCurrency}
                       convertMinor={convertMinor}
+                      onCompleteApplication={() => setIsTutorOnboarding(true)}
                       onOpenChat={handleOpenChat}
                       onGradeHomework={handleGradeHomework}
                       gradesLog={gradesLog}
@@ -2168,21 +2189,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Escrow Promise highlighted card */}
-            <div className="bg-brand-moss text-brand-cream border border-brand-cream/10 rounded-[2.5rem] p-8 relative overflow-hidden shadow-lg">
-              <div className="absolute top-0 right-0 w-48 h-48 bg-brand-clay/10 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center gap-3 mb-3 text-brand-clay">
-                <Sparkles className="w-5 h-5 animate-pulse" />
-                <span className="font-mono text-2xs uppercase tracking-widest font-extrabold">Escrow Promise</span>
-              </div>
-              <h3 className="font-heading font-bold text-2xl text-white mb-2 uppercase tracking-tight">
-                No Lesson? No Release.
-              </h3>
-              <p className="font-sans text-brand-cream/80 text-sm leading-relaxed">
-                If your tutor doesn't show up, report it from your dashboard. Escrow release is suspended on the spot, a dispute ticket opens automatically, and our team reviews it. You never pay for a lesson that didn't happen.
-              </p>
-            </div>
-
           </div>
 
         </div>
@@ -2358,20 +2364,12 @@ export default function App() {
         </Suspense>
       </div>
 
-      {/* Marketplace — Featured Leaderboard (previously only reachable
-          nested inside the parent dashboard; the public site linked to
-          #marketplace but this component never rendered here) */}
-      <Suspense fallback={<LoadingFallback />}>
-        <Marketplace
-          teachers={teachers}
-          selectedCurrency={selectedCurrency}
-          onBookClick={handleBookClick}
-          formatCurrency={formatCurrency}
-          convertMinor={convertMinor}
-          onTeacherSelect={handleTutorProfileSelect}
-          onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-        />
-      </Suspense>
+      {/* The tutor catalogue appears ONCE on the homepage: the
+          TutorDirectory above, inside the #marketplace anchor. The
+          Marketplace component is deliberately NOT rendered here — it
+          re-listed the same teachers with a second search/filter grid,
+          a second educator count and a rotating "Featured" re-listing.
+          It remains in use nested inside the parent dashboard. */}
 
       {/* AI Academy */}
       <Suspense fallback={<LoadingFallback />}>
@@ -2388,24 +2386,15 @@ export default function App() {
         />
       </Suspense>
 
-      {/* Manifesto */}
-      <section id="manifesto" className="relative py-16 sm:py-24 md:py-32 bg-brand-charcoal text-brand-cream overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-10 mix-blend-overlay pointer-events-none"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1545167622-3a6ac756afa4?q=80&w=1600&auto=format&fit=crop')` }}
-        />
-        <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
-          <p className="font-heading text-lg sm:text-2xl text-brand-cream/60 tracking-wide uppercase mb-8 sm:mb-12">
-            Most tutoring sites hand you a list of strangers and wish you luck.
-          </p>
-          <div className="h-px w-24 bg-brand-cream/15 mx-auto mb-8 sm:mb-12" />
-          <h2 className="font-drama italic text-3xl sm:text-5xl md:text-7xl leading-tight text-white font-light">
-            We show you the <span className="text-brand-clay not-italic font-heading font-bold">vetting</span>, protect your money until the lesson happens, and put a <span className="text-brand-clay not-italic font-heading font-bold">written report</span> in your hands — after every single lesson.
-          </h2>
-        </div>
-      </section>
-
-      {/* Stacking protocol cards (Fluid natural scroll on mobile; GSAP scrub stack on desktop) */}
+      {/* Stacking protocol cards (Fluid natural scroll on mobile; GSAP scrub stack on desktop).
+          The wrapper div is rendered by React as the pin's spacer: GSAP pins
+          #protocol into it via pinSpacer instead of wrapping the section in
+          a GSAP-created .pin-spacer div. That wrapper used to reparent the
+          section out of React's tree, so any later React commit inserting a
+          sibling before the section (the lazy Academy section directly
+          above resolving, sign-in re-renders) threw insertBefore
+          NotFoundError and tripped the error boundary. */}
+      <div ref={protocolSpacerRef} className="protocol-pin-spacer">
       <section id="protocol" className="relative bg-brand-moss text-brand-cream py-16 sm:py-20 lg:min-h-screen flex flex-col justify-between overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 w-full mb-8">
           <h2 className="font-heading font-bold text-3xl sm:text-5xl tracking-tight text-white mb-2">
@@ -2517,6 +2506,7 @@ export default function App() {
           </div>
         </div>
       </section>
+      </div>
 
       {/* FAQ Section */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
@@ -2728,34 +2718,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Pre-Footer Educator Callout: Register as a Tutor */}
-          <div className="mt-16 bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 sm:p-10 max-w-5xl mx-auto shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 hover-lift">
-            <div className="flex items-center gap-5">
-              <div className="w-14 h-14 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
-                <Sparkles className="w-7 h-7 text-brand-clay" />
-              </div>
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block mb-1">
-                  TEACH WITH EDUVISTA AFRICA
-                </span>
-                <h3 className="font-heading font-bold text-2xl text-brand-moss">
-                  Join EduVistar's Educators
-                </h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-lg leading-relaxed">
-                  Connect with motivated families seeking 1-on-1 online and home lessons. Complete our vetting, earn your grade, and let us handle payments, scheduling, and escrow protection so you can focus on teaching.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenTeacherSignup}
-              className="btn-magnetic shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay hover:bg-brand-clay/90 text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-            >
-              <span>Register as a Tutor</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
           {/* Waitlist Banner Form */}
           <div className="mt-20 bg-brand-moss border border-brand-moss rounded-[3rem] p-8 md:p-12 text-brand-cream max-w-4xl mx-auto shadow-xl relative overflow-hidden">
             <div 
@@ -2918,12 +2880,13 @@ export default function App() {
       </ErrorBoundary>
 
       <Suspense fallback={<ModalLoadingFallback />}>
-        <AuthModal 
-          isOpen={isAuthOpen} 
-          onClose={() => setIsAuthOpen(false)} 
+        <AuthModal
+          isOpen={isAuthOpen}
+          onClose={() => { setIsAuthOpen(false); setAuthResetToken(''); }}
           onSuccess={handleAuthSuccess}
           initialTab={authTab}
           initialRole={authRole}
+          resetToken={authResetToken}
         />
       </Suspense>
 

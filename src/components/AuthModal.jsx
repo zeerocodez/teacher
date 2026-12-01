@@ -47,19 +47,30 @@ function formatAuthError(err) {
   return raw.replace(/^Firebase:\s*Error\s*\([^)]*\)\.?\s*/i, '').trim() || 'Authentication failed. Please verify your details.';
 }
 
-export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'login', initialRole = 'Parent' }) {
+export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'login', initialRole = 'Parent', resetToken = '' }) {
   const [activeTab, setActiveTab] = useState(initialTab); // 'login' or 'register'
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [role, setRole] = useState(initialRole); // 'Parent' or 'Teacher'
+  // Password reset views: 'auth' (login/register tabs), 'forgot'
+  // (request a reset link), 'reset' (set a new password from the
+  // emailed link's token, handed in via the resetToken prop).
+  const [authView, setAuthView] = useState('auth');
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   React.useEffect(() => {
     if (isOpen) {
       if (initialTab) setActiveTab(initialTab);
       if (initialRole) setRole(initialRole);
+      setResetEmailSent(false);
+      setResetComplete(false);
+      setConfirmPassword('');
+      setAuthView(resetToken ? 'reset' : 'auth');
     }
-  }, [isOpen, initialTab, initialRole]);
+  }, [isOpen, initialTab, initialRole, resetToken]);
   const [country, setCountry] = useState('Nigeria');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -175,6 +186,79 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
     } finally {
       setLoading(false);
     }
+  };
+
+  // Forgot password: ask the server to email a reset link. The reset
+  // is server-run (POST /api/auth/forgot-password) because /api/auth/login
+  // verifies the server-side password hash — a Firebase-only reset email
+  // would change a credential the login endpoint never checks.
+  const handleForgotPassword = async (e) => {
+    e?.preventDefault();
+    setError('');
+    if (!email.trim()) {
+      setError('Please enter your email address.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data?.error || 'Password reset encountered an issue. Please try again.');
+        return;
+      }
+      setResetEmailSent(true);
+    } catch (err) {
+      setError('Network connection issue. Please check your internet connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Set a new password from the emailed link's token.
+  const handleResetPassword = async (e) => {
+    e?.preventDefault();
+    setError('');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, password })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data?.error || 'Password reset encountered an issue. Please try again.');
+        return;
+      }
+      setResetComplete(true);
+      setPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setError('Network connection issue. Please check your internet connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const backToLogin = () => {
+    setAuthView('auth');
+    setActiveTab('login');
+    setError('');
+    setResetEmailSent(false);
+    setResetComplete(false);
   };
 
   const handleSubmit = async (e) => {
@@ -729,6 +813,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         <BrandLogo light={false} className="h-9 md:h-10 mb-4 transition-transform duration-300 hover:scale-105" />
 
         {/* Tab Switcher */}
+        {authView === 'auth' && (
         <div className="flex bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1 mb-4">
           <button
             onClick={() => { setActiveTab('login'); setError(''); }}
@@ -751,6 +836,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             Sign Up
           </button>
         </div>
+        )}
 
         {/* Error Alert */}
         {error && (
@@ -759,6 +845,127 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           </div>
         )}
 
+        {/* FORGOT PASSWORD VIEW */}
+        {authView === 'forgot' && (
+          <div className="font-sans text-xs">
+            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Reset your password</h3>
+            {resetEmailSent ? (
+              <>
+                <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
+                  If an account exists for that email, a password reset link is on its way. The link expires in 1 hour.
+                </div>
+                <button
+                  type="button"
+                  onClick={backToLogin}
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer"
+                >
+                  Back to Log In
+                </button>
+              </>
+            ) : (
+              <form onSubmit={handleForgotPassword} className="space-y-3.5">
+                <p className="text-brand-charcoal/70 leading-relaxed">
+                  Enter the email address for your account and we will send you a link to set a new password.
+                </p>
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Email Address</label>
+                  <div className="relative flex items-center">
+                    <Mail className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <input
+                      type="email"
+                      required
+                      placeholder="name@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex gap-3">
+                  <button
+                    type="button"
+                    onClick={backToLogin}
+                    className="flex-1 py-3.5 rounded-full border border-brand-moss/20 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-magnetic flex-1 py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loading ? 'Sending...' : 'Send Reset Link'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* RESET PASSWORD VIEW (arrived from the emailed link) */}
+        {authView === 'reset' && (
+          <div className="font-sans text-xs">
+            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Set a new password</h3>
+            {resetComplete ? (
+              <>
+                <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
+                  Your password has been updated. You can now log in with your new password.
+                </div>
+                <button
+                  type="button"
+                  onClick={backToLogin}
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer"
+                >
+                  Back to Log In
+                </button>
+              </>
+            ) : (
+              <form onSubmit={handleResetPassword} className="space-y-3.5">
+                <p className="text-brand-charcoal/70 leading-relaxed">
+                  Choose a new password for your account — at least 8 characters.
+                </p>
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">New Password</label>
+                  <div className="relative flex items-center">
+                    <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Confirm New Password</label>
+                  <div className="relative flex items-center">
+                    <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {loading ? 'Updating...' : 'Update Password'}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {authView === 'auth' && (
+        <>
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5 font-sans text-xs">
           {activeTab === 'register' && role === 'Teacher' && (
@@ -799,6 +1006,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                   />
                 </div>
+              </div>
+
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={() => { setAuthView('forgot'); setError(''); }}
+                  className="text-brand-clay font-bold text-xs hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
               </div>
             </>
           )}
@@ -1084,7 +1301,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <p className="text-[11px] text-brand-charcoal/60 bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-3 py-2.5">
-                Next, after your account is created: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
+                After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
               </p>
             </div>
           )}
@@ -1168,6 +1385,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           <Shield className="w-3.5 h-3.5 text-brand-moss/40" />
           <span>Secured zero-trust local environment authentication.</span>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

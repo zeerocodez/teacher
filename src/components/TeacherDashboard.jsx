@@ -7,18 +7,21 @@ import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import IdentityVerificationCard from './IdentityVerificationCard';
 import VerifyIdentityCta from './VerifyIdentityCta';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
+import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
 export default function TeacherDashboard({
   currentUser,
   selectedCurrency,
   formatCurrency,
   convertMinor,
+  onCompleteApplication,
   onOpenChat,
   onGradeHomework,
   gradesLog,
@@ -104,6 +107,7 @@ export default function TeacherDashboard({
   const [username, setUsername] = useState('');
   const [location, setLocation] = useState('');
   const [rate, setRate] = useState(0);
+  const [yearsExperience, setYearsExperience] = useState('');
   const [bio, setBio] = useState('');
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [customSubjectInput, setCustomSubjectInput] = useState('');
@@ -301,6 +305,7 @@ export default function TeacherDashboard({
         setUsername(data.teacher.username || '');
         setLocation(data.teacher.location || '');
         setRate(data.teacher.rate ? data.teacher.rate / 100 : 0);
+        setYearsExperience(data.teacher.yearsExperience ?? '');
         setBio(data.teacher.bio || '');
         setSelectedSubjects(data.teacher.subjects || []);
         setSelectedCurricula(data.teacher.curricula || []);
@@ -364,8 +369,31 @@ export default function TeacherDashboard({
     }
   };
 
+  // Academy status for the Academy tab: the real curriculum structure and
+  // the server-verified certification state come from the server — the tab
+  // hardcodes neither module titles nor progress.
+  const [academyStatus, setAcademyStatus] = useState(null);
+
+  const fetchAcademyStatus = async () => {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(`${API_BASE}/academy/status/${currentUser.uid}`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        setAcademyStatus(await res.json());
+      }
+    } catch {
+      // The tab still renders its pre-launch notice without the list.
+    }
+  };
+
   useEffect(() => {
     fetchData();
+  }, [currentUser]);
+
+  useEffect(() => {
+    fetchAcademyStatus();
   }, [currentUser]);
 
   const handleProfileSubmit = async (e) => {
@@ -393,6 +421,7 @@ export default function TeacherDashboard({
       username,
       location,
       rate: Math.round(rate * 100), // convert back to minor units
+      yearsExperience: normalizeYearsExperience(yearsExperience),
       bio,
       subjects: selectedSubjects,
       curricula: selectedCurricula,
@@ -886,6 +915,13 @@ export default function TeacherDashboard({
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
   const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "French", "Swahili"];
 
+  // What the finished application still needs (subjects, bio, documents,
+  // intro video) — drives the "Complete Your Application" entry into
+  // onboarding in the vetting banner below. Teachers now land here right
+  // after sign-up (Emmanuel, 1 Dec 2026), so this is how they reach the
+  // documents step that sign-up no longer collects.
+  const applicationGaps = teacherProfile ? teacherApplicationGaps(teacherProfile) : [];
+
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
       
@@ -956,12 +992,22 @@ export default function TeacherDashboard({
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => setActiveTab('profile')}
-              className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
-            >
-              <PenLine className="w-3.5 h-3.5" /> Edit Profile & Subjects
-            </button>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              {onCompleteApplication && applicationGaps.length > 0 && (
+                <button
+                  onClick={onCompleteApplication}
+                  className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
+                >
+                  <Clipboard className="w-3.5 h-3.5" /> Complete Your Application
+                </button>
+              )}
+              <button
+                onClick={() => setActiveTab('profile')}
+                className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
+              >
+                <PenLine className="w-3.5 h-3.5" /> Edit Profile & Subjects
+              </button>
+            </div>
           </div>
         )}
 
@@ -1646,6 +1692,22 @@ export default function TeacherDashboard({
                       <option value="Europe/London">Europe / London (BST/GMT)</option>
                       <option value="UTC">Coordinated Universal Time (UTC)</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Teaching Experience</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={MAX_YEARS_EXPERIENCE}
+                      step="1"
+                      placeholder="e.g. 7"
+                      value={yearsExperience}
+                      onChange={(e) => setYearsExperience(e.target.value)}
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                    <p className="text-[10px] text-brand-charcoal/60 mt-2 leading-relaxed">
+                      Checked against your CV at vetting. 5+ years counts toward Grade A — Elite Verified.
+                    </p>
                   </div>
                 </div>
 
@@ -2730,61 +2792,84 @@ export default function TeacherDashboard({
           </div>
         )}
 
-        {/* TAB 6: AI ACADEMY */}
+        {/* TAB 6: AI ACADEMY — launch-gated by the server's `active` flag
+            (ACADEMY_ACTIVE). While inactive this tab previews the real
+            curriculum (module structure served by the server) with honest
+            pre-launch framing; once the Academy launches it reports the
+            teacher's real progress instead. Either way it states the
+            teacher's server-verified certification state only when the
+            record actually shows one, makes no progress claims of its
+            own, and offers no certificate download — certificates are
+            viewed and downloaded by the EduVista administration team. */}
         {activeTab === 'academy' && (
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-8 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">ACADEMIC MODULE PROGRESSION</span>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER TRAINING PROGRAMME</span>
               <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">EduVista Teacher Academy</h3>
-              <p className="font-sans text-xs text-brand-charcoal/60 mt-1">Complete structural teaching modules and receive certificate credentials.</p>
+              {academyStatus?.active ? (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is open. Work through the modules in the Academy to earn your certification — your curriculum and progress are below.</p>
+              ) : (
+                <p className="font-sans text-xs text-brand-charcoal/60 mt-1">The Academy is not yet active. Classes and training launch soon — the full curriculum is previewed below so you know what to expect.</p>
+              )}
             </div>
 
-            {/* Modules list progress */}
-            <div className="space-y-4">
-              {[
-                { title: 'Module 1: Platform Billing & Escrow Rules', status: 'Available', score: null },
-                { title: 'Module 2: Direct Interactive Teaching Methods', status: 'Available', score: null },
-                { title: 'Module 3: Deploying Gemini AI Tools in class', status: 'Available', score: null },
-                { title: 'Module 4: Student Motivation Techniques', status: 'Available', score: null },
-                { title: 'Module 5: Dispute Claims Management', status: 'Available', score: null },
-                { title: 'Module 6: Capstone Teaching Roleplay Practice', status: 'Available', score: null }
-              ].map((m, idx) => (
-                <div key={idx} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="font-bold text-brand-moss block">{m.title}</span>
-                    <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {idx+1} Vetting Program</span>
-                  </div>
+            {academyStatus?.active ? (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Now Open</span>
+                  The EduVista Teacher Academy has launched. Open the Academy from the main navigation to enroll and work through the modules; teachers who complete every module are certified, and certificates are issued by the EduVista administration team.
+                </div>
+              </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 text-[11px] font-sans flex items-start gap-2.5">
+                <Award className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">Launching Soon</span>
+                  The EduVista Teacher Academy has not launched yet, so enrollment is closed and no certificate can be earned before launch. When classes begin, teachers who complete every module will be certified, and certificates will be issued by the EduVista administration team.
+                </div>
+              </div>
+            )}
 
-                  <div className="text-right shrink-0">
-                    <span className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
-                      m.status === 'Passed'
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : m.status === 'In Progress'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                        : 'bg-rose-50 border-rose-200 text-rose-800'
-                    }`}>
-                      {m.status} {m.score ? `(${m.score})` : ''}
+            {/* Curriculum preview — real module structure from the server */}
+            {academyStatus?.modules?.length > 0 && (
+              <div className="space-y-4">
+                {academyStatus.modules.map((m) => (
+                  <div key={m.id} className="border border-brand-moss/5 rounded-2xl p-4 bg-brand-cream/5 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="font-bold text-brand-moss block">{m.title}</span>
+                      <span className="text-[10px] text-brand-charcoal/50 mt-0.5 block">Module {m.id}{m.tools ? ` · ${m.tools}` : ''}</span>
+                    </div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border bg-brand-cream/40 border-brand-moss/10 text-brand-charcoal/50 shrink-0">
+                      {academyStatus?.active ? 'Open' : 'Preview'}
                     </span>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Certificate sharing */}
-            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div className="space-y-1">
-                <h4 className="font-heading font-bold text-base text-white">Academy Certifications</h4>
-                <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
-                  You have successfully completed 3 of 6 training levels. Your final certificate will release upon passing the Capstone Roleplay test.
-                </p>
+                ))}
               </div>
+            )}
 
-              <button
-                disabled
-                className="py-3 px-6 bg-brand-cream/20 text-brand-cream rounded-full font-heading font-bold text-[10px] uppercase tracking-wider opacity-50 shrink-0"
-              >
-                Download Certificate PDF
-              </button>
+            {/* Certification status — factual, from the server record only.
+                Certificates are an admin-issued document: no download is
+                offered on the teacher side. */}
+            <div className="bg-brand-charcoal border border-brand-cream/10 rounded-[3rem] p-6 text-brand-cream">
+              <div className="space-y-1">
+                <h4 className="font-heading font-bold text-base text-white">Academy Certification</h4>
+                {academyStatus?.certified ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    Our records show you have completed all {academyStatus.totalModules} modules of the EduVista Teacher Academy
+                    {academyStatus.completedAt ? `, completed on ${new Date(academyStatus.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
+                    Your certificate is held by the EduVista administration team, who can view and download it on request.
+                  </p>
+                ) : academyStatus?.active ? (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is open. Complete all {academyStatus?.totalModules || 6} modules in the Academy to earn your certification — the EduVista administration team will issue your certificate once our records show every module completed.
+                  </p>
+                ) : (
+                  <p className="font-sans text-[11px] text-brand-cream/70 leading-relaxed">
+                    The Academy is not yet active, so no certificates are being issued yet. When classes launch, teachers who complete all {academyStatus?.totalModules || 6} modules will be certified, and the EduVista administration team will issue their certificates.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}

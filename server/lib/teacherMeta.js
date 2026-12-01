@@ -9,12 +9,18 @@
 // are allow-listed by SHA-256 in the CSP (server/server.js), and the
 // hardening test recomputes that hash from index.html.
 //
-// Facts only: name, subjects, location and the public grade label from
-// the canonical getTeacherGrade(). No ratings, review counts or prices
-// are ever injected — a default-looking rating on an unreviewed teacher
-// would be a fabricated claim in search results.
+// Facts only: name, subjects and city, composed by the shared
+// src/utils/teacherSeo.js helper (the profile page itself uses the same
+// helper for document.title, so the browser tab and the injected head
+// can never drift apart again). The teacher's grade is NOT part of the
+// title or description: a stored grade snapshot baked into a title
+// overstated a teacher's current standing in live search results, so the
+// grade lives only on the profile, computed from live data. No ratings,
+// review counts or prices are ever injected — a default-looking rating
+// on an unreviewed teacher would be a fabricated claim in search results.
 
 import { getTeacherGrade } from '../../src/utils/teacherGrade.js';
+import { buildTeacherSeoTitle, buildTeacherSeoDescription } from '../../src/utils/teacherSeo.js';
 
 export const SITE_ORIGIN = 'https://eduvistar.com';
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/og-image.jpg`;
@@ -44,21 +50,13 @@ export function buildTeacherMeta(teacher) {
   const t = teacher || {};
   const name = String(t.name || '').trim();
   const username = String(t.username || '').replace(/^@/, '').toLowerCase().trim();
-  const subjects = (Array.isArray(t.subjects) ? t.subjects : [])
-    .map(s => String(s || '').trim())
-    .filter(Boolean)
-    .slice(0, 3);
-  const location = String(t.location || '').trim();
+  // Kept in the returned object for other consumers; no longer composed
+  // into the title/description (see the header note).
   const { label: gradeLabel } = getTeacherGrade(t);
 
   const url = `${SITE_ORIGIN}/teacher/${username}`;
-  const title = `${name} | ${gradeLabel} | EduVistar`;
-  const subjectText = subjects.length ? ` teaching ${subjects.join(', ')}` : '';
-  const locationText = location ? ` Based in ${location}.` : '';
-  const description =
-    `${name} is a ${gradeLabel} tutor on EduVistar${subjectText}.${locationText} ` +
-    'Book 1-on-1 online or home lessons with escrow-protected payment and a written ' +
-    'Communication Book report after every lesson.';
+  const title = buildTeacherSeoTitle(t);
+  const description = buildTeacherSeoDescription(t);
 
   const photo = [t.avatar, t.photoURL, t.photo].find(isRealHostedPhoto) || null;
 

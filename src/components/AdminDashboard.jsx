@@ -43,7 +43,8 @@ import {
   ArrowRight,
   Sliders,
   Save,
-  Edit3
+  Edit3,
+  Send
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
@@ -51,6 +52,7 @@ import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
+import { buildWhatsAppLink } from '../utils/whatsappLink';
 import { SEED_TEACHERS } from '../data/seedTeachers';
 
 // Announcement composer prefill — the Teacher Share Kit launch message.
@@ -94,6 +96,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   const [docError, setDocError] = useState('');
+
+  // Academy certificate (admin-only): the certificate data is fetched from
+  // GET /api/admin/teachers/:id/certificate, which re-verifies certification
+  // against the server's academy_progress records before issuing anything.
+  // The PDF is produced by the browser's print dialog (Save as PDF) over a
+  // print-isolated rendering of the certificate — the same print pattern
+  // the Academy page already uses; there is no PDF library in this repo.
+  const [certData, setCertData] = useState(null);
+  const [certError, setCertError] = useState('');
+  const [certLoading, setCertLoading] = useState(false);
 
   // Vetting documents are served by the authenticated /uploads guard
   // (Admin or owning teacher only). A plain <a href> navigation cannot
@@ -155,8 +167,90 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  const openCertificate = async (teacher, { download = false } = {}) => {
+    setCertError('');
+    setCertLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${teacher.uid || teacher.id}/certificate`, {
+        headers: getAuthHeaders()
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCertError((body && body.error) || `Could not load the certificate (server returned ${res.status}).`);
+        return;
+      }
+      setCertData(body.certificate);
+      if (download) {
+        // Let the certificate render before opening the print dialog.
+        setTimeout(() => window.print(), 400);
+      }
+    } catch {
+      setCertError('Could not load the certificate — network error. Please try again.');
+    } finally {
+      setCertLoading(false);
+    }
+  };
+
+  // Academy practical marking queue (curriculum integration, Part 1):
+  // pending practical submissions from GET /api/admin/academy/practicals,
+  // marked via POST /api/admin/academy/practicals/:recordId/mark.
+  const [practicalQueue, setPracticalQueue] = useState([]);
+  const [practicalQueueLoaded, setPracticalQueueLoaded] = useState(false);
+  const [expandedPractical, setExpandedPractical] = useState(null);
+  const [practicalFeedback, setPracticalFeedback] = useState({});
+  const [practicalMarkMsg, setPracticalMarkMsg] = useState('');
+  const [practicalMarking, setPracticalMarking] = useState(null);
+
+  const fetchPracticalQueue = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/admin/academy/practicals`, { headers: getAuthHeaders() });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body) setPracticalQueue(body.practicals || []);
+    } catch {
+      // Queue keeps its previous contents on a network error.
+    } finally {
+      setPracticalQueueLoaded(true);
+    }
+  };
+
+  const markPractical = async (item, decision) => {
+    const feedback = (practicalFeedback[item.recordId] || '').trim();
+    if (decision === 'not-yet' && !feedback) {
+      setPracticalMarkMsg('Feedback is required when returning a practical as Not yet — tell the teacher exactly what to fix.');
+      return;
+    }
+    setPracticalMarkMsg('');
+    setPracticalMarking(item.recordId);
+    try {
+      const res = await fetch(`${API_BASE}/admin/academy/practicals/${item.recordId}/mark`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ decision, feedback })
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setPracticalMarkMsg((body && body.error) || `Could not record the marking (server returned ${res.status}).`);
+        return;
+      }
+      setPracticalMarkMsg(decision === 'passed'
+        ? `Marked as passed for ${item.teacherName} — ${item.moduleTitle}.`
+        : `Returned to ${item.teacherName} with feedback — ${item.moduleTitle}.`);
+      setExpandedPractical(null);
+      await fetchPracticalQueue();
+    } catch {
+      setPracticalMarkMsg('Could not record the marking — network error. Please try again.');
+    } finally {
+      setPracticalMarking(null);
+    }
+  };
+
   // Active sub-section view
   const [activeSubSection, setActiveSubSection] = useState('financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
+
+  useEffect(() => {
+    if (activeSubSection === 'vetting') fetchPracticalQueue();
+    // eslint-disable-next-line
+  }, [activeSubSection]);
   const [b2bSubTab, setB2bSubTab] = useState('accounts'); // 'accounts' | 'api_manager'
   
   // Interactive mock lists
@@ -197,6 +291,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       });
       setIsEditingProfile(false);
       setEditSuccessMsg('');
+      setTeacherEmailSubject('');
+      setTeacherEmailMessage('');
+      setTeacherEmailResult(null);
+      setTeacherWhatsAppMessage('');
     }
   }, [selectedApp]);
 
@@ -315,6 +413,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [annCount, setAnnCount] = useState(null);
   const [annSending, setAnnSending] = useState(false);
   const [annResult, setAnnResult] = useState(null);
+
+  // Per-teacher contact composer (dossier): a direct email to the selected
+  // teacher's signup address, and a WhatsApp hand-off message.
+  const [teacherEmailSubject, setTeacherEmailSubject] = useState('');
+  const [teacherEmailMessage, setTeacherEmailMessage] = useState('');
+  const [teacherEmailSending, setTeacherEmailSending] = useState(false);
+  const [teacherEmailResult, setTeacherEmailResult] = useState(null); // { ok, text }
+  const [teacherWhatsAppMessage, setTeacherWhatsAppMessage] = useState('');
+
+  // Years-of-experience backfill panel state. yearsPlan holds the last
+  // dry-run response (nothing was written); yearsResult holds the last
+  // apply response. A successful apply clears yearsPlan, so a fresh
+  // dry-run is required before applying again.
+  const [yearsPlan, setYearsPlan] = useState(null);
+  const [yearsResult, setYearsResult] = useState(null);
+  const [yearsRunning, setYearsRunning] = useState(false);
+  const [yearsApplying, setYearsApplying] = useState(false);
 
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
@@ -736,6 +851,101 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Per-teacher direct email: POSTs to the admin-only endpoint, which
+  // sends via the shared mailer (and lands in the sent-emails log). The
+  // result line is honest about the no-provider case — the mailer records
+  // not_sent_no_provider and the endpoint reports sent:false.
+  const handleSendTeacherEmail = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!selectedApp) return;
+    if (!teacherEmailSubject.trim() || !teacherEmailMessage.trim()) {
+      setTeacherEmailResult({ ok: false, text: 'Subject and message are required.' });
+      return;
+    }
+    setTeacherEmailSending(true);
+    setTeacherEmailResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${selectedApp.uid || selectedApp.id}/email`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ subject: teacherEmailSubject, message: teacherEmailMessage })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.sent) {
+          setTeacherEmailResult({ ok: true, text: `Email sent to ${data.to}. It is recorded in the sent-emails log.` });
+          setTeacherEmailSubject('');
+          setTeacherEmailMessage('');
+        } else {
+          setTeacherEmailResult({ ok: false, text: 'No mail provider is configured, so this email was NOT sent. The attempt is recorded in the sent-emails log.' });
+        }
+        fetchEmailData();
+      } else {
+        setTeacherEmailResult({ ok: false, text: data.error || 'Failed to send email.' });
+      }
+    } catch (err) {
+      console.error(err);
+      setTeacherEmailResult({ ok: false, text: 'Network connection error sending email.' });
+    } finally {
+      setTeacherEmailSending(false);
+    }
+  };
+
+  // Years-of-experience backfill: dry-run first (writes nothing, returns
+  // the plan for review), then apply. Apply is only offered while a
+  // dry-run from this session reported at least one change.
+  const handleYearsBackfillDryRun = async () => {
+    setYearsRunning(true);
+    setYearsResult(null);
+    try {
+      const res = await fetch(`${API_BASE}/admin/years-backfill`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ apply: false })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setYearsPlan(data);
+      } else {
+        alert(`Failed to run backfill dry-run: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error running backfill dry-run.");
+    } finally {
+      setYearsRunning(false);
+    }
+  };
+
+  const handleYearsBackfillApply = async () => {
+    const changeCount = yearsPlan ? yearsPlan.changes.length : 0;
+    const confirmed = window.confirm(
+      `Apply the years-of-experience backfill?\n\nThis writes the canonical yearsExperience value for ${changeCount} teacher record${changeCount === 1 ? '' : 's'}, copied from the values they stated on their applications. Records that already have a canonical value are never touched.`
+    );
+    if (!confirmed) return;
+
+    setYearsApplying(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/years-backfill`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ apply: true })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setYearsResult(data);
+        setYearsPlan(null);
+      } else {
+        alert(`Failed to apply backfill: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error applying backfill.");
+    } finally {
+      setYearsApplying(false);
+    }
+  };
+
   // Dynamic Admin Platform Statistics
   const [adminStats, setAdminStats] = useState({
     approvedTeachers: 14,
@@ -837,6 +1047,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             rating: app.rating,
             reviewsCount: app.reviewsCount || 0,
             backgroundCheckVerified: app.backgroundCheckVerified === true,
+            academyCompleted: app.academyCompleted === true,
+            academyCompletedAt: app.academyCompletedAt || null,
             videoStandardMet: app.videoStandardMet === true,
             photoStandardMet: app.photoStandardMet === true,
             slaHoursElapsed: hoursElapsed,
@@ -2276,6 +2488,105 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
           </div>
 
+          {/* ACADEMY PRACTICAL MARKING QUEUE */}
+          <div className="bg-white border border-brand-moss/10 rounded-3xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap justify-between items-start gap-3">
+              <div>
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">EDUVISTAR ACADEMY</span>
+                <h4 className="font-heading font-bold text-lg text-brand-moss">Practical Marking Queue ({practicalQueue.length} awaiting)</h4>
+                <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
+                  Mark each submitted practical against its module rubric and pass standard. A passed practical plus a passed quiz completes the module and unlocks the next one.
+                </p>
+              </div>
+              <button onClick={fetchPracticalQueue} className="py-2 px-4 rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
+                Refresh queue
+              </button>
+            </div>
+            {practicalMarkMsg && (
+              <div className="bg-brand-sand/60 border border-brand-moss/10 text-brand-charcoal p-3 rounded-xl font-sans text-xs">{practicalMarkMsg}</div>
+            )}
+            {!practicalQueueLoaded ? (
+              <button onClick={fetchPracticalQueue} className="py-2 px-5 rounded-full border border-brand-moss/20 text-brand-moss font-heading font-bold text-[10px] uppercase tracking-wider">
+                Load pending practicals
+              </button>
+            ) : practicalQueue.length === 0 ? (
+              <p className="font-sans text-xs text-brand-charcoal/60">No practicals are waiting for marking right now.</p>
+            ) : (
+              <div className="space-y-3">
+                {practicalQueue.map(item => (
+                  <div key={item.recordId} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-wrap justify-between items-start gap-3">
+                      <div>
+                        <span className="font-heading font-bold text-sm text-brand-charcoal block">{item.teacherName} — Module {item.moduleId}: {item.moduleTitle}</span>
+                        <span className="font-sans text-2xs text-brand-charcoal/60 block">
+                          Practical: {item.practicalTitle} · Submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : '—'} · Quiz {item.quizPassed ? 'passed ✓' : 'not yet passed'}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setExpandedPractical(expandedPractical === item.recordId ? null : item.recordId)}
+                        className="py-1.5 px-4 rounded-full bg-brand-clay text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0"
+                      >
+                        {expandedPractical === item.recordId ? 'Close' : 'Review submission'}
+                      </button>
+                    </div>
+                    {expandedPractical === item.recordId && (
+                      <div className="space-y-3 border-t border-brand-moss/10 pt-3">
+                        {item.submission?.text && (
+                          <div>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Teacher's written submission</span>
+                            <p className="font-sans text-xs text-brand-charcoal/85 leading-relaxed whitespace-pre-line bg-brand-sand/40 rounded-xl p-3">{item.submission.text}</p>
+                          </div>
+                        )}
+                        {item.submission?.artifactUrl && (
+                          <div>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Uploaded evidence</span>
+                            <a href={item.submission.artifactUrl} target="_blank" rel="noopener noreferrer" className="font-sans text-xs text-brand-clay underline break-all">{item.submission.artifactUrl}</a>
+                          </div>
+                        )}
+                        {item.submission?.checklistAttested && (
+                          <p className="font-sans text-xs text-brand-charcoal/75">☑ The teacher attested completion of the module's checklist / pledge in full.</p>
+                        )}
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Rubric &amp; pass standard</span>
+                          {(item.rubric || []).map((r, i) => (
+                            <p key={i} className="font-sans text-2xs text-brand-charcoal/75 leading-relaxed">
+                              <span className="font-semibold text-brand-charcoal">{r.criterion}:</span> {r.pass}
+                            </p>
+                          ))}
+                          <p className="font-sans text-2xs text-brand-charcoal/60 leading-relaxed pt-1">
+                            <span className="font-semibold">Pass standard:</span> {item.passStandard}
+                          </p>
+                        </div>
+                        <textarea
+                          value={practicalFeedback[item.recordId] || ''}
+                          onChange={(e) => setPracticalFeedback(prev => ({ ...prev, [item.recordId]: e.target.value }))}
+                          placeholder="Feedback for the teacher (required for Not yet — name the exact gap and what to redo)"
+                          className="w-full bg-white border border-brand-moss/15 rounded-xl p-3 font-sans text-xs h-20 resize-y focus:outline-none focus:border-brand-clay"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            disabled={practicalMarking === item.recordId}
+                            onClick={() => markPractical(item, 'passed')}
+                            className="py-2 px-5 rounded-full bg-emerald-600 text-white font-heading font-bold text-[10px] uppercase tracking-wider disabled:opacity-50"
+                          >
+                            Pass
+                          </button>
+                          <button
+                            disabled={practicalMarking === item.recordId}
+                            onClick={() => markPractical(item, 'not-yet')}
+                            className="py-2 px-5 rounded-full bg-rose-600 text-white font-heading font-bold text-[10px] uppercase tracking-wider disabled:opacity-50"
+                          >
+                            Not yet — return with feedback
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* DUAL-VIEW SUB-SECTION SWITCHER */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-sm">
             <div className="flex items-center gap-2">
@@ -2530,16 +2841,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <Edit3 className="w-2.5 h-2.5" />
                                 {isEditingProfile ? 'Cancel Edit' : 'Edit Subjects & Profile'}
                               </button>
-                              {selectedApp.whatsapp && (
-                                <a
-                                  href={`https://wa.me/${selectedApp.whatsapp.replace(/[^0-9]/g, '')}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full transition-colors"
-                                >
-                                  <Phone className="w-2.5 h-2.5" /> WhatsApp Direct
-                                </a>
-                              )}
                               {selectedApp.email && (
                                 <a
                                   href={`mailto:${selectedApp.email}`}
@@ -2560,6 +2861,93 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               )}
                             </div>
                           </div>
+                        </div>
+                      </div>
+
+                      {/* Contact Teacher — direct email to the signup address
+                          + WhatsApp hand-off. The WhatsApp section replaces
+                          the old "WhatsApp Direct" chip: with an empty
+                          message it is the same open-chat link; with a typed
+                          message the text rides along prefilled. It opens in
+                          the admin's own WhatsApp — there is no WhatsApp API
+                          send behind it. */}
+                      <div className="bg-brand-cream/50 border border-brand-moss/15 rounded-2xl p-4 space-y-4 font-sans text-xs shadow-sm">
+                        <h5 className="font-heading font-bold text-brand-moss text-xs flex items-center gap-1.5">
+                          <Send className="w-3.5 h-3.5 text-brand-clay" /> Contact Teacher
+                        </h5>
+
+                        {/* Direct email */}
+                        <form onSubmit={handleSendTeacherEmail} className="space-y-2">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                            Email{selectedApp.email
+                              ? <> — sends to <span className="text-brand-moss font-bold normal-case tracking-normal">{selectedApp.email}</span></>
+                              : ' — no email on file'}
+                          </p>
+                          {selectedApp.email ? (
+                            <>
+                              <input
+                                type="text"
+                                value={teacherEmailSubject}
+                                onChange={(e) => setTeacherEmailSubject(e.target.value)}
+                                placeholder="Subject"
+                                maxLength={200}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              <textarea
+                                value={teacherEmailMessage}
+                                onChange={(e) => setTeacherEmailMessage(e.target.value)}
+                                placeholder="Write your message to this teacher…"
+                                rows={4}
+                                maxLength={5000}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              {teacherEmailResult && (
+                                <p className={`text-[11px] px-3 py-2 rounded-xl border ${teacherEmailResult.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+                                  {teacherEmailResult.text}
+                                </p>
+                              )}
+                              <button
+                                type="submit"
+                                disabled={teacherEmailSending}
+                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-brand-moss/90 transition-all disabled:opacity-50 cursor-pointer"
+                              >
+                                <Mail className="w-3 h-3" /> {teacherEmailSending ? 'Sending…' : 'Send Email'}
+                              </button>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-brand-charcoal/60">No email address on file for this teacher — email is unavailable.</p>
+                          )}
+                        </form>
+
+                        {/* WhatsApp hand-off */}
+                        <div className="space-y-2 pt-3 border-t border-brand-moss/10">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                            WhatsApp{selectedApp.whatsapp ? ' — opens in your WhatsApp' : ' — no phone on file'}
+                          </p>
+                          {selectedApp.whatsapp ? (
+                            <>
+                              <textarea
+                                value={teacherWhatsAppMessage}
+                                onChange={(e) => setTeacherWhatsAppMessage(e.target.value)}
+                                placeholder="Type a message (optional — leave empty to just open the chat)"
+                                rows={3}
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                              />
+                              <a
+                                href={buildWhatsAppLink(selectedApp.whatsapp, teacherWhatsAppMessage)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-emerald-600 text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-emerald-700 transition-all"
+                              >
+                                <Phone className="w-3 h-3" /> {teacherWhatsAppMessage.trim() ? 'Send via WhatsApp' : 'Open WhatsApp Chat'}
+                              </a>
+                              <p className="text-[10px] text-brand-charcoal/50">
+                                Opens WhatsApp with this teacher's number{teacherWhatsAppMessage.trim() ? ' and your message prefilled' : ''} — the message sends from your own WhatsApp.
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-[11px] text-brand-charcoal/60">No phone number on file for this teacher — WhatsApp is unavailable.</p>
+                          )}
                         </div>
                       </div>
 
@@ -2882,6 +3270,51 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         </div>
                       </div>
+
+                      {/* Academy Certification — shown only when this
+                          teacher's record says they are Academy certified.
+                          Viewing/downloading the certificate is an admin
+                          function: the document itself is fetched from the
+                          admin-only certificate endpoint, which re-verifies
+                          certification from the server's academy_progress
+                          records before issuing anything. */}
+                      {selectedApp.academyCompleted && (
+                        <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Award className="w-4 h-4 text-brand-clay" /> Academy Certification
+                          </h5>
+                          <p className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed">
+                            This teacher has completed the EduVista Teacher Academy
+                            {selectedApp.academyCompletedAt
+                              ? ` — completed on ${new Date(selectedApp.academyCompletedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                              : ''}
+                            . Certificates are issued by the administration team:
+                          </p>
+                          {certError && (
+                            <p role="alert" className="font-sans text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                              {certError}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp)}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View Certificate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openCertificate(selectedApp, { download: true })}
+                              disabled={certLoading}
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                            >
+                              <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Video introduction — SAME shared player parents use,
                           so "admin can see it but parents can't" cannot recur. */}
@@ -3211,7 +3644,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-brand-moss/5">
                               {teacher.whatsapp && (
                                 <a
-                                  href={`https://wa.me/${teacher.whatsapp.replace(/[^0-9]/g, '')}`}
+                                  href={buildWhatsAppLink(teacher.whatsapp)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full transition-colors"
@@ -3224,7 +3657,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   href={`mailto:${teacher.email}`}
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-full transition-colors"
                                 >
-                                  <Mail className="w-2.5 h-2.5" /> Email
+                                  <Mail className="w-2.5 h-2.5" /> {teacher.email}
                                 </a>
                               )}
                               {teacher.username && (
@@ -3242,6 +3675,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                           {/* Action Footer */}
                           <div className="space-y-2 pt-3 border-t border-brand-moss/10">
+                            {/* Email Teacher — opens the dossier, whose Contact
+                                Teacher composer sends to the signup address */}
+                            <button
+                              onClick={() => {
+                                setSelectedApp(teacher);
+                                setTeacherViewMode('pipeline');
+                              }}
+                              disabled={!teacher.email}
+                              title={teacher.email ? `Email ${teacher.email}` : 'No email address on file for this teacher'}
+                              className="w-full py-2 px-3 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Mail className="w-3.5 h-3.5" /> {teacher.email ? 'Email Teacher' : 'No Email on File'}
+                            </button>
+
                             {/* Inspect Dossier Button */}
                             <button
                               onClick={() => {
@@ -5168,6 +5615,68 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </form>
               </div>
 
+              {/* Years of Experience Backfill */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Years of Experience Backfill</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    Copies the years of experience each teacher stated on their application into the canonical yearsExperience field the Grade A criterion reads. Records that already carry a canonical value are never changed, and records with no usable stated value are skipped — never guessed. Run a dry-run first: it writes nothing and shows exactly what would change.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleYearsBackfillDryRun}
+                  disabled={yearsRunning || yearsApplying}
+                  className="w-full py-3 bg-brand-moss hover:bg-brand-moss/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {yearsRunning ? "Running dry-run..." : "Run Dry-Run"}
+                </button>
+
+                {yearsPlan && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-2">
+                    <p className="font-bold text-brand-moss">
+                      Dry-run: {yearsPlan.scanned} teacher{yearsPlan.scanned === 1 ? '' : 's'} scanned · {yearsPlan.changes.length} to update · {yearsPlan.alreadyRecorded.length} already recorded · {yearsPlan.skipped.length} skipped. Nothing was written.
+                    </p>
+                    {yearsPlan.changes.length > 0 && (
+                      <ul className="space-y-1">
+                        {yearsPlan.changes.map((c) => (
+                          <li key={c.id}>
+                            <span className="font-bold text-brand-moss">{c.name || c.uid}</span>: yearsExperience = {c.to} <span className="text-brand-charcoal/60">(from {c.from.field}: {JSON.stringify(c.from.value)})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {yearsPlan.skipped.length > 0 && (
+                      <ul className="space-y-1 text-brand-charcoal/60">
+                        {yearsPlan.skipped.map((s) => (
+                          <li key={s.id}>
+                            Skipped — <span className="font-bold">{s.name || s.uid}</span>: {s.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                {yearsResult && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                    <p className="font-bold text-brand-moss">Backfill applied.</p>
+                    <p>{yearsResult.updated} record{yearsResult.updated === 1 ? '' : 's'} updated · {yearsResult.alreadyRecorded} already recorded · {yearsResult.skipped} skipped (of {yearsResult.scanned} scanned). Run a fresh dry-run before applying again.</p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleYearsBackfillApply}
+                  disabled={yearsApplying || yearsRunning || !yearsPlan || yearsPlan.changes.length === 0}
+                  className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                >
+                  {yearsApplying ? "Applying backfill..." : `Apply Backfill${yearsPlan && yearsPlan.changes.length > 0 ? ` (${yearsPlan.changes.length})` : ''}`}
+                </button>
+              </div>
+
             </div>
           </div>
         </div>
@@ -5961,6 +6470,89 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ACADEMY CERTIFICATE MODAL — renders ONLY the data returned by the
+          admin-only certificate endpoint (real name, real completion date,
+          record-derived reference). "Download Certificate PDF" opens the
+          browser print dialog over a print-isolated rendering of the
+          certificate (see the @media print rules below), so the saved PDF
+          contains the certificate alone. */}
+      {certData && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/50 backdrop-blur-xs" onClick={() => setCertData(null)} />
+          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2rem] p-6 w-full max-w-3xl relative z-10 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div
+              id="academy-certificate-print"
+              className="bg-[#FAF8F5] text-brand-charcoal border-8 border-brand-clay rounded-[2rem] p-8 md:p-12 relative"
+              style={{ borderStyle: 'double' }}
+            >
+              <div className="absolute top-5 left-5 right-5 bottom-5 border border-brand-moss/10 pointer-events-none" />
+              <div className="text-center space-y-5 relative z-10">
+                <span className="font-mono text-[10px] tracking-widest text-brand-clay font-bold block uppercase">
+                  EduVista Africa
+                </span>
+                <h3 className="font-heading font-extrabold text-2xl md:text-3xl text-brand-moss tracking-tight uppercase leading-snug">
+                  {certData.programme}
+                </h3>
+                <p className="font-sans text-xs italic text-brand-charcoal/60">
+                  This certificate of completion is proudly awarded to
+                </p>
+                <div className="py-2 border-b-2 border-brand-clay/40 max-w-md mx-auto">
+                  <h4 className="font-heading font-bold text-2xl md:text-3xl text-brand-moss tracking-tight">
+                    {certData.teacherName}
+                  </h4>
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed max-w-lg mx-auto">
+                  For successfully completing all {certData.totalModules} modules of the {certData.programme}:
+                </p>
+                <ul className="font-sans text-[11px] text-brand-charcoal/80 space-y-1 max-w-md mx-auto text-left inline-block">
+                  {certData.modules.map((m) => (
+                    <li key={m.id}>Module {m.id}: {m.title}</li>
+                  ))}
+                </ul>
+                <div className="pt-6 border-t border-brand-moss/10 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[9px] text-brand-charcoal/60 text-left">
+                  <div>
+                    DATE COMPLETED:{' '}
+                    <span className="font-bold text-brand-charcoal">
+                      {certData.completedAt
+                        ? new Date(certData.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+                        : 'Not recorded'}
+                    </span>
+                  </div>
+                  <div>
+                    CERTIFICATE REFERENCE: <span className="font-bold text-brand-charcoal">{certData.reference}</span>
+                  </div>
+                  <div>
+                    ISSUED BY: <span className="font-bold text-brand-charcoal">EduVista Administration</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setCertData(null)}
+                className="py-2.5 px-6 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 font-mono text-[9px] uppercase tracking-wider font-bold rounded-full"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Download Certificate PDF
+              </button>
+            </div>
+          </div>
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              #academy-certificate-print, #academy-certificate-print * { visibility: visible; }
+              #academy-certificate-print { position: fixed; inset: 0; }
+            }
+          `}</style>
         </div>
       )}
 
