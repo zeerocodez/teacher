@@ -46,7 +46,6 @@ import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
-const Marketplace = lazyWithRecovery(() => import('./components/Marketplace'));
 const TutorDirectory = lazyWithRecovery(() => import('./components/TutorDirectory'));
 const SessionEngine = lazyWithRecovery(() => import('./components/SessionEngine'));
 const ParentDashboard = lazyWithRecovery(() => import('./components/ParentDashboard'));
@@ -2162,21 +2161,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Escrow Promise highlighted card */}
-            <div className="bg-brand-moss text-brand-cream border border-brand-cream/10 rounded-[2.5rem] p-8 relative overflow-hidden shadow-lg">
-              <div className="absolute top-0 right-0 w-48 h-48 bg-brand-clay/10 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center gap-3 mb-3 text-brand-clay">
-                <Sparkles className="w-5 h-5 animate-pulse" />
-                <span className="font-mono text-2xs uppercase tracking-widest font-extrabold">Escrow Promise</span>
-              </div>
-              <h3 className="font-heading font-bold text-2xl text-white mb-2 uppercase tracking-tight">
-                No Lesson? No Release.
-              </h3>
-              <p className="font-sans text-brand-cream/80 text-sm leading-relaxed">
-                If your tutor doesn't show up, report it from your dashboard. Escrow release is suspended on the spot, a dispute ticket opens automatically, and our team reviews it. You never pay for a lesson that didn't happen.
-              </p>
-            </div>
-
           </div>
 
         </div>
@@ -2352,20 +2336,12 @@ export default function App() {
         </Suspense>
       </div>
 
-      {/* Marketplace — Featured Leaderboard (previously only reachable
-          nested inside the parent dashboard; the public site linked to
-          #marketplace but this component never rendered here) */}
-      <Suspense fallback={<LoadingFallback />}>
-        <Marketplace
-          teachers={teachers}
-          selectedCurrency={selectedCurrency}
-          onBookClick={handleBookClick}
-          formatCurrency={formatCurrency}
-          convertMinor={convertMinor}
-          onTeacherSelect={handleTutorProfileSelect}
-          onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-        />
-      </Suspense>
+      {/* The tutor catalogue appears ONCE on the homepage: the
+          TutorDirectory above, inside the #marketplace anchor. The
+          Marketplace component is deliberately NOT rendered here — it
+          re-listed the same teachers with a second search/filter grid,
+          a second educator count and a rotating "Featured" re-listing.
+          It remains in use nested inside the parent dashboard. */}
 
       {/* AI Academy */}
       <Suspense fallback={<LoadingFallback />}>
@@ -2381,23 +2357,6 @@ export default function App() {
           }}
         />
       </Suspense>
-
-      {/* Manifesto */}
-      <section id="manifesto" className="relative py-16 sm:py-24 md:py-32 bg-brand-charcoal text-brand-cream overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-10 mix-blend-overlay pointer-events-none"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1545167622-3a6ac756afa4?q=80&w=1600&auto=format&fit=crop')` }}
-        />
-        <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
-          <p className="font-heading text-lg sm:text-2xl text-brand-cream/60 tracking-wide uppercase mb-8 sm:mb-12">
-            Most tutoring sites hand you a list of strangers and wish you luck.
-          </p>
-          <div className="h-px w-24 bg-brand-cream/15 mx-auto mb-8 sm:mb-12" />
-          <h2 className="font-drama italic text-3xl sm:text-5xl md:text-7xl leading-tight text-white font-light">
-            We show you the <span className="text-brand-clay not-italic font-heading font-bold">vetting</span>, protect your money until the lesson happens, and put a <span className="text-brand-clay not-italic font-heading font-bold">written report</span> in your hands — after every single lesson.
-          </h2>
-        </div>
-      </section>
 
       {/* Stacking protocol cards (Fluid natural scroll on mobile; GSAP scrub stack on desktop) */}
       <section id="protocol" className="relative bg-brand-moss text-brand-cream py-16 sm:py-20 lg:min-h-screen flex flex-col justify-between overflow-hidden">
@@ -2720,34 +2679,6 @@ export default function App() {
                 Find a Tutor
               </a>
             </div>
-          </div>
-
-          {/* Pre-Footer Educator Callout: Register as a Tutor */}
-          <div className="mt-16 bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 sm:p-10 max-w-5xl mx-auto shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 hover-lift">
-            <div className="flex items-center gap-5">
-              <div className="w-14 h-14 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
-                <Sparkles className="w-7 h-7 text-brand-clay" />
-              </div>
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block mb-1">
-                  TEACH WITH EDUVISTA AFRICA
-                </span>
-                <h3 className="font-heading font-bold text-2xl text-brand-moss">
-                  Join EduVistar's Educators
-                </h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-lg leading-relaxed">
-                  Connect with motivated families seeking 1-on-1 online and home lessons. Complete our vetting, earn your grade, and let us handle payments, scheduling, and escrow protection so you can focus on teaching.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleOpenTeacherSignup}
-              className="btn-magnetic shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay hover:bg-brand-clay/90 text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
-            >
-              <span>Register as a Tutor</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
           </div>
 
           {/* Waitlist Banner Form */}

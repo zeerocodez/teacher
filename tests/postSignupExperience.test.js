@@ -119,7 +119,10 @@ test('A: non-chunk errors never reload and never consume the guard', () => {
 test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   const app = readSrc('src/App.jsx');
   const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
-  assert.equal(wrapped.length, 15);
+  // 14, not 15: homepage de-duplication removed the Marketplace lazy
+  // site from App.jsx (it rendered a second tutor catalogue; the
+  // component is still imported directly by ParentDashboard).
+  assert.equal(wrapped.length, 14);
   assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
 });
 

@@ -140,7 +140,17 @@ test('links: admin profile route, dispute evidence hrefs and dead anchor are fix
   const directory = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(!directory.includes('href="#how-it-works"'), 'dead #how-it-works anchor remains');
   const appJsx = readSrc('src/App.jsx');
-  assert.ok(appJsx.includes('<Marketplace'), 'Marketplace must render on the public homepage');
+  // Homepage de-duplication (owner directive: each piece of information
+  // appears once): the tutor catalogue renders exactly once on the
+  // homepage, via TutorDirectory inside the #marketplace anchor.
+  // Marketplace — a second full listing of the same teachers, with its
+  // own search/filters and count — no longer renders on the homepage;
+  // it remains in use nested in the parent dashboard. This replaces the
+  // earlier '<Marketplace' pin, whose underlying concern (the
+  // #marketplace anchor landing on real tutor content) is still met by
+  // the directory wrapper that carries that id.
+  assert.ok(appJsx.includes('<TutorDirectory'), 'TutorDirectory must render on the public homepage');
+  assert.ok(!appJsx.includes('<Marketplace'), 'Marketplace must not render a second tutor catalogue on the homepage');
 });
 
 // ---------- parent dashboard source scans ----------
