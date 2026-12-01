@@ -1032,6 +1032,36 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       return res.json({ ...sanitizeUserRecord(user), token, isNewUser: false });
     }
 
+    // 1b. Owner first sign-in: an owner-admin email (OWNER_ADMIN_EMAILS —
+    // the same list the boot enforcement promotes) with NO record yet
+    // must not be funnelled into the public Complete Registration role
+    // picker: that flow can only create Teacher/Parent accounts, which
+    // is exactly how zeerocodes@gmail.com was stranded outside the
+    // admin dashboard. Create the account already holding the Admin
+    // role and complete sign-in instead. This keys strictly off the
+    // VERIFIED email — in production `verifiedEmail` comes only from
+    // the cryptographically verified Firebase ID token, never from the
+    // request body — and it runs before both creation branches below,
+    // so an owner email can never be created as Teacher/Parent here
+    // either. Boot enforcement (enforceOwnerAdminRoles) is unchanged:
+    // it still only promotes records that already exist.
+    if (OWNER_ADMIN_EMAILS.includes(verifiedEmail)) {
+      const adminUser = await db.insert('users', {
+        uid: verifiedUid,
+        email: verifiedEmail,
+        displayName: verifiedName,
+        role: 'Admin',
+        roles: capabilitiesFor({ role: 'Admin' }),
+        country: "Nigeria",
+        status: "active",
+        avatar: cleanAvatar,
+        photoURL: cleanAvatar,
+        provider: "google"
+      });
+      const token = jwt.sign({ uid: adminUser.uid, role: adminUser.role, roles: capabilitiesFor(adminUser), email: adminUser.email }, JWT_SECRET, { expiresIn: '7d' });
+      return res.json({ ...sanitizeUserRecord(adminUser), token, isNewUser: true });
+    }
+
     // 2. If user does not exist and role was not specified, return exists: false for client setup
     if (!requestedRole) {
       const tempToken = jwt.sign({ uid: verifiedUid, role: 'Parent', email: verifiedEmail }, JWT_SECRET, { expiresIn: '1h' });
