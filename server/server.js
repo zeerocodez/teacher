@@ -24,6 +24,8 @@ import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
+import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
+import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 import { sendWhatsAppNotification } from './services/whatsapp.js';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
@@ -738,7 +740,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
         if (!cleanUsername) {
           return res.status(400).json({ error: "Username must contain alphanumeric characters or hyphens." });
         }
-        const existingTeacher = db.findOne('teachers', t => t.username === cleanUsername);
+        const existingTeacher = db.findOne('teachers', t => t.username === cleanUsername || teacherHasAlias(t, cleanUsername));
         if (existingTeacher) {
           return res.status(400).json({ error: "This username is taken. Please choose a unique username." });
         }
@@ -959,7 +961,7 @@ app.post('/api/auth/google', authRateLimiter, async (req, res) => {
       let baseUsername = sanitizedUsername || verifiedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
       let finalUsername = baseUsername;
       let counter = 1;
-      while (db.findOne('teachers', t => t.username === finalUsername)) {
+      while (db.findOne('teachers', t => t.username === finalUsername || teacherHasAlias(t, finalUsername))) {
         finalUsername = `${baseUsername}-${counter}`;
         counter++;
       }
@@ -1129,6 +1131,11 @@ function sanitizePublicTeacher(t, extra = {}) {
     bvn,
     passportNumber,
     nationalId,
+    // Rename bookkeeping (share kit): previous usernames stay reserved and
+    // keep resolving server-side, but the alias list itself is not public
+    // data — the teacher sees it in their own dashboard response and
+    // admins see the raw record; public callers never do.
+    previousUsernames,
     ...publicFields
   } = t;
   return {
@@ -1576,12 +1583,24 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
   const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl } = req.body;
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
+    // A first profile save that CLAIMS a public username must pass the
+    // same share-kit rules as a rename (src/utils/teacherUsername.js):
+    // strict shape, and uniqueness across current usernames AND reserved
+    // previous usernames, so a new record can never squat on a link that
+    // is already in circulation.
+    if (username !== undefined && username !== null && String(username).trim() !== '') {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) return res.status(400).json({ error: verdict.error });
+      if (isUsernameTaken(db.find('teachers'), verdict.username)) {
+        return res.status(400).json({ error: USERNAME_ERRORS.taken });
+      }
+    }
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
     teacher = await db.insert('teachers', {
       id: uid,
       uid,
       name: name ? sanitizeText(name) : (user?.displayName || 'Educator'),
-      username: username ? sanitizeText(username).toLowerCase().replace(/[^a-z0-9-]/g, '') : (user?.username || ''),
+      username: username ? normalizeUsername(username) : (user?.username || ''),
       location: location ? sanitizeText(location) : 'Nigeria',
       rate: rate ? parseInt(rate, 10) : 400000,
       subjects: Array.isArray(subjects) ? subjects : [],
@@ -1601,10 +1620,31 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     return res.json(teacher);
   }
 
-  const cleanUsername = username ? sanitizeText(username).toLowerCase().replace(/[^a-z0-9-]/g, '') : teacher.username;
+  // Username changes go through the share-kit rules: strict validation,
+  // uniqueness across current usernames AND reserved previous usernames,
+  // and the outgoing name is kept as a permanent alias (previousUsernames)
+  // so links the teacher has already shared keep working. A save that does
+  // not change the username skips all of this — availability-only saves
+  // from the scheduling panel are unaffected.
+  let cleanUsername = teacher.username;
+  let renamedPreviousUsernames;
+  if (username !== undefined && username !== null && String(username).trim() !== '') {
+    const requested = normalizeUsername(username);
+    const current = teacher.username ? normalizeUsername(teacher.username) : '';
+    if (requested !== current) {
+      const verdict = validateUsername(username);
+      if (!verdict.ok) return res.status(400).json({ error: verdict.error });
+      if (isUsernameTaken(db.find('teachers'), verdict.username, teacher.id)) {
+        return res.status(400).json({ error: USERNAME_ERRORS.taken });
+      }
+      cleanUsername = verdict.username;
+      renamedPreviousUsernames = nextPreviousUsernames(teacher, verdict.username);
+    }
+  }
   const updated = await db.update('teachers', teacher.id, {
     name: name ? sanitizeText(name) : teacher.name,
     username: cleanUsername || teacher.username,
+    ...(renamedPreviousUsernames !== undefined ? { previousUsernames: renamedPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : teacher.location,
     rate: rate !== undefined ? parseInt(rate, 10) : teacher.rate,
     subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
@@ -1684,7 +1724,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     let baseUsername = (name || accountUser.displayName || 'tutor').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
     let provisionalUsername = baseUsername;
     let counter = 1;
-    while (db.findOne('teachers', t => t.username === provisionalUsername)) {
+    while (db.findOne('teachers', t => t.username === provisionalUsername || teacherHasAlias(t, provisionalUsername))) {
       provisionalUsername = `${baseUsername}-${counter}`;
       counter++;
     }
@@ -1719,7 +1759,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     if (cleanUsername.length < 3) {
       return res.status(400).json({ error: "Username must be at least 3 characters long." });
     }
-    const existing = db.findOne('teachers', t => t.username === cleanUsername && t.uid !== uid);
+    const existing = db.findOne('teachers', t => (t.username === cleanUsername || teacherHasAlias(t, cleanUsername)) && t.uid !== uid);
     if (existing) {
       return res.status(400).json({ error: "This username is already taken. Please choose another." });
     }
@@ -1729,7 +1769,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     let baseUsername = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     finalUsername = baseUsername;
     let counter = 1;
-    while (db.findOne('teachers', t => t.username === finalUsername && t.uid !== uid)) {
+    while (db.findOne('teachers', t => (t.username === finalUsername || teacherHasAlias(t, finalUsername)) && t.uid !== uid)) {
       finalUsername = `${baseUsername}-${counter}`;
       counter++;
     }
@@ -1739,9 +1779,15 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     ? (lessonModes.includes('online') ? ['online', 'home'] : ['home'])
     : ['online'];
 
+  // If (re-)onboarding changes the username, the outgoing name becomes a
+  // permanent alias (share kit) so links already shared keep resolving.
+  const onboardPreviousUsernames = teacher.username && normalizeUsername(teacher.username) !== finalUsername
+    ? nextPreviousUsernames(teacher, finalUsername)
+    : undefined;
   const updated = await db.update('teachers', teacher.id, {
     name: sanitizeText(name),
     username: finalUsername,
+    ...(onboardPreviousUsernames !== undefined ? { previousUsernames: onboardPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : "Nigeria",
     whatsapp: whatsapp ? sanitizeText(whatsapp) : "",
     linkedin: linkedin ? sanitizeText(linkedin) : (socialLinks?.linkedin || ""),
@@ -2247,12 +2293,24 @@ app.get('/teacher/:username', (req, res, next) => {
   res.type('html');
   try {
     const clean = decodeURIComponent(req.params.username || '').replace(/^@/, '').toLowerCase().trim();
+    // Share kit: a teacher's PREVIOUS username (an alias recorded on a
+    // rename) permanently redirects to the canonical URL, so links they
+    // shared before renaming never die. The canonical name itself serves
+    // the page with that teacher's meta, as before.
+    const byName = findTeacherByUsername(db.find('teachers'), clean);
+    const nameHit = byName.teacher ? byName : findTeacherByUsername(SEED_TEACHERS, clean);
+    if (nameHit.teacher && nameHit.viaAlias) {
+      const canonical = nameHit.teacher.username ? normalizeUsername(nameHit.teacher.username) : '';
+      if (canonical && canonical !== clean && isApprovedTeacher(nameHit.teacher)) {
+        return res.redirect(301, `/teacher/${encodeURIComponent(canonical)}`);
+      }
+    }
     const matches = t =>
       (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
       (t.uid && t.uid.toLowerCase() === clean) ||
       (t.id && String(t.id).toLowerCase() === clean) ||
       (t.name && t.name.toLowerCase() === clean);
-    const teacher = db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
+    const teacher = nameHit.teacher || db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
     if (!teacher || !isApprovedTeacher(teacher) || !teacher.username) {
       return res.send(template);
     }
@@ -2268,9 +2326,13 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
   const clean = decodeURIComponent(rawParam).replace(/^@/, '').toLowerCase().trim();
 
   // Search strategy:
-  // 1. Case-insensitive search in database
-  let teacher = db.findOne('teachers', t => 
+  // 1. Case-insensitive search in database. A teacher's previous usernames
+  // (share-kit aliases) resolve to the same teacher, and the response
+  // carries the canonical username — so the SPA lands on the one true
+  // profile no matter which of the teacher's links was shared.
+  let teacher = db.findOne('teachers', t =>
     (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+    teacherHasAlias(t, clean) ||
     (t.uid && t.uid.toLowerCase() === clean) ||
     (t.id && String(t.id).toLowerCase() === clean) ||
     (t.name && t.name.toLowerCase() === clean)
@@ -2278,8 +2340,9 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
 
   // 2. Fall back to SEED_TEACHERS
   if (!teacher) {
-    teacher = SEED_TEACHERS.find(t => 
+    teacher = SEED_TEACHERS.find(t =>
       (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
+      teacherHasAlias(t, clean) ||
       (t.uid && t.uid.toLowerCase() === clean) ||
       (t.id && String(t.id).toLowerCase() === clean) ||
       (t.name && t.name.toLowerCase() === clean)
