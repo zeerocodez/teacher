@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
-import { X, Mail, User, Shield, Lock, Phone, Link2, Clock, Video, FileText, Camera, Globe, DollarSign, CheckCircle, ArrowLeft, ArrowRight } from 'lucide-react';
+import { X, Mail, User, Shield, Lock, Phone, Link2, Clock, Globe, DollarSign, ArrowLeft, ArrowRight } from 'lucide-react';
 import { auth } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import BrandLogo from './BrandLogo';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
-import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
-import IntroVideoScript from './IntroVideoScript';
-import PhotoConfirmModal from './PhotoConfirmModal';
+import { runTeacherSignup, buildTeacherRegisterPayload } from '../utils/teacherSignup';
+import { validateUsername } from '../utils/teacherUsername';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 
 const Linkedin = ({ className }) => (
@@ -73,96 +70,138 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // Teacher Onboarding signup states
   const [signupStep, setSignupStep] = useState(1);
   const [whatsapp, setWhatsapp] = useState('');
-  const [nin, setNin] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
-  const [videoStandardDeclared, setVideoStandardDeclared] = useState(false);
-  const [videoDurationOk, setVideoDurationOk] = useState(false);
-  const [avatar, setAvatar] = useState('');
-  const [govIdUrl, setGovIdUrl] = useState('');
-  const [cvUrl, setCvUrl] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
-  const [degreeUrl, setDegreeUrl] = useState('');
   const [rate, setRate] = useState(4000); // ₦4,000 hourly default
   const [currency, setCurrency] = useState('NGN');
   const [timezone, setTimezone] = useState('Africa/Lagos');
   const [classroomLink, setClassroomLink] = useState('');
   const [recordingTool, setRecordingTool] = useState('recordly.site');
-  const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
-  // Profile photo awaiting the teacher's best-photo confirmation (modal).
-  const [pendingPhoto, setPendingPhoto] = useState(null);
-
-  const handleFileUpload = async (e, type, setter) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      // Standards are enforced BEFORE upload.
-      if (type === 'video') {
-        const duration = await probeVideoDuration(file);
-        const check = checkVideoDuration(duration);
-        if (!check.ok) { alert(check.message); e.target.value = ''; return; }
-        setVideoDurationOk(true);
-      }
-      if (type === 'image') {
-        const dims = await probeImageDimensions(file);
-        const check = checkPhotoDimensions(dims.width, dims.height);
-        if (!check.ok) { alert(check.message + ' Tip: use your phone camera at full quality, in good light.'); e.target.value = ''; return; }
-        // Added step: the teacher confirms this is their best photo
-        // (zoom/rotate + three checks) before anything is uploaded.
-        setPendingPhoto({ file, setter });
-        e.target.value = '';
-        return;
-      }
-      setUploadingState({ type, progress: 10 });
-      const url = await uploadFileHosted(file, { type, onProgress: (pct) => setUploadingState({ type, progress: pct }) });
-      // Only a real hosted URL is ever saved — never a blob:/data: URL.
-      setter(url);
-      setUploadingState({ type: null, progress: 0 });
-    } catch (err) {
-      setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
-      e.target.value = '';
-    }
-  };
-
-  const confirmPhotoUpload = async ({ zoom, rotation }) => {
-    if (!pendingPhoto) return;
-    const { file, setter } = pendingPhoto;
-    setPendingPhoto(null);
-    try {
-      const edited = await applyPhotoEdit(file, { zoom, rotation });
-      // The edited crop must still meet the standard — re-check before upload.
-      const dims = await probeImageDimensions(edited);
-      const check = checkPhotoDimensions(dims.width, dims.height);
-      if (!check.ok) { alert(check.message); return; }
-      setUploadingState({ type: 'image', progress: 10 });
-      const url = await uploadFileHosted(edited, { type: 'image', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
-      // Only a real hosted URL is ever saved — never a blob:/data: URL.
-      setter(url);
-      setUploadingState({ type: null, progress: 0 });
-    } catch (err) {
-      setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
-    }
-  };
+  // Set once /auth/register has created the account, so a retry never
+  // tries to register the same email twice.
+  const [registeredSession, setRegisteredSession] = useState(null);
 
   const API_BASE = '/api';
+
+  // Teacher sign-up: create the account exactly as the standard
+  // register flow does (Firebase first, then /auth/register) and return
+  // the server session { uid, token, data }. The register body carries
+  // EVERY field the wizard collected (buildTeacherRegisterPayload) —
+  // the endpoint creates the teacher record from it, so nothing the
+  // teacher typed is asked for again in onboarding. No files are
+  // involved: documents and the intro video are requested afterwards,
+  // in TeacherOnboarding. Throws an Error with a user-facing message
+  // on failure; there is deliberately no fabricated fallback session
+  // here.
+  const registerTeacherAccount = async () => {
+    const refCode = localStorage.getItem('eduvista_ref');
+    let firebaseUser = null;
+    let firebaseToken = null;
+
+    if (auth.app.options.apiKey && auth.app.options.apiKey !== "mock-api-key") {
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        firebaseUser = userCredential.user;
+        firebaseToken = await firebaseUser.getIdToken();
+      } catch (firebaseErr) {
+        console.warn("Client Firebase Auth issue, falling back to backend verification:", firebaseErr.code, firebaseErr.message);
+        if (firebaseErr.code === 'auth/wrong-password' || firebaseErr.code === 'auth/user-not-found') {
+          throw new Error(formatAuthError(firebaseErr), { cause: firebaseErr });
+        }
+        // For auth/unauthorized-domain or network failure, proceed
+        // directly to the backend API — same as the standard flow.
+      }
+    }
+
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(firebaseToken ? { 'Authorization': `Bearer ${firebaseToken}` } : {})
+      },
+      body: JSON.stringify(buildTeacherRegisterPayload({
+        email,
+        name,
+        username,
+        country,
+        password,
+        referredBy: refCode || undefined,
+        uid: firebaseUser?.uid,
+        eliteCertificate,
+        whatsapp,
+        linkedin,
+        socialLinks,
+        rate,
+        currency,
+        timezone,
+        classroomLink,
+        recordingTool
+      }))
+    });
+
+    const data = await response.json().catch(() => ({ error: 'Server temporarily unavailable.' }));
+
+    if (!response.ok || !data?.token) {
+      throw new Error(data?.error || 'Registration failed. Please check your details and try again.');
+    }
+    return { uid: data.uid, token: data.token, data };
+  };
+
+  // Teacher sign-up, final step: register → store the session token →
+  // hand the session to the app for routing (utils/teacherSignup.js).
+  // Loading is reset in `finally` on EVERY path — no stuck
+  // "Creating Account...".
+  const handleTeacherSignup = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      // A session is only reusable for the email it was created with.
+      let session = (registeredSession && registeredSession.email === email) ? registeredSession : null;
+      const result = await runTeacherSignup({
+        registerAccount: async () => {
+          if (session) return session;
+          session = await registerTeacherAccount();
+          session = { ...session, email };
+          setRegisteredSession(session);
+          return session;
+        },
+      });
+
+      onSuccess({ ...result.session.data, token: result.session.token }, { isRegistration: true });
+      onClose();
+    } catch (err) {
+      console.error('Teacher signup error:', err);
+      setError(err?.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
     setError('');
 
     // Teacher Signup Steps Validation Check
-    if (activeTab === 'register' && role === 'Teacher' && signupStep < 4) {
+    if (activeTab === 'register' && role === 'Teacher' && signupStep < 3) {
       if (signupStep === 1) {
         if (!name || !email || !password || !username) {
           setError('Name, email, password, and public username are required.');
           return;
         }
+        // The username becomes the teacher's public link — it must
+        // pass the shared share-kit rules (src/utils/teacherUsername),
+        // with the rule's own error shown verbatim, exactly as the
+        // dashboard rename form shows it.
+        const verdict = validateUsername(username);
+        if (!verdict.ok) {
+          setError(verdict.error);
+          return;
+        }
+        setUsername(verdict.username);
         setSignupStep(2);
       } else if (signupStep === 2) {
-        if (!whatsapp || !nin) {
-          setError('WhatsApp number and NIN are required.');
+        if (!whatsapp) {
+          setError('WhatsApp number is required.');
           return;
         }
         const mergedSocial = { ...socialLinks, ...(linkedin ? { linkedin } : {}) };
@@ -172,13 +211,21 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           return;
         }
         setSignupStep(3);
-      } else if (signupStep === 3) {
-        if (!rate || rate <= 0) {
-          setError('Please enter a valid hourly rate.');
-          return;
-        }
-        setSignupStep(4);
       }
+      return;
+    }
+
+    // Teacher sign-up, final step (Step 3: rates): the dedicated flow
+    // (register with the full wizard payload → store token → route).
+    // The generic flow below cannot work for teachers — it does not
+    // carry the wizard's step-2/3 fields the way the teacher record
+    // needs them saved.
+    if (activeTab === 'register' && role === 'Teacher' && signupStep === 3) {
+      if (!rate || rate <= 0) {
+        setError('Please enter a valid hourly rate.');
+        return;
+      }
+      await handleTeacherSignup();
       return;
     }
 
@@ -225,16 +272,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             uid: firebaseUser?.uid, 
             eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
             whatsapp: role === 'Teacher' ? whatsapp : undefined,
-            nin: role === 'Teacher' ? nin : undefined,
             linkedin: role === 'Teacher' ? linkedin : undefined,
             socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
-            videoStandardMet: role === 'Teacher' ? (videoDurationOk || videoStandardDeclared) : undefined,
-            photoStandardMet: role === 'Teacher' ? Boolean(avatar) : undefined,
-            avatar: role === 'Teacher' ? avatar : undefined,
-            govIdUrl: role === 'Teacher' ? govIdUrl : undefined,
-            cvUrl: role === 'Teacher' ? cvUrl : undefined,
-            videoUrl: role === 'Teacher' ? videoUrl : undefined,
-            degreeUrl: role === 'Teacher' ? degreeUrl : undefined,
             rate: role === 'Teacher' ? rate : undefined,
             currency: role === 'Teacher' ? currency : undefined,
             timezone: role === 'Teacher' ? timezone : undefined,
@@ -300,16 +339,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               referredBy: refCode || undefined, 
               eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
               whatsapp: role === 'Teacher' ? whatsapp : undefined,
-              nin: role === 'Teacher' ? nin : undefined,
               linkedin: role === 'Teacher' ? linkedin : undefined,
               socialLinks: role === 'Teacher' ? { ...socialLinks, ...(linkedin ? { linkedin } : {}) } : undefined,
-              videoStandardMet: role === 'Teacher' ? (videoDurationOk || videoStandardDeclared) : undefined,
-              photoStandardMet: role === 'Teacher' ? Boolean(avatar) : undefined,
-              avatar: role === 'Teacher' ? avatar : undefined,
-              govIdUrl: role === 'Teacher' ? govIdUrl : undefined,
-              cvUrl: role === 'Teacher' ? cvUrl : undefined,
-              videoUrl: role === 'Teacher' ? videoUrl : undefined,
-              degreeUrl: role === 'Teacher' ? degreeUrl : undefined,
               rate: role === 'Teacher' ? rate : undefined,
               currency: role === 'Teacher' ? currency : undefined,
               timezone: role === 'Teacher' ? timezone : undefined,
@@ -733,7 +764,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'register' && role === 'Teacher' && (
             <div className="flex items-center justify-between mb-2 border-b border-brand-moss/10 pb-3">
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold">Teacher Application</span>
-              <span className="bg-brand-moss/10 text-brand-moss text-[10px] font-bold font-mono px-2 py-0.5 rounded-full">Step {signupStep} of 4</span>
+              <span className="bg-brand-moss/10 text-brand-moss text-[10px] font-bold font-mono px-2 py-0.5 rounded-full">Step {signupStep} of 3</span>
             </div>
           )}
 
@@ -922,7 +953,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             </>
           )}
 
-          {/* TEACHER WIZARD: STEP 2 (CONTACT & VERIFICATION) */}
+          {/* TEACHER WIZARD: STEP 2 (CONTACT & PROFILES) */}
           {activeTab === 'register' && role === 'Teacher' && signupStep === 2 && (
             <div className="space-y-4 animate-fade-up">
               <div>
@@ -935,21 +966,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="e.g. +234 813 645 1607"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">National ID (NIN) / Gov ID Number</label>
-                <div className="relative flex items-center">
-                  <Shield className="absolute left-4 w-4 h-4 text-brand-moss/40" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 12049485761"
-                    value={nin}
-                    onChange={(e) => setNin(e.target.value)}
                     className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                   />
                 </div>
@@ -1066,119 +1082,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <option value="other">Other / Manual Upload</option>
                 </select>
               </div>
-            </div>
-          )}
 
-          {/* TEACHER WIZARD: STEP 4 (DOCUMENTS UPLOAD) */}
-          {activeTab === 'register' && role === 'Teacher' && signupStep === 4 && (
-            <div className="space-y-4 animate-fade-up max-h-[45vh] overflow-y-auto pr-1">
-              
-              {/* Profile Picture */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
-                  <Camera className="w-3.5 h-3.5 text-brand-clay" /> Profile Picture Upload *
-                </label>
-                <div className="mb-2 rounded-lg bg-brand-cream/60 border border-brand-moss/10 px-3 py-2 text-[10px] text-brand-charcoal/70">
-                  <strong className="text-brand-moss">Photo standard:</strong> {PHOTO_STANDARD.checklist.join(' ')} Photos below 800×800 are rejected automatically.
-                </div>
-                <div className="flex items-center gap-4 border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white">
-                  <img src={getTeacherAvatar(avatar, name)} onError={handleAvatarError(name)} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-brand-moss/10" />
-                  <div className="flex-1">
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      onChange={(e) => handleFileUpload(e, 'image', setAvatar)} 
-                      className="text-2xs text-brand-charcoal/60"
-                    />
-                    {uploadingState.type === 'image' && <div className="text-[10px] text-brand-clay font-bold mt-1">Uploading... {uploadingState.progress}%</div>}
-                  </div>
-                </div>
-              </div>
-
-              {/* CV / Resume */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
-                  <FileText className="w-3.5 h-3.5 text-brand-clay" /> CV / Resume PDF *
-                </label>
-                <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
-                  <input 
-                    type="file" 
-                    accept=".pdf,.doc,.docx" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setCvUrl)} 
-                    className="text-2xs text-brand-charcoal/60"
-                  />
-                  {cvUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
-                </div>
-              </div>
-
-              {/* Gov ID */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
-                  <Shield className="w-3.5 h-3.5 text-brand-clay" /> Government ID Card *
-                </label>
-                <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
-                  <input 
-                    type="file" 
-                    accept="image/*,.pdf" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setGovIdUrl)} 
-                    className="text-2xs text-brand-charcoal/60"
-                  />
-                  {govIdUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
-                </div>
-              </div>
-
-              {/* Qualifications */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
-                  <FileText className="w-3.5 h-3.5 text-brand-clay" /> Degree / Qualifications *
-                </label>
-                <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
-                  <input 
-                    type="file" 
-                    accept="image/*,.pdf" 
-                    onChange={(e) => handleFileUpload(e, 'raw', setDegreeUrl)} 
-                    className="text-2xs text-brand-charcoal/60"
-                  />
-                  {degreeUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
-                </div>
-              </div>
-
-              {/* Intro Video */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss flex items-center gap-1.5 mb-2">
-                  <Video className="w-3.5 h-3.5 text-brand-clay" /> Intro Video Presentation *
-                </label>
-                <div className="mb-2 rounded-lg bg-brand-cream/60 border border-brand-moss/10 px-3 py-2 text-[10px] text-brand-charcoal/70">
-                  <strong className="text-brand-moss">Video standard — please read before uploading:</strong>
-                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
-                    {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
-                  </ul>
-                  <div className="mt-2 pt-2 border-t border-brand-moss/10">
-                    <IntroVideoScript compact />
-                  </div>
-                  <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds).</span>
-                </div>
-                <div className="border border-dashed border-brand-moss/20 rounded-xl p-3 bg-white flex items-center justify-between">
-                  <input 
-                    type="file" 
-                    accept="video/*" 
-                    onChange={(e) => handleFileUpload(e, 'video', setVideoUrl)} 
-                    className="text-2xs text-brand-charcoal/60"
-                  />
-                  {videoUrl ? <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className="text-2xs text-red-600 font-bold shrink-0">Missing</span>}
-                </div>
-                <input
-                  type="url"
-                  placeholder="…or paste a hosted video URL (YouTube, Vimeo, Cloudinary)"
-                  value={videoUrl && !videoUrl.startsWith('blob:') ? videoUrl : ''}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  className="mt-2 w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2.5 text-brand-charcoal text-xs font-mono"
-                />
-                <label className="mt-2 flex items-start gap-2 text-[10px] text-brand-charcoal/70 cursor-pointer">
-                  <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                  <span>I confirm my intro video follows the standard above: about 1 minute of me teaching, clean background, good light and clear audio.</span>
-                </label>
-              </div>
+              <p className="text-[11px] text-brand-charcoal/60 bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-3 py-2.5">
+                Next, after your account is created: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
+              </p>
             </div>
           )}
 
@@ -1194,7 +1101,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </button>
             )}
 
-            {activeTab === 'register' && role === 'Teacher' && signupStep < 4 ? (
+            {activeTab === 'register' && role === 'Teacher' && signupStep < 3 ? (
               <button
                 type="button"
                 onClick={handleSubmit}
@@ -1213,13 +1120,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             ) : (
               <button
                 type="submit"
-                disabled={loading || (role === 'Teacher' && (!cvUrl || !govIdUrl || !degreeUrl || !videoUrl))}
+                disabled={loading}
                 className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {loading ? 'Creating Account...' : (role === 'Teacher' ? 'Apply to Teach' : 'Create Account')}
               </button>
             )}
           </div>
+
         </form>
 
         {/* Dynamic divider and Google Auth Button */}
@@ -1261,15 +1169,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           <span>Secured zero-trust local environment authentication.</span>
         </div>
       </div>
-
-      {/* Profile photo best-photo confirmation (added step before upload) */}
-      {pendingPhoto && (
-        <PhotoConfirmModal
-          file={pendingPhoto.file}
-          onCancel={() => setPendingPhoto(null)}
-          onConfirm={confirmPhotoUpload}
-        />
-      )}
     </div>
   );
 }

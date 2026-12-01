@@ -9,10 +9,35 @@ export const SOCIAL_NETWORKS = [
   { key: 'youtube', label: 'YouTube', hosts: ['youtube.com', 'youtu.be'] },
 ];
 
+// Canonicalise a user-typed social URL. Teachers routinely type
+// "www.linkedin.com/in/name" or "linkedin.com/in/name" without the
+// scheme; both mean the same profile as the full https:// URL, so the
+// scheme is added rather than rejecting the input. The host and path
+// are preserved exactly as typed — nothing is invented or stripped.
+// A value that already carries ANY scheme is returned untouched so the
+// validator below still rejects non-http(s) schemes exactly as before.
+// Blank input normalises to ''.
+export function normalizeSocialUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+// Normalise every present value in a { linkedin, instagram, … } map.
+export function normalizeSocialLinks(links) {
+  const out = {};
+  for (const [key, value] of Object.entries(links || {})) {
+    out[key] = typeof value === 'string' ? normalizeSocialUrl(value) : value;
+  }
+  return out;
+}
+
 export function validateSocialUrl(networkKey, url) {
   if (!url || typeof url !== 'string' || !url.trim()) return { valid: false, error: 'URL is empty.' };
   let parsed;
-  try { parsed = new URL(url.trim()); } catch { return { valid: false, error: 'Please enter a full URL, e.g. https://…' }; }
+  try { parsed = new URL(normalizeSocialUrl(url)); } catch { return { valid: false, error: 'That does not look like a valid web address.' }; }
   if (!/^https?:$/.test(parsed.protocol)) return { valid: false, error: 'URL must start with http:// or https://' };
   const net = SOCIAL_NETWORKS.find(n => n.key === networkKey);
   if (net && !net.hosts.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h))) {

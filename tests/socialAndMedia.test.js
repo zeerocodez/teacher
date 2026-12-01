@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSocialLinks, validateSocialUrl, hasAtLeastOneSocialLink, normaliseSocialLinks } from '../src/utils/socialLinks.js';
+import { validateSocialLinks, validateSocialUrl, hasAtLeastOneSocialLink, normaliseSocialLinks, normalizeSocialUrl, normalizeSocialLinks } from '../src/utils/socialLinks.js';
 import { checkVideoDuration, checkPhotoDimensions } from '../src/utils/mediaStandards.js';
 import { isRealTeacherVideo, getPlayableVideoSource } from '../src/utils/avatar.js';
 
@@ -11,6 +11,33 @@ test('social: at least one active profile is required — LinkedIn is not mandat
   assert.equal(validateSocialLinks({ x: 'https://example.com/not-x' }).valid, false);
   assert.equal(validateSocialUrl('tiktok', 'https://www.tiktok.com/@ada').valid, true);
   assert.equal(validateSocialUrl('youtube', 'notaurl').valid, false);
+});
+
+test('social: scheme-less URLs are normalised to canonical https:// URLs', () => {
+  assert.equal(normalizeSocialUrl('www.linkedin.com/in/name'), 'https://www.linkedin.com/in/name');
+  assert.equal(normalizeSocialUrl('linkedin.com/in/name'), 'https://linkedin.com/in/name');
+  assert.equal(normalizeSocialUrl('  instagram.com/ada  '), 'https://instagram.com/ada', 'surrounding whitespace is trimmed');
+  assert.equal(normalizeSocialUrl('https://www.linkedin.com/in/name'), 'https://www.linkedin.com/in/name', 'full URLs pass through byte-identical');
+  assert.equal(normalizeSocialUrl('http://x.com/ada'), 'http://x.com/ada', 'an existing http:// scheme is preserved');
+  assert.equal(normalizeSocialUrl(''), '');
+  assert.equal(normalizeSocialUrl('   '), '');
+  assert.equal(normalizeSocialUrl(undefined), '');
+  assert.deepEqual(
+    normalizeSocialLinks({ linkedin: 'www.linkedin.com/in/a', instagram: '', x: 'x.com/a' }),
+    { linkedin: 'https://www.linkedin.com/in/a', instagram: '', x: 'https://x.com/a' }
+  );
+});
+
+test('social: scheme-less input validates; wrong-platform and junk input still rejected', () => {
+  assert.equal(validateSocialLinks({ linkedin: 'www.linkedin.com/in/ada' }).valid, true);
+  assert.equal(validateSocialLinks({ instagram: 'instagram.com/teacher.ada' }).valid, true);
+  assert.equal(validateSocialUrl('tiktok', 'www.tiktok.com/@ada').valid, true);
+  assert.equal(validateSocialUrl('youtube', 'youtu.be/abc123').valid, true);
+  assert.equal(validateSocialLinks({ linkedin: 'www.instagram.com/not-linkedin' }).valid, false, 'wrong platform host is still rejected after normalisation');
+  assert.equal(validateSocialLinks({ x: 'example.com/not-x' }).valid, false);
+  assert.equal(validateSocialUrl('linkedin', 'hello').valid, false, 'plain junk is still invalid');
+  assert.equal(validateSocialUrl('linkedin', 'www.').valid, false, 'a bare www. is still invalid');
+  assert.equal(validateSocialUrl('instagram', 'ftp://instagram.com/ada').valid, false, 'non-http(s) schemes are still rejected');
 });
 
 test('social: legacy linkedin field is picked up and synced', () => {

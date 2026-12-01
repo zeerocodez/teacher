@@ -739,15 +739,23 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
 
       let finalUsername;
       if (requestedUsername) {
-        const cleanUsername = requestedUsername.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/(^-|-$)/g, '');
-        if (!cleanUsername) {
-          return res.status(400).json({ error: "Username must contain alphanumeric characters or hyphens." });
+        // The shared share-kit rules (src/utils/teacherUsername.js) are
+        // the gate for EVERY way a teacher record gets its username —
+        // registration included, not just renames via /teachers/profile:
+        // strict shape (3–30 chars, letter start, single hyphens, never
+        // an email address, never a reserved platform word) and
+        // uniqueness across current usernames AND reserved aliases, so
+        // the name a teacher signs up with is their canonical public
+        // link from day one and can never squat on a link already in
+        // circulation.
+        const verdict = validateUsername(requestedUsername);
+        if (!verdict.ok) {
+          return res.status(400).json({ error: verdict.error });
         }
-        const existingTeacher = db.findOne('teachers', t => t.username === cleanUsername || teacherHasAlias(t, cleanUsername));
-        if (existingTeacher) {
+        if (isUsernameTaken(db.find('teachers'), verdict.username)) {
           return res.status(400).json({ error: "This username is taken. Please choose a unique username." });
         }
-        finalUsername = cleanUsername;
+        finalUsername = verdict.username;
       } else {
         return res.status(400).json({ error: "Public username is required for teachers." });
       }
