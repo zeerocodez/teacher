@@ -2124,9 +2124,9 @@ export default function App() {
 
         <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
           <h2 className="trust-fade font-heading font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.15] tracking-tight max-w-3xl">
-            Check the tutor. Control the money. <br />
+            You can check the tutor. You control the money. <br />
             <span className="font-drama italic text-brand-clay-light font-light text-5xl sm:text-6xl md:text-7xl block mt-3">
-              Read the report.
+              And you read the report after every lesson.
             </span>
           </h2>
 
@@ -2174,44 +2174,6 @@ export default function App() {
             </div>
           </div>
 
-        </div>
-      </section>
-
-      {/* Offer A1 — The Protected First Lesson (approved offers, 2 Dec
-          2026): escrow framed as the guarantee it already is. A lesson
-          that doesn't happen is never paid for — the fee never leaves
-          escrow. No refund language: non-release is the mechanism. */}
-      <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
-        <div className="max-w-5xl mx-auto bg-brand-cream/50 border border-brand-moss/10 rounded-[2.5rem] p-8 sm:p-12 shadow-sm hover-lift">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0 text-emerald-600">
-              <ShieldCheck className="w-7 h-7" />
-            </div>
-            <div className="space-y-5">
-              <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block">THE PROTECTED FIRST LESSON</span>
-              <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight leading-tight">
-                Book the lesson. If it doesn't happen, you don't pay.
-              </h2>
-              <p className="font-sans text-brand-charcoal/75 text-base leading-relaxed max-w-3xl">
-                On EduVistar, your money waits in escrow until the lesson actually takes place — then you sign it off, and only then is the tutor paid. No paying a stranger a month in advance. No chasing refunds. Check the tutor's grade, book one lesson, and see the report afterwards. That's how tutoring should have worked all along.
-              </p>
-              <ul className="space-y-2.5 font-sans text-sm text-brand-charcoal/80">
-                <li className="flex items-center gap-2">✓ The fee is held in escrow from the moment you book</li>
-                <li className="flex items-center gap-2">✓ Released only on your sign-off — or 24 hours after a lesson that took place</li>
-                <li className="flex items-center gap-2">✓ No lesson? The money is never released</li>
-              </ul>
-              <div className="pt-2">
-                <a
-                  href="#marketplace"
-                  onClick={handleViewAllTutors}
-                  className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 inline-flex items-center justify-center gap-2 hover:bg-brand-clay/90"
-                >
-                  <span>Browse Tutors &amp; Their Grades</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </a>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -2383,9 +2345,9 @@ export default function App() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h3 className="font-heading font-bold text-xl text-brand-moss">A Report After Every Lesson</h3>
+                <h3 className="font-heading font-bold text-xl text-brand-moss">Your Communication Book &amp; Dashboard</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Every lesson's write-up lands in your Communication Book — what was taught, how your child did, the homework set, and what comes next. Your dashboard keeps each child's attendance, assignment scores and lesson history in one place, with a weekly AI insight on what to focus on next. You'll never have to ask "so what did the tutor teach today?" again.
+                  Every lesson's write-up lands in your Communication Book — what was taught, homework set, next steps. Your dashboard keeps each child's attendance, assignment scores and lesson history in one place, with a weekly AI insight on what to focus on next.
                 </p>
               </div>
             </div>
@@ -2418,7 +2380,7 @@ export default function App() {
               <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">And you can see exactly why.</span>
             </h2>
             <p className="font-sans text-brand-charcoal/70 mt-6 max-w-2xl mx-auto text-base leading-relaxed">
-              Other platforms say "verified" and leave it at that. We publish the grade — and the checklist behind it — on every profile. Before you book, open the profile and see, item by item, what our admin team has checked and what is still outstanding. This is the same wording you will see on every tutor profile:
+              Most platforms call every tutor "verified" and leave it at that. We publish the grade — and the checklist behind it — on every profile. Before you book, open the profile and see, item by item, what our admin team has checked and what is still outstanding. This is the same wording you will see on every tutor profile:
             </p>
           </div>
 
@@ -2460,14 +2422,14 @@ export default function App() {
           {/* Educator Recruitment Banner (Register as a Tutor) */}
           <div className="mt-14 bg-gradient-to-br from-brand-moss via-brand-moss/95 to-brand-charcoal text-white rounded-[2.5rem] p-8 sm:p-10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl border border-brand-cream/10">
             <div className="space-y-2 text-center sm:text-left">
-              <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay-light font-bold block">
-                For Teachers · Teachers Keep 85
+              <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block">
+                JOIN OUR TEACHER NETWORK
               </span>
               <h3 className="font-heading font-bold text-2xl sm:text-3xl text-white">
-                You set the price. You keep 85%.
+                Are you an experienced educator?
               </h3>
-              <p className="font-sans text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed">
-                Teach online or in person, on your own schedule. EduVistar takes a flat 15% — only on lessons you actually deliver, never before. No listing fees, no paying for contacts, no handing your first lesson to the platform. Parents pay into escrow before your lesson, so your money is secured before you teach. And when you're ready to climb to Grade A, Elite Teachers Academy certification is a ₦50,000 investment — the credential that prepares you for international teaching work.
+              <p className="font-sans text-xs text-white/80 max-w-md leading-relaxed">
+                Teach students across Nigeria and abroad. Set your own hourly rates, choose your schedule, complete our vetting, and get paid from escrow after each delivered lesson.
               </p>
             </div>
             <button
