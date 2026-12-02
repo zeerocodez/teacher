@@ -108,26 +108,35 @@ test('homepage: hero keeps the pre-L5 headline and the two-CTAs layout (Emmanuel
   assert.ok(!i18n.includes('And get proof of every lesson.'), 'L5 hero headline line 2 is back in i18n');
 });
 
-test('homepage: approved offers copy is live (Emmanuel, 2 Dec 2026)', () => {
-  // The approved offers (OFFERS_AND_POSITIONING.md Part A) as implemented:
-  // positioning line, A1 Protected First Lesson, A3 Teachers Keep 85,
-  // A4 Report After Every Lesson. A5 Priority Rematch stays unpublished
-  // until it is staffed — it must not appear in the landing sources.
-  assert.ok(appJsx.includes('Check the tutor. Control the money.'), 'positioning line missing from the manifesto headline');
-  assert.ok(appJsx.includes('Read the report.'), 'positioning line third clause missing');
-  assert.ok(appJsx.includes('THE PROTECTED FIRST LESSON'), 'A1 offer band missing');
-  assert.ok(appJsx.includes("If it doesn't happen, you don't pay."), 'A1 headline missing');
-  assert.ok(appJsx.includes('Teachers Keep 85'), 'A3 lead teacher offer missing');
-  assert.ok(appJsx.includes('You keep 85%'), 'A3 headline missing');
-  assert.ok(appJsx.includes('flat 15%'), 'A3 flat-commission framing missing');
-  // ACADEMY PAID REVERSAL (Emmanuel, 2 Dec 2026, verbatim: "remove the
-  // free academy with teacher registration"): this REVERSES offers
-  // decision 6.8 (Academy bundled free). The Academy is a PAID
-  // certification at ₦50,000 — the A3 banner must carry the paid
-  // framing, and the bundled-free claim must never come back.
-  assert.ok(!appJsx.includes('bundled free with your registration'), 'A3 must not claim the Academy is bundled free with registration');
-  assert.ok(appJsx.includes('certification is a ₦50,000 investment'), 'A3 paid-Academy framing missing');
-  assert.ok(appJsx.includes('A Report After Every Lesson'), 'A4 offer heading missing');
+test('homepage: offers sections removed, pre-offers content restored (Emmanuel, 2 Dec 2026)', () => {
+  // Emmanuel viewed the offers build's homepage sections live on his
+  // phone and reversed the placement the same evening: "remove these,
+  // and restore our old contents." The homepage is back to its
+  // pre-offers-build state — the A1 Protected First Lesson band is
+  // deleted outright, and the Trust Manifesto headline, the Teacher
+  // Grade intro, the How It Works Communication Book card and the
+  // Educator Recruitment Banner carry their pre-offers copy again.
+  // This test REPLACES the offers presence pins that stood here (they
+  // asserted the removed content was live); the bans below are kept.
+  // — Removed offers content must stay gone:
+  assert.ok(!appJsx.includes('Check the tutor. Control the money.'), 'offers positioning line is back in the manifesto headline');
+  assert.ok(!appJsx.includes('THE PROTECTED FIRST LESSON'), 'A1 offer band is back');
+  assert.ok(!appJsx.includes("If it doesn't happen, you don't pay."), 'A1 headline is back');
+  assert.ok(!appJsx.includes('Teachers Keep 85'), 'A3 Keep 85 banner is back');
+  assert.ok(!appJsx.includes('You keep 85%'), 'A3 headline is back');
+  assert.ok(!appJsx.includes('A Report After Every Lesson'), 'A4 offer heading is back');
+  // — Restored pre-offers copy is live again:
+  assert.ok(appJsx.includes('You can check the tutor. You control the money.'), 'restored manifesto headline missing');
+  assert.ok(appJsx.includes('And you read the report after every lesson.'), 'restored manifesto headline second line missing');
+  assert.ok(appJsx.includes('Your Communication Book &amp; Dashboard'), 'restored Communication Book card title missing');
+  assert.ok(appJsx.includes('Most platforms call every tutor "verified"'), 'restored grade-section intro missing');
+  assert.ok(appJsx.includes('JOIN OUR TEACHER NETWORK'), 'restored recruitment banner eyebrow missing');
+  assert.ok(appJsx.includes('Are you an experienced educator?'), 'restored recruitment banner headline missing');
+  // — Bans kept from the pins this test replaces: the Academy is a
+  // PAID ₦50,000 certification (Emmanuel's 2 Dec reversal of offers
+  // decision 6.8) and the bundled-free claim must never come back;
+  // A5 Priority Rematch stays unpublished until it is staffed.
+  assert.ok(!appJsx.includes('bundled free with your registration'), 'homepage must not claim the Academy is bundled free with registration');
   assert.ok(!appJsx.includes('Priority Rematch'), 'A5 Priority Rematch must stay unpublished until staffed');
 });
 
