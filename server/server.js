@@ -24,6 +24,8 @@ import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
+import { maybeRunParentActivation } from './lib/parentActivation.js';
+import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
@@ -1705,6 +1707,22 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
         + (matches.length > 0
           ? `Our matching already found ${matches.length} tutor${matches.length === 1 ? '' : 's'} who fit your criteria — an EduVista advisor will review them and contact you shortly.`
           : 'An EduVista advisor will review your request and contact you shortly.'));
+    }
+
+    // Funnel E2: email the requester the acknowledgement + their matched
+    // teachers, at the address captured in the request itself (the in-app
+    // notification above only reaches registered accounts). Rendered from
+    // the SAME match results computed at submission and persisted on the
+    // record. Best-effort: an email failure never changes the response.
+    try {
+      const teachersById = {};
+      for (const t of matchRoster) {
+        const key = t && (t.uid || t.id);
+        if (key) teachersById[key] = t;
+      }
+      sendTutorRequestAcknowledgement({ request: cleanRequest, matches, teachersById });
+    } catch (emailErr) {
+      console.error('[CONCIERGE] Tutor-request acknowledgement email failed (request still saved):', emailErr);
     }
 
     res.json({ success: true, requestId, matchCount: matches.length, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
@@ -4952,6 +4970,18 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Doc reminder sweep failed (escrow result unaffected):", docErr);
       docReminders = { ran: false, error: 'doc_reminders_failed' };
     }
+    // Parent activation drip (Funnel E2): piggybacks on this daily cron —
+    // registered parents who have never booked get up to three emails at
+    // ~day 2 / 5 / 10 after registration, stopping the moment they book.
+    // Self-limiting via per-parent touch stamps on the user record.
+    // Fully isolated like the sweeps above.
+    let parentActivation = { ran: false };
+    try {
+      parentActivation = await maybeRunParentActivation({ db });
+    } catch (activationErr) {
+      console.error("Parent activation sweep failed (escrow result unaffected):", activationErr);
+      parentActivation = { ran: false, error: 'parent_activation_failed' };
+    }
     // Pending-booking expiry: bookings a teacher never responded to within
     // 24h are refunded in full and their slots freed. Fully isolated like
     // the sweeps above — a failure here never changes the escrow outcome.
@@ -4962,7 +4992,7 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
       bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, bookingExpiry });
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });

@@ -470,6 +470,131 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <p style="font-size: 13px; color: #4A4A4A;">If you did not request this, you can ignore this email — your password will not change.</p>
       <p>Warm regards,<br>The EduVistar Team</p>
     `);
+  } else if (templateName === 'parent_activation') {
+    // Parent activation drip (Funnel E2 — server/lib/parentActivation.js).
+    // templateData.touch is 1, 2 or 3; the copy describes only mechanics
+    // that exist — no counts, results or discounts are claimed.
+    const firstName = (templateData.displayName || 'Parent').split(' ')[0];
+    const touch = [1, 2, 3].includes(templateData.touch) ? templateData.touch : 1;
+    if (touch === 1) {
+      body = `Hello ${firstName},\n\nWelcome to EduVistar — we are glad you are here.\n\nEduVistar connects your child with verified private teachers for online and home lessons. Every teacher on the platform is checked by our team, and every lesson is booked and paid for through EduVistar, so there is always a record of it.\n\nHere is how it works:\n1. Browse teachers by subject, level and location — every profile shows the teacher's grade and the vetting checklist behind it.\n2. Pick a time that suits your family and book.\n3. Your payment is held safely in escrow and only released to the teacher after the lesson takes place.\n\nBrowse teachers: ${APP_URL}/\n\nWarm regards,\nThe EduVistar Team`;
+      htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Welcome</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Welcome to EduVistar.</h2>
+      <p>Hello <strong>${firstName}</strong>,</p>
+      <p>EduVistar connects your child with verified private teachers for online and home lessons. Every teacher on the platform is checked by our team, and every lesson is booked and paid for through EduVistar, so there is always a record of it.</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Here is how it works:</h3>
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          <li style="margin-bottom: 8px;">Browse teachers by subject, level and location — every profile shows the teacher's grade and the vetting checklist behind it.</li>
+          <li style="margin-bottom: 8px;">Pick a time that suits your family and book.</li>
+          <li style="margin-bottom: 8px;">Your payment is held safely in escrow and only released to the teacher after the lesson takes place.</li>
+        </ul>
+      </div>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/">Browse Teachers</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+    } else if (touch === 2) {
+      body = `Hello ${firstName},\n\nStill looking for the right teacher for your child? Here is how parents find one on EduVistar:\n\n- Filter by subject and level — from Primary and Common Entrance to WAEC, JAMB and IGCSE.\n- Choose online lessons from anywhere, or home lessons in your city.\n- Check the grade on each teacher's profile: it shows exactly what our team has verified — government ID, qualifications, and more.\n- Compare rates openly — every teacher's hourly rate is on their profile before you book.\n\nFind a teacher: ${APP_URL}/\n\nWarm regards,\nThe EduVistar Team`;
+      htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Finding a Teacher</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Finding the right teacher.</h2>
+      <p>Hello <strong>${firstName}</strong>,</p>
+      <p>Still looking for the right teacher for your child? Here is how parents find one on EduVistar:</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          <li style="margin-bottom: 8px;">Filter by subject and level — from Primary and Common Entrance to WAEC, JAMB and IGCSE.</li>
+          <li style="margin-bottom: 8px;">Choose online lessons from anywhere, or home lessons in your city.</li>
+          <li style="margin-bottom: 8px;">Check the grade on each teacher's profile: it shows exactly what our team has verified — government ID, qualifications, and more.</li>
+          <li style="margin-bottom: 8px;">Compare rates openly — every teacher's hourly rate is on their profile before you book.</li>
+        </ul>
+      </div>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/">Find a Teacher</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+    } else {
+      body = `Hello ${firstName},\n\nYour EduVistar account is ready whenever you are — booking your first lesson takes just a few minutes:\n\n1. Choose your teacher and a time that suits your family.\n2. Pay securely — your money is held in escrow, never sent straight to the teacher.\n3. For home lessons, your teacher checks in on arrival with the 4-digit PIN shown on your dashboard, so you know the lesson has started. For online lessons, you receive a classroom link.\n4. The teacher is paid only after the lesson — and afterwards you get a written report of what was covered in your Communication Book.\n\nBook your first lesson: ${APP_URL}/\n\nWarm regards,\nThe EduVistar Team`;
+      htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Getting Started</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Your first lesson is a few minutes away.</h2>
+      <p>Hello <strong>${firstName}</strong>,</p>
+      <p>Your EduVistar account is ready whenever you are — booking your first lesson takes just a few minutes:</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          <li style="margin-bottom: 8px;">Choose your teacher and a time that suits your family.</li>
+          <li style="margin-bottom: 8px;">Pay securely — your money is held in escrow, never sent straight to the teacher.</li>
+          <li style="margin-bottom: 8px;">For home lessons, your teacher checks in on arrival with the 4-digit PIN shown on your dashboard, so you know the lesson has started. For online lessons, you receive a classroom link.</li>
+          <li style="margin-bottom: 8px;">The teacher is paid only after the lesson — and afterwards you get a written report of what was covered in your Communication Book.</li>
+        </ul>
+      </div>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/">Book Your First Lesson</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+    }
+  } else if (templateName === 'tutor_request_matches') {
+    // Tutor-request lead acknowledgement (Funnel E2 —
+    // server/lib/tutorRequestEmail.js builds templateData from the
+    // match results stored on the request at submission).
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const matches = Array.isArray(templateData.matches) ? templateData.matches : [];
+    const hasMatches = Boolean(templateData.hasMatches) && matches.length > 0;
+    const requestLine = `${templateData.subjectsLabel || 'tutoring'}${templateData.studentClass ? ` (${templateData.studentClass})` : ''}${templateData.locationCity ? ` in ${templateData.locationCity}` : ''}`;
+    const matchTextLines = matches.map((m, i) => {
+      const bits = [m.subjectsLine, m.city, m.formattedRate, m.gradeLabel].filter(Boolean).join(' · ');
+      const link = m.username ? `${APP_URL}/teacher/${m.username}` : `${APP_URL}/`;
+      return `${i + 1}. ${m.name}${bits ? ` — ${bits}` : ''}\n   View profile: ${link}`;
+    });
+    const matchHtmlItems = matches.map((m) => {
+      const bits = [m.subjectsLine, m.city, m.formattedRate, m.gradeLabel].filter(Boolean).join(' · ');
+      const link = m.username ? `${APP_URL}/teacher/${esc(m.username)}` : `${APP_URL}/`;
+      return `<li style="margin-bottom: 14px;"><strong>${esc(m.name)}</strong>${bits ? `<br><span style="color: #4A4A4A;">${esc(bits)}</span>` : ''}<br><a href="${link}" style="color: #CC5833; font-weight: bold;">View profile</a></li>`;
+    });
+    if (hasMatches) {
+      body = `Hello ${templateData.parentName},\n\nThank you — we have received your request for ${requestLine}.\n\nOur matching has already found ${matches.length} teacher${matches.length === 1 ? '' : 's'} who fit what you asked for:\n\n${matchTextLines.join('\n\n')}\n\nAn EduVistar advisor will review this shortlist and contact you shortly. You can also open any profile above and book directly — your payment is held in escrow and only released after the lesson.\n\nWarm regards,\nThe EduVistar Team`;
+      htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Request Received</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">We found teachers who match.</h2>
+      <p>Hello <strong>${esc(templateData.parentName)}</strong>,</p>
+      <p>Thank you — we have received your request for <strong>${esc(requestLine)}</strong>. Our matching has already found ${matches.length} teacher${matches.length === 1 ? '' : 's'} who fit what you asked for:</p>
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
+          ${matchHtmlItems.join('')}
+        </ul>
+      </div>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        An EduVistar advisor will review this shortlist and contact you shortly. You can also open any profile above and book directly — your payment is held in escrow and only released after the lesson.
+      </p>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+    } else {
+      body = `Hello ${templateData.parentName},\n\nThank you — we have received your request for ${requestLine}.\n\nWe are searching our teacher network for the right fit for your child. An EduVistar advisor will review your request and contact you shortly with options.\n\nWarm regards,\nThe EduVistar Team`;
+      htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Request Received</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">We are on it.</h2>
+      <p>Hello <strong>${esc(templateData.parentName)}</strong>,</p>
+      <p>Thank you — we have received your request for <strong>${esc(requestLine)}</strong>.</p>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        We are searching our teacher network for the right fit for your child. An EduVistar advisor will review your request and contact you shortly with options.
+      </p>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
+    }
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;
