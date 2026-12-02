@@ -120,9 +120,29 @@ test('homepage: approved offers copy is live (Emmanuel, 2 Dec 2026)', () => {
   assert.ok(appJsx.includes('Teachers Keep 85'), 'A3 lead teacher offer missing');
   assert.ok(appJsx.includes('You keep 85%'), 'A3 headline missing');
   assert.ok(appJsx.includes('flat 15%'), 'A3 flat-commission framing missing');
-  assert.ok(appJsx.includes('bundled free with your registration'), 'A3 bundled-Academy line missing');
+  // ACADEMY PAID REVERSAL (Emmanuel, 2 Dec 2026, verbatim: "remove the
+  // free academy with teacher registration"): this REVERSES offers
+  // decision 6.8 (Academy bundled free). The Academy is a PAID
+  // certification at ₦50,000 — the A3 banner must carry the paid
+  // framing, and the bundled-free claim must never come back.
+  assert.ok(!appJsx.includes('bundled free with your registration'), 'A3 must not claim the Academy is bundled free with registration');
+  assert.ok(appJsx.includes('certification is a ₦50,000 investment'), 'A3 paid-Academy framing missing');
   assert.ok(appJsx.includes('A Report After Every Lesson'), 'A4 offer heading missing');
   assert.ok(!appJsx.includes('Priority Rematch'), 'A5 Priority Rematch must stay unpublished until staffed');
+});
+
+test('academy guest copy: paid certification framing, no bundled-free claim (2 Dec 2026 reversal)', () => {
+  // Companion pin to the A3 reversal above: the Academy guest CTA box
+  // previously told visitors certification was "bundled with tutor
+  // registration, at no separate fee" and the button read "Academy
+  // Included". Both are reversed — the Academy is a ₦50,000 paid
+  // certification, and the guest copy must say so.
+  const academy = readSrc('src/components/Academy.jsx');
+  assert.ok(!academy.includes('Academy Included'), 'guest CTA must not claim the Academy is included');
+  assert.ok(!academy.includes('bundled with tutor registration'), 'guest copy must not claim the Academy is bundled with registration');
+  assert.ok(!academy.includes('no separate fee'), 'guest copy must not claim there is no separate Academy fee');
+  assert.ok(academy.includes('Academy certification is a paid programme — ₦50,000'), 'guest paid-Academy framing missing');
+  assert.ok(academy.includes('Register as a Tutor — Academy Certification: ₦50,000'), 'guest CTA paid framing missing');
 });
 
 test('directory & showcase: no blanket verification claims (A2 honesty)', () => {
