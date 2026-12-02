@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
+import LessonTimer from './LessonTimer';
 import { translations } from '../locales/i18n';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
@@ -589,6 +590,27 @@ export default function ParentDashboard({
       console.error(e);
       alert("✓ Lesson signed off (Local Simulation).");
       fetchDashboard();
+    }
+  };
+
+  // End Lesson Handler (Emmanuel's policy, 2 Dec 2026): ending records who
+  // ended the lesson and the elapsed minutes — it never releases escrow.
+  // The sign-off above stays the only parent action that moves money.
+  const handleEndLesson = async (session) => {
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${session.id}/end`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        fetchDashboard();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "Failed to end lesson");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Connection failed. Could not end the lesson. Please check your network and retry.");
     }
   };
 
@@ -1365,145 +1387,6 @@ export default function ParentDashboard({
             );
           })()}
           
-          {/* Parent Guided Checklist */}
-          {(() => {
-            const onboardingSteps = [
-              {
-                step: 1,
-                title: "Parent Account Active",
-                desc: `Signed in as ${currentUser?.displayName || 'Valued Parent'} (${currentUser?.email || 'Active'}).`,
-                expect: "Escrow payment protection and verified tutor network unlocked.",
-                completed: true,
-                actionLabel: "Completed",
-                action: null
-              },
-              {
-                step: 2,
-                title: "Add Child Profile",
-                desc: students.length > 0 
-                  ? `Active student(s): ${students.map(s => s.name).join(', ')}.`
-                  : "Set up your child's profile to track personalized progress and attendance.",
-                expect: "Customizes curriculum matching (WAEC, IGCSE, British, Primary).",
-                completed: students.length > 0,
-                actionLabel: students.length > 0 ? "Add Another Child" : "Add Child Profile",
-                action: () => openAddChild()
-              },
-              {
-                step: 3,
-                title: "Direct Escrow Protection",
-                desc: (parentBookedSessions.length > 0 || parentWalletBalance > 0)
-                  ? "Escrow protection active: Funds are secured safely and only released post-lesson."
-                  : "Book lessons directly using Bank Transfer (Flutterwave MFB), Card, or Wallet with 100% money-back escrow protection.",
-                expect: "Your payment is protected. Full refund if any scheduling issue occurs.",
-                completed: (parentBookedSessions.length > 0 || parentWalletBalance > 0),
-                actionLabel: parentBookedSessions.length > 0 ? "Protected ✓" : "View Payment Info",
-                action: () => setActiveTab('billing')
-              },
-              {
-                step: 4,
-                title: "Choose & Book Verified Tutor",
-                desc: parentBookedSessions.length > 0
-                  ? `${parentBookedSessions.length} session(s) scheduled with verified educators.`
-                  : "Browse certified tutors, pick an open date and time on their calendar, and book instantly.",
-                expect: "Instant confirmation and automated classroom link generated.",
-                completed: parentBookedSessions.length > 0,
-                actionLabel: parentBookedSessions.length > 0 ? "Book Another Class" : "Browse Tutors",
-                action: () => setActiveTab('marketplace')
-              },
-              {
-                step: 5,
-                title: "Attend Live Class & Track",
-                desc: parentBookedSessions.length > 0
-                  ? "Access your live 1-on-1 virtual classroom and weekly progress scorecards."
-                  : "Meet 1-on-1 with your tutor and receive weekly AI progress reports.",
-                expect: "Automated timer records class duration and releases escrow safely.",
-                completed: (parentBookedSessions || []).some(s => s.status === 'Completed'),
-                actionLabel: "View Classes",
-                action: () => {
-                  const el = document.getElementById('academic-tracker');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }
-              }
-            ];
-
-            const completedCount = onboardingSteps.filter(s => s.completed).length;
-            const progressPercent = Math.round((completedCount / onboardingSteps.length) * 100);
-
-            return (
-              <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 md:p-8 shadow-sm">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                  <div>
-                    <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">INTERACTIVE QUICKSTART GUIDE</span>
-                    <h3 className="font-heading font-bold text-xl text-brand-moss">Set Up & Manage Your Account</h3>
-                    <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
-                      Perform the tasks below to set up your account. Click any pending card to navigate directly.
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end shrink-0">
-                    <span className="font-sans text-2xs font-bold text-brand-moss uppercase tracking-wider mb-1.5">
-                      Progress: {progressPercent}% ({completedCount}/{onboardingSteps.length})
-                    </span>
-                    <div className="w-48 h-2 bg-brand-moss/10 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-brand-clay transition-all duration-500 rounded-full" 
-                        style={{ width: `${progressPercent}%` }} 
-                      />
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-                  {onboardingSteps.map((item) => (
-                    <div 
-                      key={item.step} 
-                      onClick={() => item.action && item.action()}
-                      className={`border rounded-2xl p-4 flex flex-col justify-between transition-all duration-300 relative select-none ${
-                        item.action ? 'cursor-pointer hover:shadow-md hover:border-brand-clay/35 hover-lift' : ''
-                      } ${
-                        item.completed 
-                          ? 'bg-emerald-50/20 border-emerald-600/20 text-brand-charcoal' 
-                          : 'bg-white border-brand-moss/10 hover:border-brand-clay/40'
-                      }`}
-                    >
-                      {/* Status indicator */}
-                      <div className="absolute top-3 right-3">
-                        {item.completed ? (
-                          <span className="flex items-center justify-center w-4 h-4 bg-emerald-600 rounded-full text-white text-[9px] font-bold">✓</span>
-                        ) : (
-                          <span className="flex items-center justify-center w-4 h-4 border border-brand-clay/55 rounded-full text-brand-clay text-[9px] font-bold animate-pulse">●</span>
-                        )}
-                      </div>
-
-                      <div>
-                        <span className={`font-heading font-black text-2xl block mb-1 ${item.completed ? 'text-emerald-600/80' : 'text-brand-clay'}`}>
-                          0{item.step}
-                        </span>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss mb-2">{item.title}</h4>
-                        <p className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed mb-3">{item.desc}</p>
-                      </div>
-
-                      <div className="border-t border-brand-moss/5 pt-2 mt-auto">
-                        {item.actionLabel && !item.completed && (
-                          <button 
-                            type="button"
-                            className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-extrabold hover:underline block text-left"
-                          >
-                            {item.actionLabel} →
-                          </button>
-                        )}
-                        {item.completed && (
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-600 font-extrabold block">
-                            Completed
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
           {/* Child Selection and AI Insight Banner */}
           <div className="flex flex-col lg:flex-row justify-between items-stretch gap-6">
             
@@ -1833,6 +1716,33 @@ export default function ParentDashboard({
                             ⏰ {session.slot.day} at {session.slot.time}
                           </span>
                         </div>
+
+                        {/* Live lesson clock + end-lesson (shared with the teacher's card) */}
+                        <div className="mt-3">
+                          <LessonTimer session={session} viewerRole="Parent" onEndLesson={handleEndLesson} />
+                        </div>
+
+                        {/* Ended-lesson banner: who ended it, how long it ran,
+                            and the sign-off that releases escrow */}
+                        {session.lessonEnded && session.status !== 'Completed' && (
+                          <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                            <p className="text-[11px] text-amber-900 leading-snug">
+                              {session.endedByRole === 'Teacher' ? (
+                                <><b>Ended by your tutor</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Please confirm the lesson to release payment — or report an issue if it was not delivered.</>
+                              ) : (
+                                <><b>You ended this lesson</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Confirm the lesson to release payment to your tutor.</>
+                              )}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => handleDepartureSignoff(session)}
+                              className="py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                              title="Sign off that lesson was delivered and release escrow to educator"
+                            >
+                              <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
+                            </button>
+                          </div>
+                        )}
 
                         {/* In-Person Home Lesson Handshake PIN Box */}
                         {session.status !== 'Completed' && (
