@@ -149,7 +149,6 @@ export default function TeacherDashboard({
 
   // Payout settings states
   const [payoutMethod, setPayoutMethod] = useState('Paystack Bank Account');
-  const [minPayout, setMinPayout] = useState(50000);
   const [payoutRequestAmount, setPayoutRequestAmount] = useState(0);
   const [payoutMessage, setPayoutMessage] = useState('');
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
@@ -2538,15 +2537,6 @@ export default function TeacherDashboard({
                       <option value="Paystack Bank Account">Paystack Bank Account</option>
                       <option value="Mobile Money Wallet">Mobile Money Wallet</option>
                     </select>
-                  </div>
-                  <div>
-                    <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Min Threshold</label>
-                    <input
-                      type="number"
-                      value={minPayout}
-                      onChange={(e) => setMinPayout(parseInt(e.target.value))}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 text-xs focus:outline-none"
-                    />
                   </div>
                 </div>
 

@@ -1382,7 +1382,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [configCommission, setConfigCommission] = useState(17);
   const [configCommissionTier2, setConfigCommissionTier2] = useState(15);
   const [configCommissionTier3, setConfigCommissionTier3] = useState(12);
-  const [configMinPayout, setConfigMinPayout] = useState(500000); // ₦5,000 in minor NGN
   const [configRefundWindow, setConfigRefundWindow] = useState(48); // hours
   const [configLateJoin, setConfigLateJoin] = useState(15); // minutes
   const [configExchangeRateFreq, setConfigExchangeRateFreq] = useState('Daily'); // Daily / Hourly / Manual
@@ -5287,22 +5286,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     </div>
                     <input type="range" min="5" max="30" value={configCommissionTier3} onChange={(e) => setConfigCommissionTier3(parseInt(e.target.value))} className="w-full accent-brand-moss" />
                   </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/60 text-[9px]">Minimum Payout Threshold</label>
-                    <span className="font-mono font-bold text-brand-moss">₦{(configMinPayout / 100).toLocaleString()}</span>
-                  </div>
-                  <input 
-                    type="range" 
-                    min="100000" 
-                    max="2000000" 
-                    step="50000"
-                    value={configMinPayout}
-                    onChange={(e) => setConfigMinPayout(parseInt(e.target.value))}
-                    className="w-full accent-brand-moss"
-                  />
                 </div>
 
                 <div>

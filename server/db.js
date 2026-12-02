@@ -819,8 +819,8 @@ export async function seedDatabase() {
     {
       id: 'default',
       commissionRate: 15,
-      minPayoutNGN: 500000, // ₦5,000 in minor kobo
-      minPayoutUSD: 2000,   // $20 in minor cents
+      minPayoutNGN: 0, // No minimum payout (policy — Emmanuel, 2 Dec 2026; teacher identity is BVN/NIN-verified)
+      minPayoutUSD: 0,   // No minimum payout (policy — Emmanuel, 2 Dec 2026)
       exchangeRates: {
         NGN_USD: 0.00125,
         NGN_GBP: 0.001,
