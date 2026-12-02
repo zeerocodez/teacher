@@ -1499,9 +1499,28 @@ export default function ParentDashboard({
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
             <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORING SESSIONS</span>
             {studentSessions.length === 0 ? (
-              <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
-                No booked lessons yet. Click on the <b>Find & Book Tutors</b> tab to find and book a vetted teacher.
-              </div>
+              (parentBookedSessions || []).length === 0 ? (
+                // First-booking empty state (Funnel E2): the parent has
+                // never booked anything — a clear card with the escrow
+                // promise and one direct path into the directory.
+                <div className="text-center py-10 px-6 border border-dashed border-brand-moss/25 rounded-3xl bg-brand-cream/30">
+                  <h4 className="font-heading font-bold text-base text-brand-moss mb-2">No booked lessons yet</h4>
+                  <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed max-w-md mx-auto mb-5">
+                    Your payment is held safely in escrow and only released to the teacher after the lesson takes place — you never pay a teacher directly.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('marketplace')}
+                    className="px-6 py-3 rounded-full bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
+                  >
+                    Book Your First Lesson →
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
+                  No booked lessons yet. Click on the <b>Find & Book Tutors</b> tab to find and book a vetted teacher.
+                </div>
+              )
             ) : (
               <div className="space-y-4">
                 {studentSessions.map((session) => (
