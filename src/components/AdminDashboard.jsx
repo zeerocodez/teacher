@@ -2223,6 +2223,32 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <option value="Ibibio Language">Ibibio Language</option>
                     <option value="Christian Religious Studies">Christian Religious Studies</option>
                     <option value="Nigerian Culture & Heritage">Nigerian Culture &amp; Heritage</option>
+                    <option value="French Language">French Language</option>
+                    <option value="Spanish Language">Spanish Language</option>
+                    <option value="German Language">German Language</option>
+                    <option value="Piano & Keyboard">Piano &amp; Keyboard</option>
+                    <option value="Guitar">Guitar</option>
+                    <option value="Violin">Violin</option>
+                    <option value="Singing & Voice Training">Singing &amp; Voice Training</option>
+                    <option value="Music Theory">Music Theory</option>
+                    <option value="Python Programming">Python Programming</option>
+                    <option value="Web Development">Web Development</option>
+                    <option value="Data Analysis">Data Analysis</option>
+                    <option value="Public Speaking & Communication">Public Speaking &amp; Communication</option>
+                    <option value="IELTS Preparation">IELTS Preparation</option>
+                    <option value="SAT Preparation">SAT Preparation</option>
+                    <option value="Accounting (ACCA/ICAN)">Accounting (ACCA/ICAN)</option>
+                    <option value="Artificial Intelligence (AI)">Artificial Intelligence (AI)</option>
+                    <option value="AI Automation">AI Automation</option>
+                    <option value="AI Image & Video Generation">AI Image &amp; Video Generation</option>
+                    <option value="Digital Marketing">Digital Marketing</option>
+                    <option value="Social Media Marketing & Management">Social Media Marketing &amp; Management</option>
+                    <option value="Content Creation & Video Editing">Content Creation &amp; Video Editing</option>
+                    <option value="Graphic Design">Graphic Design</option>
+                    <option value="UI/UX Design">UI/UX Design</option>
+                    <option value="Copywriting">Copywriting</option>
+                    <option value="Remote Sales">Remote Sales</option>
+                    <option value="Tech Sales">Tech Sales</option>
                   </select>
                 </div>
                 <div>

@@ -10,6 +10,7 @@ import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
+import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import IdentityVerificationCard from './IdentityVerificationCard';
 import VerifyIdentityCta from './VerifyIdentityCta';
@@ -942,7 +943,9 @@ export default function TeacherDashboard({
     }
   };
 
-  const availableSubjects = ["Mathematics", "Further Mathematics", "Physics", "Chemistry", "Biology", "English Phonics", "English Language", "Literature-in-English", "Coding & Robotics", "Economics", "Commerce", "Government", "Basic Science", "Quantitative Reasoning", "Yoruba Language", "Igbo Language", "Hausa Language", "Efik Language", "Ibibio Language", "Christian Religious Studies", "Nigerian Culture & Heritage"];
+  // The offered subjects are the canonical catalogue (utils/subjectCatalogue.js) —
+  // school subjects plus the 2 Dec 2026 expansion groups. Rendered grouped below.
+  const availableSubjects = ALL_SUBJECTS;
   const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
   const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "Efik", "Ibibio", "French", "Swahili"];
 
@@ -1922,34 +1925,45 @@ export default function TeacherDashboard({
 
                 <div>
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Taught Subjects</label>
-                  <div className="flex flex-wrap gap-2">
-                    {availableSubjects.map(s => {
-                      const active = selectedSubjects.includes(s);
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleSubject(s)}
-                          className={`py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 ${
-                            active
-                              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-                              : 'border-brand-moss/10 bg-white text-brand-charcoal/70'
-                          }`}
-                        >
-                          {active ? '✓ ' : ''}{s}
-                        </button>
-                      );
-                    })}
-                    {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => toggleSubject(s)}
-                        className="py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold"
-                      >
-                        ✓ {s}
-                      </button>
+                  <div className="space-y-4">
+                    {SUBJECT_GROUPS.map(group => (
+                      <div key={group.id}>
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
+                        <div className="flex flex-wrap gap-2">
+                          {group.subjects.map(s => {
+                            const active = selectedSubjects.includes(s);
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => toggleSubject(s)}
+                                className={`py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 ${
+                                  active
+                                    ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
+                                    : 'border-brand-moss/10 bg-white text-brand-charcoal/70'
+                                }`}
+                              >
+                                {active ? '✓ ' : ''}{s}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     ))}
+                    {selectedSubjects.filter(s => !availableSubjects.includes(s)).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => toggleSubject(s)}
+                            className="py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold"
+                          >
+                            ✓ {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="mt-3 flex gap-2 max-w-sm">
                     <input

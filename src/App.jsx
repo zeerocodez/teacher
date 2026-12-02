@@ -43,6 +43,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
+import { EXPANSION_GROUPS } from './utils/subjectCatalogue';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -285,6 +286,15 @@ export default function App() {
   const [bookingPreselectedSlots, setBookingPreselectedSlots] = useState([]);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isRequestTutorOpen, setIsRequestTutorOpen] = useState(false);
+  // Demand-capture seed: when a visitor arrives at the request form from
+  // a directory empty state ("Request a {subject} Tutor"), the subject
+  // travels with the open so the form starts with it selected. A fresh
+  // object identity per call makes the modal apply it exactly once.
+  const [requestSeed, setRequestSeed] = useState(null);
+  const openRequestTutor = (subject) => {
+    setRequestSeed(typeof subject === 'string' && subject ? { subjects: [subject], at: Date.now() } : null);
+    setIsRequestTutorOpen(true);
+  };
   const [watchingTeacherVideo, setWatchingTeacherVideo] = useState(null);
 
   // Exchange Rates & Display Engine (Integer logic)
@@ -1629,7 +1639,7 @@ export default function App() {
                             type="button"
                             onClick={() => {
                               setIsTutorMenuOpen(false);
-                              setIsRequestTutorOpen(true);
+                              openRequestTutor();
                             }}
                             className="w-full text-left p-2.5 rounded-xl hover:bg-brand-cream/40 transition-colors flex items-start gap-2.5 group cursor-pointer"
                           >
@@ -2063,7 +2073,7 @@ export default function App() {
                 convertMinor={convertMinor}
                 onTeacherSelect={handleTutorProfileSelect}
                 onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-                onRequestTutor={() => setIsRequestTutorOpen(true)}
+                onRequestTutor={(subject) => openRequestTutor(subject)}
               />
             </Suspense>
           </div>
@@ -2098,7 +2108,7 @@ export default function App() {
           <div className="hero-fade flex flex-col sm:flex-row gap-4 sm:gap-5 justify-start md:justify-end w-full">
             <button
               type="button"
-              onClick={() => setIsRequestTutorOpen(true)}
+              onClick={() => openRequestTutor()}
               className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 min-h-[52px] rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-brand-clay/25"
             >
               <BookOpen className="w-4 h-4" />
@@ -2496,6 +2506,38 @@ export default function App() {
             </div>
           </div>
 
+          {/* New subjects (2 Dec 2026 expansion): languages, music, tech
+              skills, exam prep and digital/AI/sales skills. These are
+              REQUESTABLE subjects, not a claim that tutors already teach
+              every one — the bench is being built, and each chip opens the
+              request form with the subject selected so the demand is
+              captured and matched as tutors join. */}
+          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm mb-8">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-2">New subjects you can request</h3>
+            <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed mb-6">
+              We are growing beyond school subjects — for your child, and for you. Tap a subject to request a tutor: if we do not have the right tutor yet, your request tells us exactly who to recruit next.
+            </p>
+            <div className="space-y-5">
+              {EXPANSION_GROUPS.map(group => (
+                <div key={group.id}>
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
+                  <div className="flex flex-wrap gap-2.5">
+                    {group.subjects.map((subject) => (
+                      <button
+                        key={subject}
+                        type="button"
+                        onClick={() => openRequestTutor(subject)}
+                        className="font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
+                      >
+                        {subject}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {[
               { label: 'WAEC', detail: 'Senior school certificate preparation' },
@@ -2608,7 +2650,7 @@ export default function App() {
           <div className="text-center">
             <button
               type="button"
-              onClick={() => setIsRequestTutorOpen(true)}
+              onClick={() => openRequestTutor()}
               className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 min-h-[52px] rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-brand-clay/25"
             >
               <BookOpen className="w-4 h-4" />
@@ -3209,9 +3251,10 @@ export default function App() {
 
       {/* Request a Tutor Concierge Modal */}
       <Suspense fallback={<ModalLoadingFallback />}>
-        <RequestTutorModal 
-          isOpen={isRequestTutorOpen} 
-          onClose={() => setIsRequestTutorOpen(false)} 
+        <RequestTutorModal
+          isOpen={isRequestTutorOpen}
+          onClose={() => setIsRequestTutorOpen(false)}
+          requestSeed={requestSeed}
         />
       </Suspense>
 

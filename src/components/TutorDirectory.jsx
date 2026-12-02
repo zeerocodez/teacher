@@ -24,6 +24,7 @@ import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../util
 import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
+import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
 
@@ -282,27 +283,14 @@ export default function TutorDirectory({
     }
   };
 
-  // Distinct list of subjects dynamically extracted from loaded teachers
+  // Distinct list of subjects dynamically extracted from loaded teachers.
+  // The defaults are the canonical catalogue (utils/subjectCatalogue.js) —
+  // every offered subject is individually filterable, including the
+  // 2 Dec 2026 expansion groups, even before any teacher offers them
+  // (an unstaffed subject filters to the honest empty state, which
+  // routes to the request-a-tutor flow).
   const availableSubjects = useMemo(() => {
-    const defaultList = [
-      'English Phonics',
-      'English Language',
-      'Mathematics',
-      'Physics',
-      'Chemistry',
-      'Biology',
-      'Coding & Robotics',
-      'Economics',
-      'Government',
-      'Literature-in-English',
-      'Yoruba Language',
-      'Igbo Language',
-      'Hausa Language',
-      'Efik Language',
-      'Ibibio Language',
-      'Christian Religious Studies',
-      'Nigerian Culture & Heritage'
-    ];
+    const defaultList = [...ALL_SUBJECTS];
     if (serverPaginated) {
       // The full catalogue is not loaded in this mode, so the options are
       // the standard list plus the 'Others' bucket — teachers whose
@@ -320,6 +308,22 @@ export default function TutorDirectory({
     });
     return ['All', ...Array.from(extracted)];
   }, [teachers, serverPaginated]);
+
+  // The subject <select> renders the catalogue grouped (optgroups in
+  // catalogue order). Subjects seen on real teachers but outside the
+  // catalogue (free-form entries) collect into a trailing "More Subjects"
+  // group; 'Others' (server mode's bucket) stays a standalone option.
+  const subjectOptionGroups = useMemo(() => {
+    const available = new Set(availableSubjects);
+    const groups = SUBJECT_GROUPS
+      .map(g => ({ label: g.label, subjects: g.subjects.filter(s => available.has(s)) }))
+      .filter(g => g.subjects.length > 0);
+    const extras = availableSubjects.filter(
+      s => s !== 'All' && s !== 'Others' && !ALL_SUBJECTS.includes(s)
+    );
+    if (extras.length > 0) groups.push({ label: 'More Subjects', subjects: extras });
+    return groups;
+  }, [availableSubjects]);
 
   // Filtering and Sorting Pipeline
   const filteredAndSortedTutors = useMemo(() => {
@@ -607,7 +611,7 @@ export default function TutorDirectory({
           {onRequestTutor && (
             <button
               type="button"
-              onClick={onRequestTutor}
+              onClick={() => onRequestTutor()}
               className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shadow-xs transition-all cursor-pointer shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5" /> Request a Tutor Match
@@ -707,11 +711,17 @@ export default function TutorDirectory({
               onChange={(e) => setSelectedSubject(e.target.value)}
               className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
-              {availableSubjects.map(sub => (
-                <option key={sub} value={sub}>
-                  {sub === 'All' ? 'All Specialized Subjects' : sub}
-                </option>
+              <option value="All">All Specialized Subjects</option>
+              {subjectOptionGroups.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.subjects.map(sub => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </optgroup>
               ))}
+              {availableSubjects.includes('Others') && (
+                <option value="Others">Others</option>
+              )}
             </select>
           </div>
 
@@ -911,17 +921,46 @@ export default function TutorDirectory({
           <div className="w-16 h-16 rounded-3xl bg-brand-clay/10 text-brand-clay flex items-center justify-center mx-auto mb-4">
             <Search className="w-8 h-8" />
           </div>
-          <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No Matching Tutors Found</h3>
-          <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
-            We couldn't find any tutors matching your selected subject, experience level, or budget parameters. Try clearing your filters or broadening your search terms.
-          </p>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
-          >
-            Reset All Filters
-          </button>
+          {selectedSubject !== 'All' && selectedSubject !== 'Others' ? (
+            <>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No {selectedSubject} Tutors Match Yet</h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
+                No tutors currently match your filters for {selectedSubject}. Tell us exactly what you need — we will match you as soon as a suitable tutor is available, and requests like yours tell us who to recruit next.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {onRequestTutor && (
+                  <button
+                    type="button"
+                    onClick={() => onRequestTutor(selectedSubject)}
+                    className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  >
+                    Request a {selectedSubject} Tutor
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="btn-magnetic py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No Matching Tutors Found</h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
+                We couldn't find any tutors matching your selected subject, experience level, or budget parameters. Try clearing your filters or broadening your search terms.
+              </p>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+              >
+                Reset All Filters
+              </button>
+            </>
+          )}
         </div>
       ) : viewMode === 'grid' ? (
         /* GRID VIEW */

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
+import { EXPANSION_GROUPS } from '../utils/subjectCatalogue';
 import { 
   X, 
   Sparkles, 
@@ -20,7 +21,7 @@ import {
   Users
 } from 'lucide-react';
 
-export default function RequestTutorModal({ isOpen, onClose }) {
+export default function RequestTutorModal({ isOpen, onClose, requestSeed = null }) {
   // Session continuity: a request interrupted by a tab reload resumes
   // at the same step with the same answers (utils/continuity.js).
   const [draft] = useState(() => getFlowDraft('requestTutor'));
@@ -67,6 +68,18 @@ export default function RequestTutorModal({ isOpen, onClose }) {
   const [email, setEmail] = useState(() => draft?.email ?? '');
   const [notes, setNotes] = useState(() => draft?.notes ?? '');
 
+  // Demand-capture seed: arriving from a directory empty state (or a
+  // homepage "new subjects" chip) opens the form with that subject
+  // already selected — the request IS the recruitment signal for
+  // subjects with no tutor yet. The seed carries a fresh identity per
+  // open, so this applies exactly once per seeded open, and the
+  // continuity draft persistence below then keeps it like any answer.
+  useEffect(() => {
+    if (isOpen && requestSeed && Array.isArray(requestSeed.subjects) && requestSeed.subjects.length > 0) {
+      setSelectedSubjects(requestSeed.subjects);
+    }
+  }, [isOpen, requestSeed]);
+
   // Session continuity: persist the in-progress request while the
   // modal is open; stamp it closed (data kept for a manual re-open)
   // when the user deliberately closes it; drop it once submitted.
@@ -110,6 +123,13 @@ export default function RequestTutorModal({ isOpen, onClose }) {
     'Christian Religious Studies',
     'Nigerian Culture & Heritage'
   ];
+
+  // Everything the subject step renders as a chip: the popular list above
+  // plus the canonical expansion groups (utils/subjectCatalogue.js).
+  // A selected subject outside this set (seeded from a directory filter,
+  // or typed as a custom subject) is rendered separately below so the
+  // parent can always see — and remove — what they actually selected.
+  const listedSubjects = [...commonSubjects, ...EXPANSION_GROUPS.flatMap(g => g.subjects)];
 
   const toggleSubject = (s) => {
     setSelectedSubjects(prev => 
@@ -411,6 +431,57 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                       );
                     })}
                   </div>
+
+                  {/* Expansion groups (2 Dec 2026): languages, music, tech
+                      skills, exam prep and digital/AI/sales subjects from
+                      the canonical catalogue, grouped under headings.
+                      Selecting one with no tutor yet is a demand signal —
+                      the request is captured and matched as tutors join. */}
+                  {EXPANSION_GROUPS.map(group => (
+                    <div key={group.id} className="mt-4">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {group.subjects.map(s => {
+                          const active = selectedSubjects.includes(s);
+                          return (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => toggleSubject(s)}
+                              className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                                active
+                                  ? 'border-brand-clay bg-brand-clay text-white shadow-xs font-bold'
+                                  : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                              }`}
+                            >
+                              {active ? '✓ ' : ''}{s}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Selected subjects with no chip above (seeded from the
+                      directory, or added as custom text) stay visible and
+                      removable — never silently carried. */}
+                  {selectedSubjects.filter(s => !listedSubjects.includes(s)).length > 0 && (
+                    <div className="mt-4">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">Your selected subjects</span>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedSubjects.filter(s => !listedSubjects.includes(s)).map(s => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => toggleSubject(s)}
+                            className="py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer border-brand-clay bg-brand-clay text-white shadow-xs font-bold"
+                          >
+                            ✓ {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Custom Subject Adder */}
                   <div className="flex gap-2 mt-3">

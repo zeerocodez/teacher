@@ -17,6 +17,7 @@
 // the experience levels mirror the client's getTutorExperience levels
 // (src/utils/tutorExperience.js).
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
+import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -84,7 +85,16 @@ export function selectShowcaseTeachers(pool, { dateString, count = 8, gradeOf } 
 // (src/components/Marketplace.jsx, standardSubjects). A teacher matches
 // subject=Others when ANY of their subjects sits outside this list (or is
 // literally 'Others') — the same rule the Marketplace applies.
-export const STANDARD_SUBJECTS = [
+//
+// The legacy short forms below ('English', 'Literature', 'Data Science',
+// 'French', 'Spanish') predate the canonical catalogue and stay for
+// backwards compatibility with stored teacher data. Since the 2 Dec 2026
+// subject expansion, the canonical catalogue (src/utils/subjectCatalogue.js)
+// is appended so every offered subject — Languages, Music, Tech & Skills,
+// Exams & Certifications, Digital AI & Sales included — is "standard":
+// a teacher offering only catalogue subjects never falls into 'Others',
+// and each catalogue subject is individually filterable instead.
+const LEGACY_STANDARD_SUBJECTS = [
   'Mathematics',
   'Physics',
   'Chemistry',
@@ -98,6 +108,11 @@ export const STANDARD_SUBJECTS = [
   'Data Science',
   'French',
   'Spanish',
+];
+
+export const STANDARD_SUBJECTS = [
+  ...LEGACY_STANDARD_SUBJECTS,
+  ...ALL_SUBJECTS.filter((s) => !LEGACY_STANDARD_SUBJECTS.includes(s)),
 ];
 
 export function matchesSubjectFilter(teacher, subject) {
