@@ -102,6 +102,12 @@ export default function ParentDashboard({
     }, 100);
   };
 
+  // Parent Next-Steps Guide: the parent's manual collapse/expand choice.
+  // null = follow the automatic behaviour (collapse once the full journey
+  // is complete); 'open' / 'closed' = the parent chose explicitly. A
+  // lesson waiting for the parent's sign-off always overrides collapsed.
+  const [guidePref, setGuidePref] = useState(null);
+
   const [newChildName, setNewChildName] = useState('');
   const [newChildSubjects, setNewChildSubjects] = useState('');
   const [addChildError, setAddChildError] = useState('');
@@ -730,6 +736,88 @@ export default function ParentDashboard({
   const studentLevel = Math.floor(activeStudent.xp / 200) + 1;
   const levelProgress = (activeStudent.xp % 200) / 2; // scale to percentage out of 200 XP
 
+  // ---- Parent Next-Steps Guide model --------------------------------------
+  // Everything below derives from state this dashboard already loads: the
+  // students list, the wallet balance prop, and the parent's sessions (the
+  // same source expression the tutor-history aggregation above uses).
+  // Session statuses are the platform's real ones: a booking is created as
+  // 'Pending Confirmation', a confirmed lesson is 'Scheduled', a lesson the
+  // teacher has started is 'In Progress' with clockedIn set (the arrival
+  // handshake), and a lesson closes as 'Completed' through the parent's
+  // departure sign-off (which sets parentSignedOff). The session cards in
+  // the Progress tab offer the parent their Sign Off Escrow action for
+  // 'Scheduled' / 'Pending Confirmation' / 'Reschedule_Pending' sessions.
+  const guideSessions = (dashboardData?.sessions || parentBookedSessions || []).filter(s => s);
+  const guideHasStudents = students.length > 0;
+  const guideHasBooking = guideSessions.length > 0;
+  const guideWalletFunded = parentWalletBalance > 0 || guideHasBooking;
+  const guideAttended = guideSessions.some(s => s.status === 'Completed' || s.clockedIn === true || s.status === 'In Progress');
+  const guideCompletedCycle = guideSessions.some(s => s.status === 'Completed');
+  // A lesson that demonstrably took place (teacher clocked in / in
+  // progress) but has not been signed off is waiting on the parent NOW.
+  const guideSignoffDue = guideSessions.some(s => !s.parentSignedOff && s.status !== 'Completed' && (s.clockedIn === true || s.status === 'In Progress'));
+  const guideStepDone = [guideHasStudents, guideWalletFunded, guideHasBooking, guideAttended, guideCompletedCycle];
+  const guideFirstIncomplete = guideStepDone.findIndex(done => !done);
+  const guideCurrentStep = guideSignoffDue ? 5 : (guideFirstIncomplete === -1 ? null : guideFirstIncomplete + 1);
+  const guideDoneCount = guideStepDone.filter(Boolean).length;
+  // Collapse to the slim strip once the whole journey is done (steps 1-3
+  // complete and at least one full lesson cycle behind the parent) —
+  // unless a lesson is waiting for sign-off, which always resurfaces it.
+  const guideAutoCollapsed = guideHasStudents && guideWalletFunded && guideHasBooking && guideCompletedCycle && !guideSignoffDue;
+  const guideCollapsed = guideSignoffDue
+    ? false
+    : (guidePref === 'closed' ? true : guidePref === 'open' ? false : guideAutoCollapsed);
+  const goToMySessions = () => {
+    setActiveTab('progress');
+    setTimeout(() => {
+      const el = document.getElementById('parent-sessions-list');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+  };
+  const guideSteps = [
+    {
+      n: 1,
+      title: 'Add your child',
+      line: guideHasStudents
+        ? 'Your child\'s profile is ready. You can add another child anytime.'
+        : 'Tell us who is learning, so every lesson is matched to your child.',
+      actionLabel: guideHasStudents ? 'Add another child' : 'Add your child',
+      action: () => openAddChild()
+    },
+    {
+      n: 2,
+      title: 'Fund your wallet',
+      line: 'Add money once, then pay for lessons from your balance. Your money stays protected until you confirm the lesson happened — it is only released to the tutor after that.',
+      actionLabel: guideWalletFunded ? 'View wallet' : 'Add money',
+      action: () => setActiveTab('billing')
+    },
+    {
+      n: 3,
+      title: 'Find & book a tutor',
+      line: guideHasBooking
+        ? 'You have a booking with us. Browse anytime to book more lessons.'
+        : 'Browse verified tutors, pick a time that suits your family, and book in minutes.',
+      actionLabel: guideHasBooking ? 'Book another lesson' : 'Browse tutors',
+      action: () => setActiveTab('marketplace')
+    },
+    {
+      n: 4,
+      title: 'Attend the lesson',
+      line: 'At the lesson time, join from your sessions list — online or at home, your tutor will be ready. Afterwards, Step 5 is how your tutor gets paid.',
+      actionLabel: 'View my lessons',
+      action: goToMySessions
+    },
+    {
+      n: 5,
+      title: 'Confirm the lesson & leave a review',
+      line: guideSignoffDue
+        ? 'A lesson has taken place and is waiting for you. Confirm it held to release your tutor\'s payment.'
+        : 'After each lesson, confirm it held. That confirmation is what releases payment to your tutor — then tell us how it went.',
+      actionLabel: 'Confirm a lesson',
+      action: goToMySessions
+    }
+  ];
+
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
 
@@ -747,6 +835,106 @@ export default function ParentDashboard({
           </span>
         )}
       </div>
+
+      {/* Parent Next-Steps Guide: the whole journey, in order, at the top —
+          no guessing, no clicking around. Driven by guideSteps above. */}
+      {guideCollapsed ? (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-600/25 bg-emerald-50/60 px-4 py-3 shadow-sm">
+          <span className="flex items-center gap-2 font-sans text-xs font-bold text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            You're all set — you've completed the full EduVistar journey.
+          </span>
+          <button
+            type="button"
+            onClick={() => setGuidePref('open')}
+            className="font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss underline decoration-brand-clay decoration-2 underline-offset-4 transition-colors hover:text-brand-clay"
+          >
+            Show the steps again
+          </button>
+        </div>
+      ) : (
+        <div className="mb-8 rounded-[2rem] border border-brand-moss/10 bg-white p-6 shadow-sm md:p-8">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-brand-clay">Your next steps</span>
+              <h2 className="font-heading text-xl font-bold text-brand-moss">Getting started is easy — one step at a time</h2>
+              <p className="mt-1 max-w-2xl font-sans text-xs leading-relaxed text-brand-charcoal/70">
+                Follow these five steps in order. We will point you to the exact button for each one — no guessing.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="font-sans text-2xs font-bold uppercase tracking-wider text-brand-moss">
+                {guideDoneCount} of 5 done
+              </span>
+              <button
+                type="button"
+                onClick={() => setGuidePref('closed')}
+                className="flex items-center gap-1 rounded-full border border-brand-moss/15 px-3 py-1.5 font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss transition-colors hover:border-brand-clay/40 hover:text-brand-clay"
+              >
+                Hide steps <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+              </button>
+            </div>
+          </div>
+
+          <ol className="space-y-3">
+            {guideSteps.map((step) => {
+              const done = guideStepDone[step.n - 1];
+              const isCurrent = guideCurrentStep === step.n;
+              return (
+                <li
+                  key={step.n}
+                  className={`flex flex-col gap-3 rounded-2xl border p-4 transition-all sm:flex-row sm:items-center sm:gap-4 ${
+                    isCurrent
+                      ? 'border-brand-clay/50 bg-brand-clay/5 ring-1 ring-brand-clay/30'
+                      : done
+                        ? 'border-emerald-600/20 bg-emerald-50/30'
+                        : 'border-brand-moss/10 bg-white'
+                  }`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-heading text-xs font-extrabold ${
+                      done
+                        ? 'bg-emerald-600 text-white'
+                        : isCurrent
+                          ? 'bg-brand-clay text-white'
+                          : 'bg-brand-moss/10 text-brand-charcoal/50'
+                    }`}
+                  >
+                    {done ? <Check className="h-4 w-4" /> : step.n}
+                  </span>
+                  <div className={`min-w-0 flex-1 ${!done && !isCurrent ? 'opacity-60' : ''}`}>
+                    <p className="flex flex-wrap items-center gap-2 font-heading text-sm font-bold text-brand-moss">
+                      Step {step.n}: {step.title}
+                      {isCurrent && (
+                        <span className="rounded-full bg-brand-clay px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
+                          {guideSignoffDue && step.n === 5 ? 'Action needed' : 'You are here'}
+                        </span>
+                      )}
+                      {done && (
+                        <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-800">
+                          Done
+                        </span>
+                      )}
+                    </p>
+                    <p className="mt-0.5 font-sans text-xs leading-relaxed text-brand-charcoal/70">{step.line}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={step.action}
+                    className={`shrink-0 rounded-full px-4 py-2 font-heading text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                      isCurrent
+                        ? 'bg-brand-clay text-white shadow-sm hover:bg-brand-moss'
+                        : 'border border-brand-moss/15 text-brand-moss hover:border-brand-clay/40 hover:text-brand-clay'
+                    }`}
+                  >
+                    {step.actionLabel}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
 
       {/* Redesigned Parent Command Center Header */}
       <div className="mb-10">
@@ -1563,7 +1751,7 @@ export default function ParentDashboard({
           </div>
 
           {/* Booked Sessions & Chat Controls */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+          <div id="parent-sessions-list" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
             <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORING SESSIONS</span>
             {studentSessions.length === 0 ? (
               (parentBookedSessions || []).length === 0 ? (
