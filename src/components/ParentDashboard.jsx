@@ -297,6 +297,36 @@ export default function ParentDashboard({
     };
   };
 
+  // Dedicated bank-transfer account (Paystack DVA): null = not asked yet,
+  // { provisioned: true, bankName, accountNumber, accountName } once the
+  // server returns the parent's own account, { provisioned: false } when
+  // provisioning is unavailable (the manual support instructions remain).
+  const [virtualAccount, setVirtualAccount] = useState(null);
+  const [vaCopied, setVaCopied] = useState(false);
+
+  useEffect(() => {
+    if (topupMethod !== 'bank' || virtualAccount !== null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/payments/virtual-account`, { headers: getAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled) setVirtualAccount(data && data.provisioned ? data : { provisioned: false });
+      } catch {
+        if (!cancelled) setVirtualAccount({ provisioned: false });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [topupMethod, virtualAccount]);
+
+  const copyAccountNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(virtualAccount.accountNumber);
+      setVaCopied(true);
+      setTimeout(() => setVaCopied(false), 2000);
+    } catch { /* clipboard unavailable — the number stays visible to copy by hand */ }
+  };
+
   // Fetch Parent Dashboard details
   const fetchDashboard = async () => {
     try {
@@ -532,6 +562,13 @@ export default function ParentDashboard({
   // Topup Submit Handler
   const handleTopupSubmit = async (e) => {
     e.preventDefault();
+    // Bank transfer to the parent's own dedicated account needs no
+    // checkout and no amount: the wallet is credited automatically when
+    // the transfer lands (Paystack webhook), so just point at the account.
+    if (topupMethod === 'bank' && virtualAccount?.provisioned) {
+      setTopupSuccess('🏦 Your personal transfer account is shown above — send any amount to it from your bank app and your wallet will be credited automatically as soon as the transfer lands.');
+      return;
+    }
     const rawVal = topupAmount === 'custom' ? customAmount : topupAmount;
     const amountNum = parseFloat(rawVal || 0);
     if (isNaN(amountNum) || amountNum <= 0) {
@@ -2538,16 +2575,56 @@ export default function ParentDashboard({
                   </div>
                 </div>
 
-                {/* Direct transfer details are issued by support so they are
-                    always verified — hardcoded account numbers (some of which
-                    were sample data) have been removed for parent safety. */}
+                {/* Each parent gets their OWN dedicated account number
+                    (Paystack DVA), fetched from our server — never a
+                    hardcoded number. Transfers to it credit the wallet
+                    automatically via webhook. The support-issued manual
+                    path below remains only as the fallback for when an
+                    account could not be provisioned. */}
                 {topupMethod === 'bank' && (
-                  <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
-                    <p className="text-brand-charcoal/70 leading-relaxed">
-                      For verified transfer details in <strong className="uppercase">{topupCurrency}</strong>, please contact EduVistar support on WhatsApp or by email and quote your parent ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong>. We will send the correct account for your currency and credit your wallet as soon as your transfer is confirmed — transfers are never auto-credited without confirmation, for your protection.
-                    </p>
-                  </div>
+                  virtualAccount?.provisioned ? (
+                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Your Personal Transfer Account</span>
+                      <p className="text-brand-charcoal/70 leading-relaxed">
+                        Transfer any amount from any Nigerian bank to this account — it belongs to you alone, and your wallet is credited <strong>automatically</strong> as soon as the transfer lands. No receipts to send, no waiting for confirmation.
+                      </p>
+                      <div className="bg-white border border-brand-moss/10 rounded-xl p-3 space-y-1.5">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-brand-charcoal/50">Bank</span>
+                          <strong className="text-brand-charcoal">{virtualAccount.bankName}</strong>
+                        </div>
+                        <div className="flex justify-between items-center gap-3">
+                          <span className="text-brand-charcoal/50">Account Number</span>
+                          <span className="flex items-center gap-2">
+                            <strong className="font-mono text-sm tracking-widest text-brand-charcoal">{virtualAccount.accountNumber}</strong>
+                            <button
+                              type="button"
+                              onClick={copyAccountNumber}
+                              className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-clay border border-brand-clay/30 rounded-lg px-2 py-1 hover:bg-brand-clay/5"
+                            >
+                              {vaCopied ? 'Copied ✓' : 'Copy'}
+                            </button>
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-brand-charcoal/50">Account Name</span>
+                          <strong className="text-brand-charcoal">{virtualAccount.accountName}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ) : virtualAccount === null ? (
+                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
+                      <p className="text-brand-charcoal/70 leading-relaxed">Setting up your personal transfer account…</p>
+                    </div>
+                  ) : (
+                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
+                      <p className="text-brand-charcoal/70 leading-relaxed">
+                        For verified transfer details in <strong className="uppercase">{topupCurrency}</strong>, please contact EduVistar support on WhatsApp or by email and quote your parent ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong>. We will send the correct account for your currency and credit your wallet as soon as your transfer is confirmed — transfers are never auto-credited without confirmation, for your protection.
+                      </p>
+                    </div>
+                  )
                 )}
 
                 {/* Action Submit */}

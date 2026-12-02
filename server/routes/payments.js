@@ -9,6 +9,7 @@ import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from '../lib/security.js';
+import { provisionVirtualAccount } from '../lib/paystackDva.js';
 
 dotenv.config();
 
@@ -172,6 +173,54 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   });
 });
 
+/**
+ * Dedicated virtual account (automatic bank-transfer top-up).
+ * Returns the signed-in parent's own Paystack dedicated account number,
+ * lazily provisioning it on first ask. Idempotent: once the account is
+ * stored on the user record it is returned as-is and Paystack is never
+ * called again. Every failure degrades to { provisioned: false, reason }
+ * with HTTP 200 so the wallet UI can keep showing the manual-contact
+ * fallback instead of a dead end.
+ */
+async function handleVirtualAccount(req, res) {
+  try {
+    const user = db.findOne('users', u => u.uid === req.user.uid || u.id === req.user.uid);
+    if (!user) {
+      return res.status(404).json({ provisioned: false, reason: 'no_user', error: 'Account record not found.' });
+    }
+    const isParent = user.role === 'Parent' || (Array.isArray(user.roles) && user.roles.includes('Parent'));
+    if (!isParent) {
+      return res.status(403).json({ provisioned: false, reason: 'not_parent', error: 'Dedicated transfer accounts are for parent wallets.' });
+    }
+    const stored = user.virtualAccount;
+    if (stored?.accountNumber) {
+      return res.json({
+        provisioned: true,
+        bankName: stored.bankName || '',
+        accountNumber: stored.accountNumber,
+        accountName: stored.accountName || '',
+      });
+    }
+    const result = await provisionVirtualAccount(user);
+    if (!result.ok) {
+      console.warn(`[PAYMENTS] Virtual account provisioning unavailable for ${user.uid}: ${result.reason} — ${result.message || ''}`);
+      return res.json({ provisioned: false, reason: result.reason });
+    }
+    await db.update('users', user.id || user.uid, { virtualAccount: result.virtualAccount });
+    return res.json({
+      provisioned: true,
+      bankName: result.virtualAccount.bankName,
+      accountNumber: result.virtualAccount.accountNumber,
+      accountName: result.virtualAccount.accountName,
+    });
+  } catch (err) {
+    console.error('[PAYMENTS] Virtual account endpoint error:', err);
+    return res.json({ provisioned: false, reason: 'error' });
+  }
+}
+router.get('/virtual-account', authenticateToken, checkoutRateLimiter, handleVirtualAccount);
+router.post('/virtual-account', authenticateToken, checkoutRateLimiter, handleVirtualAccount);
+
 const verifyStripeWebhook = (rawBody, sig, secret) => verifyStripeSignature(rawBody, sig, secret, 300);
 
 function verifyPaystackWebhook(rawBody, signatureHeader, paystackSecret) {
@@ -262,6 +311,92 @@ router.post('/webhook', async (req, res) => {
   amountNgnMinor = Math.round(Number(amountNgnMinor || 0));
 
   console.log(`[PAYMENTS] Webhook received. Reference: ${reference}, Status: ${eventStatus}, ParentId: ${parentId}, Amount (NGN Minor): ${amountNgnMinor}`);
+
+  // Dedicated virtual account deposits (automatic bank-transfer top-ups):
+  // a charge.success whose authorization channel is 'dedicated_nuban' is a
+  // bank transfer into one parent's dedicated account number. It carries
+  // NO checkout metadata (the parent never visited our checkout), so the
+  // generic parentId flow below cannot see it — resolve the parent from
+  // the stored Paystack customer code, falling back to the receiving
+  // account number. Crediting happens ONLY here, inside the
+  // signature-verified webhook, and is exactly-once on the Paystack
+  // transaction reference, same discipline as card top-ups.
+  const dvaAuthorization = isPaystackEvent ? (payload.data.authorization || {}) : {};
+  const isDvaDeposit = isPaystackEvent
+    && payload.event === 'charge.success'
+    && eventStatus === 'success'
+    && dvaAuthorization.channel === 'dedicated_nuban';
+  if (isDvaDeposit) {
+    if (reference) {
+      const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
+      if (existingTx) {
+        console.log(`[PAYMENTS] DVA webhook reference ${reference} already processed.`);
+        return res.json({ success: true, message: "Webhook already processed." });
+      }
+    }
+    const customerCode = payload.data.customer?.customer_code || '';
+    const receiverAccountNumber = dvaAuthorization.receiver_bank_account_number || '';
+    const dvaParent = (customerCode && db.findOne('users', u => u.virtualAccount?.paystackCustomerCode === customerCode))
+      || (receiverAccountNumber && db.findOne('users', u => u.virtualAccount?.accountNumber === String(receiverAccountNumber)))
+      || null;
+    if (!dvaParent) {
+      // Acknowledge so Paystack stops retrying; the deposit is reconcilable
+      // later via Paystack's dedicated-account requery, which re-sends the
+      // webhook once the account is provisioned/stored.
+      console.error(`[PAYMENTS] DVA deposit could not be matched to a parent. Reference: ${reference}, customer: ${customerCode || 'n/a'}, account: ${receiverAccountNumber || 'n/a'}.`);
+      return res.json({ success: true, ignored: true, message: "Deposit received but not matched to a wallet." });
+    }
+    if (!amountNgnMinor || amountNgnMinor <= 0) {
+      console.error(`[PAYMENTS] DVA deposit with non-positive amount ignored. Reference: ${reference}, amount: ${amountNgnMinor}.`);
+      return res.json({ success: true, ignored: true, message: "Deposit received with no creditable amount." });
+    }
+    const dvaParentId = dvaParent.uid || dvaParent.id;
+
+    let dvaWallet = db.findOne('wallets', w => w.uid === dvaParentId);
+    if (!dvaWallet) {
+      dvaWallet = await db.insert('wallets', {
+        uid: dvaParentId,
+        balance: amountNgnMinor,
+        escrow: 0
+      });
+    } else {
+      await db.update('wallets', dvaWallet.id, {
+        balance: Number(dvaWallet.balance) + amountNgnMinor
+      });
+    }
+
+    await db.insert('transactions', {
+      fromUserId: 'system',
+      toUserId: dvaParentId,
+      amount: amountNgnMinor,
+      type: 'bank_transfer_topup',
+      paymentProcessor: 'paystack',
+      paymentReference: reference,
+      senderName: dvaAuthorization.sender_name || '',
+      senderBank: dvaAuthorization.sender_bank || '',
+      receiverAccountNumber: receiverAccountNumber || dvaParent.virtualAccount?.accountNumber || '',
+      date: new Date().toISOString()
+    });
+
+    await db.insert('notifications', {
+      id: 'notif_' + Date.now(),
+      userId: dvaParentId,
+      title: 'Wallet Top-up Successful',
+      body: `Your bank transfer of ₦${(amountNgnMinor / 100).toLocaleString()} has been credited to your wallet.`,
+      read: false,
+      type: 'wallet_topup',
+      timestamp: new Date().toISOString()
+    });
+
+    sendTransactionalEmail(dvaParent.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {
+      displayName: dvaParent.displayName,
+      formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+      reference: reference || 'N/A',
+      paymentProcessor: 'Bank Transfer'
+    });
+
+    return res.json({ success: true, message: "Wallet credited from bank transfer." });
+  }
 
   if (eventStatus === 'success') {
     if (!parentId) {
