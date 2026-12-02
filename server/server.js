@@ -25,6 +25,7 @@ import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraf
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
+import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
@@ -5600,7 +5601,22 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
       bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry });
+    // Daily commission sweep: totals the day's released-but-unswept 15%
+    // lesson commission (the escrow_release ledger records written by the
+    // release section above and every other release path) and sends ONE
+    // batched Paystack transfer to the owner's separate account. Runs
+    // AFTER escrow release so same-day releases are included. Destination
+    // comes only from COMMISSION_SWEEP_* env vars — unconfigured means a
+    // clean skip, so this ships dark. Fully isolated like the sweeps
+    // above: a sweep failure never changes the escrow outcome.
+    let commissionSweep = { ran: false };
+    try {
+      commissionSweep = await maybeRunCommissionSweep({ db });
+    } catch (sweepErr) {
+      console.error("Commission sweep failed (escrow result unaffected):", sweepErr);
+      commissionSweep = { ran: false, error: 'commission_sweep_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });

@@ -176,6 +176,11 @@ export const collections = [
   'notifications',
   'waitlist',
   'payout_requests',
+  // Daily commission sweep runs (server/lib/commissionSweep.js): one record
+  // per batched Paystack transfer of released lesson commission. Consulted
+  // by the cron sweep BEFORE a money write (stuck-run reconciliation), so
+  // it stays HOT by default per the classification rule above.
+  'commission_sweeps',
   'academy_forum',
   'communication_books',
   'sent_emails',
