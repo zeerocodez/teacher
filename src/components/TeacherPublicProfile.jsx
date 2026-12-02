@@ -27,6 +27,7 @@ import {
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo, isRealTeacherCover } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
+import PublicRateCard from './PublicRateCard';
 import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
@@ -329,6 +330,18 @@ export default function TeacherPublicProfile({
   const displayBadges = (teacher.badges || []).filter(Boolean).map(badge =>
     badge === 'badge-verified' && !trust.verified ? 'badge-provisional' : badge
   );
+
+  // The public rate card's booking button hands over to the booking panel:
+  // on mobile that panel lives behind the Booking tab, so switch to it
+  // first, then scroll it into view once it has rendered.
+  const handleRateCardBook = () => {
+    setMobileTab('booking');
+    setOpenSections(prev => ({ ...prev, booking: true }));
+    setTimeout(() => {
+      const el = document.getElementById('booking-calendar-card');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
 
   // Render the Booking and Classes component block
   const renderBookingAndClasses = () => (
@@ -705,6 +718,18 @@ export default function TeacherPublicProfile({
             ))}
           </div>
         </div>
+
+        {/* Public rate card — the share card's composition as a native
+            profile section (photo, grade badge, subjects, rate), with the
+            booking action kept primary. Sits above the mobile tab switcher
+            so it is visible whichever tab a parent lands on. */}
+        <PublicRateCard
+          teacher={teacher}
+          activeCurrency={activeCurrency}
+          formatCurrency={safeFormatCurrency}
+          convertMinor={safeConvertMinor}
+          onBook={handleRateCardBook}
+        />
 
         {/* Mobile View Navigation Dropdown/Pill Switcher */}
         <div className="flex lg:hidden bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-brand-moss/10 shadow-sm gap-1">
