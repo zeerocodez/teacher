@@ -120,16 +120,29 @@ test('lagosDateString: dates resolve in Africa/Lagos, not UTC', () => {
 
 // ── Directory filters / slim records: pure-function behaviour ───────────────
 test('filters: subject=Others matches only subjects outside the standard list', () => {
+  // Fixture note (2 Dec 2026, subject expansion): teacher 'c' previously
+  // carried 'Yoruba Language' as its outside-list subject and was expected
+  // in Others — but that encoded a drift bug: the server's standard list
+  // had only 13 entries and omitted school subjects the client catalogue
+  // (and Marketplace's standardSubjects) always treated as standard, so
+  // the server and the client disagreed on Others. STANDARD_SUBJECTS is
+  // now built from the canonical catalogue (src/utils/subjectCatalogue.js),
+  // 'Yoruba Language' is standard on the server too, and 'c' here carries
+  // a genuinely non-catalogue subject instead. Both assertions below are
+  // unchanged from the original test.
   const pool = [
     { uid: 'a', subjects: ['Mathematics'] },
     { uid: 'b', subjects: ['Astrology'] },
-    { uid: 'c', subjects: ['Mathematics', 'Yoruba Language'] },
+    { uid: 'c', subjects: ['Mathematics', 'Astrology'] },
     { uid: 'd', subjects: ['Others'] },
   ];
   const others = filterDirectoryTeachers(pool, { subject: 'Others' }).map(t => t.uid);
   assert.deepEqual(others.sort(), ['b', 'c', 'd']);
   const maths = filterDirectoryTeachers(pool, { subject: 'mathematics' }).map(t => t.uid);
   assert.deepEqual(maths.sort(), ['a', 'c']);
+  // The drift fix, pinned: a catalogue-subject teacher is never Others.
+  const yoruba = filterDirectoryTeachers([{ uid: 'y', subjects: ['Yoruba Language'] }], { subject: 'Others' });
+  assert.deepEqual(yoruba, []);
 });
 
 test('filters: experience levels mirror the card derivation', () => {

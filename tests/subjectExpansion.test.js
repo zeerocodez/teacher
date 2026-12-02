@@ -1,0 +1,270 @@
+// Subject catalogue expansion tests.
+// Owner directive (Emmanuel, 2 Dec 2026): "expand the tutoring offers
+// available to include these" — the adult/self-learner pursuits — extended
+// the same evening with a fifth group of top digital skills ("include AI,
+// AI image and video generation, remote sales, tech sales etc. include top
+// rated digital skills") and "AI Automation" added minutes later.
+//
+// The catalogue now lives in ONE canonical module
+// (src/utils/subjectCatalogue.js) imported by every surface that offers or
+// filters by subjects — before this build each surface kept its own copy
+// of the list. The expansion adds 26 subjects in 5 groups on top of the
+// untouched 21-subject school catalogue:
+//   Languages:               French Language, Spanish Language, German Language
+//   Music:                   Piano & Keyboard, Guitar, Violin,
+//                            Singing & Voice Training, Music Theory
+//   Tech & Skills:           Python Programming, Web Development,
+//                            Data Analysis, Public Speaking & Communication
+//   Exams & Certifications:  IELTS Preparation, SAT Preparation,
+//                            Accounting (ACCA/ICAN)
+//   Digital, AI & Sales:     Artificial Intelligence (AI), AI Automation,
+//                            AI Image & Video Generation, Digital Marketing,
+//                            Social Media Marketing & Management,
+//                            Content Creation & Video Editing, Graphic Design,
+//                            UI/UX Design, Copywriting, Remote Sales, Tech Sales
+//
+// New subjects initially have few or no teachers: they are REQUESTABLE
+// (demand capture through the request-a-tutor flow), never presented as
+// staffed availability. The directory empty state for a specific subject
+// routes to the request form with that subject pre-selected.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+
+process.env.VERCEL = '1';
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'subject-expansion-test-secret';
+process.env.DB_ENCRYPTION_KEY = 'subject-expansion-test-key';
+delete process.env.GEMINI_API_KEY;
+delete process.env.ZEPTOMAIL_API_KEY;
+delete process.env.SMTP_PASS;
+
+const ROOT = process.cwd();
+const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const countOccurrences = (haystack, needle) => haystack.split(needle).length - 1;
+
+const { SUBJECT_GROUPS, ALL_SUBJECTS, EXPANSION_SUBJECTS } = await import('../src/utils/subjectCatalogue.js');
+const { STANDARD_SUBJECTS, matchesSubjectFilter } = await import('../server/lib/teacherDirectory.js');
+const { matchTutorsForRequest } = await import('../server/lib/matching.js');
+
+const SCHOOL_SUBJECTS = [
+  'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology',
+  'English Phonics', 'English Language', 'Literature-in-English',
+  'Coding & Robotics', 'Economics', 'Commerce', 'Government',
+  'Basic Science', 'Quantitative Reasoning', 'Yoruba Language',
+  'Igbo Language', 'Hausa Language', 'Efik Language', 'Ibibio Language',
+  'Christian Religious Studies', 'Nigerian Culture & Heritage'
+];
+
+const EXPANSION = [
+  'French Language', 'Spanish Language', 'German Language',
+  'Piano & Keyboard', 'Guitar', 'Violin', 'Singing & Voice Training', 'Music Theory',
+  'Python Programming', 'Web Development', 'Data Analysis', 'Public Speaking & Communication',
+  'IELTS Preparation', 'SAT Preparation', 'Accounting (ACCA/ICAN)',
+  'Artificial Intelligence (AI)', 'AI Automation', 'AI Image & Video Generation',
+  'Digital Marketing', 'Social Media Marketing & Management',
+  'Content Creation & Video Editing', 'Graphic Design', 'UI/UX Design',
+  'Copywriting', 'Remote Sales', 'Tech Sales'
+];
+
+// ── The canonical catalogue ─────────────────────────────────────────────────
+test('catalogue: six groups with the directed labels, school first', () => {
+  assert.deepEqual(
+    SUBJECT_GROUPS.map(g => g.label),
+    ['School Subjects', 'Languages', 'Music', 'Tech & Skills', 'Exams & Certifications', 'Digital, AI & Sales']
+  );
+});
+
+test('catalogue: school subjects unchanged and first, in their original order', () => {
+  assert.deepEqual(SUBJECT_GROUPS[0].subjects, SCHOOL_SUBJECTS);
+  assert.deepEqual(ALL_SUBJECTS.slice(0, SCHOOL_SUBJECTS.length), SCHOOL_SUBJECTS);
+});
+
+test('catalogue: all 26 expansion subjects present verbatim; 47 unique subjects total', () => {
+  assert.deepEqual(EXPANSION_SUBJECTS, EXPANSION);
+  assert.equal(ALL_SUBJECTS.length, 47);
+  assert.equal(new Set(ALL_SUBJECTS).size, 47, 'no duplicate subject names');
+  for (const s of EXPANSION) assert.ok(ALL_SUBJECTS.includes(s), `catalogue is missing "${s}"`);
+});
+
+test('catalogue: "Islamic Studies" stays removed (owner direction, 1 Dec 2026)', () => {
+  assert.ok(!ALL_SUBJECTS.includes('Islamic Studies'));
+  assert.ok(!ALL_SUBJECTS.some(s => s.toLowerCase().includes('islamic')), 'no Islamic Studies variant may be offered');
+});
+
+// ── Every surface reads the canonical list ──────────────────────────────────
+test('surfaces: onboarding + dashboard pickers render the catalogue grouped', () => {
+  for (const rel of ['src/components/TeacherOnboarding.jsx', 'src/components/TeacherDashboard.jsx']) {
+    const src = readSrc(rel);
+    assert.ok(src.includes("from '../utils/subjectCatalogue'"), `${rel} must import the canonical catalogue`);
+    assert.ok(src.includes('SUBJECT_GROUPS.map'), `${rel} must render the subjects grouped`);
+    assert.ok(src.includes('ALL_SUBJECTS'), `${rel} must derive its offered list from ALL_SUBJECTS`);
+  }
+});
+
+test('surfaces: directory filter is catalogue-driven and grouped', () => {
+  const src = readSrc('src/components/TutorDirectory.jsx');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'TutorDirectory must import the canonical catalogue');
+  assert.ok(src.includes('<optgroup'), 'directory subject filter must render grouped options');
+  assert.ok(src.includes('defaultList = [...ALL_SUBJECTS]'), 'directory defaults must be the full catalogue');
+});
+
+test('surfaces: request form renders the expansion groups and honours the seed', () => {
+  const src = readSrc('src/components/RequestTutorModal.jsx');
+  assert.ok(src.includes('EXPANSION_GROUPS'), 'request form must render the expansion groups');
+  assert.ok(src.includes('setSelectedSubjects(requestSeed.subjects)'), 'request form must apply the demand-capture seed');
+});
+
+test('surfaces: homepage renders every expansion subject as requestable', () => {
+  const src = readSrc('src/App.jsx');
+  assert.ok(src.includes("from './utils/subjectCatalogue'"), 'App must import the canonical catalogue');
+  assert.ok(src.includes('EXPANSION_GROUPS.map'), 'homepage request card must render the expansion groups');
+  assert.ok(src.includes('openRequestTutor(subject)'), 'homepage request chips must open the form seeded with the subject');
+  assert.ok(src.includes('requestSeed={requestSeed}'), 'App must pass the seed to the request modal');
+});
+
+test('surfaces: marketplace chips AND standardSubjects include every expansion subject', () => {
+  const src = readSrc('src/components/Marketplace.jsx');
+  for (const s of EXPANSION) {
+    assert.ok(countOccurrences(src, `'${s}'`) >= 2, `Marketplace must list '${s}' in both standardSubjects and the filter chips`);
+  }
+});
+
+test('surfaces: admin revenue filter offers every expansion subject', () => {
+  const src = readSrc('src/components/AdminDashboard.jsx');
+  for (const s of EXPANSION) {
+    assert.ok(src.includes(`<option value="${s}">`), `AdminDashboard revenue filter is missing "${s}"`);
+  }
+});
+
+test('surfaces: server directory standard list is built from the catalogue', () => {
+  const src = readSrc('server/lib/teacherDirectory.js');
+  assert.ok(src.includes("from '../../src/utils/subjectCatalogue.js'"), 'server directory must import the canonical catalogue');
+  for (const s of ALL_SUBJECTS) {
+    assert.ok(STANDARD_SUBJECTS.includes(s), `STANDARD_SUBJECTS is missing catalogue subject "${s}"`);
+  }
+});
+
+// ── Filter behaviour: new subjects match exactly, never via Others ────────
+test('filter: a teacher offering only a new subject matches it directly, not Others', () => {
+  const guitarTeacher = { subjects: ['Guitar'] };
+  assert.equal(matchesSubjectFilter(guitarTeacher, 'Guitar'), true);
+  assert.equal(matchesSubjectFilter(guitarTeacher, 'Others'), false);
+  const salesTeacher = { subjects: ['Remote Sales'] };
+  assert.equal(matchesSubjectFilter(salesTeacher, 'remote sales'), true, 'matching stays case-insensitive');
+  assert.equal(matchesSubjectFilter(salesTeacher, 'Others'), false);
+});
+
+test('filter: free-form subjects still fall into Others; school behaviour unchanged', () => {
+  assert.equal(matchesSubjectFilter({ subjects: ['Underwater Basket Weaving'] }, 'Others'), true);
+  assert.equal(matchesSubjectFilter({ subjects: ['Mathematics'] }, 'Mathematics'), true);
+  assert.equal(matchesSubjectFilter({ subjects: ['Mathematics'] }, 'Others'), false);
+  assert.equal(matchesSubjectFilter({ subjects: ['Mathematics'] }, 'Guitar'), false);
+});
+
+// ── Matching: a request for a new subject matches its teacher, and an
+//    unstaffed subject simply matches nobody (demand capture, not error) ────
+const mkTeacher = (overrides = {}) => ({
+  uid: 't_base',
+  name: 'Base Teacher',
+  subjects: ['Mathematics'],
+  curricula: ['WAEC', 'Primary (Ages 6-11)'],
+  rate: 600000,
+  rating: 4.8,
+  reviewsCount: 15,
+  verified: true,
+  status: 'verified',
+  lessonModes: ['home', 'online'],
+  cities: ['Lagos', 'Online'],
+  neighborhoods: ['Lekki Phase 1'],
+  location: 'Lagos, Nigeria',
+  availability: { Monday: ['9:00 AM'] },
+  bio: 'Experienced teacher with a long, complete professional biography.',
+  avatar: 'https://lh3.googleusercontent.com/a/teacher=s400-c',
+  ...overrides,
+});
+
+test('matching: an IELTS Preparation request matches the teacher who offers it', () => {
+  const request = {
+    subjects: ['IELTS Preparation'],
+    lessonMode: 'Online Tutoring (Global)',
+    locationCity: 'Lagos',
+    locationArea: '',
+    studentClass: 'Adult Education / Languages',
+    budget: 'standard',
+  };
+  const out = matchTutorsForRequest(request, [mkTeacher({ uid: 'ielts1', subjects: ['IELTS Preparation'] })]);
+  assert.deepEqual(out.map(m => m.teacherId), ['ielts1']);
+});
+
+test('matching: an unstaffed new subject matches nobody and never throws', () => {
+  const request = {
+    subjects: ['AI Automation'],
+    lessonMode: 'Online Tutoring (Global)',
+    locationCity: 'Lagos',
+    locationArea: '',
+    studentClass: 'Adult Education / Languages',
+    budget: 'standard',
+  };
+  assert.deepEqual(matchTutorsForRequest(request, [mkTeacher({})]), []);
+  assert.deepEqual(matchTutorsForRequest(request, []), []);
+});
+
+// ── Demand capture: the directory empty state routes to the request form ────
+test('demand capture: directory empty state offers a subject-seeded request', () => {
+  const src = readSrc('src/components/TutorDirectory.jsx');
+  assert.ok(src.includes('onRequestTutor(selectedSubject)'), 'empty state must open the request form with the filtered subject');
+  assert.ok(src.includes('Request a {selectedSubject} Tutor'), 'empty state CTA must name the subject');
+  const app = readSrc('src/App.jsx');
+  assert.ok(app.includes('openRequestTutor(subject)'), 'App must forward the subject into the request seed');
+});
+
+// ── Server: a request for an unstaffed new subject is stored, not rejected ──
+const { db } = await import('../server/db.js');
+const serverModule = await import('../server/server.js');
+const app = serverModule.default;
+const RUN = `sx${Date.now().toString(36)}`;
+let server;
+let base;
+const api = async (method, url, { body } = {}) => {
+  const res = await fetch(`${base}${url}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json };
+};
+
+before(async () => {
+  await serverModule.ensureDb();
+  server = app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => { if (server) server.close(); });
+
+test('server: POST /api/tutor-requests accepts an unstaffed expansion subject as demand', async () => {
+  const res = await api('POST', '/api/tutor-requests', {
+    body: {
+      parentName: 'Expansion Demand Parent',
+      phone: `0803${RUN}`,
+      email: `${RUN}_demand@test.local`,
+      studentClass: 'Adult Education / Languages',
+      subjects: ['AI Automation'],
+      lessonMode: 'Online Tutoring (Global)',
+      locationCity: 'Lagos',
+      budget: 'standard',
+    },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.success, true);
+  const stored = db.find('tutor_requests', (r) => r.id === res.json.requestId);
+  assert.equal(stored.length, 1);
+  assert.deepEqual(stored[0].subjects, ['AI Automation']);
+  assert.equal(stored[0].matchCount, 0, 'no teacher offers it yet — zero matches is the honest result, not an error');
+});

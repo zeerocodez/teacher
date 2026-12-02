@@ -16,6 +16,12 @@
 //   - TeacherOnboarding availableSubjects (teacher sign-up follow-on picker)
 //   - TeacherDashboard availableSubjects (profile editor picker)
 //   - TutorDirectory filter defaults (merged with subjects from live data)
+// Amendment (2 Dec 2026, subject expansion build): the onboarding picker,
+// dashboard picker and directory defaults now read ONE canonical module
+// (src/utils/subjectCatalogue.js) instead of keeping private copies, so
+// those three pins scan the catalogue itself and assert each surface
+// imports it. The remaining surfaces keep their own lists and are still
+// scanned directly.
 //   - Marketplace subject filter chips AND its standardSubjects list
 //     (the chips must not fall into the "Others" bucket)
 //   - RequestTutorModal commonSubjects (parent request suggestions)
@@ -46,23 +52,32 @@ const NEW_SUBJECTS = [
 const countOccurrences = (haystack, needle) => haystack.split(needle).length - 1;
 
 test('taxonomy: teacher onboarding picker offers the languages, religion & culture subjects', () => {
+  // Since the 2 Dec 2026 expansion the picker renders the canonical
+  // catalogue — the names live in src/utils/subjectCatalogue.js and the
+  // component must import it.
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const src = readSrc('src/components/TeacherOnboarding.jsx');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'TeacherOnboarding must import the canonical catalogue');
   for (const s of NEW_SUBJECTS) {
-    assert.ok(src.includes(`"${s}"`), `TeacherOnboarding availableSubjects is missing "${s}"`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (offered by TeacherOnboarding)`);
   }
 });
 
 test('taxonomy: teacher dashboard profile picker offers the languages, religion & culture subjects', () => {
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const src = readSrc('src/components/TeacherDashboard.jsx');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'TeacherDashboard must import the canonical catalogue');
   for (const s of NEW_SUBJECTS) {
-    assert.ok(src.includes(`"${s}"`), `TeacherDashboard availableSubjects is missing "${s}"`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (offered by TeacherDashboard)`);
   }
 });
 
 test('taxonomy: directory subject filter defaults include the new subjects', () => {
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const src = readSrc('src/components/TutorDirectory.jsx');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'TutorDirectory must import the canonical catalogue');
   for (const s of NEW_SUBJECTS) {
-    assert.ok(src.includes(`'${s}'`), `TutorDirectory defaultList is missing '${s}'`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (offered by TutorDirectory defaults)`);
   }
 });
 
@@ -97,8 +112,9 @@ test('taxonomy: admin revenue subject filter offers the new subjects', () => {
 });
 
 test('taxonomy: no existing subject option was renamed or removed', () => {
-  const onboarding = readSrc('src/components/TeacherOnboarding.jsx');
-  const dashboard = readSrc('src/components/TeacherDashboard.jsx');
+  // Both pickers render the canonical catalogue (see the amendment note
+  // in the header), so the no-rename/no-removal pin scans the catalogue.
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const existing = [
     'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology',
     'English Phonics', 'English Language', 'Literature-in-English',
@@ -106,13 +122,13 @@ test('taxonomy: no existing subject option was renamed or removed', () => {
     'Basic Science', 'Quantitative Reasoning'
   ];
   for (const s of existing) {
-    assert.ok(onboarding.includes(`"${s}"`), `TeacherOnboarding lost existing subject "${s}"`);
-    assert.ok(dashboard.includes(`"${s}"`), `TeacherDashboard lost existing subject "${s}"`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue lost existing subject "${s}"`);
   }
 });
 
 test('taxonomy: "Islamic Studies" is not offered in any subject picker (removed at the owner\'s direction)', () => {
   const pickerFiles = [
+    'src/utils/subjectCatalogue.js',
     'src/components/TeacherOnboarding.jsx',
     'src/components/TeacherDashboard.jsx',
     'src/components/TutorDirectory.jsx',
