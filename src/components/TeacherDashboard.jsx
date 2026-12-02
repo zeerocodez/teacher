@@ -925,7 +925,21 @@ export default function TeacherDashboard({
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
-      
+
+      {/* Role banner: state plainly which dashboard this session is viewing */}
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-moss px-4 py-3 shadow-sm">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand-cream">
+          Logged in as:
+        </span>
+        <span className="rounded-full bg-brand-clay px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+          Teacher
+        </span>
+        {(currentUser?.displayName || currentUser?.email) && (
+          <span className="font-sans text-[11px] text-brand-cream/80">
+            {currentUser?.displayName || ''}{currentUser?.displayName && currentUser?.email ? ' · ' : ''}{currentUser?.email || ''}
+          </span>
+        )}
+      </div>
 
       {/* Dashboard Switcher Header */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6 mb-12 border-b border-brand-moss/10 pb-8">

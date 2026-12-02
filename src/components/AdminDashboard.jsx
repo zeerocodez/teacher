@@ -1856,7 +1856,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
-      
+
+      {/* Role banner: state plainly which dashboard this session is viewing */}
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-moss px-4 py-3 shadow-sm">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand-cream">
+          Logged in as:
+        </span>
+        <span className="rounded-full bg-brand-clay px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+          Admin
+        </span>
+        {(currentUser?.displayName || currentUser?.email) && (
+          <span className="font-sans text-[11px] text-brand-cream/80">
+            {currentUser?.displayName || ''}{currentUser?.displayName && currentUser?.email ? ' · ' : ''}{currentUser?.email || ''}
+          </span>
+        )}
+      </div>
+
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-brand-moss border border-brand-cream/20 text-brand-cream py-4 px-6 rounded-2xl shadow-2xl animate-fade-in flex items-center gap-3">
