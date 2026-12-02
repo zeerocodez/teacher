@@ -721,8 +721,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  // SLA visibility for the "Matched in 4h" promise: how long a request has
-  // been waiting, and whether it is overdue (unassigned after 4 hours).
+  // Internal response-time visibility (no customer-facing time promise is
+  // made — Emmanuel removed the "Matched in 4h" promise on 2 Dec 2026):
+  // how long a request has been waiting, flagged overdue for the ops team
+  // when it sits unassigned after 4 hours.
   const requestAge = (req) => {
     const ts = new Date(req.submittedAt || req.createdAt).getTime();
     if (!Number.isFinite(ts)) return { label: '', overdue: false };

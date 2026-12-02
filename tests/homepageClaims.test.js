@@ -47,10 +47,16 @@ const BANNED_PHRASES = [
   '2340000000000',
   'Ngozi A.',
   'Damilola S.',
-  // NOTE: 'Matched in 4h' was delisted deliberately — Emmanuel explicitly
-  // restored the pre-L5 hero (fix/restore-old-hero), whose CTA carries that
-  // promise ("Request a Tutor (Matched in 4h)"). It is his product promise
-  // to keep, not a fabricated claim. Do not re-add while the old hero stands.
+  // NOTE (updated 2 Dec 2026): 'Matched in 4h' was once Emmanuel's own
+  // product promise, restored with the pre-L5 hero and deliberately kept
+  // off this list. On 2 Dec 2026 he REVERSED that decision — verbatim:
+  // "Can we remove the request a tutor matched in 4hrs? We might not be
+  // able to achieve that." The 4-hour matching promise is now banned like
+  // every other claim the product does not guarantee. Do not re-add.
+  'Matched in 4h',
+  'matched in 4h',
+  'within 4 hours',
+  'SLA MATCH IN 4 HOURS',
   'under 5 minutes',
   "Africa's Best Teachers",
   'First lesson money-back',
@@ -76,7 +82,7 @@ test('homepage: grade explainer renders the canonical wording from teacherGrade.
   assert.ok(appJsx.includes("from './utils/teacherGrade'"), 'App.jsx must import the shared grade module');
 });
 
-test('homepage: hero is the restored pre-L5 hero (Emmanuel: "keep our old hero")', () => {
+test('homepage: hero keeps the pre-L5 headline and the two-CTAs layout (Emmanuel, 2 Dec 2026)', () => {
   // Headline + subhead come from i18n; pinned to the c812b5b (pre-L5) strings.
   assert.ok(i18n.includes('Find trusted private tutors'), 'old hero headline line 1 missing from i18n');
   assert.ok(i18n.includes('for online and home lessons'), 'old hero headline line 2 missing from i18n');
@@ -84,9 +90,14 @@ test('homepage: hero is the restored pre-L5 hero (Emmanuel: "keep our old hero")
     i18n.includes('Secure payments, lesson tracking, and real-time progress updates for parents.'),
     'old hero subhead missing from i18n'
   );
-  // The old hero's three CTAs, exactly as they were.
-  assert.ok(appJsx.includes('Find Verified Tutors'), 'old hero CTA "Find Verified Tutors" missing');
-  assert.ok(appJsx.includes('Request a Tutor (Matched in 4h)'), 'old hero CTA "Request a Tutor (Matched in 4h)" missing');
+  // The hero carries exactly two action buttons — "Request a Tutor" and
+  // "Become a Tutor" (Emmanuel, 2 Dec 2026: the homepage had ~10 buttons;
+  // Log in / Sign up live in the header). "Find Verified Tutors" left the
+  // hero and survives as a text nav/menu link, so the string stays in
+  // App.jsx. The "(Matched in 4h)" promise is gone entirely.
+  assert.ok(appJsx.includes('Find Verified Tutors'), '"Find Verified Tutors" nav/menu link missing');
+  assert.ok(appJsx.includes('Request a Tutor'), 'hero CTA "Request a Tutor" missing');
+  assert.ok(!appJsx.includes('(Matched in 4h)'), 'hero CTA must not carry the removed "(Matched in 4h)" promise');
   assert.ok(appJsx.includes('Become a Tutor'), 'old hero CTA "Become a Tutor" missing');
   // The L5 replacement hero headline must not come back. (Its CTA wording
   // legitimately survives in the kept manifesto section, so only the

@@ -170,7 +170,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
 
             <div>
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
-                REQUEST RECEIVED · SLA MATCH IN 4 HOURS
+                REQUEST RECEIVED
               </span>
               <h3 className="font-heading font-extrabold text-2xl text-brand-moss">
                 Your Tutor Request Has Been Logged!
@@ -223,7 +223,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                 className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 fill-current" />
-                <span>Chat on WhatsApp for Instant Match</span>
+                <span>Chat on WhatsApp</span>
               </a>
               <button
                 onClick={onClose}
@@ -256,7 +256,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                 {step === 1 && "Tell us the grade level and specific subjects you want to cover."}
                 {step === 2 && "We offer vetted in-home tutors in your neighborhood and online classes worldwide."}
                 {step === 3 && "How many days a week would you like the lessons to take place?"}
-                {step === 4 && "Our education advisors will contact you with 2 vetted matches within 4 hours."}
+                {step === 4 && "Our education advisors will review your request and contact you with the best vetted matches for your child."}
               </p>
             </div>
 
