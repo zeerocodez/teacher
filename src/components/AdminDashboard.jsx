@@ -438,6 +438,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [walletResetRunning, setWalletResetRunning] = useState(false);
   const [walletResetResult, setWalletResetResult] = useState(null);
 
+  // Payment reconciliation panel state. reconcileRef holds the Paystack
+  // reference the admin pasted; the first click arms the confirmation
+  // (reconcileArmed), the second executes. reconcileResult holds the
+  // endpoint's outcome for display; it is never re-submitted.
+  const [reconcileRef, setReconcileRef] = useState('');
+  const [reconcileArmed, setReconcileArmed] = useState(false);
+  const [reconcileRunning, setReconcileRunning] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState(null);
+
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
   const [userDirectoryTab, setUserDirectoryTab] = useState('parents'); // 'parents' | 'teachers'
@@ -978,6 +987,37 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       alert("Network connection error resetting wallet balances.");
     } finally {
       setWalletResetRunning(false);
+    }
+  };
+
+  // Payment reconciliation: the server verifies the pasted reference
+  // with Paystack server-to-server and runs the charge through the same
+  // crediting path as the webhook. Exactly-once — reconciling an
+  // already-credited reference reports 'already_credited' and writes
+  // nothing. This moves real money, hence the two-step confirm.
+  const handlePaymentReconcile = async () => {
+    const reference = reconcileRef.trim();
+    if (!reference) return;
+    setReconcileRunning(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/payments/reconcile`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ reference })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setReconcileResult(data);
+        setReconcileArmed(false);
+        fetchAdminData();
+      } else {
+        alert(`Failed to reconcile payment: ${data.error || data.message || 'unknown error'}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error reconciling payment.");
+    } finally {
+      setReconcileRunning(false);
     }
   };
 
@@ -5809,6 +5849,92 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       <p className="text-brand-charcoal/60">
                         Skipped {walletResetResult.skippedOrphans.count} orphan wallet{walletResetResult.skippedOrphans.count === 1 ? '' : 's'} (₦{(walletResetResult.skippedOrphans.totalKobo / 100).toLocaleString()}) — no matching user account, left untouched for reconciliation.
                       </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Payment Reconciliation */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Reconcile a Payment</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    For a Paystack payment that succeeded but never reached the parent's wallet — for example, a top-up whose webhook credit was parked in the wrong wallet before the identity fix. Paste the transaction reference: the server verifies the payment directly with Paystack and credits the parent's wallet through the same path the webhook uses. Safe to run twice — an already-credited payment is reported and nothing is written.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-0.5">Paystack Transaction Reference</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. T829336365805594"
+                    value={reconcileRef}
+                    onChange={(e) => { setReconcileRef(e.target.value); setReconcileArmed(false); setReconcileResult(null); }}
+                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs font-mono"
+                  />
+                </div>
+
+                {!reconcileArmed ? (
+                  <button
+                    type="button"
+                    onClick={() => { setReconcileArmed(true); setReconcileResult(null); }}
+                    disabled={reconcileRunning || !reconcileRef.trim()}
+                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                  >
+                    Reconcile Payment…
+                  </button>
+                ) : (
+                  <div className="bg-brand-cream/40 border border-brand-clay/30 rounded-2xl p-4 space-y-3">
+                    <p className="font-sans text-[11px] text-brand-charcoal leading-relaxed">
+                      <span className="font-bold text-brand-clay">Final confirmation.</span> Payment <span className="font-mono font-bold">{reconcileRef.trim()}</span> will be verified with Paystack and, if it succeeded, credited to the paying parent's wallet. This moves real money.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handlePaymentReconcile}
+                        disabled={reconcileRunning}
+                        className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                      >
+                        {reconcileRunning ? "Verifying..." : "Yes — Verify & Credit"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReconcileArmed(false)}
+                        disabled={reconcileRunning}
+                        className="flex-1 py-3 bg-white border border-brand-moss/20 text-brand-moss font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {reconcileResult && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                    {reconcileResult.status === 'credited' && (
+                      <>
+                        <p className="font-bold text-brand-moss">Payment credited.</p>
+                        <p>₦{((reconcileResult.amountKobo || 0) / 100).toLocaleString()} was credited to {reconcileResult.email || 'the parent'}'s wallet for reference <span className="font-mono">{reconcileResult.reference}</span>.{reconcileResult.reconciled ? ' The money was moved out of the stranded wallet it had been parked in.' : ''}</p>
+                      </>
+                    )}
+                    {reconcileResult.status === 'already_credited' && (
+                      <>
+                        <p className="font-bold text-brand-moss">Already credited.</p>
+                        <p>This payment is already in {reconcileResult.email || 'the parent'}'s wallet. Nothing was written.</p>
+                      </>
+                    )}
+                    {reconcileResult.status === 'flagged' && (
+                      <>
+                        <p className="font-bold text-brand-clay">Flagged for manual reconciliation.</p>
+                        <p>{reconcileResult.message}</p>
+                      </>
+                    )}
+                    {(reconcileResult.status === 'not_successful' || reconcileResult.status === 'not_found' || reconcileResult.status === 'dva_out_of_scope' || reconcileResult.status === 'booked') && (
+                      <>
+                        <p className="font-bold text-brand-moss">No credit made.</p>
+                        <p>{reconcileResult.message}</p>
+                      </>
                     )}
                   </div>
                 )}

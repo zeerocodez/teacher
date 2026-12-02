@@ -255,6 +255,418 @@ function verifyPaystackWebhook(rawBody, signatureHeader, paystackSecret) {
   }
 }
 
+// ── Shared successful-charge processing ───────────────────────────────
+// The ONE crediting path for a successful Paystack charge, shared by
+// the webhook below (signature-verified events) and the admin payment
+// reconciliation tool (POST /api/admin/payments/reconcile in
+// server/server.js, which verifies the charge server-to-server with
+// Paystack instead). Both callers establish the charge's authenticity
+// BEFORE calling; everything here treats { reference, parentId,
+// paymentType, amountNgnMinor, customerEmail, metadata } as verified
+// facts and applies the identity-fix semantics: resolve the payer by
+// any identifier form, credit the CANONICAL wallet, reconcile a
+// credit stranded under a sibling identifier exactly once, flag what
+// a human must decide, and never drop a paid charge silently.
+//
+// Returns { httpStatus, body, outcome, details }: the webhook answers
+// with httpStatus/body verbatim (its historical responses, unchanged);
+// the admin tool maps `outcome` ('credited' | 'already_credited' |
+// 'already_processed' | 'booked' | 'flagged' | 'error') onto its own
+// response. `audit` ({ trigger, adminUid }) is set only by the admin
+// tool and is stamped onto the wallet-topup ledger rows it produces.
+export async function processSuccessfulCharge({ reference, parentId, paymentType, amountNgnMinor, customerEmail = '', metadata = {}, payload = {}, audit = null }) {
+  const dataMetadata = metadata;
+    // Resolve the paying parent's record ONCE, by any identifier form:
+    // the metadata parentId as a record uid, then as a record id, then —
+    // inside this signature-verified provider event — the customer email
+    // Paystack itself attached to the charge. Everything below keys
+    // wallets, sessions and ledger rows by the record's canonical uid,
+    // never by the raw metadata value: the old code credited
+    // `wallets.uid === metadata.parentId` verbatim, so a payment whose
+    // metadata carried a sibling identifier (record id / Firebase uid)
+    // was parked in an orphan wallet that neither the parent dashboard
+    // nor the admin list (both join wallets by the record uid) could
+    // ever show — while this handler answered 200 "topped up" and the
+    // dedupe check then sealed the stranding forever.
+    const parentRecord = resolveUserByIdentifier(db, parentId)
+      || resolveUserByVerifiedEmail(db, customerEmail);
+    const canonicalParentId = parentRecord ? canonicalUid(parentRecord) : null;
+    // The identifier all money and session rows for this payment use:
+    // the canonical uid when the record resolves, else the raw metadata
+    // value (sandbox/direct payloads and not-yet-registered payers keep
+    // their historical behaviour, tracked by the flagged trail below).
+    const effectiveParentId = canonicalParentId || parentId;
+
+    if (paymentType === 'session_booking') {
+      if (!parentId) {
+        console.error("[PAYMENTS] Webhook ignored due to missing parentId.");
+        return { httpStatus: 400, body: { error: "Missing parentId." }, outcome: 'error', details: {} };
+      }
+
+      // Deduplicate webhook actions
+      if (reference) {
+        const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
+        if (existingTx) {
+          console.log(`[PAYMENTS] Webhook reference ${reference} already processed.`);
+          return { httpStatus: 200, body: { success: true, message: "Webhook already processed." }, outcome: 'already_processed', details: {} };
+        }
+      }
+      const teacherId = dataMetadata.teacherId || payload.teacherId;
+      const teacherName = dataMetadata.teacherName || payload.teacherName;
+
+      // Approval gate, defense in depth (F-15): checkout already refuses
+      // unapproved teachers, but a teacher approved at checkout could be
+      // rejected/suspended before the webhook lands (or the payload was
+      // crafted outside the checkout flow). Never create sessions or
+      // escrow funds to an unapproved teacher — record the charge as
+      // flagged for manual reconciliation/refund instead.
+      const gateTeacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+      // Self-booking gate, defense in depth: checkout refuses a payer who
+      // is the teacher, but a payload crafted outside that flow must not
+      // create a session where parent and teacher are the same account.
+      if (gateTeacher && (gateTeacher.uid === effectiveParentId || gateTeacher.uid === parentId)) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: self-booking attempt by ${effectiveParentId}. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: effectiveParentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_self_booking',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_self_booking' } };
+      }
+      if (!gateTeacher || !isApprovedTeacherRecord(gateTeacher)) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not approved. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: effectiveParentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_unapproved_teacher',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unapproved_teacher' } };
+      }
+      // No Academy readiness check here (Emmanuel, 2 Dec 2026): an
+      // approved teacher's bookings are never flagged or blocked for
+      // Academy progress — readiness only feeds certification/Grade A.
+      const subject = dataMetadata.subject || payload.subject || 'General';
+      const curriculum = dataMetadata.curriculum || payload.curriculum || 'Standard';
+      const studentId = dataMetadata.studentId || payload.studentId || 'student_1';
+      const studentName = dataMetadata.studentName || payload.studentName || 'Tunde';
+      
+      const slots = typeof dataMetadata.slots === 'string' 
+        ? JSON.parse(dataMetadata.slots) 
+        : (dataMetadata.slots || payload.slots || []);
+
+      // Slot integrity re-check at fulfilment time: checkout checked too,
+      // but time passes between payment and this webhook — the slot may
+      // have been taken since (by either path). Never create sessions for
+      // a filled slot or a non-60-minute lesson; flag the charge for
+      // manual reconciliation/refund, exactly like the gates above.
+      const slotProblem = (Array.isArray(slots) && slots.length > 0)
+        ? (slots.map(s => slotDurationError(s)).find(Boolean)
+          || (findSlotConflict(db.find('sessions', s => s.teacherId === teacherId), teacherId, slots)
+            ? 'slot_already_booked'
+            : null))
+        : null;
+      if (slotProblem) {
+        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: ${slotProblem} for teacher ${teacherId}. Reference ${reference} requires manual reconciliation.`);
+        await db.insert('transactions', {
+          fromUserId: effectiveParentId,
+          toUserId: teacherId,
+          amount: amountNgnMinor,
+          type: 'session_booking',
+          status: 'flagged_slot_conflict',
+          paymentProcessor: 'paystack',
+          paymentReference: reference,
+          date: new Date().toISOString()
+        });
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_slot_conflict' } };
+      }
+
+      const commission = Math.round(amountNgnMinor * 0.15);
+      const payout = amountNgnMinor - commission;
+
+      // Update admin wallet (balance)
+      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
+      let adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
+      if (!adminWallet) {
+        await db.insert('wallets', {
+          uid: adminUser.uid,
+          balance: commission,
+          escrow: 0
+        });
+      } else {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
+          balance: Number(adminWallet.balance) + commission
+        });
+      }
+
+      // Update teacher wallet (escrow)
+      let teacherWallet = db.findOne('wallets', w => w.uid === teacherId);
+      if (!teacherWallet) {
+        await db.insert('wallets', {
+          uid: teacherId,
+          balance: 0,
+          escrow: payout
+        });
+      } else {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+          escrow: Number(teacherWallet.escrow) + payout
+        });
+      }
+
+      // Create session booking records. Cost per session is recomputed from
+      // the teacher record; the verified paid amount must cover it.
+      if (Array.isArray(slots) && slots.length > 0) {
+        const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+        const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
+        const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
+        for (const slot of slots) {
+          const sessionId = 'sess_' + crypto.randomUUID();
+          await db.insert('sessions', {
+            id: sessionId,
+            parentId: effectiveParentId,
+            studentId,
+            studentName,
+            teacherId,
+            teacherName,
+            slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
+            durationMinutes: SESSION_DURATION_MINUTES,
+            fundingSource: 'card',
+            subject,
+            curriculum,
+            // Card bookings enter the SAME teacher accept/decline flow as
+            // wallet bookings — previously they landed as 'Scheduled',
+            // skipping teacher confirmation entirely. Escrow split above
+            // is unchanged; a decline reverses it in full (see
+            // refundPendingBooking in server.js).
+            status: 'Pending Confirmation',
+            classLink: '',
+            recordingUrl: '',
+            cost: costPerSession,
+            arrivalPin: generateArrivalPin(),
+            handshakeVerified: false,
+            clockedIn: false,
+            clockLog: [],
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
+
+      // Log transactions
+      await db.insert('transactions', {
+        fromUserId: effectiveParentId,
+        toUserId: teacherId,
+        amount: amountNgnMinor,
+        type: 'session_booking',
+        paymentProcessor: 'paystack',
+        paymentReference: reference,
+        date: new Date().toISOString()
+      });
+
+      await db.insert('transactions', {
+        fromUserId: teacherId,
+        toUserId: adminUser.uid,
+        amount: commission,
+        type: 'commission',
+        paymentProcessor: 'virtual',
+        paymentReference: `comm_${reference}`,
+        date: new Date().toISOString()
+      });
+
+      // Send notifications and emails
+      await db.insert('notifications', {
+        id: 'notif_' + Date.now(),
+        userId: teacherId,
+        title: 'New Session Booking Request',
+        body: `A new session has been booked. ₦${(payout / 100).toLocaleString()} is secured in escrow.`,
+        read: false,
+        type: 'booking_received',
+        timestamp: new Date().toISOString()
+      });
+
+      const parentUser = parentRecord || db.findOne('users', u => u.uid === effectiveParentId);
+      if (parentUser) {
+        // The booking_secured template dereferences slot.day/slot.time and
+        // teacherName/formattedCost unconditionally — the previous call
+        // omitted them, so every webhook booking with a real parent record
+        // threw here and returned 500 AFTER sessions and escrow were
+        // already written. Pass the same fields the wallet path passes.
+        sendTransactionalEmail(parentUser.email, "EduVista: Session Escrow Secured", "booking_secured", {
+          displayName: parentUser.displayName,
+          formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+          formattedCost: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+          reference: reference || 'N/A',
+          tutorName: teacherName,
+          teacherName,
+          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' }
+        });
+      }
+
+      const teacherUser = db.findOne('users', u => u.uid === teacherId);
+      if (teacherUser) {
+        sendTransactionalEmail(teacherUser.email, "EduVista: New Booking Request", "booking_received", {
+          displayName: teacherUser.displayName,
+          parentName: parentUser?.displayName || 'A parent',
+          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' },
+          formattedPayout: `₦${(payout / 100).toLocaleString()}`,
+          curriculum,
+          studentName: studentName,
+          subject: subject
+        });
+      }
+
+      return { httpStatus: 200, body: { success: true, message: "Session booked and fees split successfully." }, outcome: 'booked', details: { canonicalParentId: effectiveParentId } };
+
+    } else {
+      // ── Wallet top-up ──────────────────────────────────────────────
+      // Canonical-aware dedupe: a prior ledger row for this reference
+      // counts as "processed" only when the money actually reached THIS
+      // parent's canonical wallet in a non-flagged credit. The old
+      // blanket dedupe treated a credit parked under a sibling
+      // identifier as processed, sealing the stranding — a re-delivered
+      // webhook (Paystack retry or a dashboard resend) must be able to
+      // reconcile it instead of bouncing off the dedupe check.
+      const priorTopups = reference
+        ? db.find('transactions', t => t.paymentReference === reference && t.type === 'wallet_topup')
+        : [];
+      const alreadyCredited = canonicalParentId
+        && priorTopups.some(t => t.toUserId === canonicalParentId && !String(t.status || '').startsWith('flagged'));
+      if (alreadyCredited) {
+        console.log(`[PAYMENTS] Webhook reference ${reference} already processed.`);
+        return { httpStatus: 200, body: { success: true, message: "Webhook already processed." }, outcome: 'already_credited', details: { canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
+      }
+
+      if (!canonicalParentId) {
+        // The payer's record cannot be resolved by any identifier or by
+        // the verified customer email. NEVER drop a paid top-up
+        // silently: park the amount in a wallet keyed by the raw
+        // metadata identifier (the historical behaviour, so no reader
+        // regresses) AND record the ledger row as
+        // flagged_unresolved_parent for manual reconciliation — the
+        // money trail survives even though no account can claim it yet.
+        // When the parent later becomes resolvable, a re-delivered
+        // webhook reconciles the credit onto the canonical wallet via
+        // the path below. Repeat deliveries are idempotent.
+        const rawKey = parentId || 'unknown';
+        if (parentId && !priorTopups.some(t => t.toUserId === rawKey)) {
+          const parkedWallet = db.findOne('wallets', w => w.uid === parentId);
+          if (!parkedWallet) {
+            await db.insert('wallets', { uid: parentId, balance: amountNgnMinor, escrow: 0 });
+          } else {
+            await db.update('wallets', parkedWallet.id, { balance: Number(parkedWallet.balance) + amountNgnMinor });
+          }
+        }
+        if (!priorTopups.some(t => t.toUserId === rawKey)) {
+          await db.insert('transactions', {
+            fromUserId: 'system',
+            toUserId: rawKey,
+            amount: amountNgnMinor,
+            type: 'wallet_topup',
+            status: 'flagged_unresolved_parent',
+            ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
+            paymentProcessor: 'paystack',
+            paymentReference: reference,
+            date: new Date().toISOString()
+          });
+        }
+        console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: payer unresolved (metadata parentId: ${parentId || 'none'}, customer email: ${customerEmail || 'none'}). Reference ${reference} recorded for manual reconciliation.`);
+        return { httpStatus: 200, body: { success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unresolved_parent', amountNgnMinor } };
+      }
+
+      // Reconciliation: a prior delivery credited a NON-canonical
+      // identifier (an orphan wallet keyed by the record id / Firebase
+      // uid — the stranded-payment shape). Move the money onto the
+      // canonical wallet exactly once: debit the orphan wallet when the
+      // prior identifier is nobody's canonical uid or another form of
+      // THIS parent; if it is a DIFFERENT user's canonical uid, never
+      // auto-move money between users — flag for a human instead.
+      let reconciledFrom = null;
+      const orphanCredit = priorTopups.find(t => t.toUserId && t.toUserId !== canonicalParentId);
+      if (orphanCredit) {
+        const priorOwner = resolveUserByIdentifier(db, orphanCredit.toUserId);
+        if (priorOwner && canonicalUid(priorOwner) !== canonicalParentId) {
+          if (!priorTopups.some(t => t.status === 'flagged_cross_user_credit' && t.toUserId === canonicalParentId)) {
+            await db.insert('transactions', {
+              fromUserId: 'system',
+              toUserId: canonicalParentId,
+              amount: amountNgnMinor,
+              type: 'wallet_topup',
+              status: 'flagged_cross_user_credit',
+              ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
+              paymentProcessor: 'paystack',
+              paymentReference: reference,
+              date: new Date().toISOString()
+            });
+          }
+          console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: reference ${reference} was previously credited to a different user (${orphanCredit.toUserId}); manual reconciliation required before crediting ${canonicalParentId}.`);
+          return { httpStatus: 200, body: { success: false, flagged: true, message: "Payment flagged: previously credited to a different account. Manual reconciliation required." }, outcome: 'flagged', details: { flagStatus: 'flagged_cross_user_credit', canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
+        }
+        const orphanWallet = db.findOne('wallets', w => w.uid === orphanCredit.toUserId);
+        if (orphanWallet && Number(orphanWallet.balance) >= amountNgnMinor) {
+          await db.update('wallets', orphanWallet.id, { balance: Number(orphanWallet.balance) - amountNgnMinor });
+        }
+        reconciledFrom = orphanCredit.toUserId;
+      }
+
+      let wallet = db.findOne('wallets', w => w.uid === canonicalParentId);
+      if (!wallet) {
+        wallet = await db.insert('wallets', {
+          uid: canonicalParentId,
+          balance: amountNgnMinor,
+          escrow: 0
+        });
+      } else {
+        await db.update('wallets', wallet.id, {
+          balance: Number(wallet.balance) + amountNgnMinor
+        });
+      }
+
+      // Insert transaction log
+      await db.insert('transactions', {
+        fromUserId: 'system',
+        toUserId: canonicalParentId,
+        amount: amountNgnMinor,
+        type: 'wallet_topup',
+        ...(reconciledFrom ? { status: 'reconciled', reconciledFrom } : {}),
+        ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
+        paymentProcessor: 'paystack',
+        paymentReference: reference,
+        date: new Date().toISOString()
+      });
+
+      // Create system notification
+      await db.insert('notifications', {
+        id: 'notif_' + Date.now(),
+        userId: canonicalParentId,
+        title: 'Wallet Top-up Successful',
+        body: `Successfully added ₦${(amountNgnMinor / 100).toLocaleString()} to your wallet.`,
+        read: false,
+        type: 'wallet_topup',
+        timestamp: new Date().toISOString()
+      });
+
+      // Send transactional confirmation email
+      if (parentRecord) {
+        sendTransactionalEmail(parentRecord.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {
+          displayName: parentRecord.displayName,
+          formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+          reference: reference || 'N/A',
+          paymentProcessor: 'paystack'
+        });
+      }
+
+      return { httpStatus: 200, body: { success: true, ...(reconciledFrom ? { reconciled: true } : {}), message: "Wallet topped up successfully." }, outcome: 'credited', details: { canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor, reconciledFrom } };
+    }
+}
+
 /**
  * Simulate Webhook Confirmation (Top-up Wallet)
  */
@@ -417,393 +829,16 @@ router.post('/webhook', async (req, res) => {
   }
 
   if (eventStatus === 'success') {
-    // Resolve the paying parent's record ONCE, by any identifier form:
-    // the metadata parentId as a record uid, then as a record id, then —
-    // inside this signature-verified provider event — the customer email
-    // Paystack itself attached to the charge. Everything below keys
-    // wallets, sessions and ledger rows by the record's canonical uid,
-    // never by the raw metadata value: the old code credited
-    // `wallets.uid === metadata.parentId` verbatim, so a payment whose
-    // metadata carried a sibling identifier (record id / Firebase uid)
-    // was parked in an orphan wallet that neither the parent dashboard
-    // nor the admin list (both join wallets by the record uid) could
-    // ever show — while this handler answered 200 "topped up" and the
-    // dedupe check then sealed the stranding forever.
-    const customerEmail = isPaystackEvent ? (payload.data.customer?.email || '') : '';
-    const parentRecord = resolveUserByIdentifier(db, parentId)
-      || resolveUserByVerifiedEmail(db, customerEmail);
-    const canonicalParentId = parentRecord ? canonicalUid(parentRecord) : null;
-    // The identifier all money and session rows for this payment use:
-    // the canonical uid when the record resolves, else the raw metadata
-    // value (sandbox/direct payloads and not-yet-registered payers keep
-    // their historical behaviour, tracked by the flagged trail below).
-    const effectiveParentId = canonicalParentId || parentId;
-
-    if (paymentType === 'session_booking') {
-      if (!parentId) {
-        console.error("[PAYMENTS] Webhook ignored due to missing parentId.");
-        return res.status(400).json({ error: "Missing parentId." });
-      }
-
-      // Deduplicate webhook actions
-      if (reference) {
-        const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
-        if (existingTx) {
-          console.log(`[PAYMENTS] Webhook reference ${reference} already processed.`);
-          return res.json({ success: true, message: "Webhook already processed." });
-        }
-      }
-      const teacherId = dataMetadata.teacherId || payload.teacherId;
-      const teacherName = dataMetadata.teacherName || payload.teacherName;
-
-      // Approval gate, defense in depth (F-15): checkout already refuses
-      // unapproved teachers, but a teacher approved at checkout could be
-      // rejected/suspended before the webhook lands (or the payload was
-      // crafted outside the checkout flow). Never create sessions or
-      // escrow funds to an unapproved teacher — record the charge as
-      // flagged for manual reconciliation/refund instead.
-      const gateTeacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-      // Self-booking gate, defense in depth: checkout refuses a payer who
-      // is the teacher, but a payload crafted outside that flow must not
-      // create a session where parent and teacher are the same account.
-      if (gateTeacher && (gateTeacher.uid === effectiveParentId || gateTeacher.uid === parentId)) {
-        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: self-booking attempt by ${effectiveParentId}. Reference ${reference} requires manual reconciliation.`);
-        await db.insert('transactions', {
-          fromUserId: effectiveParentId,
-          toUserId: teacherId,
-          amount: amountNgnMinor,
-          type: 'session_booking',
-          status: 'flagged_self_booking',
-          paymentProcessor: 'paystack',
-          paymentReference: reference,
-          date: new Date().toISOString()
-        });
-        return res.json({ success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." });
-      }
-      if (!gateTeacher || !isApprovedTeacherRecord(gateTeacher)) {
-        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not approved. Reference ${reference} requires manual reconciliation.`);
-        await db.insert('transactions', {
-          fromUserId: effectiveParentId,
-          toUserId: teacherId,
-          amount: amountNgnMinor,
-          type: 'session_booking',
-          status: 'flagged_unapproved_teacher',
-          paymentProcessor: 'paystack',
-          paymentReference: reference,
-          date: new Date().toISOString()
-        });
-        return res.json({ success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." });
-      }
-      // No Academy readiness check here (Emmanuel, 2 Dec 2026): an
-      // approved teacher's bookings are never flagged or blocked for
-      // Academy progress — readiness only feeds certification/Grade A.
-      const subject = dataMetadata.subject || payload.subject || 'General';
-      const curriculum = dataMetadata.curriculum || payload.curriculum || 'Standard';
-      const studentId = dataMetadata.studentId || payload.studentId || 'student_1';
-      const studentName = dataMetadata.studentName || payload.studentName || 'Tunde';
-      
-      const slots = typeof dataMetadata.slots === 'string' 
-        ? JSON.parse(dataMetadata.slots) 
-        : (dataMetadata.slots || payload.slots || []);
-
-      // Slot integrity re-check at fulfilment time: checkout checked too,
-      // but time passes between payment and this webhook — the slot may
-      // have been taken since (by either path). Never create sessions for
-      // a filled slot or a non-60-minute lesson; flag the charge for
-      // manual reconciliation/refund, exactly like the gates above.
-      const slotProblem = (Array.isArray(slots) && slots.length > 0)
-        ? (slots.map(s => slotDurationError(s)).find(Boolean)
-          || (findSlotConflict(db.find('sessions', s => s.teacherId === teacherId), teacherId, slots)
-            ? 'slot_already_booked'
-            : null))
-        : null;
-      if (slotProblem) {
-        console.error(`[PAYMENTS] Webhook session_booking FLAGGED: ${slotProblem} for teacher ${teacherId}. Reference ${reference} requires manual reconciliation.`);
-        await db.insert('transactions', {
-          fromUserId: effectiveParentId,
-          toUserId: teacherId,
-          amount: amountNgnMinor,
-          type: 'session_booking',
-          status: 'flagged_slot_conflict',
-          paymentProcessor: 'paystack',
-          paymentReference: reference,
-          date: new Date().toISOString()
-        });
-        return res.json({ success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." });
-      }
-
-      const commission = Math.round(amountNgnMinor * 0.15);
-      const payout = amountNgnMinor - commission;
-
-      // Update admin wallet (balance)
-      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
-      let adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
-      if (!adminWallet) {
-        await db.insert('wallets', {
-          uid: adminUser.uid,
-          balance: commission,
-          escrow: 0
-        });
-      } else {
-        await db.update('wallets', adminWallet.id || adminWallet.uid, {
-          balance: Number(adminWallet.balance) + commission
-        });
-      }
-
-      // Update teacher wallet (escrow)
-      let teacherWallet = db.findOne('wallets', w => w.uid === teacherId);
-      if (!teacherWallet) {
-        await db.insert('wallets', {
-          uid: teacherId,
-          balance: 0,
-          escrow: payout
-        });
-      } else {
-        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
-          escrow: Number(teacherWallet.escrow) + payout
-        });
-      }
-
-      // Create session booking records. Cost per session is recomputed from
-      // the teacher record; the verified paid amount must cover it.
-      if (Array.isArray(slots) && slots.length > 0) {
-        const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-        const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
-        const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
-        for (const slot of slots) {
-          const sessionId = 'sess_' + crypto.randomUUID();
-          await db.insert('sessions', {
-            id: sessionId,
-            parentId: effectiveParentId,
-            studentId,
-            studentName,
-            teacherId,
-            teacherName,
-            slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
-            durationMinutes: SESSION_DURATION_MINUTES,
-            fundingSource: 'card',
-            subject,
-            curriculum,
-            // Card bookings enter the SAME teacher accept/decline flow as
-            // wallet bookings — previously they landed as 'Scheduled',
-            // skipping teacher confirmation entirely. Escrow split above
-            // is unchanged; a decline reverses it in full (see
-            // refundPendingBooking in server.js).
-            status: 'Pending Confirmation',
-            classLink: '',
-            recordingUrl: '',
-            cost: costPerSession,
-            arrivalPin: generateArrivalPin(),
-            handshakeVerified: false,
-            clockedIn: false,
-            clockLog: [],
-            createdAt: new Date().toISOString()
-          });
-        }
-      }
-
-      // Log transactions
-      await db.insert('transactions', {
-        fromUserId: effectiveParentId,
-        toUserId: teacherId,
-        amount: amountNgnMinor,
-        type: 'session_booking',
-        paymentProcessor: 'paystack',
-        paymentReference: reference,
-        date: new Date().toISOString()
-      });
-
-      await db.insert('transactions', {
-        fromUserId: teacherId,
-        toUserId: adminUser.uid,
-        amount: commission,
-        type: 'commission',
-        paymentProcessor: 'virtual',
-        paymentReference: `comm_${reference}`,
-        date: new Date().toISOString()
-      });
-
-      // Send notifications and emails
-      await db.insert('notifications', {
-        id: 'notif_' + Date.now(),
-        userId: teacherId,
-        title: 'New Session Booking Request',
-        body: `A new session has been booked. ₦${(payout / 100).toLocaleString()} is secured in escrow.`,
-        read: false,
-        type: 'booking_received',
-        timestamp: new Date().toISOString()
-      });
-
-      const parentUser = parentRecord || db.findOne('users', u => u.uid === effectiveParentId);
-      if (parentUser) {
-        // The booking_secured template dereferences slot.day/slot.time and
-        // teacherName/formattedCost unconditionally — the previous call
-        // omitted them, so every webhook booking with a real parent record
-        // threw here and returned 500 AFTER sessions and escrow were
-        // already written. Pass the same fields the wallet path passes.
-        sendTransactionalEmail(parentUser.email, "EduVista: Session Escrow Secured", "booking_secured", {
-          displayName: parentUser.displayName,
-          formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
-          formattedCost: `₦${(amountNgnMinor / 100).toLocaleString()}`,
-          reference: reference || 'N/A',
-          tutorName: teacherName,
-          teacherName,
-          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' }
-        });
-      }
-
-      const teacherUser = db.findOne('users', u => u.uid === teacherId);
-      if (teacherUser) {
-        sendTransactionalEmail(teacherUser.email, "EduVista: New Booking Request", "booking_received", {
-          displayName: teacherUser.displayName,
-          parentName: parentUser?.displayName || 'A parent',
-          slot: Array.isArray(slots) && slots.length > 0 ? slots[0] : { day: 'Scheduled', time: '' },
-          formattedPayout: `₦${(payout / 100).toLocaleString()}`,
-          curriculum,
-          studentName: studentName,
-          subject: subject
-        });
-      }
-
-      return res.json({ success: true, message: "Session booked and fees split successfully." });
-
-    } else {
-      // ── Wallet top-up ──────────────────────────────────────────────
-      // Canonical-aware dedupe: a prior ledger row for this reference
-      // counts as "processed" only when the money actually reached THIS
-      // parent's canonical wallet in a non-flagged credit. The old
-      // blanket dedupe treated a credit parked under a sibling
-      // identifier as processed, sealing the stranding — a re-delivered
-      // webhook (Paystack retry or a dashboard resend) must be able to
-      // reconcile it instead of bouncing off the dedupe check.
-      const priorTopups = reference
-        ? db.find('transactions', t => t.paymentReference === reference && t.type === 'wallet_topup')
-        : [];
-      const alreadyCredited = canonicalParentId
-        && priorTopups.some(t => t.toUserId === canonicalParentId && !String(t.status || '').startsWith('flagged'));
-      if (alreadyCredited) {
-        console.log(`[PAYMENTS] Webhook reference ${reference} already processed.`);
-        return res.json({ success: true, message: "Webhook already processed." });
-      }
-
-      if (!canonicalParentId) {
-        // The payer's record cannot be resolved by any identifier or by
-        // the verified customer email. NEVER drop a paid top-up
-        // silently: park the amount in a wallet keyed by the raw
-        // metadata identifier (the historical behaviour, so no reader
-        // regresses) AND record the ledger row as
-        // flagged_unresolved_parent for manual reconciliation — the
-        // money trail survives even though no account can claim it yet.
-        // When the parent later becomes resolvable, a re-delivered
-        // webhook reconciles the credit onto the canonical wallet via
-        // the path below. Repeat deliveries are idempotent.
-        const rawKey = parentId || 'unknown';
-        if (parentId && !priorTopups.some(t => t.toUserId === rawKey)) {
-          const parkedWallet = db.findOne('wallets', w => w.uid === parentId);
-          if (!parkedWallet) {
-            await db.insert('wallets', { uid: parentId, balance: amountNgnMinor, escrow: 0 });
-          } else {
-            await db.update('wallets', parkedWallet.id, { balance: Number(parkedWallet.balance) + amountNgnMinor });
-          }
-        }
-        if (!priorTopups.some(t => t.toUserId === rawKey)) {
-          await db.insert('transactions', {
-            fromUserId: 'system',
-            toUserId: rawKey,
-            amount: amountNgnMinor,
-            type: 'wallet_topup',
-            status: 'flagged_unresolved_parent',
-            paymentProcessor: 'paystack',
-            paymentReference: reference,
-            date: new Date().toISOString()
-          });
-        }
-        console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: payer unresolved (metadata parentId: ${parentId || 'none'}, customer email: ${customerEmail || 'none'}). Reference ${reference} recorded for manual reconciliation.`);
-        return res.json({ success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." });
-      }
-
-      // Reconciliation: a prior delivery credited a NON-canonical
-      // identifier (an orphan wallet keyed by the record id / Firebase
-      // uid — the stranded-payment shape). Move the money onto the
-      // canonical wallet exactly once: debit the orphan wallet when the
-      // prior identifier is nobody's canonical uid or another form of
-      // THIS parent; if it is a DIFFERENT user's canonical uid, never
-      // auto-move money between users — flag for a human instead.
-      let reconciledFrom = null;
-      const orphanCredit = priorTopups.find(t => t.toUserId && t.toUserId !== canonicalParentId);
-      if (orphanCredit) {
-        const priorOwner = resolveUserByIdentifier(db, orphanCredit.toUserId);
-        if (priorOwner && canonicalUid(priorOwner) !== canonicalParentId) {
-          if (!priorTopups.some(t => t.status === 'flagged_cross_user_credit' && t.toUserId === canonicalParentId)) {
-            await db.insert('transactions', {
-              fromUserId: 'system',
-              toUserId: canonicalParentId,
-              amount: amountNgnMinor,
-              type: 'wallet_topup',
-              status: 'flagged_cross_user_credit',
-              paymentProcessor: 'paystack',
-              paymentReference: reference,
-              date: new Date().toISOString()
-            });
-          }
-          console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: reference ${reference} was previously credited to a different user (${orphanCredit.toUserId}); manual reconciliation required before crediting ${canonicalParentId}.`);
-          return res.json({ success: false, flagged: true, message: "Payment flagged: previously credited to a different account. Manual reconciliation required." });
-        }
-        const orphanWallet = db.findOne('wallets', w => w.uid === orphanCredit.toUserId);
-        if (orphanWallet && Number(orphanWallet.balance) >= amountNgnMinor) {
-          await db.update('wallets', orphanWallet.id, { balance: Number(orphanWallet.balance) - amountNgnMinor });
-        }
-        reconciledFrom = orphanCredit.toUserId;
-      }
-
-      let wallet = db.findOne('wallets', w => w.uid === canonicalParentId);
-      if (!wallet) {
-        wallet = await db.insert('wallets', {
-          uid: canonicalParentId,
-          balance: amountNgnMinor,
-          escrow: 0
-        });
-      } else {
-        await db.update('wallets', wallet.id, {
-          balance: Number(wallet.balance) + amountNgnMinor
-        });
-      }
-
-      // Insert transaction log
-      await db.insert('transactions', {
-        fromUserId: 'system',
-        toUserId: canonicalParentId,
-        amount: amountNgnMinor,
-        type: 'wallet_topup',
-        ...(reconciledFrom ? { status: 'reconciled', reconciledFrom } : {}),
-        paymentProcessor: 'paystack',
-        paymentReference: reference,
-        date: new Date().toISOString()
-      });
-
-      // Create system notification
-      await db.insert('notifications', {
-        id: 'notif_' + Date.now(),
-        userId: canonicalParentId,
-        title: 'Wallet Top-up Successful',
-        body: `Successfully added ₦${(amountNgnMinor / 100).toLocaleString()} to your wallet.`,
-        read: false,
-        type: 'wallet_topup',
-        timestamp: new Date().toISOString()
-      });
-
-      // Send transactional confirmation email
-      if (parentRecord) {
-        sendTransactionalEmail(parentRecord.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {
-          displayName: parentRecord.displayName,
-          formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
-          reference: reference || 'N/A',
-          paymentProcessor: 'paystack'
-        });
-      }
-
-      return res.json({ success: true, ...(reconciledFrom ? { reconciled: true } : {}), message: "Wallet topped up successfully." });
-    }
+    const chargeOutcome = await processSuccessfulCharge({
+      reference,
+      parentId,
+      paymentType,
+      amountNgnMinor,
+      customerEmail: isPaystackEvent ? (payload.data.customer?.email || '') : '',
+      metadata: dataMetadata,
+      payload,
+    });
+    return res.status(chargeOutcome.httpStatus).json(chargeOutcome.body);
   }
 
   res.status(400).json({ error: "Payment failed." });

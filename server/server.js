@@ -12,7 +12,7 @@ import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { db, seedDatabase, connectDb } from './db.js';
-import paymentRoutes from './routes/payments.js';
+import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
@@ -2459,6 +2459,152 @@ app.post('/api/admin/wallets/reset-all', authenticateToken, requireRole(['Admin'
   } catch (err) {
     console.error("Error resetting wallet balances:", err);
     res.status(500).json({ error: "Failed to reset wallet balances." });
+  }
+});
+
+// POST reconcile ONE Paystack payment by reference (Admin only).
+// Built for the stranded ₦101.53 top-up (ref T829336365805594, settled
+// 2 Dec 2026): the pre-identity-fix webhook credited an orphan wallet
+// and answered Paystack 200, so no retry will ever arrive — and the
+// Paystack dashboard layout in use exposes no resend-webhook control.
+// This tool is the resend, from our side: it verifies the transaction
+// server-to-server with Paystack (the same verify call the wallet
+// top-up endpoint makes) and runs the verified charge through the SAME
+// crediting/reconciliation path the webhook uses
+// (processSuccessfulCharge in server/routes/payments.js) — never a
+// second crediting implementation.
+//
+// Safety rails:
+//   - Amount, status, metadata and customer email come ONLY from
+//     Paystack's verified response — never from the request body, which
+//     carries nothing but the reference.
+//   - A transaction Paystack does not report as successful writes
+//     NOTHING (status 'not_successful' / 'not_found').
+//   - Dedicated-account (dedicated_nuban) deposits are refused: they
+//     already auto-credit through the webhook's DVA branch, and running
+//     one through the generic path could double-credit.
+//   - Exactly-once is inherited from the shared path's canonical
+//     per-reference dedupe: a reference already credited to the
+//     canonical wallet returns 'already_credited' and writes nothing.
+//   - Ledger rows written by this tool carry { trigger:
+//     'admin_reconcile', adminUid } so the audit trail shows a human
+//     admin triggered the credit, alongside the payment reference.
+app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
+    if (!reference) {
+      return res.status(400).json({ error: "A Paystack transaction reference is required." });
+    }
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret || paystackSecret.includes('mock_paystack_secret_key')) {
+      return res.status(503).json({ error: "Payment processor is not configured. Reconciliation is unavailable until Paystack is configured." });
+    }
+
+    // Server-side verification (mirrors the verify call in
+    // POST /api/parents/wallet/topup). The secret key is never logged.
+    let tx;
+    try {
+      const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+        headers: { 'Authorization': `Bearer ${paystackSecret}` }
+      });
+      const verifyData = await verifyRes.json().catch(() => null);
+      if (!verifyRes.ok || !verifyData?.status || !verifyData?.data) {
+        return res.json({
+          success: false, status: 'not_found', reference,
+          message: `Paystack has no transaction with reference ${reference}. Nothing was credited.`
+        });
+      }
+      tx = verifyData.data;
+    } catch (err) {
+      console.error("Admin payment reconcile: Paystack verification failed:", err);
+      return res.status(502).json({ error: "Payment verification is temporarily unavailable. Nothing was credited — please retry." });
+    }
+
+    if (tx.status !== 'success') {
+      return res.json({
+        success: false, status: 'not_successful', reference, paystackStatus: tx.status,
+        message: `Paystack reports this payment as "${tx.status}", not successful. Nothing was credited.`
+      });
+    }
+
+    if (tx.authorization?.channel === 'dedicated_nuban') {
+      return res.json({
+        success: false, status: 'dva_out_of_scope', reference,
+        message: "This is a dedicated-account bank transfer. Those deposits credit automatically through the webhook, so this tool must not touch them. Nothing was written."
+      });
+    }
+
+    // Creditable amount in NGN minor units, derived from the verified
+    // charge exactly as the webhook derives it (non-NGN charges are
+    // converted through the platform exchange-rate config).
+    let amountNgnMinor;
+    const chargeAmount = Math.round(Number(tx.amount || 0));
+    const currency = tx.currency || 'NGN';
+    if (currency === 'NGN') {
+      amountNgnMinor = chargeAmount;
+    } else {
+      const config = db.findOne('platform_config', c => c.id === 'default') || {};
+      const rates = config.exchangeRates || { NGN_USD: 0.00125 };
+      const rate = rates[`NGN_${currency}`] || 1;
+      amountNgnMinor = Math.round(chargeAmount / rate);
+    }
+
+    const metadata = tx.metadata || {};
+    const result = await processSuccessfulCharge({
+      reference,
+      parentId: metadata.parentId,
+      paymentType: metadata.paymentType || 'wallet_topup',
+      amountNgnMinor,
+      // The customer email inside Paystack's server-to-server verify
+      // response carries the same assurance as the one inside a
+      // signature-verified webhook event, so the shared path may
+      // resolve the payer by it.
+      customerEmail: tx.customer?.email || '',
+      metadata,
+      payload: {},
+      audit: { trigger: 'admin_reconcile', adminUid: req.user.uid },
+    });
+    const details = result.details || {};
+
+    if (result.outcome === 'credited') {
+      return res.json({
+        success: true, status: 'credited', reference,
+        email: details.parentEmail || null,
+        amountKobo: details.amountNgnMinor,
+        reconciled: Boolean(details.reconciledFrom),
+        ...(details.reconciledFrom ? { reconciledFrom: details.reconciledFrom } : {}),
+        message: details.reconciledFrom
+          ? `Credited ₦${(details.amountNgnMinor / 100).toLocaleString()} to ${details.parentEmail || 'the parent'}'s wallet, moving it from the stranded wallet it was parked in.`
+          : `Credited ₦${(details.amountNgnMinor / 100).toLocaleString()} to ${details.parentEmail || 'the parent'}'s wallet.`
+      });
+    }
+    if (result.outcome === 'already_credited' || result.outcome === 'already_processed') {
+      return res.json({
+        success: true, status: 'already_credited', reference,
+        email: details.parentEmail || null,
+        amountKobo: details.amountNgnMinor ?? amountNgnMinor,
+        message: "This payment was already credited to the parent's wallet. Nothing was written."
+      });
+    }
+    if (result.outcome === 'flagged') {
+      return res.json({
+        success: false, status: 'flagged', flagStatus: details.flagStatus || null, reference,
+        message: result.body?.message || "The payment was recorded and flagged for manual reconciliation. No wallet was credited."
+      });
+    }
+    if (result.outcome === 'booked') {
+      return res.json({
+        success: true, status: 'booked', reference, amountKobo: amountNgnMinor,
+        message: "The payment was processed as a session booking through the standard webhook path."
+      });
+    }
+    return res.status(result.httpStatus || 400).json({
+      success: false, status: 'error', reference,
+      error: result.body?.error || "Reconciliation failed."
+    });
+  } catch (err) {
+    console.error("Error reconciling payment:", err);
+    res.status(500).json({ error: "Failed to reconcile payment." });
   }
 });
 
