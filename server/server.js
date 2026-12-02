@@ -2386,6 +2386,82 @@ app.post('/api/admin/parents/clear', authenticateToken, requireRole(['Admin']), 
   }
 });
 
+// POST reset ALL resolvable wallet balances to zero (Admin only).
+// Pre-scale data correction commissioned by the owner: every parent's
+// spendable wallet balance is zeroed, with a full audit trail. Guarded by
+// the same explicit-confirmation pattern as /api/admin/parents/clear —
+// a wrong or missing confirm is a 400 and writes NOTHING.
+//
+// Hard rules:
+//   - Only the `balance` field is zeroed. Escrow is NEVER touched: money
+//     held against booked sessions belongs to in-flight lessons, and
+//     db.update merges, so writing { balance: 0 } leaves `escrow` as-is.
+//   - A wallet whose uid resolves to NO user record is an ORPHAN (e.g. a
+//     credit parked under a foreign identifier by the pre-fix webhook).
+//     Orphans are counted in the summary and left completely untouched —
+//     the parked ₦101.53 top-up recovery depends on its orphan wallet
+//     surviving until a webhook re-delivery reconciles it onto the
+//     canonical wallet (see server/routes/payments.js).
+//   - Every zeroed wallet gets its audit row FIRST (type
+//     'admin_balance_reset', negative amount, previousBalance, acting
+//     admin uid, shared batch id), so the ledger can never show a zeroed
+//     wallet without the record of what was there.
+//   - Idempotent: wallets already at 0 are no-ops (no ledger rows), so a
+//     second run reports resetCount 0 and writes nothing.
+app.post('/api/admin/wallets/reset-all', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    if (req.body?.confirm !== 'RESET_ALL_WALLET_BALANCES') {
+      return res.status(400).json({ error: "Confirmation required: send { \"confirm\": \"RESET_ALL_WALLET_BALANCES\" } to reset all wallet balances." });
+    }
+    const batchId = `wreset_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const wallets = db.find('wallets');
+    const accounts = [];
+    let totalZeroedKobo = 0;
+    let orphanCount = 0;
+    let orphanTotalKobo = 0;
+
+    for (const wallet of wallets) {
+      const previousBalance = Number(wallet.balance) || 0;
+      if (previousBalance <= 0) continue; // zero/negative: no-op, no ledger row
+      const user = resolveUserByIdentifier(db, wallet.uid);
+      if (!user) {
+        // Orphan wallet — never touch it (see header). Report and move on.
+        orphanCount++;
+        orphanTotalKobo += previousBalance;
+        continue;
+      }
+      const ownerUid = canonicalUid(user);
+      // Audit row FIRST, mirroring the transactions ledger shape used by
+      // wallet credits (fromUserId / toUserId / amount / type / date).
+      await db.insert('transactions', {
+        fromUserId: ownerUid,
+        toUserId: 'system',
+        amount: -previousBalance,
+        type: 'admin_balance_reset',
+        previousBalance,
+        adminUid: req.user.uid,
+        batchId,
+        date: new Date().toISOString()
+      });
+      await db.update('wallets', wallet.id, { balance: 0 });
+      accounts.push({ email: user.email || null, uid: ownerUid, previousBalanceKobo: previousBalance });
+      totalZeroedKobo += previousBalance;
+    }
+
+    res.json({
+      success: true,
+      batchId,
+      resetCount: accounts.length,
+      totalZeroedKobo,
+      accounts,
+      skippedOrphans: { count: orphanCount, totalKobo: orphanTotalKobo }
+    });
+  } catch (err) {
+    console.error("Error resetting wallet balances:", err);
+    res.status(500).json({ error: "Failed to reset wallet balances." });
+  }
+});
+
 // GET all teacher applications & registered teachers (Admin listings with full dossier)
 app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, requireRole(['Admin']), (req, res) => {
   try {

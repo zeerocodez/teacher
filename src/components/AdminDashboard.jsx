@@ -431,6 +431,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [yearsRunning, setYearsRunning] = useState(false);
   const [yearsApplying, setYearsApplying] = useState(false);
 
+  // Wallet balance reset panel state. Two-step confirm: the first click
+  // arms the panel (walletResetArmed), the second executes. The result
+  // holds the endpoint's summary for display; it is never re-submitted.
+  const [walletResetArmed, setWalletResetArmed] = useState(false);
+  const [walletResetRunning, setWalletResetRunning] = useState(false);
+  const [walletResetResult, setWalletResetResult] = useState(null);
+
   // Registered Parents & Teachers Registry state
   const [parentsList, setParentsList] = useState([]);
   const [userDirectoryTab, setUserDirectoryTab] = useState('parents'); // 'parents' | 'teachers'
@@ -943,6 +950,34 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       alert("Network connection error applying backfill.");
     } finally {
       setYearsApplying(false);
+    }
+  };
+
+  // Wallet balance reset: zeroes every resolvable parent wallet balance
+  // (escrow is never touched; orphan wallets with no matching user record
+  // are skipped and reported). The server requires the exact confirmation
+  // phrase and writes an audit ledger row per account before zeroing it.
+  const handleWalletResetExecute = async () => {
+    setWalletResetRunning(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/wallets/reset-all`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ confirm: 'RESET_ALL_WALLET_BALANCES' })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setWalletResetResult(data);
+        setWalletResetArmed(false);
+        fetchAdminData();
+      } else {
+        alert(`Failed to reset wallet balances: ${data.error}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network connection error resetting wallet balances.");
+    } finally {
+      setWalletResetRunning(false);
     }
   };
 
@@ -5709,6 +5744,74 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 >
                   {yearsApplying ? "Applying backfill..." : `Apply Backfill${yearsPlan && yearsPlan.changes.length > 0 ? ` (${yearsPlan.changes.length})` : ''}`}
                 </button>
+              </div>
+
+              {/* Wallet Balance Reset */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Reset All Wallet Balances</h3>
+                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                    Sets every parent's spendable wallet balance to ₦0. Escrow — money held against booked sessions — is never touched. Each zeroed account gets an audit ledger entry recording its previous balance, and wallets that belong to no user account are skipped and reported, never modified. This cannot be undone from the dashboard.
+                  </p>
+                </div>
+
+                {!walletResetArmed ? (
+                  <button
+                    type="button"
+                    onClick={() => { setWalletResetArmed(true); setWalletResetResult(null); }}
+                    disabled={walletResetRunning}
+                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                  >
+                    Reset All Wallet Balances…
+                  </button>
+                ) : (
+                  <div className="bg-brand-cream/40 border border-brand-clay/30 rounded-2xl p-4 space-y-3">
+                    <p className="font-sans text-[11px] text-brand-charcoal leading-relaxed">
+                      <span className="font-bold text-brand-clay">Final confirmation.</span> Every parent wallet balance will be set to ₦0 immediately. Escrow balances stay exactly as they are.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleWalletResetExecute}
+                        disabled={walletResetRunning}
+                        className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                      >
+                        {walletResetRunning ? "Resetting..." : "Yes — Reset Every Balance to ₦0"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWalletResetArmed(false)}
+                        disabled={walletResetRunning}
+                        className="flex-1 py-3 bg-white border border-brand-moss/20 text-brand-moss font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {walletResetResult && (
+                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-2">
+                    <p className="font-bold text-brand-moss">
+                      Reset complete: {walletResetResult.resetCount} account{walletResetResult.resetCount === 1 ? '' : 's'} zeroed · ₦{(walletResetResult.totalZeroedKobo / 100).toLocaleString()} total cleared.
+                    </p>
+                    {walletResetResult.accounts.length > 0 && (
+                      <ul className="space-y-1">
+                        {walletResetResult.accounts.map((a) => (
+                          <li key={a.uid}>
+                            <span className="font-bold text-brand-moss">{a.email || a.uid}</span>: was ₦{(a.previousBalanceKobo / 100).toLocaleString()} → ₦0
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {walletResetResult.skippedOrphans.count > 0 && (
+                      <p className="text-brand-charcoal/60">
+                        Skipped {walletResetResult.skippedOrphans.count} orphan wallet{walletResetResult.skippedOrphans.count === 1 ? '' : 's'} (₦{(walletResetResult.skippedOrphans.totalKobo / 100).toLocaleString()}) — no matching user account, left untouched for reconciliation.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
             </div>
