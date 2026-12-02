@@ -844,7 +844,7 @@ async function guardedUsersLookup(lookupFn) {
 // Register a new user (Parent or Teacher)
 app.post('/api/auth/register', ...authLimiters, async (req, res) => {
   try {
-    const { email, displayName, role, country, password, username: requestedUsername, referredBy, uid: clientUid, eliteCertificate, avatar, photoURL } = req.body;
+    const { email, displayName, role, country, password, username: requestedUsername, referredBy, uid: clientUid, eliteCertificate, avatar, photoURL, learnerType } = req.body;
     if (!email || !displayName || !role) {
       return res.status(400).json({ error: "Email, display name, and role are required." });
     }
@@ -1022,6 +1022,12 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         });
       }
     } else if (finalRole === "Parent") {
+      // "Who are the lessons for?" fork (Emmanuel, 2 Dec 2026): a
+      // self-learner's account is a Parent account in every mechanical
+      // respect — only the learner differs. 'self' is stored on the
+      // record and the holder's own learner profile is created now, so
+      // their first dashboard visit already has a learner to book for.
+      const parentLearnerType = normalizeLearnerType(learnerType);
       await db.insert('parents', {
         uid,
         children: [],
@@ -1029,8 +1035,13 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         preferredCurrency: "NGN",
         country: sanitizedCountry,
         referredBy: referredBy ? sanitizeText(referredBy) : null,
-        referralHits: 0
+        referralHits: 0,
+        learnerType: parentLearnerType
       });
+
+      if (parentLearnerType === 'self') {
+        await ensureSelfLearner(uid, sanitizedDisplayName);
+      }
 
       await db.insert('wallets', {
         uid,
@@ -1370,14 +1381,22 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
 
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     } else if (finalRole === 'Parent') {
+      // Same "For Myself" fork as /api/auth/register: the Google
+      // completion flow carries the same learnerType choice.
+      const parentLearnerType = normalizeLearnerType(req.body.learnerType);
       await db.insert('parents', {
         uid: userUid,
         children: [],
         paymentMethods: [],
         preferredCurrency: "NGN",
         country: "Nigeria",
-        referralHits: 0
+        referralHits: 0,
+        learnerType: parentLearnerType
       });
+
+      if (parentLearnerType === 'self') {
+        await ensureSelfLearner(userUid, verifiedName);
+      }
 
       await db.insert('wallets', { uid: userUid, balance: 0, escrow: 0 });
     }
@@ -1777,6 +1796,40 @@ app.get('/api/teachers', async (req, res) => {
   res.json(teachers);
 });
 
+// "For Myself" self-learners (Emmanuel, 2 Dec 2026): some account
+// holders are not parents — they book lessons for THEMSELVES. There is
+// deliberately NO separate role for them: the account stays a Parent
+// account (it owns the wallet and the money machinery) and the learner
+// is a students record that IS the account holder, flagged isSelf.
+// learnerType is the account/request-level fork value: 'self' means
+// "the lessons are for me", 'child' (the default, and the fallback for
+// anything unrecognised) keeps today's parent-of-a-child behaviour.
+function normalizeLearnerType(value) {
+  return value === 'self' ? 'self' : 'child';
+}
+
+// Create-or-return the account holder's own learner record. The uid is
+// deterministic (student_self_<parentUid>) and an existing record is
+// always found first, so repeat calls — re-login, double taps, the
+// dashboard prompt racing registration — never duplicate the profile.
+// Booking, escrow, invoices and lesson reports key off the students
+// record exactly as they do for a child, so nothing downstream changes.
+async function ensureSelfLearner(parentUid, displayName) {
+  const existing = db.findOne('students', s => s.parentUid === parentUid && s.isSelf === true);
+  if (existing) return existing;
+  return db.insert('students', {
+    uid: `student_self_${parentUid}`,
+    parentUid,
+    name: sanitizeText(displayName || 'Learner'),
+    dob: '',
+    subjects: [],
+    isSelf: true,
+    xp: 0,
+    badges: [],
+    progressBySubject: {}
+  });
+}
+
 // Find a registered account for a concierge requester. The intake modal is
 // anonymous (name + phone + optional email), so identity is matched on the
 // email they supplied, falling back to phone digits. Returns null when the
@@ -1805,7 +1858,7 @@ function findRequesterAccount(request) {
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
-  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes } = req.body;
+  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
@@ -1835,6 +1888,10 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     frequency: frequency ? sanitizeText(frequency) : '3 Days / Week',
     budget: budget ? sanitizeText(budget) : 'Standard',
     notes: notes ? sanitizeText(notes) : '',
+    // The "Who are the lessons for?" fork, stored on the request so
+    // advisors can see at a glance whether they are matching for the
+    // requester's child or for the requester themselves.
+    learnerType: normalizeLearnerType(learnerType),
     status: 'Pending Match',
     createdAt: nowIso,
     submittedAt: nowIso
@@ -3520,6 +3577,35 @@ app.post('/api/parents/students/add', authenticateToken, requireOwnerOrAdmin, as
   }
 
   res.json({ success: true, student: newStudent });
+});
+
+// "For Myself": add the account holder THEMSELVES as the learner.
+// Serves the dashboard's one-tap prompt for existing accounts that have
+// no learner yet (accounts created before the signup fork existed, or
+// that skipped it). Idempotent via ensureSelfLearner — a second call
+// returns the same profile. When the account has no child learners,
+// the choice also defines the account (parents.learnerType = 'self'),
+// which is what adapts the dashboard's wording; an account that
+// already has children keeps its existing type untouched.
+app.post('/api/parents/students/add-self', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
+  const { parentId } = req.body;
+  if (!parentId) {
+    return res.status(400).json({ error: "Account id is required." });
+  }
+  const user = db.findOne('users', u => u.uid === parentId);
+  if (!user) {
+    return res.status(404).json({ error: "Account not found." });
+  }
+
+  const student = await ensureSelfLearner(parentId, user.displayName);
+
+  const hasChildLearner = db.find('students', s => s.parentUid === parentId && s.isSelf !== true).length > 0;
+  const parent = db.findOne('parents', p => p.uid === parentId);
+  if (parent && !hasChildLearner && parent.learnerType !== 'self') {
+    await db.update('parents', parent.id, { learnerType: 'self' });
+  }
+
+  res.json({ success: true, student });
 });
 
 app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) => {

@@ -27,7 +27,8 @@ import {
   ChevronDown,
   Check,
   BookOpen,
-  UserCheck
+  UserCheck,
+  X
 } from 'lucide-react';
 import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
@@ -42,6 +43,13 @@ import { expireSessionIfRejected } from '../utils/sessionExpiry';
 // never read as the teacher's words. Entries created before placeholders
 // were flagged carry one known auto-filler sentence; treat those as
 // placeholders too.
+// "For Myself" accounts: the holder's own learner record (isSelf)
+// always leads the learner lists — it is the default active learner
+// and the first entry in every picker.
+const sortSelfFirst = (list) => [...(Array.isArray(list) ? list : [])].sort(
+  (a, b) => (b && b.isSelf === true ? 1 : 0) - (a && a.isSelf === true ? 1 : 0)
+);
+
 const LEGACY_CB_FILLER = 'Class completed successfully. Good participation and curriculum focus.';
 const isPlaceholderCbEntry = (entry) => !!entry && (entry.isPlaceholder === true || entry.classSummary === LEGACY_CB_FILLER);
 
@@ -104,6 +112,46 @@ export default function ParentDashboard({
   // is complete); 'open' / 'closed' = the parent chose explicitly. A
   // lesson waiting for the parent's sign-off always overrides collapsed.
   const [guidePref, setGuidePref] = useState(null);
+
+  // "For Myself" one-tap prompt: an existing account with no learner
+  // yet can add THEMSELVES as the learner instead of inventing a child
+  // profile. Dismissal is remembered per account on this device.
+  const selfPromptKey = `eduvista_self_prompt_dismissed_${currentUser?.uid || currentUser?.id || 'anon'}`;
+  const [selfPromptDismissed, setSelfPromptDismissed] = useState(() => {
+    try { return localStorage.getItem(selfPromptKey) === '1'; } catch { return false; }
+  });
+  const [addingSelf, setAddingSelf] = useState(false);
+  const dismissSelfPrompt = () => {
+    setSelfPromptDismissed(true);
+    try { localStorage.setItem(selfPromptKey, '1'); } catch { /* private mode — dismissal just won't persist */ }
+  };
+  const handleAddSelf = async () => {
+    if (addingSelf) return;
+    setAddingSelf(true);
+    try {
+      const res = await fetch(`${API_BASE}/parents/students/add-self`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ parentId: parentUid })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        dismissSelfPrompt();
+        await fetchDashboard();
+        if (data.student) {
+          setSelectedChild(data.student.uid || data.student.id);
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        if (expireSessionIfRejected(res.status, err)) return;
+        console.error('Add-self failed:', err.error || res.status);
+      }
+    } catch (err) {
+      console.error('Add-self error:', err);
+    } finally {
+      setAddingSelf(false);
+    }
+  };
 
   const [newChildName, setNewChildName] = useState('');
   const [newChildSubjects, setNewChildSubjects] = useState('');
@@ -359,7 +407,7 @@ export default function ParentDashboard({
         const data = await res.json();
         setDashboardData(data);
         if (Array.isArray(data.students)) {
-          setStudents(data.students);
+          setStudents(sortSelfFirst(data.students));
           if (data.students.length > 0) {
             setSelectedChild(prev => {
               if (prev && data.students.some(s => s && (s.uid === prev || s.id === prev || (s.name && String(s.name).toLowerCase() === String(prev).toLowerCase())))) {
@@ -771,6 +819,13 @@ export default function ParentDashboard({
   // the Progress tab offer the parent their Sign Off Escrow action for
   // 'Scheduled' / 'Pending Confirmation' / 'Reschedule_Pending' sessions.
   const guideSessions = (dashboardData?.sessions || parentBookedSessions || []).filter(s => s);
+  // "For Myself" derivation: the account is a self-learner account when
+  // its only learner is the holder themselves, or when the holder chose
+  // 'self' at signup and the profile is still to be created. Mixed
+  // accounts (self + children) keep the standard parent wording.
+  const selfLearner = (students || []).find(st => st && st.isSelf === true) || null;
+  const selfOnlyAccount = students.length > 0 && (students || []).every(st => st && st.isSelf === true);
+  const isSelfAccount = selfOnlyAccount || dashboardData?.parent?.learnerType === 'self';
   const guideHasStudents = students.length > 0;
   const guideHasBooking = guideSessions.length > 0;
   const guideWalletFunded = parentWalletBalance > 0 || guideHasBooking;
@@ -800,12 +855,18 @@ export default function ParentDashboard({
   const guideSteps = [
     {
       n: 1,
-      title: 'Add your child',
-      line: guideHasStudents
-        ? 'Your child\'s profile is ready. You can add another child anytime.'
-        : 'Tell us who is learning, so every lesson is matched to your child.',
-      actionLabel: guideHasStudents ? 'Add another child' : 'Add your child',
-      action: () => openAddChild()
+      title: isSelfAccount ? 'Your learner profile' : 'Add your child',
+      line: isSelfAccount
+        ? (guideHasStudents
+          ? 'Your own profile is ready — every lesson you book is for you.'
+          : 'Add yourself as the learner, and every lesson you book is for you.')
+        : (guideHasStudents
+          ? 'Your child\'s profile is ready. You can add another child anytime.'
+          : 'Tell us who is learning, so every lesson is matched to your child.'),
+      actionLabel: isSelfAccount
+        ? (guideHasStudents ? 'Add a child' : 'Add myself as the learner')
+        : (guideHasStudents ? 'Add another child' : 'Add your child'),
+      action: isSelfAccount && !guideHasStudents ? handleAddSelf : () => openAddChild()
     },
     {
       n: 2,
@@ -819,7 +880,9 @@ export default function ParentDashboard({
       title: 'Find & book a tutor',
       line: guideHasBooking
         ? 'You have a booking with us. Browse anytime to book more lessons.'
-        : 'Browse verified tutors, pick a time that suits your family, and book in minutes.',
+        : (isSelfAccount
+          ? 'Browse verified tutors, pick a time that suits you, and book in minutes.'
+          : 'Browse verified tutors, pick a time that suits your family, and book in minutes.'),
       actionLabel: guideHasBooking ? 'Book another lesson' : 'Browse tutors',
       action: () => setActiveTab('marketplace')
     },
@@ -858,6 +921,48 @@ export default function ParentDashboard({
           </span>
         )}
       </div>
+
+      {/* "For Myself" one-tap prompt: shown only while the account has
+          no learner at all. Existing accounts predate the signup fork —
+          this is how a holder who is learning for themselves gets a
+          learner profile without inventing a child. */}
+      {students.length === 0 && !selfPromptDismissed && (
+        <div className="mb-8 rounded-2xl border border-brand-clay/30 bg-brand-clay/5 px-4 py-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-[220px] flex-1">
+              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-brand-clay">Learning for yourself?</span>
+              <p className="font-sans text-xs leading-relaxed text-brand-charcoal/80">
+                You don't need a child profile. Add yourself as the learner and book private lessons or online coaching for yourself — same wallet, same escrow protection, and a report after every lesson.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={dismissSelfPrompt}
+              title="Dismiss"
+              className="p-1.5 rounded-lg text-brand-charcoal/40 hover:text-brand-charcoal hover:bg-white/60 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleAddSelf}
+              disabled={addingSelf}
+              className="py-2 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {addingSelf ? 'Adding…' : 'Add myself as the learner'}
+            </button>
+            <button
+              type="button"
+              onClick={openAddChild}
+              className="py-2 px-4 rounded-full border border-brand-moss/25 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Add a child instead
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Parent Next-Steps Guide: the whole journey, in order, at the top —
           no guessing, no clicking around. Driven by guideSteps above. */}
@@ -1016,12 +1121,12 @@ export default function ParentDashboard({
                     className="font-heading font-bold text-xs text-brand-moss bg-transparent border-0 p-0 cursor-pointer focus:outline-none"
                   >
                     {students.map(s => (
-                      <option key={s.uid || s.id} value={s.uid || s.id}>{s.name}</option>
+                      <option key={s.uid || s.id} value={s.uid || s.id}>{s.isSelf ? `${s.name} (You)` : s.name}</option>
                     ))}
                   </select>
                 ) : (
                   <span className="font-heading font-bold text-xs text-brand-moss">
-                    {activeStudent.name || 'Student Profile'}
+                    {activeStudent.name || 'Student Profile'}{activeStudent.isSelf ? ' (You)' : ''}
                   </span>
                 )}
               </div>
@@ -1451,7 +1556,7 @@ export default function ParentDashboard({
                             : 'border-brand-moss/10 hover:border-brand-moss/20 text-brand-charcoal'
                         }`}
                       >
-                        {sName.toLowerCase().includes('zara') || sName.toLowerCase().includes('yinka') ? '👧' : '👦'} {sName}
+                        {student.isSelf ? `🙋 ${sName} (You)` : `${sName.toLowerCase().includes('zara') || sName.toLowerCase().includes('yinka') ? '👧' : '👦'} ${sName}`}
                       </button>
                     );
                   })}

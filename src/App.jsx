@@ -276,6 +276,12 @@ export default function App() {
   // Booking Modal Trigger State
   const [selectedTeacherForBooking, setSelectedTeacherForBooking] = useState(null);
   const [selectedStudentForBooking, setSelectedStudentForBooking] = useState(null);
+  // The signed-in account's learner records (students of the parent
+  // account), captured from the dashboard payload. Used to resolve a
+  // "For Myself" booking to the holder's real self learner record when
+  // no learner was explicitly picked (e.g. booking from a public
+  // teacher profile), instead of the synthetic fallback identity.
+  const [myStudents, setMyStudents] = useState([]);
   const [bookingPreselectedSlots, setBookingPreselectedSlots] = useState([]);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isRequestTutorOpen, setIsRequestTutorOpen] = useState(false);
@@ -351,6 +357,9 @@ export default function App() {
           const d = await dashboardRes.json();
           setWalletBalance(d.walletBalance || 0);
           setEscrowBalance(d.escrowBalance || 0);
+          if (Array.isArray(d.students)) {
+            setMyStudents(d.students);
+          }
           if (d.sessions) {
             setBookedSessions(d.sessions.map(s => {
               const matchedTeacher = latestTeachers.find(t => t.id === s.teacherId || t.uid === s.teacherId) || teachers.find(t => t.id === s.teacherId || t.uid === s.teacherId);
@@ -964,9 +973,17 @@ export default function App() {
     }
   };
 
+  // The learner a booking is for: the explicit pick (dashboard flow)
+  // first, then the account's self learner ("For Myself" accounts
+  // booking from a public profile), then the long-standing fallback.
+  const resolveBookingStudent = () => selectedStudentForBooking
+    || (myStudents || []).find(st => st && st.isSelf === true)
+    || null;
+
   const handleBookingConfirm = async (costNgnMinor, slots, paymentMethod = 'wallet', options = {}) => {
-    const activeStudentId = selectedStudentForBooking ? (selectedStudentForBooking.uid || selectedStudentForBooking.id) : (currentUser ? `std_${currentUser.uid}` : 'guest_student');
-    const activeStudentName = selectedStudentForBooking ? selectedStudentForBooking.name : (currentUser?.displayName ? `${currentUser.displayName.split(' ')[0]}'s Learner` : 'Student');
+    const bookingStudent = resolveBookingStudent();
+    const activeStudentId = bookingStudent ? (bookingStudent.uid || bookingStudent.id) : (currentUser ? `std_${currentUser.uid}` : 'guest_student');
+    const activeStudentName = bookingStudent ? bookingStudent.name : (currentUser?.displayName ? `${currentUser.displayName.split(' ')[0]}'s Learner` : 'Student');
     try {
       if (paymentMethod === 'card') {
         const provider = 'paystack';
@@ -3085,6 +3102,7 @@ export default function App() {
             convertMinor={convertMinor}
             bookedSessions={bookedSessions}
             preselectedSlots={bookingPreselectedSlots}
+            isSelfLearner={!!(resolveBookingStudent() && resolveBookingStudent().isSelf === true)}
           />
         </Suspense>
       </ErrorBoundary>

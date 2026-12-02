@@ -50,6 +50,18 @@ export default function RequestTutorModal({ isOpen, onClose }) {
   const [preferredTime, setPreferredTime] = useState(() => draft?.preferredTime ?? 'After School (4:00 PM – 6:00 PM)');
   const [budgetTier, setBudgetTier] = useState(() => draft?.budgetTier ?? 'standard'); // 'starter' | 'standard' | 'intensive'
 
+  // "Who are the lessons for?" fork (Emmanuel, 2 Dec 2026): 'child' is
+  // the original parent flow; 'self' is an adult requesting lessons for
+  // themselves. The choice is stored on the tutor request server-side.
+  const [learnerType, setLearnerType] = useState(() => draft?.learnerType ?? 'child');
+  const isSelfRequest = learnerType === 'self';
+  const chooseLearnerType = (type) => {
+    setLearnerType(type);
+    // An adult picking "Myself" should not be left on a school-grade
+    // default: move the level to the adult option (they can change it).
+    if (type === 'self') setStudentClass('Adult Education / Languages');
+  };
+
   const [parentName, setParentName] = useState(() => draft?.parentName ?? '');
   const [phone, setPhone] = useState(() => draft?.phone ?? '');
   const [email, setEmail] = useState(() => draft?.email ?? '');
@@ -64,13 +76,13 @@ export default function RequestTutorModal({ isOpen, onClose }) {
         open: true, step, studentClass, selectedSubjects, customSubjectInput,
         isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
         locationCity, locationArea, frequency, preferredTime, budgetTier,
-        parentName, phone, email, notes,
+        parentName, phone, email, notes, learnerType,
       });
     }
   }, [isOpen, step, studentClass, selectedSubjects, customSubjectInput,
       isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
       locationCity, locationArea, frequency, preferredTime, budgetTier,
-      parentName, phone, email, notes]);
+      parentName, phone, email, notes, learnerType]);
 
   useEffect(() => {
     if (!isOpen && getFlowDraft('requestTutor')) {
@@ -140,6 +152,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
       parentName,
       phone,
       email: trimmedEmail,
+      learnerType,
       studentClass,
       subjects: selectedSubjects,
       isSiblingBundle,
@@ -180,7 +193,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
 
   const whatsappMessage = encodeURIComponent(
     `Hello EduVista Africa! I just submitted a tutor request on eduvistar.com:\n\n` +
-    `• Parent: ${parentName || 'Parent'}\n` +
+    (isSelfRequest ? `• Learner: ${parentName || 'Learner'} (booking for myself)\n` : `• Parent: ${parentName || 'Parent'}\n`) +
     `• Student 1 Level: ${studentClass}\n` +
     `• Student 1 Subjects: ${selectedSubjects.join(', ')}\n` +
     (isSiblingBundle ? `• Sibling Bundle (10% Off): Yes (${siblingGrade}${siblingSubjects ? ` - ${siblingSubjects}` : ''})\n` : '') +
@@ -291,7 +304,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                 </span>
               </div>
               <h3 className="font-heading font-extrabold text-2xl text-brand-moss">
-                {step === 1 && "What does your child need help with?"}
+                {step === 1 && (isSelfRequest ? "What do you need help with?" : "What does your child need help with?")}
                 {step === 2 && "Choose Home or Online Classes"}
                 {step === 3 && "Preferred Schedule & Frequency"}
                 {step === 4 && "Where should we send your matches?"}
@@ -300,7 +313,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                 {step === 1 && "Tell us the grade level and specific subjects you want to cover."}
                 {step === 2 && "We offer vetted in-home tutors in your neighborhood and online classes worldwide."}
                 {step === 3 && "How many days a week would you like the lessons to take place?"}
-                {step === 4 && "Our education advisors will review your request and contact you with the best vetted matches for your child."}
+                {step === 4 && (isSelfRequest ? "Our education advisors will review your request and contact you with the best vetted matches for you." : "Our education advisors will review your request and contact you with the best vetted matches for your child.")}
               </p>
             </div>
 
@@ -327,7 +340,37 @@ export default function RequestTutorModal({ isOpen, onClose }) {
               <div className="space-y-5 animate-fade-in font-sans">
                 <div>
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
-                    Student Grade / Level
+                    Who are the lessons for?
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => chooseLearnerType('child')}
+                      className={`py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
+                        !isSelfRequest
+                          ? 'border-brand-clay bg-brand-clay/5 text-brand-moss shadow-xs'
+                          : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                      }`}
+                    >
+                      👨‍👩‍👦 My child
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => chooseLearnerType('self')}
+                      className={`py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
+                        isSelfRequest
+                          ? 'border-brand-clay bg-brand-clay/5 text-brand-moss shadow-xs'
+                          : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                      }`}
+                    >
+                      🙋 Myself
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
+                    {isSelfRequest ? 'Your Level' : 'Student Grade / Level'}
                   </label>
                   <select
                     value={studentClass}
@@ -389,7 +432,9 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                   </div>
                 </div>
 
-                {/* Sibling Bundle Option (10% Discount) */}
+                {/* Sibling Bundle Option (10% Discount) — child flow only:
+                    siblings do not apply when the learner is the requester. */}
+                {!isSelfRequest && (
                 <div className="p-3.5 rounded-2xl border border-dashed border-brand-clay/40 bg-brand-clay/5">
                   <div 
                     className="flex items-center justify-between cursor-pointer"
@@ -449,6 +494,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                     </div>
                   )}
                 </div>
+                )}
 
                 <div className="pt-4 flex justify-end">
                   <button
@@ -657,14 +703,14 @@ export default function RequestTutorModal({ isOpen, onClose }) {
               <form onSubmit={handleSubmit} className="space-y-4 animate-fade-in font-sans">
                 <div>
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">
-                    Parent / Guardian Full Name *
+                    {isSelfRequest ? 'Your Full Name *' : 'Parent / Guardian Full Name *'}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-brand-charcoal/40 absolute left-3.5 top-3.5" />
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Mrs. Ngozi Adeleke"
+                      placeholder={isSelfRequest ? 'e.g. Ngozi Adeleke' : 'e.g. Mrs. Ngozi Adeleke'}
                       value={parentName}
                       onChange={(e) => setParentName(e.target.value)}
                       className="w-full bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
@@ -713,11 +759,11 @@ export default function RequestTutorModal({ isOpen, onClose }) {
 
                 <div>
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">
-                    Special Goals or Child's Needs (Optional)
+                    {isSelfRequest ? 'Your Goals (Optional)' : "Special Goals or Child's Needs (Optional)"}
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="e.g. Preparing for Loyola Jesuit exam; needs extra patience in fractions and phonics..."
+                    placeholder={isSelfRequest ? 'e.g. Preparing for IELTS; want to speak French confidently at work...' : 'e.g. Preparing for Loyola Jesuit exam; needs extra patience in fractions and phonics...'}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     className="w-full bg-white border border-brand-moss/10 rounded-xl p-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay resize-none"

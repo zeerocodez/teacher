@@ -20,7 +20,10 @@ export default function BookingModal({
   formatCurrency, 
   convertMinor,
   bookedSessions = [],
-  preselectedSlots = []
+  preselectedSlots = [],
+  // True when the learner being booked for is the account holder
+  // themselves ("For Myself"): sibling framing does not apply.
+  isSelfLearner = false
 }) {
   const [bookingType, setBookingType] = useState('package'); // 'package' | 'single'
   const [selectedPackage, setSelectedPackage] = useState('standard'); // 'starter' | 'standard' | 'intensive'
@@ -848,7 +851,9 @@ export default function BookingModal({
               </div>
             </div>
 
-            {/* Sibling Bundle Discount Toggle */}
+            {/* Sibling Bundle Discount Toggle — child bookings only;
+                hidden when the learner is the account holder. */}
+            {!isSelfLearner && (
             <div className="mb-5 bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer select-none">
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input
@@ -872,6 +877,7 @@ export default function BookingModal({
                 </span>
               )}
             </div>
+            )}
 
             {/* Custom Lesson & Class Type selectors */}
             <div className="mb-5 bg-white border border-brand-moss/10 rounded-2xl p-4 space-y-3 shadow-sm">

@@ -72,6 +72,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
     }
   }, [isOpen, initialTab, initialRole, resetToken]);
   const [country, setCountry] = useState('Nigeria');
+  // "Who are the lessons for?" fork for Parent accounts (Emmanuel,
+  // 2 Dec 2026): 'child' is today's parent flow; 'self' marks an adult
+  // booking lessons for themselves. The account stays a Parent account
+  // either way — the server stores the choice and, for 'self', creates
+  // the holder's own learner profile at registration.
+  const [learnerType, setLearnerType] = useState('child');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -93,6 +99,43 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [registeredSession, setRegisteredSession] = useState(null);
 
   const API_BASE = '/api';
+
+  // The learner fork, shared by the email/password register form and
+  // the Google completion form. Rendered only for Parent accounts.
+  const renderLearnerFork = () => (
+    <div>
+      <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Who are the lessons for?</label>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setLearnerType('child')}
+          className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
+            learnerType === 'child'
+              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
+              : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+          }`}
+        >
+          <span>👨‍👩‍👦</span> My child
+        </button>
+        <button
+          type="button"
+          onClick={() => setLearnerType('self')}
+          className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
+            learnerType === 'self'
+              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
+              : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+          }`}
+        >
+          <span>🙋</span> Myself
+        </button>
+      </div>
+      {learnerType === 'self' && (
+        <p className="mt-2 font-sans text-[11px] leading-snug text-brand-charcoal/60">
+          Booking for yourself? Your account works exactly the same — we'll set up your own learner profile so you can book lessons for yourself.
+        </p>
+      )}
+    </div>
+  );
 
   // Teacher sign-up: create the account exactly as the standard
   // register flow does (Firebase first, then /auth/register) and return
@@ -352,7 +395,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             role, 
             country, 
             password, 
-            referredBy: refCode || undefined, 
+            referredBy: refCode || undefined,
+            learnerType: role === 'Parent' ? learnerType : undefined,
             uid: firebaseUser?.uid, 
             eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
             whatsapp: role === 'Teacher' ? whatsapp : undefined,
@@ -420,7 +464,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               role, 
               country, 
               password, 
-              referredBy: refCode || undefined, 
+              referredBy: refCode || undefined,
+              learnerType: role === 'Parent' ? learnerType : undefined,
               eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined,
               whatsapp: role === 'Teacher' ? whatsapp : undefined,
               linkedin: role === 'Teacher' ? linkedin : undefined,
@@ -542,6 +587,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         avatar: role === 'Teacher' ? undefined : (googleUserForSetup.photoURL || undefined),
         photoURL: googleUserForSetup.photoURL || undefined,
         referredBy: refCode || undefined,
+        learnerType: role === 'Parent' ? learnerType : undefined,
         uid: googleUserForSetup.uid,
         eliteCertificate: role === 'Teacher' ? eliteCertificate : undefined
       };
@@ -711,6 +757,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 </button>
               </div>
             </div>
+
+            {role === 'Parent' && renderLearnerFork()}
 
             {role === 'Teacher' && (
               <div>
@@ -1146,6 +1194,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   </button>
                 </div>
               </div>
+
+              {role === 'Parent' && renderLearnerFork()}
 
               {(role === 'Parent' || role === 'Teacher') && (
                 <div>
