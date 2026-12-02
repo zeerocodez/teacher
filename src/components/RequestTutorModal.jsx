@@ -25,6 +25,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
   const [submitted, setSubmitted] = useState(false);
   const [matchCount, setMatchCount] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [emailError, setEmailError] = useState('');
 
   // Form Data
   const [studentClass, setStudentClass] = useState('Primary (Ages 6–11)');
@@ -89,13 +90,24 @@ export default function RequestTutorModal({ isOpen, onClose }) {
       return;
     }
 
+    // Parent email is REQUIRED (Emmanuel, 2 Dec 2026): the match
+    // acknowledgement, booking confirmations and invoices are
+    // transactional emails — without a usable address the parent can
+    // never receive them. The server enforces the same rule (400).
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setEmailError('Please enter a valid email address — we send your match updates, confirmations and invoices there.');
+      return;
+    }
+    setEmailError('');
+
     setSubmitting(true);
     setErrorMsg('');
 
     const payload = {
       parentName,
       phone,
-      email,
+      email: trimmedEmail,
       studentClass,
       subjects: selectedSubjects,
       isSiblingBundle,
@@ -648,18 +660,22 @@ export default function RequestTutorModal({ isOpen, onClose }) {
 
                   <div>
                     <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">
-                      Email Address (Optional)
+                      Email Address *
                     </label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-brand-charcoal/40 absolute left-3.5 top-3.5" />
                       <input
                         type="email"
+                        required
                         placeholder="e.g. parent@example.com"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
+                        onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(''); }}
+                        className={`w-full bg-white border rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay ${emailError ? 'border-rose-300' : 'border-brand-moss/10'}`}
                       />
                     </div>
+                    {emailError && (
+                      <p className="mt-1.5 font-sans text-[11px] leading-snug text-rose-700">{emailError}</p>
+                    )}
                   </div>
                 </div>
 
@@ -678,7 +694,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
 
                 <div className="p-3 bg-brand-cream/60 border border-brand-moss/10 rounded-xl text-[10px] text-brand-charcoal/70 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-brand-clay shrink-0" />
-                  <span>No upfront payment required to request a match. All lessons are backed by 100% money-back escrow protection.</span>
+                  <span>No upfront payment required to request a match. Your lesson payment is held in escrow and only released when you confirm the lesson — if the lesson doesn't happen, you don't pay.</span>
                 </div>
 
                 <div className="pt-3 flex justify-between items-center">

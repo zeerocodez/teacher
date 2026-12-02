@@ -1803,13 +1803,23 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
 
+  // Parent email is REQUIRED (Emmanuel, 2 Dec 2026): the tutor-request
+  // acknowledgement (funnel E2), booking confirmations and invoices are
+  // transactional emails — a request without a usable address strands
+  // the parent after submission. The modal enforces this client-side;
+  // this is the hard gate for every other caller.
+  const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    return res.status(400).json({ error: "A valid email address is required — we send your match updates, confirmations and invoices by email." });
+  }
+
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const nowIso = new Date().toISOString();
   const cleanRequest = {
     id: requestId,
     parentName: sanitizeText(parentName),
     phone: sanitizeText(phone),
-    email: email ? sanitizeText(email) : '',
+    email: sanitizeText(trimmedEmail),
     studentClass: studentClass ? sanitizeText(studentClass) : 'Primary / Secondary',
     subjects: Array.isArray(subjects) ? subjects : (subjects ? [sanitizeText(subjects)] : []),
     lessonMode: lessonMode ? sanitizeText(lessonMode) : 'Home Tutoring',
