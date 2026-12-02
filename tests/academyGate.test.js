@@ -10,8 +10,14 @@
 //    and NOTHING is written: no enrollment, no academy_progress record,
 //    no certification — a teacher one quiz short stays uncertified even
 //    after submitting the correct final answer.
-//  - The enroll handler's mock subscription charge sits behind the gate,
-//    so it never runs while inactive.
+//  - The enrolment payment endpoints sit behind the gate, so no
+//    payment (and therefore no enrolment) can start while inactive.
+//    (The old mock enroll handler was deleted on 2 Dec 2026 when
+//    enrolment became a real ₦50,000 payment — see
+//    tests/academyPayment.test.js. The gate assertions below now aim
+//    at the real checkout endpoint; where a test needs an enrolled
+//    teacher as SETUP for the learning flow, it seeds the flag
+//    directly — enrolment itself is covered by the payment suites.)
 //  - Admin-authenticated requests bypass the gate (Emmanuel tests the
 //    full flow pre-launch as admin).
 //  - GET /api/academy/status reports `active` from the server — the
@@ -120,15 +126,16 @@ test('gate inactive: status reports active:false and the one-short teacher is NO
 
 // ---------- inactive: enroll refused, nothing written ----------
 test('gate inactive: enroll refuses with ACADEMY_INACTIVE and writes no enrollment', async () => {
-  const res = await api('POST', '/api/academy/enroll', {
+  const res = await api('POST', '/api/academy/enroll/checkout', {
     token: tokenFor(T_NEW, 'Teacher'),
-    body: { userId: T_NEW, plan: 'monthly', cardDetails: { name: 'New Teacher', number: '4242' } },
+    body: { useWallet: false },
   });
   assert.equal(res.status, 403);
   assert.equal(res.json.code, 'ACADEMY_INACTIVE');
   const teacher = db.findOne('teachers', t => t.uid === T_NEW);
   assert.ok(!teacher.academyEnrolled, 'no enrollment may be written while gated');
   assert.ok(!teacher.academyEnrolledAt, 'no enrollment timestamp may be written while gated');
+  assert.ok(!db.findOne('academy_payments', p => p.teacherId === T_NEW), 'no payment record may be written while gated');
 });
 
 // ---------- inactive: quiz refused, no progress, no certification ----------
@@ -174,12 +181,18 @@ test('gate inactive: forum writes refuse with ACADEMY_INACTIVE and store nothing
 test('gate inactive: Admin bypasses — enroll, quiz and forum writes all work', async () => {
   const adminTok = tokenFor(ADMIN, 'Admin');
 
-  const enroll = await api('POST', '/api/academy/enroll', {
+  // The launch gate is what this test exercises: the admin's checkout
+  // call must pass it (it then stops at payment configuration — this
+  // suite configures no Paystack key — which still proves the gate let
+  // it through). Enrolment itself is payment-gated now, so the flag is
+  // seeded directly as setup for the quiz/forum steps below.
+  const enroll = await api('POST', '/api/academy/enroll/checkout', {
     token: adminTok,
-    body: { userId: ADMIN, plan: 'monthly', cardDetails: { name: 'Admin', number: '4242' } },
+    body: { useWallet: false },
   });
-  assert.equal(enroll.status, 200);
-  assert.equal(enroll.json.success, true);
+  assert.notEqual(enroll.json?.code, 'ACADEMY_INACTIVE', 'the admin bypasses the launch gate');
+  const adminTeacher = db.findOne('teachers', t => t.uid === ADMIN);
+  await db.update('teachers', adminTeacher.id, { academyEnrolled: true });
   assert.equal(db.findOne('teachers', t => t.uid === ADMIN).academyEnrolled, true);
 
   const quiz = await api('POST', '/api/academy/submit-quiz', {
@@ -206,12 +219,12 @@ test('gate active: with ACADEMY_ACTIVE=true, enroll + quiz + practical + marking
     const statusBefore = await api('GET', `/api/academy/status/${T_NEW}`, { token: tokenFor(T_NEW, 'Teacher') });
     assert.equal(statusBefore.json.active, true, 'status reports the open gate');
 
-    const enroll = await api('POST', '/api/academy/enroll', {
-      token: tokenFor(T_NEW, 'Teacher'),
-      body: { userId: T_NEW, plan: 'monthly', cardDetails: { name: 'New Teacher', number: '4242' } },
-    });
-    assert.equal(enroll.status, 200);
-    assert.equal(enroll.json.success, true);
+    // Enrolment is a verified ₦50,000 payment since 2 Dec 2026
+    // (tests/academyPayment.test.js covers it end to end). This test
+    // is about the LAUNCH gate and the learning flow, so the enrolled
+    // state is seeded directly.
+    const newTeacher = db.findOne('teachers', t => t.uid === T_NEW);
+    await db.update('teachers', newTeacher.id, { academyEnrolled: true, academyEnrolledAt: new Date().toISOString() });
     assert.equal(db.findOne('teachers', t => t.uid === T_NEW).academyEnrolled, true);
 
     // T_ALMOST holds verified completions for modules 1–5; seed 6–11 the

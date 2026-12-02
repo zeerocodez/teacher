@@ -331,10 +331,15 @@ test('C: dashboard data and actions behave identically for pending and approved 
 
     // AI Academy: status, enrolment and module content — enrolment is
     // the only key, and it is open at either approval status.
+    // Since 2 Dec 2026 enrolment is a verified ₦50,000 payment (the
+    // legacy mock enroll endpoint was deleted; the payment flow is
+    // covered end to end in tests/academyPayment.test.js). This test
+    // exercises the post-signup LEARNING surface, so the enrolled
+    // state is seeded directly as setup.
     const academyStatus = await cApi('GET', `/api/academy/status/${uid}`, { token });
     assert.equal(academyStatus.status, 200, `academy status for ${expectedStatus}`);
-    const enroll = await cApi('POST', '/api/academy/enroll', { token, body: { userId: uid, plan: 'monthly' } });
-    assert.equal(enroll.status, 200, `academy enroll for ${expectedStatus}: ${enroll.text}`);
+    const teacherRecord = db.findOne('teachers', t => t.uid === uid);
+    await db.update('teachers', teacherRecord.id, { academyEnrolled: true, academyEnrolledAt: new Date().toISOString() });
     const modules = await cApi('GET', '/api/academy/modules', { token });
     assert.equal(modules.status, 200, `academy modules for ${expectedStatus}`);
 

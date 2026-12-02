@@ -142,7 +142,15 @@ test('academy guest copy: paid certification framing, no bundled-free claim (2 D
   assert.ok(!academy.includes('bundled with tutor registration'), 'guest copy must not claim the Academy is bundled with registration');
   assert.ok(!academy.includes('no separate fee'), 'guest copy must not claim there is no separate Academy fee');
   assert.ok(academy.includes('Academy certification is a paid programme — ₦50,000'), 'guest paid-Academy framing missing');
-  assert.ok(academy.includes('Register as a Tutor — Academy Certification: ₦50,000'), 'guest CTA paid framing missing');
+  // Copy-clarity amendment (Emmanuel, 2 Dec 19:37 — "register as a
+  // tutor FREE. BUT GETTING CERTIFIED IS N50,000"): the fused CTA
+  // "Register as a Tutor — Academy Certification: ₦50,000" could be
+  // misread as charging for registration, so the two facts are now
+  // stated separately — the CTA says registration is free, and the
+  // certification price stands on its own line beside it.
+  assert.ok(!academy.includes('Register as a Tutor — Academy Certification: ₦50,000'), 'guest CTA must not fuse registration and the certification price');
+  assert.ok(academy.includes('Register as a Tutor — Free'), 'guest CTA must state registration is free');
+  assert.ok(academy.includes('Academy Certification (₦50,000) is paid separately'), 'guest copy must state the certification price separately');
 });
 
 test('directory & showcase: no blanket verification claims (A2 honesty)', () => {
