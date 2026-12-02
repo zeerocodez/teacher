@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { db, seedDatabase, connectDb } from './db.js';
+import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow } from './db.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
@@ -2489,6 +2489,25 @@ app.post('/api/admin/wallets/reset-all', authenticateToken, requireRole(['Admin'
 //   - Ledger rows written by this tool carry { trigger:
 //     'admin_reconcile', adminUid } so the audit trail shows a human
 //     admin triggered the credit, alongside the payment reference.
+//   - The payer lookup is only as good as this instance's collection
+//     caches: a collection whose Firestore load FAILED serves an empty
+//     cache, in which every parent looks "not found". Before crediting,
+//     the endpoint checks the load state of users/wallets/transactions,
+//     forces one immediate reload of anything not 'ok', and if a
+//     collection still cannot be read it refuses with
+//     'payer_lookup_unavailable' and writes NOTHING — a blind instance
+//     must never record a misleading flagged_unresolved_parent outcome
+//     (the 2 Dec 11:39 run hit exactly this and reported a healthy
+//     parent's payment as unresolvable).
+//   - A payer_record_not_found outcome triggers ONE forced reload of
+//     the lookup collections and a single retry through the shared
+//     path: a healthy cache can still be stale (hourly cross-instance
+//     refresh), and the delete → re-register → reconcile recovery flow
+//     depends on seeing a record created seconds earlier elsewhere.
+//   - Flagged outcomes carry a machine-readable `reason`
+//     (payer_record_not_found | cross_user_credit | self_booking |
+//     teacher_not_approved | slot_conflict) so the admin UI explains
+//     itself instead of showing one generic "flagged" text.
 app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
@@ -2549,11 +2568,60 @@ app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin
       amountNgnMinor = Math.round(chargeAmount / rate);
     }
 
-    const metadata = tx.metadata || {};
-    const result = await processSuccessfulCharge({
+    // Normalize the verified metadata. Paystack normally returns it as
+    // an object, but it can arrive as a JSON string (older charges and
+    // some verify responses); reading .parentId off a string silently
+    // yields undefined and strands an otherwise resolvable payment, so
+    // parse it explicitly. Anything unparseable degrades to {} and the
+    // verified customer email below remains as the resolution path.
+    let metadata = tx.metadata || {};
+    if (typeof metadata === 'string') {
+      try { metadata = JSON.parse(metadata); } catch { metadata = {}; }
+    }
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) metadata = {};
+
+    // Payment type: 'session_booking' is honoured verbatim (its gates
+    // live in the shared path). Anything else is a wallet top-up: the
+    // pre-fix checkout always stamped paymentType, but a charge whose
+    // metadata lost the stamp (or carries an unrecognized value) is
+    // inferred to be a top-up when it carries no booking identifiers —
+    // the same conclusion the shared path's branch structure reaches,
+    // made explicit here so the intent survives in the audit trail.
+    let paymentType = metadata.paymentType;
+    if (paymentType !== 'session_booking' && paymentType !== 'wallet_topup') {
+      const hasBookingIds = Boolean(metadata.teacherId || metadata.slots || metadata.studentId);
+      const priorTopupTrace = db.findOne('transactions', t => t.paymentReference === reference && t.type === 'wallet_topup');
+      paymentType = (!hasBookingIds || priorTopupTrace) ? 'wallet_topup' : paymentType;
+    }
+
+    // Lookup-integrity guard: never resolve a payer against a blind
+    // cache. If any collection the crediting path reads (users for the
+    // payer, wallets + transactions for the dedupe/reconcile trail)
+    // is not in the 'ok' load state, force one immediate reload and
+    // re-check; if it still cannot be read, refuse WITHOUT writing —
+    // no flagged row, no parked wallet, nothing for a later run to
+    // trip over. The admin simply retries once the data is readable.
+    const lookupCollections = ['users', 'wallets', 'transactions'];
+    let loadState = getCollectionLoadState();
+    for (const col of lookupCollections) {
+      if (loadState[col]?.status !== 'ok') {
+        await refreshCollectionNow(col);
+      }
+    }
+    loadState = getCollectionLoadState();
+    const blindCollections = lookupCollections.filter(col => loadState[col]?.status !== 'ok');
+    if (blindCollections.length > 0) {
+      console.error(`Admin payment reconcile: refusing to resolve payer for ${reference} — collection(s) not readable on this instance: ${blindCollections.join(', ')}.`);
+      return res.status(503).json({
+        success: false, status: 'payer_lookup_unavailable', reason: 'payer_lookup_unavailable', reference,
+        message: `The ${blindCollections.join(' / ')} data could not be read on this server right now, so the paying parent cannot be looked up safely. Nothing was written — wait a minute and run the reconcile again.`
+      });
+    }
+
+    const chargeArgs = {
       reference,
       parentId: metadata.parentId,
-      paymentType: metadata.paymentType || 'wallet_topup',
+      paymentType,
       amountNgnMinor,
       // The customer email inside Paystack's server-to-server verify
       // response carries the same assurance as the one inside a
@@ -2563,7 +2631,27 @@ app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin
       metadata,
       payload: {},
       audit: { trigger: 'admin_reconcile', adminUid: req.user.uid },
-    });
+    };
+    let result = await processSuccessfulCharge(chargeArgs);
+    if (result.outcome === 'flagged' && result.details?.reason === 'payer_record_not_found') {
+      // Convergence retry: the load-state guard above proves the
+      // caches are readable, but a HEALTHY cache can still be STALE —
+      // in production each instance refreshes hourly, so a parent who
+      // (re-)registered seconds ago on another instance (exactly the
+      // delete → re-register → reconcile recovery flow) may not be in
+      // this instance's snapshot yet. Force one reload of the lookup
+      // collections and run the shared path once more. The retry is
+      // safe: the shared path's per-reference dedupe makes a second
+      // pass idempotent (a first-pass parked/flagged trail becomes the
+      // orphan trace the retry reconciles, never a second credit).
+      await refreshCollectionNow('users');
+      await refreshCollectionNow('wallets');
+      await refreshCollectionNow('transactions');
+      const retryResult = await processSuccessfulCharge(chargeArgs);
+      if (retryResult.outcome !== 'flagged' || retryResult.details?.reason !== 'payer_record_not_found') {
+        result = retryResult;
+      }
+    }
     const details = result.details || {};
 
     if (result.outcome === 'credited') {
@@ -2587,9 +2675,22 @@ app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin
       });
     }
     if (result.outcome === 'flagged') {
+      // Surface WHY, in machine-readable and human form. The generic
+      // "recorded and flagged" text is what left a healthy parent's
+      // payment looking unresolvable on 2 Dec; every flag now names
+      // its reason and, for the not-found case, the exact recovery.
+      const reason = details.reason || null;
+      const verifiedEmail = tx.customer?.email || '';
+      const flaggedMessages = {
+        payer_record_not_found: `No parent account was found for this payment: neither the identifier on the original checkout nor the email Paystack verified for it${verifiedEmail ? ` (${verifiedEmail})` : ''} matches a current account. The payment was recorded and flagged; no wallet was credited. If the parent has deleted their account, the money stays flagged until they re-register with the same email — then run this reconcile again and it will credit them.`,
+        cross_user_credit: "This payment was previously credited to a different account, so it was not moved. Manual reconciliation required before it can be credited again.",
+        self_booking: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation.",
+        teacher_not_approved: "Booking flagged: the teacher is not approved. Payment requires manual reconciliation.",
+        slot_conflict: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation."
+      };
       return res.json({
-        success: false, status: 'flagged', flagStatus: details.flagStatus || null, reference,
-        message: result.body?.message || "The payment was recorded and flagged for manual reconciliation. No wallet was credited."
+        success: false, status: 'flagged', flagStatus: details.flagStatus || null, reason, reference,
+        message: (reason && flaggedMessages[reason]) || result.body?.message || "The payment was recorded and flagged for manual reconciliation. No wallet was credited."
       });
     }
     if (result.outcome === 'booked') {

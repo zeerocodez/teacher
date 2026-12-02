@@ -1006,7 +1006,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         body: JSON.stringify({ reference })
       });
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok || data?.status) {
+        // Any body carrying an outcome status (including the 503
+        // payer_lookup_unavailable refusal) belongs in the outcome
+        // panel, where its reason and message render — not in an alert.
         setReconcileResult(data);
         setReconcileArmed(false);
         fetchAdminData();
@@ -5927,6 +5930,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     {reconcileResult.status === 'flagged' && (
                       <>
                         <p className="font-bold text-brand-clay">Flagged for manual reconciliation.</p>
+                        {reconcileResult.reason && (
+                          <p>Reason: <span className="font-mono font-bold">{reconcileResult.reason}</span></p>
+                        )}
+                        <p>{reconcileResult.message}</p>
+                      </>
+                    )}
+                    {reconcileResult.status === 'payer_lookup_unavailable' && (
+                      <>
+                        <p className="font-bold text-brand-clay">Lookup unavailable — nothing was written.</p>
                         <p>{reconcileResult.message}</p>
                       </>
                     )}

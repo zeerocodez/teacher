@@ -771,6 +771,26 @@ export async function __refreshCollectionNow(col) {
   return fetchAndApplyCollection(col, 'manual refresh');
 }
 
+// Production-named access to the same load-state bookkeeping the test
+// hooks expose. A collection whose last load FAILED serves an empty
+// cache, which is indistinguishable from a genuinely empty collection
+// through db.find/findOne alone — callers making irreversible decisions
+// from lookups (the admin payment reconcile resolving a payer) must be
+// able to tell "no such record" apart from "this instance cannot see
+// the records right now", and to force one immediate reload attempt
+// instead of waiting for the heal timer's backoff schedule.
+export function getCollectionLoadState() {
+  return __getCollectionLoadState();
+}
+
+export async function refreshCollectionNow(col) {
+  return fetchAndApplyCollection(col, 'manual refresh');
+}
+
+export function __setCollectionLoadStateForTests(col, status) {
+  LOAD_STATE[col] = { status, loadedAt: status === 'ok' ? Date.now() : (LOAD_STATE[col]?.loadedAt || 0) };
+}
+
 export function __stopDbBackgroundSync() {
   stopDbBackgroundSync();
 }

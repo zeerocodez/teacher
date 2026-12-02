@@ -336,7 +336,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           paymentReference: reference,
           date: new Date().toISOString()
         });
-        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_self_booking' } };
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_self_booking', reason: 'self_booking' } };
       }
       if (!gateTeacher || !isApprovedTeacherRecord(gateTeacher)) {
         console.error(`[PAYMENTS] Webhook session_booking FLAGGED: teacher ${teacherId} is not approved. Reference ${reference} requires manual reconciliation.`);
@@ -350,7 +350,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           paymentReference: reference,
           date: new Date().toISOString()
         });
-        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unapproved_teacher' } };
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unapproved_teacher', reason: 'teacher_not_approved' } };
       }
       // No Academy readiness check here (Emmanuel, 2 Dec 2026): an
       // approved teacher's bookings are never flagged or blocked for
@@ -387,7 +387,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           paymentReference: reference,
           date: new Date().toISOString()
         });
-        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_slot_conflict' } };
+        return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_slot_conflict', reason: 'slot_conflict' } };
       }
 
       const commission = Math.round(amountNgnMinor * 0.15);
@@ -578,7 +578,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           });
         }
         console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: payer unresolved (metadata parentId: ${parentId || 'none'}, customer email: ${customerEmail || 'none'}). Reference ${reference} recorded for manual reconciliation.`);
-        return { httpStatus: 200, body: { success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unresolved_parent', amountNgnMinor } };
+        return { httpStatus: 200, body: { success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unresolved_parent', reason: 'payer_record_not_found', amountNgnMinor } };
       }
 
       // Reconciliation: a prior delivery credited a NON-canonical
@@ -589,7 +589,15 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
       // THIS parent; if it is a DIFFERENT user's canonical uid, never
       // auto-move money between users — flag for a human instead.
       let reconciledFrom = null;
-      const orphanCredit = priorTopups.find(t => t.toUserId && t.toUserId !== canonicalParentId);
+      // Prefer a real (non-flagged) prior credit as the money trail: a
+      // reference can also carry flagged annotation rows (an earlier
+      // unresolved-parent flag from a blind instance, keyed by a raw or
+      // 'unknown' identifier), and those must not shadow the row that
+      // actually moved the money. Fall back to a flagged row when it is
+      // the only trace — that is the parked-money recovery shape, where
+      // the flag branch itself parked the amount under the raw key.
+      const orphanCredit = priorTopups.find(t => t.toUserId && t.toUserId !== canonicalParentId && !String(t.status || '').startsWith('flagged'))
+        || priorTopups.find(t => t.toUserId && t.toUserId !== canonicalParentId);
       if (orphanCredit) {
         const priorOwner = resolveUserByIdentifier(db, orphanCredit.toUserId);
         if (priorOwner && canonicalUid(priorOwner) !== canonicalParentId) {
@@ -607,7 +615,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             });
           }
           console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: reference ${reference} was previously credited to a different user (${orphanCredit.toUserId}); manual reconciliation required before crediting ${canonicalParentId}.`);
-          return { httpStatus: 200, body: { success: false, flagged: true, message: "Payment flagged: previously credited to a different account. Manual reconciliation required." }, outcome: 'flagged', details: { flagStatus: 'flagged_cross_user_credit', canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
+          return { httpStatus: 200, body: { success: false, flagged: true, message: "Payment flagged: previously credited to a different account. Manual reconciliation required." }, outcome: 'flagged', details: { flagStatus: 'flagged_cross_user_credit', reason: 'cross_user_credit', canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
         }
         const orphanWallet = db.findOne('wallets', w => w.uid === orphanCredit.toUserId);
         if (orphanWallet && Number(orphanWallet.balance) >= amountNgnMinor) {
