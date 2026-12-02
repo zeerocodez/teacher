@@ -48,7 +48,7 @@ import {
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getTeacherGrade } from '../utils/teacherGrade';
-import { computeVettingPrechecks } from '../utils/vettingPrechecks';
+import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
@@ -967,6 +967,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   }, [refundCalcCost, refundCalcDeduct]);
 
   const fetchAdminData = async () => {
+    let freshApps = null;
     try {
       const headers = getAuthHeaders();
       
@@ -1051,6 +1052,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           };
         });
         setApplications(mappedApps);
+        freshApps = mappedApps;
       }
 
       // Fetch registered parents
@@ -1138,11 +1140,35 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       } catch (err) {
         console.warn("Failed to fetch admin data from backend:", err);
       }
+      return freshApps;
     };
 
     useEffect(() => {
       fetchAdminData();
     }, [currentUser]);
+
+  // Opening an application must show the record AS IT IS NOW, not the
+  // snapshot this tab happened to load earlier: a teacher who submits
+  // onboarding (documents, bio, video) while the admin dashboard sits
+  // open would otherwise keep looking unsubmitted — documents "Missing",
+  // the placeholder bio, no video — until a manual refresh. Select
+  // instantly from what we have, then re-fetch and swap in the fresh
+  // record when the vetting-relevant fields actually moved (an unchanged
+  // record keeps the exact previous object, so re-clicking the selected
+  // application behaves as before and never disturbs an open editor).
+  const handleSelectApp = async (app) => {
+    if (!app) return;
+    setSelectedApp(app);
+    const freshApps = await fetchAdminData();
+    if (!Array.isArray(freshApps)) return;
+    const fresh = freshApps.find(a => (a.uid || a.id) === (app.uid || app.id));
+    if (!fresh) return;
+    const vettingKeys = ['govIdUrl', 'govId', 'degreeUrl', 'degree', 'cvUrl', 'videoUrl', 'bio', 'status', 'verified'];
+    setSelectedApp(prev => {
+      if (!prev || (prev.uid || prev.id) !== (app.uid || app.id)) return prev;
+      return vettingKeys.some(k => (prev[k] || '') !== (fresh[k] || '')) ? fresh : prev;
+    });
+  };
 
   const fetchEscrowHolds = async () => {
     try {
@@ -2727,7 +2753,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           return (
                             <div 
                               key={app.uid || app.id}
-                              onClick={() => setSelectedApp(app)}
+                              onClick={() => handleSelectApp(app)}
                               className={`border rounded-2xl p-4 flex justify-between items-center gap-4 cursor-pointer transition-all duration-300 hover-lift ${
                                 selectedApp?.uid === app.uid 
                                   ? 'border-brand-clay bg-brand-clay/5 ring-2 ring-brand-clay/20'
@@ -3022,8 +3048,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               onChange={(e) => setEditForm({ ...editForm, rate: e.target.value })}
                               placeholder="e.g. 5000"
                               required
-                              min="1000"
-                              step="500"
+                              min="0"
+                              step="1"
                               className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-bold"
                             />
                             <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
@@ -3221,7 +3247,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               { label: 'Degree / Qualification', url: selectedApp.degreeUrl || selectedApp.degree },
                               { label: 'CV / Resume', url: selectedApp.cvUrl },
                             ].map((doc) => {
-                              const usable = doc.url && (String(doc.url).startsWith('http') || String(doc.url).startsWith('/uploads/'));
+                              // THE shared presence rule (utils/vettingPrechecks):
+                              // the same test the pre-checks panel above and the
+                              // grade criteria apply, so this dossier can never
+                              // call a document "Missing" that the pre-checks
+                              // count as uploaded. (This panel previously used
+                              // a private http://uploads/ prefix test that
+                              // could disagree with both.)
+                              const usable = hasRealDocUrl(doc.url);
                               return (
                                 <div key={doc.label} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/10 rounded-lg px-3 py-2">
                                   <span className="font-sans text-[11px] font-bold text-brand-charcoal">{doc.label}</span>
@@ -3680,7 +3713,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 Teacher composer sends to the signup address */}
                             <button
                               onClick={() => {
-                                setSelectedApp(teacher);
+                                handleSelectApp(teacher);
                                 setTeacherViewMode('pipeline');
                               }}
                               disabled={!teacher.email}
@@ -3693,7 +3726,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             {/* Inspect Dossier Button */}
                             <button
                               onClick={() => {
-                                setSelectedApp(teacher);
+                                handleSelectApp(teacher);
                                 setTeacherViewMode('pipeline');
                               }}
                               className="w-full py-2 px-3 bg-brand-cream/60 hover:bg-brand-cream border border-brand-moss/15 text-brand-moss rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all"
@@ -5978,7 +6011,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedApp(teacher);
+                          handleSelectApp(teacher);
                           setActiveSubSection('vetting');
                           setTeacherViewMode('pipeline');
                         }}

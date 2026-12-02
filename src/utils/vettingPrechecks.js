@@ -14,8 +14,11 @@ import { MIN_BIO_CHARS, bioLength } from './bioRule.js';
 
 // A document counts as present only when it is a real hosted URL — the same
 // rule the grade module uses (blob:/data: URLs are dead outside the
-// uploader's browser and never count).
-function hasRealDocUrl(v) {
+// uploader's browser and never count). This is THE shared presence rule:
+// the pre-checks here, the grade module's hasUrl, and the admin vetting
+// dossier all use it, so the three surfaces can never disagree about
+// whether a document was uploaded.
+export function hasRealDocUrl(v) {
   return typeof v === 'string' && v.trim().length > 0 && !v.startsWith('blob:') && !v.startsWith('data:');
 }
 
