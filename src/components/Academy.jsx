@@ -26,14 +26,18 @@ export default function Academy({
   const [loading, setLoading] = useState(true);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   
-  // Paywall states
-  const [billingPlan, setBillingPlan] = useState('onboarding'); // 'onboarding'
-  const [cardName, setCardName] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [paymentStep, setPaymentStep] = useState('idle'); // 'idle', 'processing', 'otp', 'success'
+  // Paywall states. Enrolment is a REAL ₦50,000 payment for Academy
+  // Certification (tutor registration itself is free): card via
+  // Paystack, the teacher's earnings wallet, or a split of both. The
+  // price and the wallet balance are served by the status endpoint —
+  // the client never hardcodes the price and never collects card
+  // details (Paystack hosts the card step).
+  const [paymentStep, setPaymentStep] = useState('idle'); // 'idle', 'working', 'success'
   const [paymentError, setPaymentError] = useState('');
+  const [paymentNotice, setPaymentNotice] = useState('');
+  const [enrollmentPriceMinor, setEnrollmentPriceMinor] = useState(5000000);
+  const [walletAvailableMinor, setWalletAvailableMinor] = useState(0);
+  const [pendingAcademyPayment, setPendingAcademyPayment] = useState(null);
 
   // Onboarding Form States
   const [onboardingStep, setOnboardingStep] = useState('form'); // 'form' or 'payment'
@@ -170,24 +174,15 @@ export default function Academy({
         setCompletedModules(data.completedModules || []);
         setTotalModules(data.totalModules || 12);
         setXp(data.xp || 0);
+        if (typeof data.enrollmentPriceMinor === 'number') setEnrollmentPriceMinor(data.enrollmentPriceMinor);
+        if (typeof data.walletAvailableMinor === 'number') setWalletAvailableMinor(data.walletAvailableMinor);
+        setPendingAcademyPayment(data.pendingAcademyPayment || null);
       }
     } catch (err) {
-      console.warn("API offline, utilizing local simulation for academy status:", err);
-      // Fallback local persistence load
-      const savedProgress = localStorage.getItem(`academy_progress_${currentUser.uid}`);
-      if (savedProgress) {
-        const parsed = JSON.parse(savedProgress);
-        setEnrolled(parsed.enrolled);
-        setCompletedModules(parsed.completedModules || []);
-        setXp(parsed.xp || 0);
-      } else {
-        // Seed some progress for Adebayo Okafor
-        if (currentUser.uid === 'teacher_1') {
-          setEnrolled(true);
-          setCompletedModules([1, 2, 3]);
-          setXp(600);
-        }
-      }
+      // No local simulation: enrolment is a server fact backed by a
+      // verified payment. If the status cannot be loaded, the paywall
+      // simply stays in its unenrolled state until it can.
+      console.warn("Academy status could not be loaded:", err);
     } finally {
       setLoading(false);
     }
@@ -255,58 +250,85 @@ export default function Academy({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [roleplayMessages]);
 
-  // Handle paywall enrollment submission
-  const handleEnroll = async (e) => {
-    e.preventDefault();
-    if (!cardName || !cardNumber || !cardExpiry || !cardCvv) {
-      setPaymentError("All payment card details are required.");
-      return;
+  // Start a real Academy Certification payment. The server computes
+  // every amount from its own price: with useWallet the teacher's
+  // available wallet balance pays what it can — in full (enrolment is
+  // granted immediately, no card step) or as the reserved first leg of
+  // a split, with the card charging only the remainder on Paystack's
+  // hosted page. This client never sees or handles card details.
+  const startAcademyPayment = async (useWallet) => {
+    setPaymentError('');
+    setPaymentNotice('');
+    setPaymentStep('working');
+    try {
+      const res = await fetch(`${API_BASE}/academy/enroll/checkout`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ useWallet })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPaymentError(data.error || 'Payment could not be started. Please try again.');
+        setPaymentStep('idle');
+        return;
+      }
+      if (data.alreadyEnrolled || (data.method === 'wallet' && data.enrolled)) {
+        setPaymentStep('success');
+        await fetchStatus();
+        return;
+      }
+      if (data.checkoutUrl && data.reference) {
+        // Remember the reference so the return from Paystack can be
+        // verified server-to-server when this page loads again.
+        localStorage.setItem('academy_payment_reference', data.reference);
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+      setPaymentError('Payment could not be started. Please try again.');
+      setPaymentStep('idle');
+    } catch (err) {
+      setPaymentError('Payment could not be started. Please check your connection and try again.');
+      setPaymentStep('idle');
     }
-
-    setPaymentError("");
-    setPaymentStep('processing');
-    
-    // Simulate payment processor delay
-    setTimeout(async () => {
-      setPaymentStep('otp');
-    }, 2000);
   };
 
-  const handleVerifyOtp = () => {
-    setPaymentStep('processing');
-    setTimeout(async () => {
+  // On load, settle any return from Paystack: the stored reference is
+  // verified server-to-server (never trusted from the redirect alone).
+  // A payment that did not complete releases any wallet reservation —
+  // the server reports whether the wallet was restored.
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'Teacher') return;
+    const reference = localStorage.getItem('academy_payment_reference');
+    if (!reference) return;
+    localStorage.removeItem('academy_payment_reference');
+    (async () => {
+      setPaymentStep('working');
       try {
-        const res = await fetch(`${API_BASE}/academy/enroll`, {
+        const res = await fetch(`${API_BASE}/academy/enroll/verify`, {
           method: 'POST',
           headers: getAuthHeaders(),
-          body: JSON.stringify({
-            userId: currentUser.uid,
-            plan: billingPlan,
-            cardDetails: { name: cardName, number: cardNumber.slice(-4) }
-          })
+          body: JSON.stringify({ reference })
         });
-
-        if (res.ok) {
-          setEnrolled(true);
+        const data = await res.json().catch(() => ({}));
+        if (data.enrolled) {
           setPaymentStep('success');
-          // Update profile in local storage
-          const localCache = localStorage.getItem(`academy_progress_${currentUser.uid}`) || '{}';
-          const updated = { ...JSON.parse(localCache), enrolled: true, completedModules: [], xp: 0 };
-          localStorage.setItem(`academy_progress_${currentUser.uid}`, JSON.stringify(updated));
+          await fetchStatus();
         } else {
-          setPaymentError("Payment was rejected by bank issuer. Check card balance.");
           setPaymentStep('idle');
+          setPaymentError(
+            data.walletRestored
+              ? 'Your card payment was not completed, so no enrolment was made. The amount reserved from your wallet has been returned to your balance in full.'
+              : 'Your card payment was not completed, so no enrolment was made. You have not been charged — you can try again whenever you are ready.'
+          );
+          await fetchStatus();
         }
       } catch (err) {
-        // Local simulation success
-        setEnrolled(true);
-        setPaymentStep('success');
-        const localCache = localStorage.getItem(`academy_progress_${currentUser.uid}`) || '{}';
-        const updated = { ...JSON.parse(localCache), enrolled: true, completedModules: [], xp: 0 };
-        localStorage.setItem(`academy_progress_${currentUser.uid}`, JSON.stringify(updated));
+        setPaymentStep('idle');
+        setPaymentError('We could not confirm your payment yet. If the payment left your account, it will be confirmed automatically — refresh in a moment.');
       }
-    }, 2000);
-  };
+    })();
+    // eslint-disable-next-line
+  }, [currentUser]);
 
   // Reset transient per-module UI whenever the teacher switches
   // modules: the lesson reader closes and quiz/practical messages clear.
@@ -590,11 +612,10 @@ export default function Academy({
     return formatCurrency(converted, selectedCurrency);
   };
 
-  const getAcademyFee = () => {
-    const rawNgn = 5000000; // 50,000 NGN in kobo
-    const converted = convertMinor(rawNgn, selectedCurrency);
-    return formatCurrency(converted, selectedCurrency);
-  };
+  // The fee is the Academy Certification price served by the server
+  // (status payload); the constant here is only a pre-load fallback.
+  const fmtMinor = (minor) => formatCurrency(convertMinor(minor, selectedCurrency), selectedCurrency);
+  const getAcademyFee = () => fmtMinor(enrollmentPriceMinor);
 
   // General guest page showing program syllabus and subscription info
   if (!currentUser || currentUser.role !== 'Teacher') {
@@ -647,7 +668,7 @@ export default function Academy({
             <ShieldAlert className="w-8 h-8 text-brand-clay mx-auto" />
             <h3 className="font-heading font-bold text-xl text-white">Are you a registered educator?</h3>
             <p className="font-sans text-xs text-brand-cream/70 max-w-md mx-auto">
-              Access to the Elite Academy dashboard, quiz workspace, discussion forums, and certification modules is reserved exclusively for registered tutors. Academy certification is a paid programme — ₦50,000 — an investment in Grade A standing and readiness for international teaching placements.
+              Access to the Elite Academy dashboard, quiz workspace, discussion forums, and certification modules is reserved exclusively for registered tutors — and registering as a tutor is free. Academy certification is a paid programme — ₦50,000 — separate from registration and entirely optional: an investment in Grade A standing and readiness for international teaching placements.
             </p>
             <button
               type="button"
@@ -660,8 +681,11 @@ export default function Academy({
               }}
               className="inline-block btn-magnetic py-3 px-8 bg-brand-clay hover:bg-brand-clay/95 rounded-full text-white font-bold uppercase tracking-wider text-xs shadow-lg shadow-brand-clay/10"
             >
-              Register as a Tutor — Academy Certification: ₦50,000
+              Register as a Tutor — Free
             </button>
+            <p className="font-sans text-2xs text-brand-cream/50">
+              Registration costs nothing. Academy Certification (₦50,000) is paid separately, only if you choose to get certified.
+            </p>
           </div>
         </div>
       </section>
@@ -824,7 +848,7 @@ export default function Academy({
                 ) : (
                   <>
                     <CreditCard className="w-5 h-5 text-brand-clay" />
-                    <span className="font-mono text-[9px] text-brand-cream/40 uppercase">SECURE PAYMENT CHECKOUT</span>
+                    <span className="font-mono text-[9px] text-brand-cream/40 uppercase">ACADEMY CERTIFICATION PAYMENT</span>
                   </>
                 )}
               </div>
@@ -836,51 +860,17 @@ export default function Academy({
                   </div>
                   <h4 className="font-heading font-bold text-lg text-white">Enrollment Confirmed!</h4>
                   <p className="font-sans text-2xs text-brand-cream/70 max-w-xs mx-auto">
-                    Welcome to the academy. Onboarding registration payment has been verified. You can now join the virtual academy classroom and start your training modules.
+                    Your Academy Certification payment has been verified and your certification programme is open. Start your training modules below — your certificate is earned by completing all twelve.
                   </p>
-                  
+
                   <div className="flex flex-col gap-3 max-w-xs mx-auto pt-2">
-                    <a
-                      href="https://classroom.google.com/c/eduvista-elite-academy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-magnetic w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-[10px] flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15"
-                    >
-                      Join Academy Classroom
-                    </a>
-                    
                     <button
                       onClick={() => { setEnrolled(true); fetchStatus(); }}
-                      className="btn-magnetic w-full py-2.5 border border-brand-cream/25 text-white hover:bg-brand-cream/5 rounded-full font-bold uppercase tracking-wider text-[10px]"
+                      className="btn-magnetic w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-[10px] flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15"
                     >
                       Access Study Modules
                     </button>
                   </div>
-                </div>
-              ) : paymentStep === 'otp' ? (
-                <div className="space-y-5 font-sans text-xs">
-                  <span className="font-mono text-2xs text-brand-clay tracking-wider uppercase block">3D SECURE TRANSACTION AUTHENTICATION</span>
-                  <p className="text-brand-cream/80 leading-normal">
-                    Enter the verification OTP code sent to your phone number registered with your card issuer.
-                  </p>
-                  <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-xl p-3 flex justify-between items-center font-mono">
-                    <span className="text-brand-cream/50">Merchant:</span>
-                    <span className="text-white font-bold">EduVista Academy</span>
-                  </div>
-                  <div>
-                    <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block mb-2">One-Time Password (OTP)</label>
-                    <input
-                      type="text"
-                      placeholder="123456"
-                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-3 text-white text-center font-mono text-lg tracking-widest focus:outline-none focus:border-brand-clay"
-                    />
-                  </div>
-                  <button
-                    onClick={handleVerifyOtp}
-                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs"
-                  >
-                    Verify Code & Complete Pay
-                  </button>
                 </div>
               ) : onboardingStep === 'form' ? (
                 <form 
@@ -895,8 +885,8 @@ export default function Academy({
                   className="space-y-4 font-sans text-xs"
                 >
                   <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-2xl p-4 text-center mb-2">
-                    <span className="font-mono text-2xs text-brand-clay font-bold tracking-widest uppercase block mb-1">ELITE ACADEMY ONBOARDING</span>
-                    <p className="text-brand-cream/60 text-[9px] mt-1">Submit your profile credentials to enter the vetting program.</p>
+                    <span className="font-mono text-2xs text-brand-clay font-bold tracking-widest uppercase block mb-1">ELITE ACADEMY CERTIFICATION</span>
+                    <p className="text-brand-cream/60 text-[9px] mt-1">Submit your profile credentials to enter the certification programme. Your tutor registration is free — the ₦50,000 on the next step is only for Academy Certification.</p>
                   </div>
 
                   <div>
@@ -952,17 +942,34 @@ export default function Academy({
                     type="submit"
                     className="btn-magnetic w-full py-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs mt-2 flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15"
                   >
-                    Proceed to Payment (₦50,000)
+                    Proceed to Certification Payment (₦50,000)
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleEnroll} className="space-y-5 font-sans text-xs">
-                  
-                  {/* Flat Onboarding Fee display */}
+                <div className="space-y-5 font-sans text-xs">
+
+                  {/* Academy Certification fee — the price is served by
+                      the server; registration as a tutor is free and is
+                      never what this payment is for. */}
                   <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-2xl p-4 text-center">
-                    <span className="font-mono text-2xs text-brand-clay font-bold tracking-widest uppercase block mb-1">ONBOARDING & REGISTRATION FEE</span>
+                    <span className="font-mono text-2xs text-brand-clay font-bold tracking-widest uppercase block mb-1">ACADEMY CERTIFICATION</span>
                     <span className="font-heading font-extrabold text-2xl text-white">{getAcademyFee()}</span>
+                    <p className="text-brand-cream/60 text-[10px] mt-2 leading-relaxed">
+                      Registering as a tutor on EduVistar is free. This payment is only for Academy Certification — it opens the 12-module certification programme, and your certificate is earned by completing it.
+                    </p>
                   </div>
+
+                  {pendingAcademyPayment && (
+                    <div className="bg-brand-cream/5 border border-brand-cream/10 text-brand-cream/70 p-3 rounded-xl text-[10px] text-center leading-relaxed">
+                      You already have a certification payment in progress. Starting again will resume it or safely replace it — you will never be charged twice for the same enrolment.
+                    </div>
+                  )}
+
+                  {paymentNotice && (
+                    <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 p-3 rounded-xl font-mono text-[9px] text-center">
+                      {paymentNotice}
+                    </div>
+                  )}
 
                   {paymentError && (
                     <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 p-3 rounded-xl font-mono text-[9px] text-center">
@@ -970,80 +977,91 @@ export default function Academy({
                     </div>
                   )}
 
-                  {/* Card fields */}
-                  <div>
-                    <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block mb-2">Cardholder Name</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Adebayo Okafor"
-                      value={cardName}
-                      onChange={(e) => setCardName(e.target.value)}
-                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-brand-clay"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block mb-2">Card Number</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="4000 1234 5678 9010"
-                      value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2.5 text-white font-mono focus:outline-none focus:border-brand-clay"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block mb-2">Expiry Date</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="MM/YY"
-                        value={cardExpiry}
-                        onChange={(e) => setCardExpiry(e.target.value)}
-                        className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2.5 text-white font-mono focus:outline-none focus:border-brand-clay text-center"
-                      />
+                  {walletAvailableMinor > 0 && (
+                    <div className="bg-brand-cream/5 border border-brand-cream/10 rounded-xl p-3 flex justify-between items-center">
+                      <span className="text-brand-cream/60">Your earnings wallet balance:</span>
+                      <span className="text-white font-bold font-mono">{fmtMinor(walletAvailableMinor)}</span>
                     </div>
-                    <div>
-                      <label className="font-heading font-bold text-[10px] uppercase text-brand-cream/60 block mb-2">CVV / Security Code</label>
-                      <input
-                        type="password"
-                        required
-                        placeholder="•••"
-                        maxLength={3}
-                        value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value)}
-                        className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2.5 text-white font-mono focus:outline-none focus:border-brand-clay text-center"
-                      />
-                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    {walletAvailableMinor >= enrollmentPriceMinor ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={paymentStep === 'working'}
+                          onClick={() => startAcademyPayment(true)}
+                          className="btn-magnetic w-full py-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15 disabled:opacity-60"
+                        >
+                          {paymentStep === 'working' ? (
+                            <><Loader className="w-3.5 h-3.5 animate-spin" /> Processing...</>
+                          ) : (
+                            `Pay ${getAcademyFee()} from My Wallet`
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={paymentStep === 'working'}
+                          onClick={() => startAcademyPayment(false)}
+                          className="w-full py-3 rounded-full border border-brand-cream/25 hover:bg-brand-cream/5 text-white font-bold uppercase tracking-wider text-[10px] disabled:opacity-60"
+                        >
+                          Pay by Card Instead
+                        </button>
+                      </>
+                    ) : walletAvailableMinor > 0 ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={paymentStep === 'working'}
+                          onClick={() => startAcademyPayment(true)}
+                          className="btn-magnetic w-full py-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15 disabled:opacity-60"
+                        >
+                          {paymentStep === 'working' ? (
+                            <><Loader className="w-3.5 h-3.5 animate-spin" /> Processing...</>
+                          ) : (
+                            `Pay ${fmtMinor(walletAvailableMinor)} from Wallet + ${fmtMinor(enrollmentPriceMinor - walletAvailableMinor)} by Card`
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={paymentStep === 'working'}
+                          onClick={() => startAcademyPayment(false)}
+                          className="w-full py-3 rounded-full border border-brand-cream/25 hover:bg-brand-cream/5 text-white font-bold uppercase tracking-wider text-[10px] disabled:opacity-60"
+                        >
+                          Pay Full {getAcademyFee()} by Card
+                        </button>
+                        <p className="text-brand-cream/50 text-[10px] leading-relaxed text-center">
+                          For a split payment, your wallet portion is reserved first and the card is charged only the rest. If the card payment is not completed, the reserved amount returns to your wallet in full.
+                        </p>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={paymentStep === 'working'}
+                        onClick={() => startAcademyPayment(false)}
+                        className="btn-magnetic w-full py-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15 disabled:opacity-60"
+                      >
+                        {paymentStep === 'working' ? (
+                          <><Loader className="w-3.5 h-3.5 animate-spin" /> Processing...</>
+                        ) : (
+                          `Pay ${getAcademyFee()} by Card`
+                        )}
+                      </button>
+                    )}
                   </div>
 
-                  <div className="pt-2 flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setOnboardingStep('form')}
-                      className="w-1/3 py-3.5 rounded-full border border-brand-cream/25 hover:bg-brand-cream/5 text-white font-bold uppercase tracking-wider text-[10px]"
-                    >
-                      Back
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={paymentStep === 'processing'}
-                      className="w-2/3 btn-magnetic py-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-bold uppercase tracking-wider text-2xs flex items-center justify-center gap-1.5 shadow-lg shadow-brand-clay/15"
-                    >
-                      {paymentStep === 'processing' ? (
-                        <>
-                          <Loader className="w-3.5 h-3.5 animate-spin" /> Authorizing...
-                        </>
-                      ) : (
-                        `Pay ₦50,000`
-                      )}
-                    </button>
-                  </div>
-                </form>
+                  <p className="text-brand-cream/40 text-[10px] leading-relaxed text-center">
+                    Card payments are processed securely by Paystack — your card details never touch EduVistar. Enrolment is confirmed only after your payment is verified.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setOnboardingStep('form')}
+                    className="w-full py-3 rounded-full border border-brand-cream/25 hover:bg-brand-cream/5 text-white font-bold uppercase tracking-wider text-[10px]"
+                  >
+                    Back
+                  </button>
+                </div>
               )}
             </div>
           </div>

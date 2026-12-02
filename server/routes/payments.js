@@ -9,9 +9,17 @@ import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
-import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from '../lib/security.js';
+import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
+import {
+  ACADEMY_PAYMENT_TYPE,
+  ACADEMY_PAYMENT_COLLECTION,
+  ACADEMY_PAYMENT_LEDGER_TYPE,
+  findAcademyPaymentByReference,
+  grantAcademyEnrollment,
+  teacherHasAcademyAccess,
+} from '../lib/academyPayment.js';
 
 dotenv.config();
 
@@ -256,6 +264,116 @@ function verifyPaystackWebhook(rawBody, signatureHeader, paystackSecret) {
   }
 }
 
+// ── Academy enrolment charges ─────────────────────────────────────────
+// The card leg of an Academy enrolment (pure card, or the remainder of
+// a wallet + card split). Everything is anchored on the academy_payments
+// record created at initialize — reference locked before money moved —
+// never on metadata alone: the record states exactly how much the card
+// leg must be, and enrolment is granted only when the verified charge
+// matches it, under the per-teacher lock, exactly once. Outcomes mirror
+// the shared path's vocabulary ('enrolled' | 'already_processed' |
+// 'flagged') so the webhook, the teacher's verify call and the admin
+// reconcile tool all read the same result.
+async function processAcademyEnrollmentCharge({ reference, amountNgnMinor, audit = null }) {
+  const flagRow = async (status, teacherId) => {
+    const existing = reference
+      ? db.findOne('transactions', t => t.type === ACADEMY_PAYMENT_LEDGER_TYPE && t.paymentReference === reference && t.status === status)
+      : null;
+    if (!existing) {
+      await db.insert('transactions', {
+        fromUserId: teacherId || 'unknown',
+        toUserId: 'system',
+        amount: amountNgnMinor,
+        type: ACADEMY_PAYMENT_LEDGER_TYPE,
+        status,
+        ...(audit ? { trigger: audit.trigger, actorUid: audit.actorUid } : {}),
+        paymentProcessor: 'paystack',
+        paymentReference: reference,
+        date: new Date().toISOString(),
+      });
+    }
+  };
+  const flagged = (flagStatus, reason, message, details = {}) => ({
+    httpStatus: 200,
+    body: { success: false, flagged: true, message },
+    outcome: 'flagged',
+    details: { flagStatus, reason, ...details },
+  });
+
+  const record = findAcademyPaymentByReference(db, reference);
+  if (!record) {
+    // A charge claiming to be an Academy payment with no initialize
+    // record behind it: money arrived that we cannot attribute to a
+    // priced enrolment. Never enrol on metadata alone — record it and
+    // flag it for a human.
+    await flagRow('flagged_unmatched_academy_payment', null);
+    console.error(`[PAYMENTS] Academy charge FLAGGED: no payment record for reference ${reference}. Manual reconciliation required.`);
+    return flagged('flagged_unmatched_academy_payment', 'payment_record_not_found',
+      'Academy payment recorded and flagged for reconciliation.');
+  }
+
+  return withLock(`academy-payment:${record.teacherId}`, async () => {
+    const fresh = findAcademyPaymentByReference(db, reference);
+    if (fresh.status === 'settled') {
+      console.log(`[PAYMENTS] Academy payment reference ${reference} already processed.`);
+      return { httpStatus: 200, body: { success: true, message: 'Webhook already processed.' }, outcome: 'already_processed', details: { teacherId: fresh.teacherId } };
+    }
+    const teacher = db.findOne('teachers', t =>
+      (fresh.teacherRecordId && t.id === fresh.teacherRecordId)
+      || t.uid === fresh.teacherId
+      || t.id === fresh.teacherId);
+    if (!teacher) {
+      await flagRow('flagged_teacher_not_found', fresh.teacherId);
+      console.error(`[PAYMENTS] Academy charge FLAGGED: teacher ${fresh.teacherId} not found. Reference ${reference} requires manual reconciliation.`);
+      return flagged('flagged_teacher_not_found', 'teacher_not_found',
+        'Academy payment flagged: the paying teacher record was not found. Manual reconciliation required.');
+    }
+    if (amountNgnMinor !== fresh.cardPortionMinor) {
+      await flagRow('flagged_amount_mismatch', fresh.teacherId);
+      console.error(`[PAYMENTS] Academy charge FLAGGED: verified amount ${amountNgnMinor} does not match the card leg ${fresh.cardPortionMinor} on record ${reference}.`);
+      return flagged('flagged_amount_mismatch', 'amount_mismatch',
+        'Academy payment flagged: the amount paid does not match the enrolment price. Manual reconciliation required.',
+        { expectedCardPortionMinor: fresh.cardPortionMinor, amountNgnMinor });
+    }
+    if (teacher.academyPaymentReference === reference) {
+      // This very payment already granted the enrolment (a settle that
+      // updated the teacher before the record flip, replayed here):
+      // finish the record trail through the same idempotent grant.
+      await grantAcademyEnrollment(db, { record: fresh, teacher, audit });
+      return { httpStatus: 200, body: { success: true, message: 'Academy enrollment confirmed.' }, outcome: 'enrolled', details: { teacherId: fresh.teacherId, method: fresh.method } };
+    }
+    if (teacherHasAcademyAccess(db, teacher)) {
+      // A second verified payment from a teacher who already has
+      // Academy access (grandfathered, or enrolled through another
+      // reference): record it and flag it for admin attention — the
+      // enrolment state is NOT touched and the money is never silently
+      // swallowed.
+      await db.update(ACADEMY_PAYMENT_COLLECTION, fresh.id, {
+        status: 'flagged_duplicate',
+        updatedAt: new Date().toISOString(),
+      });
+      await flagRow('flagged_duplicate_academy_payment', fresh.teacherId);
+      console.error(`[PAYMENTS] Academy charge FLAGGED: duplicate payment by already-enrolled teacher ${fresh.teacherId}. Reference ${reference} requires manual reconciliation.`);
+      return flagged('flagged_duplicate_academy_payment', 'duplicate_payment',
+        'Academy payment flagged: this teacher is already enrolled. Manual reconciliation required.');
+    }
+    if (fresh.status === 'released' && fresh.walletPortionMinor > 0) {
+      // The reservation was already released (the teacher was told the
+      // payment did not complete) and then the card leg landed: only
+      // part of the price is covered now, so a human decides — enrol
+      // on a wallet top-up or refund. Never enrol on partial money.
+      await flagRow('flagged_released_split_payment', fresh.teacherId);
+      console.error(`[PAYMENTS] Academy charge FLAGGED: card leg of released split payment ${reference} completed after the wallet reservation was released.`);
+      return flagged('flagged_released_split_payment', 'released_split_payment_completed',
+        'Academy payment flagged: the wallet reservation for this split payment was already released. Manual reconciliation required.');
+    }
+    // card_pending / reserved / released-with-no-wallet-leg: the full
+    // verified card amount is in — grant the enrolment exactly once.
+    await grantAcademyEnrollment(db, { record: fresh, teacher, audit });
+    return { httpStatus: 200, body: { success: true, message: 'Academy enrollment confirmed.' }, outcome: 'enrolled', details: { teacherId: fresh.teacherId, method: fresh.method } };
+  });
+}
+
 // ── Shared successful-charge processing ───────────────────────────────
 // The ONE crediting path for a successful Paystack charge, shared by
 // the webhook below (signature-verified events) and the admin payment
@@ -297,6 +415,16 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
     // value (sandbox/direct payloads and not-yet-registered payers keep
     // their historical behaviour, tracked by the flagged trail below).
     const effectiveParentId = canonicalParentId || parentId;
+
+    if (paymentType === ACADEMY_PAYMENT_TYPE) {
+      // Academy enrolment: the payer is a TEACHER buying certification,
+      // not a parent topping up a wallet — the wallet-topup fallthrough
+      // below must never see these charges. The academy_payments record
+      // created at initialize is the attribution: it names the teacher
+      // and the exact card-leg amount, so the grant never guesses from
+      // metadata (the session_booking metadata lesson).
+      return processAcademyEnrollmentCharge({ reference, amountNgnMinor, audit });
+    }
 
     if (paymentType === 'session_booking') {
       if (!parentId) {

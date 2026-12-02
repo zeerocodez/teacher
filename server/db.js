@@ -181,6 +181,11 @@ export const collections = [
   // by the cron sweep BEFORE a money write (stuck-run reconciliation), so
   // it stays HOT by default per the classification rule above.
   'commission_sweeps',
+  // Academy enrolment payments (server/lib/academyPayment.js): one record
+  // per ₦50,000 certification payment attempt — created BEFORE any money
+  // moves, consulted by the webhook/verify grant path and by checkout
+  // resume, so it stays HOT by default per the classification rule above.
+  'academy_payments',
   'academy_forum',
   'communication_books',
   'sent_emails',

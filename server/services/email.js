@@ -458,6 +458,63 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'academy_enrollment') {
+    // Academy enrolment confirmation (server/lib/academyPayment.js).
+    // The template data contract is SNAKE_CASE, defined by
+    // grantAcademyEnrollment() — the renderer below reads exactly those
+    // keys and nothing else. tests/academyPayment.test.js renders this
+    // template with realistic data and fails if any field comes out
+    // blank or "undefined". Fires for every payment path; the split
+    // path (payment_method "Wallet + Card") itemises both legs.
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const isSplit = templateData.payment_method === 'Wallet + Card';
+    const splitText = isSplit
+      ? `\nWallet portion: ${templateData.formatted_wallet_amount}\nCard portion: ${templateData.formatted_card_amount}`
+      : '';
+    const splitRows = isSplit ? `
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Paid from wallet:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.formatted_wallet_amount)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Paid by card:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.formatted_card_amount)}</td>
+          </tr>` : '';
+    body = `Hello ${templateData.teacher_name},\n\nYour payment for Academy Certification was verified, and your certification programme is now open. (Registering as a tutor on EduVistar is always free — this payment was only for Academy Certification.)\n\nPayment reference: ${templateData.reference}\nAmount: ${templateData.formatted_amount}\nPayment method: ${templateData.payment_method}${splitText}\nEnrolled: ${templateData.enrolled_date}\n\nYou can now work through all 12 Academy modules — lessons, quizzes and marked practicals — from your teacher dashboard. Your certificate is earned by completing the programme.\n\nOpen the Academy: ${APP_URL}/dashboard\n\nWarm regards,\nEduVista Billing`;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Enrollment Confirmed</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Welcome to the Elite Teachers Academy.</h2>
+      <p>Hello <strong>${esc(templateData.teacher_name)}</strong>,</p>
+      <p>Your payment for Academy Certification was verified, and your certification programme is now open. You can work through all 12 modules — lessons, quizzes and marked practicals — from your teacher dashboard; your certificate is earned by completing the programme.</p>
+
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Payment Ref:</strong></td>
+            <td style="padding: 6px 0; text-align: right; font-family: monospace; color: #1A1A1A;">${esc(templateData.reference)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Amount:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #2E4036; font-weight: bold;">${esc(templateData.formatted_amount)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Payment Method:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.payment_method)}</td>
+          </tr>${splitRows}
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Enrolled:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.enrolled_date)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/dashboard">Open the Academy</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>EduVista Billing</p>
+    `);
   } else if (templateName === 'docs_incomplete') {
     const missingItems = Array.isArray(templateData.missingItems) ? templateData.missingItems : [];
     body = `Hello ${templateData.displayName},\n\nYour EduVistar teacher profile is not complete yet, so it currently shows to parents as Provisional (Freemium) — not verified.\n\nStill outstanding on your profile:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your profile: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;

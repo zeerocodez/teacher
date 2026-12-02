@@ -28,6 +28,13 @@ import { maybeRunParentActivation } from './lib/parentActivation.js';
 import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
+import {
+  ACADEMY_ENROLLMENT_PRICE_MINOR, ACADEMY_PAYMENT_TYPE, ACADEMY_PAYMENT_COLLECTION,
+  ACADEMY_PAYMENT_LEDGER_TYPE, ACADEMY_PAYMENT_RESUME_WINDOW_MS, paystackKeyLooksTest,
+  teacherHasAcademyAccess, findTeacherWallet, walletAvailableMinor, findActiveAcademyPayment,
+  findAcademyPaymentByReference, createAcademyPaymentRecord, grantAcademyEnrollment,
+  releaseAcademyReservation,
+} from './lib/academyPayment.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
@@ -2738,7 +2745,7 @@ app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin
     // the same conclusion the shared path's branch structure reaches,
     // made explicit here so the intent survives in the audit trail.
     let paymentType = metadata.paymentType;
-    if (paymentType !== 'session_booking' && paymentType !== 'wallet_topup') {
+    if (paymentType !== 'session_booking' && paymentType !== 'wallet_topup' && paymentType !== ACADEMY_PAYMENT_TYPE) {
       const hasBookingIds = Boolean(metadata.teacherId || metadata.slots || metadata.studentId);
       const priorTopupTrace = db.findOne('transactions', t => t.paymentReference === reference && t.type === 'wallet_topup');
       paymentType = (!hasBookingIds || priorTopupTrace) ? 'wallet_topup' : paymentType;
@@ -6158,43 +6165,370 @@ app.post('/api/reviews/reply', authenticateToken, requireRole(['Teacher']), asyn
 
 // --- 5. ACADEMY & ELITE TEACHERS ACADEMY ENDPOINTS ---
 
-// POST Enroll in Academy (Subscription Paywall)
-app.post('/api/academy/enroll', authenticateToken, academyLaunchGate, requireRole(['Teacher']), async (req, res) => {
-  const { userId, plan, cardDetails } = req.body;
+// Academy enrolment payment (Emmanuel, 2 Dec 2026): the Academy is a
+// PAID certification at ₦50,000 and the payment is REAL. The legacy
+// POST /api/academy/enroll mock ("Process mock subscription charging" —
+// it never charged anyone, yet enrolled) is DELETED. Enrolment is now
+// granted only against a verified payment record (see
+// server/lib/academyPayment.js):
+//   - POST /api/academy/enroll/checkout starts a payment: wallet in
+//     full (available balance only, never escrow), card via Paystack,
+//     or a split (wallet reserves its portion against the payment
+//     reference; the card charges only the remainder).
+//   - POST /api/academy/enroll/verify settles the return from Paystack
+//     server-to-server through the SAME shared charge path as the
+//     webhook (processSuccessfulCharge), and releases the wallet
+//     reservation in full when the card leg did not complete.
+// Tutor registration itself is FREE — the ₦50,000 is only ever the
+// Academy Certification price, and the client copy says so.
 
-  if (userId !== req.user.uid) {
-    return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
+// Verifies a charge with Paystack server-to-server and, when it is a
+// successful Academy charge, runs it through the shared charge path.
+// Returns the shared path's outcome ('enrolled' | 'already_processed' |
+// 'flagged'), or null when the charge cannot be settled from here
+// (unverifiable, not successful, or not an Academy charge).
+async function verifyAndSettleAcademyPayment(reference) {
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  if (!paystackSecret || paystackSecret.includes('mock_paystack_secret_key')) return null;
+  let tx;
+  try {
+    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { 'Authorization': `Bearer ${paystackSecret}` }
+    });
+    const verifyData = await verifyRes.json().catch(() => null);
+    if (!verifyRes.ok || !verifyData?.status || !verifyData?.data) return null;
+    tx = verifyData.data;
+  } catch (err) {
+    console.error('[ACADEMY] Paystack verification failed:', err);
+    return null;
   }
-
-  const teacher = db.findOne('teachers', t => t.uid === userId || t.id === userId);
-  if (!teacher) {
-    return res.status(404).json({ error: "Teacher profile not found." });
+  if (tx.status !== 'success') return null;
+  let metadata = tx.metadata || {};
+  if (typeof metadata === 'string') {
+    try { metadata = JSON.parse(metadata); } catch { metadata = {}; }
   }
-
-  // Process mock subscription charging
-  const subscriptionFee = plan === 'annual' ? 12000000 : 1500000; // ₦120,000 annual or ₦15,000 monthly in minor kobo
-  
-  // Register enrollment in database
-  await db.update('teachers', teacher.id, {
-    academyEnrolled: true,
-    academyPlan: plan,
-    academyEnrolledAt: new Date().toISOString()
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) metadata = {};
+  if (metadata.paymentType !== ACADEMY_PAYMENT_TYPE) return null;
+  let amountNgnMinor;
+  const chargeAmount = Math.round(Number(tx.amount || 0));
+  const currency = tx.currency || 'NGN';
+  if (currency === 'NGN') {
+    amountNgnMinor = chargeAmount;
+  } else {
+    const config = db.findOne('platform_config', c => c.id === 'default') || {};
+    const rates = config.exchangeRates || { NGN_USD: 0.00125 };
+    const rate = rates[`NGN_${currency}`] || 1;
+    amountNgnMinor = Math.round(chargeAmount / rate);
+  }
+  const result = await processSuccessfulCharge({
+    reference,
+    parentId: metadata.parentId || metadata.teacherId,
+    paymentType: ACADEMY_PAYMENT_TYPE,
+    amountNgnMinor,
+    customerEmail: tx.customer?.email || '',
+    metadata,
+    payload: {},
+    audit: { trigger: 'academy_verify', actorUid: null },
   });
+  return result.outcome;
+}
 
-  // Create an academy ledger notification
-  await db.insert('notifications', {
-    userId,
-    title: "Elite Academy Subscription Secured",
-    message: `Welcome to the Elite Teachers Academy! Your ${plan === 'annual' ? 'annual' : 'monthly'} subscription was successfully authorized. You now have full access to all ${ACADEMY_TOTAL_MODULES} modules, interactive quizzes, video courses, discussion forums, and the Gemini roleplay simulator.`,
-    read: false,
-    createdAt: new Date().toISOString()
-  });
+// POST Start Academy enrolment payment (card / wallet / split)
+app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, requireRole(['Teacher']), paymentRateLimiter, async (req, res) => {
+  try {
+    const useWallet = req.body?.useWallet === true;
+    const userRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
+    const teacherUid = userRecord ? canonicalUid(userRecord) : req.user.uid;
+    const teacherForms = [teacherUid, req.user.uid];
+    let teacher = db.findOne('teachers', t => teacherForms.includes(t.uid) || teacherForms.includes(t.id));
+    if (!teacher) {
+      return res.status(404).json({ error: "Teacher profile not found." });
+    }
 
-  res.json({
-    success: true,
-    message: "Subscription processed successfully. Welcome to the Elite Teachers Academy!",
-    academyEnrolled: true
-  });
+    // Phase 1 (locked): grandfathering / already-enrolled check and
+    // triage of any unfinished earlier attempt.
+    const triage = await withLock(`academy-payment:${teacherUid}`, async () => {
+      teacher = db.findOne('teachers', t => t.id === teacher.id) || teacher;
+      if (teacherHasAcademyAccess(db, teacher, teacherForms)) {
+        // Grandfathering: access earned before paid enrolment (the
+        // enrolled flag, or any module progress) is kept untouched —
+        // the flag is simply healed where progress proves access.
+        if (!teacher.academyEnrolled) {
+          await db.update('teachers', teacher.id, { academyEnrolled: true, academyEnrolledVia: 'grandfathered_progress' });
+        }
+        return { kind: 'already_enrolled' };
+      }
+      const active = findActiveAcademyPayment(db, [teacherUid, teacher.uid, teacher.id]);
+      if (active) {
+        const ageMs = Date.now() - new Date(active.createdAt).getTime();
+        if (active.checkoutUrl && ageMs < ACADEMY_PAYMENT_RESUME_WINDOW_MS) return { kind: 'resumed', record: active };
+        if (!active.checkoutUrl && ageMs < ACADEMY_PAYMENT_RESUME_WINDOW_MS) return { kind: 'in_progress', record: active };
+        return { kind: 'stale', record: active };
+      }
+      return { kind: 'fresh' };
+    });
+
+    if (triage.kind === 'already_enrolled') {
+      return res.json({ success: true, alreadyEnrolled: true, enrolled: true, message: "You already have Academy access." });
+    }
+    if (triage.kind === 'resumed') {
+      const r = triage.record;
+      return res.json({
+        success: true, resumed: true, method: r.method, checkoutUrl: r.checkoutUrl, reference: r.reference,
+        walletPortionMinor: r.walletPortionMinor, cardPortionMinor: r.cardPortionMinor,
+      });
+    }
+    if (triage.kind === 'in_progress') {
+      return res.status(409).json({ error: "A payment is already being prepared for your account. Please wait a moment and try again.", reference: triage.record.reference });
+    }
+    if (triage.kind === 'stale') {
+      // Settle the old attempt if its card leg actually completed
+      // (the shared path takes its own per-teacher lock), otherwise
+      // release its wallet reservation before starting fresh.
+      const stale = triage.record;
+      if (stale.cardPortionMinor > 0) {
+        const outcome = await verifyAndSettleAcademyPayment(stale.reference);
+        if (outcome === 'enrolled' || outcome === 'already_processed') {
+          return res.json({ success: true, alreadyEnrolled: true, enrolled: true, message: "Your earlier Academy payment was verified — your enrollment is active." });
+        }
+      }
+      await withLock(`academy-payment:${teacherUid}`, async () => {
+        const current = findAcademyPaymentByReference(db, stale.reference);
+        if (current) await releaseAcademyReservation(db, { record: current, reason: 'superseded_by_new_attempt' });
+      });
+    }
+
+    // Phase 2 (locked): compute the split from the SERVER's price and
+    // the wallet's AVAILABLE balance (escrow is never spendable),
+    // create the payment record before any money moves, and take the
+    // wallet leg (full payment, or the split reservation).
+    const prepared = await withLock(`academy-payment:${teacherUid}`, async () => {
+      teacher = db.findOne('teachers', t => t.id === teacher.id) || teacher;
+      if (teacherHasAcademyAccess(db, teacher, teacherForms)) return { kind: 'already_enrolled' };
+      const wallet = findTeacherWallet(db, [teacherUid, teacher.uid, teacher.id]);
+      const available = walletAvailableMinor(wallet);
+      const walletPortion = useWallet ? Math.min(available, ACADEMY_ENROLLMENT_PRICE_MINOR) : 0;
+
+      if (walletPortion >= ACADEMY_ENROLLMENT_PRICE_MINOR) {
+        // FULL WALLET: internal debit + immediate enrolment. No
+        // Paystack call is made at all.
+        const record = await createAcademyPaymentRecord(db, {
+          teacher, teacherUid, method: 'wallet',
+          walletPortionMinor: walletPortion, cardPortionMinor: 0,
+          walletId: wallet.id, status: 'processing',
+          audit: { trigger: 'academy_checkout', actorUid: req.user.uid },
+        });
+        await db.update('wallets', wallet.id, { balance: Number(wallet.balance) - walletPortion });
+        await db.insert('transactions', {
+          fromUserId: teacherUid, toUserId: 'system', amount: walletPortion,
+          type: ACADEMY_PAYMENT_LEDGER_TYPE, status: 'completed', method: 'wallet',
+          paymentProcessor: 'wallet', paymentReference: record.reference,
+          date: new Date().toISOString(),
+        });
+        await grantAcademyEnrollment(db, { record, teacher, audit: { trigger: 'academy_checkout', actorUid: req.user.uid } });
+        return { kind: 'wallet_paid', record };
+      }
+
+      // A card leg is needed. The production test-key guard fires
+      // BEFORE any record or hold is written — nothing moves and the
+      // payment is never simulated.
+      const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+      if (process.env.NODE_ENV === 'production' && paystackKeyLooksTest(paystackSecret)) {
+        console.error('[ACADEMY] BLOCKED: a test/mock Paystack key is configured in production. Enrolment payment NOT simulated.');
+        return { kind: 'blocked_test_key' };
+      }
+      if (!paystackSecret || paystackSecret.includes('mock_paystack_secret_key')) {
+        return { kind: 'not_configured' };
+      }
+
+      const cardPortion = ACADEMY_ENROLLMENT_PRICE_MINOR - walletPortion;
+      const record = await createAcademyPaymentRecord(db, {
+        teacher, teacherUid, method: walletPortion > 0 ? 'split' : 'card',
+        walletPortionMinor: walletPortion, cardPortionMinor: cardPortion,
+        walletId: wallet?.id || null, status: walletPortion > 0 ? 'reserved' : 'card_pending',
+        audit: { trigger: 'academy_checkout', actorUid: req.user.uid },
+      });
+      if (walletPortion > 0) {
+        // Reserve the wallet leg against this reference: debited now
+        // (the payout-request pattern), settled on card success,
+        // released back in full if the card leg never completes.
+        await db.update('wallets', wallet.id, { balance: Number(wallet.balance) - walletPortion });
+        await db.insert('transactions', {
+          fromUserId: teacherUid, toUserId: 'system', amount: walletPortion,
+          type: ACADEMY_PAYMENT_LEDGER_TYPE, status: 'reserved', method: 'split',
+          paymentProcessor: 'wallet', paymentReference: record.reference,
+          date: new Date().toISOString(),
+        });
+      }
+      return { kind: 'card_pending', record, email: (userRecord && userRecord.email) || teacher.email || req.user.email };
+    });
+
+    if (prepared.kind === 'already_enrolled') {
+      return res.json({ success: true, alreadyEnrolled: true, enrolled: true, message: "You already have Academy access." });
+    }
+    if (prepared.kind === 'wallet_paid') {
+      return res.json({ success: true, method: 'wallet', enrolled: true, reference: prepared.record.reference, message: "Academy certification paid from your wallet. Your access is active." });
+    }
+    if (prepared.kind === 'blocked_test_key') {
+      return res.status(503).json({ error: "Card payment is unavailable right now. Please try again later or contact support." });
+    }
+    if (prepared.kind === 'not_configured') {
+      return res.status(503).json({ error: "Payment processor is not configured. Please contact support." });
+    }
+
+    // Phase 3: initialize the card leg with Paystack under OUR
+    // reference, so the webhook, the verify call and the payment
+    // record all name the same payment. A failed initialize releases
+    // the wallet reservation in full — the teacher is made whole.
+    const record = prepared.record;
+    const appBase = (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'https://eduvistar.com').replace(/\/$/, '');
+    let authorizationUrl = null;
+    try {
+      const initRes = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: prepared.email,
+          amount: record.cardPortionMinor,
+          currency: 'NGN',
+          reference: record.reference,
+          callback_url: `${appBase}/#dashboard`,
+          metadata: {
+            paymentType: ACADEMY_PAYMENT_TYPE,
+            teacherId: teacherUid,
+            parentId: teacherUid,
+            walletPortionMinor: record.walletPortionMinor,
+            cardPortionMinor: record.cardPortionMinor,
+            amountNgnMinor: record.cardPortionMinor
+          }
+        })
+      });
+      const initData = await initRes.json().catch(() => null);
+      if (!initRes.ok || !initData?.status || !initData?.data?.authorization_url) {
+        throw new Error(initData?.message || 'Paystack initialization failed.');
+      }
+      authorizationUrl = initData.data.authorization_url;
+    } catch (initErr) {
+      console.error('[ACADEMY] Paystack initialization failed:', initErr);
+      await withLock(`academy-payment:${teacherUid}`, async () => {
+        const current = findAcademyPaymentByReference(db, record.reference);
+        if (current) await releaseAcademyReservation(db, { record: current, reason: 'initialize_failed' });
+      });
+      return res.status(502).json({ error: "Payment could not be started. Nothing was charged — please try again." });
+    }
+
+    await db.update(ACADEMY_PAYMENT_COLLECTION, record.id, { checkoutUrl: authorizationUrl, updatedAt: new Date().toISOString() });
+    return res.json({
+      success: true, method: record.method, checkoutUrl: authorizationUrl, reference: record.reference,
+      walletPortionMinor: record.walletPortionMinor, cardPortionMinor: record.cardPortionMinor,
+      amount: record.cardPortionMinor, currency: 'NGN'
+    });
+  } catch (err) {
+    console.error('[ACADEMY] Checkout error:', err);
+    return res.status(500).json({ error: "Internal payment error. Please try again." });
+  }
+});
+
+// POST Verify an Academy card payment on return from Paystack
+app.post('/api/academy/enroll/verify', authenticateToken, academyLaunchGate, requireRole(['Teacher']), paymentRateLimiter, async (req, res) => {
+  try {
+    const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
+    if (!reference) {
+      return res.status(400).json({ error: "A payment reference is required." });
+    }
+    const userRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
+    const teacherUid = userRecord ? canonicalUid(userRecord) : req.user.uid;
+    const record = findAcademyPaymentByReference(db, reference);
+    if (!record || ![teacherUid, req.user.uid].includes(record.teacherId)) {
+      return res.status(404).json({ error: "Payment not found." });
+    }
+    if (record.status === 'settled') {
+      return res.json({ success: true, enrolled: true, status: 'settled', method: record.method });
+    }
+    if (record.method === 'wallet' || record.cardPortionMinor <= 0) {
+      return res.json({ success: false, enrolled: false, status: record.status });
+    }
+    if (record.status === 'released') {
+      return res.json({ success: false, enrolled: false, status: 'released', walletRestored: record.walletPortionMinor > 0 });
+    }
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret || paystackSecret.includes('mock_paystack_secret_key')) {
+      return res.status(503).json({ error: "Payment processor is not configured." });
+    }
+    let tx;
+    try {
+      const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+        headers: { 'Authorization': `Bearer ${paystackSecret}` }
+      });
+      const verifyData = await verifyRes.json().catch(() => null);
+      if (!verifyRes.ok || !verifyData?.status || !verifyData?.data) {
+        return res.json({ success: false, enrolled: false, status: 'not_found' });
+      }
+      tx = verifyData.data;
+    } catch (err) {
+      console.error('[ACADEMY] Paystack verification failed:', err);
+      return res.status(502).json({ error: "Payment verification is temporarily unavailable — please retry." });
+    }
+
+    if (tx.status !== 'success') {
+      // The card leg did not complete (failed, abandoned, or still
+      // pending at Paystack): release the wallet reservation in full
+      // so the teacher is made whole, and report honestly.
+      let walletRestored = false;
+      await withLock(`academy-payment:${record.teacherId}`, async () => {
+        const current = findAcademyPaymentByReference(db, reference);
+        if (current && current.status !== 'settled' && current.status !== 'released') {
+          await releaseAcademyReservation(db, { record: current, reason: `card_${tx.status || 'not_completed'}` });
+          walletRestored = current.walletPortionMinor > 0;
+        }
+      });
+      return res.json({ success: false, enrolled: false, status: 'not_successful', paystackStatus: tx.status, walletRestored });
+    }
+
+    let metadata = tx.metadata || {};
+    if (typeof metadata === 'string') {
+      try { metadata = JSON.parse(metadata); } catch { metadata = {}; }
+    }
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) metadata = {};
+    if (metadata.paymentType !== ACADEMY_PAYMENT_TYPE) {
+      return res.status(400).json({ error: "This reference is not an Academy certification payment." });
+    }
+    let amountNgnMinor;
+    const chargeAmount = Math.round(Number(tx.amount || 0));
+    const currency = tx.currency || 'NGN';
+    if (currency === 'NGN') {
+      amountNgnMinor = chargeAmount;
+    } else {
+      const config = db.findOne('platform_config', c => c.id === 'default') || {};
+      const rates = config.exchangeRates || { NGN_USD: 0.00125 };
+      const rate = rates[`NGN_${currency}`] || 1;
+      amountNgnMinor = Math.round(chargeAmount / rate);
+    }
+    const result = await processSuccessfulCharge({
+      reference,
+      parentId: metadata.parentId || metadata.teacherId,
+      paymentType: ACADEMY_PAYMENT_TYPE,
+      amountNgnMinor,
+      customerEmail: tx.customer?.email || '',
+      metadata,
+      payload: {},
+      audit: { trigger: 'academy_verify', actorUid: req.user.uid },
+    });
+    if (result.outcome === 'enrolled' || result.outcome === 'already_processed') {
+      return res.json({ success: true, enrolled: true, status: 'settled', method: record.method });
+    }
+    if (result.outcome === 'flagged') {
+      return res.json({ success: false, enrolled: false, flagged: true, status: result.details?.flagStatus || 'flagged', reason: result.details?.reason || null });
+    }
+    return res.json({ success: false, enrolled: false, status: 'error' });
+  } catch (err) {
+    console.error('[ACADEMY] Verify error:', err);
+    return res.status(500).json({ error: "Internal payment error. Please try again." });
+  }
 });
 
 // GET Academy Enrollment & Progress Status
@@ -6210,6 +6544,13 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
   }
 
   const progress = db.find('academy_progress', p => p.userId === userId);
+  // Enrolment payment state for the paywall: the price comes from the
+  // server (the client never hardcodes it), the wallet figure is the
+  // AVAILABLE balance only (escrow is never spendable), and any
+  // unfinished payment attempt is surfaced so the teacher can resume
+  // or see its state instead of paying twice.
+  const statusWallet = findTeacherWallet(db, [userId, teacher.uid, teacher.id]);
+  const pendingPayment = findActiveAcademyPayment(db, [userId, teacher.uid, teacher.id]);
   // Certification is derived here from the server's own verified progress
   // records (lib/academy.js) — never from anything the client claims. The
   // module structure is served so surfaces like the dashboard Academy tab
@@ -6227,6 +6568,15 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
     enrolled: !!teacher.academyEnrolled,
     plan: teacher.academyPlan || null,
     enrolledAt: teacher.academyEnrolledAt || null,
+    enrollmentPriceMinor: ACADEMY_ENROLLMENT_PRICE_MINOR,
+    walletAvailableMinor: walletAvailableMinor(statusWallet),
+    pendingAcademyPayment: pendingPayment ? {
+      reference: pendingPayment.reference,
+      method: pendingPayment.method,
+      status: pendingPayment.status,
+      walletPortionMinor: pendingPayment.walletPortionMinor,
+      cardPortionMinor: pendingPayment.cardPortionMinor,
+    } : null,
     completedModules: completedModuleIds,
     xp: completedModuleIds.length * 200,
     totalModules: ACADEMY_TOTAL_MODULES,
