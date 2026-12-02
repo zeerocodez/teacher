@@ -1,0 +1,101 @@
+// Public rate card — the rate card as a native section of the teacher's
+// PUBLIC profile page (src/components/PublicRateCard.jsx), wired into
+// src/components/TeacherPublicProfile.jsx (Emmanuel's decision, 2 Dec 2026:
+// he looked for the rate card on the public teachers pages, where only the
+// dashboard share-image generator existed).
+//
+// Covers, in the codebase's pattern (pure model imports + JSX source
+// inspection, as in tests/teacherRateCard.test.js):
+//  - the panel composes buildRateCardModel — the SAME data shaping as the
+//    dashboard PNG — so the two surfaces can never disagree;
+//  - grade honesty flows through the model: a Grade B badge carries the
+//    verified wording; a Freemium / Provisional teacher's badge, hook and
+//    why-points carry NO verified wording anywhere;
+//  - the rate is the record's stored minor-unit `rate` (kobo);
+//  - the component claims nothing the record doesn't prove (no scores, no
+//    counts, no invented history) and invents no data path of its own
+//    (no fetch — it renders the record the profile already loaded);
+//  - the profile wires the panel in above the mobile tab switcher with the
+//    booking hand-over, and the dashboard canvas generator is untouched.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readRepo = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+const { buildRateCardModel } = await import('../src/utils/teacherRateCard.js');
+
+const GRADE_B = {
+  name: 'Dorcas Adenigba', username: 'dorcas-english',
+  subjects: ['English Language', 'Literature-in-English', 'Grammar & Composition'],
+  curricula: ['WAEC', 'JAMB', 'Middle School (Ages 12-14)', 'High School (Ages 15-18)'],
+  location: 'Lagos, Nigeria', lessonModes: ['home', 'online'],
+  status: 'verified', verified: true, tier: 'Grade B', rate: 500000,
+  bio: 'Secondary English and Literature tutor focusing on grammar mastery and rigorous preparation for WAEC and JAMB examinations.',
+  avatar: 'https://res.cloudinary.com/demo/image/upload/dorcas.jpg',
+};
+
+const FREEMIUM = {
+  name: 'New Tutor', username: 'newtutor', subjects: ['English'], rate: 400000,
+  status: 'onboarding', verified: false,
+};
+
+test('public rate card: Grade B model badge carries the verified wording', () => {
+  const m = buildRateCardModel(GRADE_B);
+  assert.equal(m.badgeText, '✓ VERIFIED PROFESSIONAL · GRADE B');
+  assert.equal(m.badgeKind, 'emerald');
+  assert.equal(m.hasRealPhoto, true);
+});
+
+test('public rate card: a Freemium teacher gets NO verified wording anywhere on the card', () => {
+  const m = buildRateCardModel(FREEMIUM);
+  assert.equal(m.badgeKind, 'neutral');
+  assert.doesNotMatch(m.badgeText, /verified/i);
+  assert.doesNotMatch(m.hook, /verified/i);
+  for (const point of m.whyPoints) assert.doesNotMatch(point, /verified/i);
+});
+
+test('public rate card: rate comes from the stored minor-unit rate', () => {
+  assert.equal(buildRateCardModel(GRADE_B).rateNaira, 5000);
+  assert.equal(buildRateCardModel({ name: 'Ada', username: 'ada' }).rateNaira, null);
+});
+
+test('public rate card: component composes the shared model and fetches nothing itself', () => {
+  const src = readRepo('src/components/PublicRateCard.jsx');
+  assert.match(src, /buildRateCardModel/);
+  assert.match(src, /data-testid="public-rate-card"/);
+  assert.doesNotMatch(src, /fetch\(/, 'the panel renders the already-loaded record — no extra reads');
+  assert.doesNotMatch(src, /drawRateCard/, 'the canvas PNG stays the dashboard artefact, not the page render');
+});
+
+test('public rate card: component claims nothing the record does not prove', () => {
+  const src = readRepo('src/components/PublicRateCard.jsx').toLowerCase();
+  const banned = [
+    'students taught', 'lessons completed', 'years of experience',
+    '5-star', '5 star', 'top rated', 'best tutor', 'guaranteed',
+    'matched in 4h', 'within 4 hours',
+  ];
+  for (const phrase of banned) {
+    assert.ok(!src.includes(phrase), `invented/unapproved claim in PublicRateCard: ${phrase}`);
+  }
+});
+
+test('public rate card: profile wires the panel in with the booking hand-over', () => {
+  const profile = readRepo('src/components/TeacherPublicProfile.jsx');
+  assert.match(profile, /import PublicRateCard from '\.\/PublicRateCard';/);
+  assert.match(profile, /<PublicRateCard/);
+  assert.match(profile, /handleRateCardBook/);
+  // Panel sits above the mobile tab switcher so it is visible on any tab.
+  const cardIdx = profile.indexOf('<PublicRateCard');
+  const tabsIdx = profile.indexOf('Mobile View Navigation');
+  assert.ok(cardIdx > 0 && tabsIdx > cardIdx, 'rate card renders before the mobile tab switcher');
+});
+
+test('public rate card: dashboard generator is untouched', () => {
+  const dash = readRepo('src/components/TeacherRateCard.jsx');
+  assert.match(dash, /drawRateCard/);
+  assert.match(dash, /buildRateCardModel/);
+});
