@@ -492,10 +492,10 @@ export default function TutorDirectory({
             DATABASE REGISTRY
           </span>
           <h2 className="font-heading font-extrabold text-3xl sm:text-4xl text-brand-moss tracking-tight">
-            Verified Tutor Directory
+            Tutor Directory — Grades in the Open
           </h2>
           <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
-            Discover background-checked African educators for 1-on-1 online and home lessons. 100% escrow payment protection guaranteed.
+            Other platforms say "verified". We show you the checklist: every tutor here carries a public grade — Grade A, Grade B, or Provisional — and every profile lists, item by item, what has been checked and what is still outstanding. Every lesson is paid through escrow, released only after the lesson happens.
           </p>
         </div>
 
@@ -896,7 +896,7 @@ export default function TutorDirectory({
           </div>
           <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No Matching Tutors Found</h3>
           <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
-            We couldn't find any verified tutors matching your selected subject, experience level, or budget parameters. Try clearing your filters or broadening your search terms.
+            We couldn't find any tutors matching your selected subject, experience level, or budget parameters. Try clearing your filters or broadening your search terms.
           </p>
           <button
             type="button"

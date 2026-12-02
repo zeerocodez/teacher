@@ -309,7 +309,7 @@ export default function TeacherPublicProfile({
             }}
             className="py-2.5 px-6 rounded-full bg-brand-clay text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-clay/90 transition-all shadow-md cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" /> Browse Verified Tutors
+            <Sparkles className="w-4 h-4" /> Browse All Tutors
           </button>
         </div>
       </div>
@@ -750,7 +750,10 @@ export default function TeacherPublicProfile({
             <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss">Teacher Grade — why {teacher.name} holds it</h3>
             <TeacherGradeBadge teacher={teacher} showWhy={false} size="lg" />
           </div>
-          <p className="mt-2 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
+          <p className="mt-2 font-sans text-xs sm:text-sm font-semibold text-brand-moss leading-relaxed">
+            Other platforms say "verified". EduVistar shows you the checklist.
+          </p>
+          <p className="mt-1 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
             {getTeacherGrade(teacher).grade === 'Freemium'
               ? 'This teacher is PROVISIONAL (Freemium): vetting is not complete and they are not verified. The checklist below shows openly what is still outstanding.'
               : 'This grade is worked out from the checklist below — the same criteria, checked the same way, for every teacher on EduVistar.'}

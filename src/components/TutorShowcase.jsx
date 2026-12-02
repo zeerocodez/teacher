@@ -74,14 +74,14 @@ export default function TutorShowcase({
             FEATURED EDUCATORS · TODAY'S ROTATION
           </span>
           <h2 className="font-heading font-extrabold text-3xl sm:text-4xl text-brand-moss tracking-tight">
-            Meet Our Verified Tutors
+            Meet Our Tutors — Grades in the Open
           </h2>
           <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
-            A rotating selection of background-checked educators for 1-on-1 online and home lessons — a new selection every day. Browse the full directory to search every tutor by subject, city and budget.
+            A rotating selection of EduVistar educators for 1-on-1 online and home lessons — a new selection every day. Every card shows the tutor's grade; open a profile to see the vetting checklist behind it. Browse the full directory to search every tutor by subject, city and budget.
           </p>
           {total != null && tutors.length > 0 && (
             <p className="font-sans text-xs text-brand-charcoal/60 mt-2">
-              Showing <b className="text-brand-moss font-bold">{tutors.length}</b> of <b className="text-brand-moss font-bold">{total}</b> verified {total === 1 ? 'tutor' : 'tutors'} — today's rotation
+              Showing <b className="text-brand-moss font-bold">{tutors.length}</b> of <b className="text-brand-moss font-bold">{total}</b> {total === 1 ? 'tutor' : 'tutors'} — today's rotation
             </p>
           )}
         </div>
@@ -147,7 +147,7 @@ export default function TutorShowcase({
         <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-10 md:p-14 text-center max-w-xl mx-auto shadow-sm">
           <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No Tutors to Show Yet</h3>
           <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
-            No verified tutors are available to showcase right now. Please check back shortly, or request a tutor match and we will find one for you.
+            No tutors are available to showcase right now. Please check back shortly, or request a tutor and tell us what your child needs.
           </p>
           {onViewAll && (
             <button

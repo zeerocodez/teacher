@@ -449,7 +449,7 @@ export default function RequestTutorModal({ isOpen, onClose }) {
                         <h4 className="font-heading font-bold text-sm text-brand-moss">Home Tutoring</h4>
                       </div>
                       <p className="text-[11px] text-brand-charcoal/70 leading-relaxed">
-                        A vetted, background-checked teacher visits your home in-person.
+                        A vetted teacher visits your home in-person — their grade and vetting checklist are on their profile for you to check.
                       </p>
                     </div>
 
