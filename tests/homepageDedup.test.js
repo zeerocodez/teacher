@@ -48,8 +48,13 @@ test('dedup: Register as a Tutor recruitment block appears once', () => {
 test('dedup: standalone Manifesto statement section is gone, Trust Manifesto stays', () => {
   assert.ok(!appJsx.includes('id="manifesto"'), 'duplicate manifesto section is back');
   assert.ok(!appJsx.includes('Most tutoring sites hand you a list of strangers'), 'duplicate manifesto copy is back');
+  // NOTE (updated 2 Dec 2026): the manifesto headline previously read
+  // "You can check the tutor. You control the money." The approved
+  // offers implementation (OFFERS_AND_POSITIONING.md §2.2) sets the
+  // canonical positioning line — "Check the tutor. Control the money.
+  // Read the report." — and the headline now carries it verbatim.
   assert.ok(
-    appJsx.includes('You can check the tutor. You control the money.'),
+    appJsx.includes('Check the tutor. Control the money.'),
     'the kept Vetting Trust Manifesto headline is missing'
   );
 });

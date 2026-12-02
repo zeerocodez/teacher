@@ -106,6 +106,38 @@ test('homepage: hero keeps the pre-L5 headline and the two-CTAs layout (Emmanuel
   assert.ok(!i18n.includes('And get proof of every lesson.'), 'L5 hero headline line 2 is back in i18n');
 });
 
+test('homepage: approved offers copy is live (Emmanuel, 2 Dec 2026)', () => {
+  // The approved offers (OFFERS_AND_POSITIONING.md Part A) as implemented:
+  // positioning line, A1 Protected First Lesson, A3 Teachers Keep 85,
+  // A4 Report After Every Lesson. A5 Priority Rematch stays unpublished
+  // until it is staffed — it must not appear in the landing sources.
+  assert.ok(appJsx.includes('Check the tutor. Control the money.'), 'positioning line missing from the manifesto headline');
+  assert.ok(appJsx.includes('Read the report.'), 'positioning line third clause missing');
+  assert.ok(appJsx.includes('THE PROTECTED FIRST LESSON'), 'A1 offer band missing');
+  assert.ok(appJsx.includes("If it doesn't happen, you don't pay."), 'A1 headline missing');
+  assert.ok(appJsx.includes('Teachers Keep 85'), 'A3 lead teacher offer missing');
+  assert.ok(appJsx.includes('You keep 85%'), 'A3 headline missing');
+  assert.ok(appJsx.includes('flat 15%'), 'A3 flat-commission framing missing');
+  assert.ok(appJsx.includes('bundled free with your registration'), 'A3 bundled-Academy line missing');
+  assert.ok(appJsx.includes('A Report After Every Lesson'), 'A4 offer heading missing');
+  assert.ok(!appJsx.includes('Priority Rematch'), 'A5 Priority Rematch must stay unpublished until staffed');
+});
+
+test('directory & showcase: no blanket verification claims (A2 honesty)', () => {
+  // Background clearance is a Grade A criterion, not a platform-wide
+  // fact, and Provisional tutors are never "verified" — directory and
+  // showcase copy must use the grade/checklist framing instead.
+  const directory = readSrc('src/components/TutorDirectory.jsx');
+  const showcase = readSrc('src/components/TutorShowcase.jsx');
+  for (const [file, source] of Object.entries({ 'TutorDirectory.jsx': directory, 'TutorShowcase.jsx': showcase })) {
+    assert.ok(!source.includes('background-checked'), `${file} still claims blanket background checks`);
+    assert.ok(!source.includes('Verified Tutor Directory'), `${file} still blanket-labels the directory verified`);
+    assert.ok(!source.includes('Meet Our Verified Tutors'), `${file} still blanket-labels tutors verified`);
+    assert.ok(!source.includes('100% escrow payment protection guaranteed'), `${file} still carries the old guarantee wording`);
+  }
+  assert.ok(directory.includes('We show you the checklist'), 'A2 headline missing from the directory header');
+});
+
 test('homepage: FAQ answers the real parent objections', () => {
   for (const q of [
     "What happens if the tutor doesn't show up?",
