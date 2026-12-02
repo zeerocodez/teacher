@@ -2331,7 +2331,7 @@ export default function App() {
                 You set the price. You keep 85%.
               </h3>
               <p className="font-sans text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed">
-                Teach online or in person, on your own schedule. EduVistar takes a flat 15% — only on lessons you actually deliver, never before. No listing fees, no paying for contacts, no handing your first lesson to the platform. Parents pay into escrow before your lesson, so your money is secured before you teach. And Elite Teachers Academy certification is bundled free with your registration — it's how you climb to Grade A.
+                Teach online or in person, on your own schedule. EduVistar takes a flat 15% — only on lessons you actually deliver, never before. No listing fees, no paying for contacts, no handing your first lesson to the platform. Parents pay into escrow before your lesson, so your money is secured before you teach. And when you're ready to climb to Grade A, Elite Teachers Academy certification is a ₦50,000 investment — the credential that prepares you for international teaching work.
               </p>
             </div>
             <button

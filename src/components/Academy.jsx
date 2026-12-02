@@ -647,7 +647,7 @@ export default function Academy({
             <ShieldAlert className="w-8 h-8 text-brand-clay mx-auto" />
             <h3 className="font-heading font-bold text-xl text-white">Are you a registered educator?</h3>
             <p className="font-sans text-xs text-brand-cream/70 max-w-md mx-auto">
-              Access to the Elite Academy dashboard, quiz workspace, discussion forums, and certification modules is reserved exclusively for registered tutors — and Academy certification is bundled with tutor registration, at no separate fee.
+              Access to the Elite Academy dashboard, quiz workspace, discussion forums, and certification modules is reserved exclusively for registered tutors. Academy certification is a paid programme — ₦50,000 — an investment in Grade A standing and readiness for international teaching placements.
             </p>
             <button
               type="button"
@@ -660,7 +660,7 @@ export default function Academy({
               }}
               className="inline-block btn-magnetic py-3 px-8 bg-brand-clay hover:bg-brand-clay/95 rounded-full text-white font-bold uppercase tracking-wider text-xs shadow-lg shadow-brand-clay/10"
             >
-              Register as a Tutor — Academy Included
+              Register as a Tutor — Academy Certification: ₦50,000
             </button>
           </div>
         </div>
