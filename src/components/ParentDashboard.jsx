@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Sparkles, 
   BarChart2, 
@@ -87,6 +87,21 @@ export default function ParentDashboard({
   const [submissionMessage, setSubmissionMessage] = useState('');
 
   const [isAddChildOpen, setIsAddChildOpen] = useState(false);
+  const addChildFormRef = useRef(null);
+
+  // The add-child form only renders inside the Progress (Academic Overview)
+  // tab, so every "add child" trigger must switch to that tab first —
+  // otherwise the click opens a form on a tab the parent is not looking at
+  // and the button appears dead. Once the tab has rendered, scroll the form
+  // into view so the parent lands on it.
+  const openAddChild = () => {
+    setActiveTab('progress');
+    setIsAddChildOpen(true);
+    setTimeout(() => {
+      addChildFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  };
+
   const [newChildName, setNewChildName] = useState('');
   const [newChildSubjects, setNewChildSubjects] = useState('');
   const [addChildError, setAddChildError] = useState('');
@@ -717,7 +732,22 @@ export default function ParentDashboard({
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
-      
+
+      {/* Role banner: state plainly which dashboard this session is viewing */}
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-moss px-4 py-3 shadow-sm">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand-cream">
+          Logged in as:
+        </span>
+        <span className="rounded-full bg-brand-clay px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+          Parent
+        </span>
+        {(currentUser?.displayName || currentUser?.email) && (
+          <span className="font-sans text-[11px] text-brand-cream/80">
+            {currentUser?.displayName || ''}{currentUser?.displayName && currentUser?.email ? ' · ' : ''}{currentUser?.email || ''}
+          </span>
+        )}
+      </div>
+
       {/* Redesigned Parent Command Center Header */}
       <div className="mb-10">
         
@@ -786,7 +816,7 @@ export default function ParentDashboard({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAddChildOpen(true)}
+                onClick={openAddChild}
                 title="Add Another Child Profile"
                 className="ml-1 p-1.5 rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss text-xs font-bold transition-colors cursor-pointer"
               >
@@ -1156,7 +1186,7 @@ export default function ParentDashboard({
                 expect: "Customizes curriculum matching (WAEC, IGCSE, British, Primary).",
                 completed: students.length > 0,
                 actionLabel: students.length > 0 ? "Add Another Child" : "Add Child Profile",
-                action: () => setIsAddChildOpen(true)
+                action: () => openAddChild()
               },
               {
                 step: 3,
@@ -1283,7 +1313,7 @@ export default function ParentDashboard({
                 <div className="flex justify-between items-center mb-3">
                   <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SELECT STUDENT</span>
                   <button
-                    onClick={() => setIsAddChildOpen(true)}
+                    onClick={openAddChild}
                     className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline"
                   >
                     <PlusCircle className="w-3.5 h-3.5" /> Add Child Profile
@@ -1291,7 +1321,7 @@ export default function ParentDashboard({
                 </div>
 
                 {isAddChildOpen && (
-                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
+                  <div ref={addChildFormRef} className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
                     <h4 className="font-heading font-bold text-xs text-brand-moss">Create Child Profile</h4>
                     <div className="space-y-3">
                       <div>
@@ -1366,7 +1396,7 @@ export default function ParentDashboard({
                       <p className="text-[11px] text-brand-charcoal/60">Add your child's profile to track their homework scores, pedagogical lesson notes, and cognitive insights.</p>
                       <button
                         type="button"
-                        onClick={() => setIsAddChildOpen(true)}
+                        onClick={openAddChild}
                         className="btn-magnetic mt-1 py-1.5 px-3.5 rounded-lg bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
                       >
                         + Add First Child Profile
@@ -1390,7 +1420,7 @@ export default function ParentDashboard({
                       <span className="font-sans text-[10px]">Add a 2nd child profile to unlock the <b>10% Family Sibling Discount</b>.</span>
                     </div>
                     <button
-                      onClick={() => setIsAddChildOpen(true)}
+                      onClick={openAddChild}
                       className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline shrink-0"
                     >
                       + Add Sibling
