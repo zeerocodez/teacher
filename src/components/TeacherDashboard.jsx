@@ -15,6 +15,7 @@ import VerifyIdentityCta from './VerifyIdentityCta';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
 import TeacherRateCard from './TeacherRateCard';
+import LessonTimer from './LessonTimer';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
@@ -745,6 +746,27 @@ export default function TeacherDashboard({
     }
   };
 
+  // End Lesson Handler (Emmanuel's policy, 2 Dec 2026): ending records who
+  // ended the lesson and the elapsed minutes — it never releases escrow.
+  // Payment moves only when the parent signs off.
+  const handleEndLesson = async (session) => {
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${session.id}/end`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "Failed to end lesson");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Connection failed. Could not end the lesson. Please check your network and retry.");
+    }
+  };
+
   const handleGenerateAiReport = async (studentName) => {
     if (!studentName) return;
     setActiveReportStudent(studentName);
@@ -1397,6 +1419,11 @@ export default function TeacherDashboard({
                           <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-1 uppercase">
                             ✓ {session.status}
                           </span>
+
+                          {/* Live lesson clock + end-lesson (shared with the parent's card) */}
+                          <div className="mt-2">
+                            <LessonTimer session={session} viewerRole="Teacher" onEndLesson={handleEndLesson} />
+                          </div>
                           
                           <div className="mt-3 w-full sm:w-80">
                             {(!session.classLink && session.status !== 'Completed') ? (
@@ -1498,6 +1525,19 @@ export default function TeacherDashboard({
                           </button>
                         </div>
                       </div>
+
+                      {/* Ended-lesson banner: payment now waits on the parent's confirmation */}
+                      {session.lessonEnded && session.status !== 'Completed' && (
+                        <div className="w-full p-3 bg-amber-50 border border-amber-200 rounded-xl text-left">
+                          <p className="text-[11px] text-amber-900 leading-snug">
+                            {session.endedByRole === 'Teacher' ? (
+                              <><b>You ended this lesson</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes — awaiting parent confirmation. Payment is released once the parent signs off.</>
+                            ) : (
+                              <><b>The parent ended this lesson</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes — awaiting parent confirmation. Payment is released once the parent signs off.</>
+                            )}
+                          </p>
+                        </div>
+                      )}
 
                       {/* Inline Arrival PIN Verification Input Box */}
                       {handshakeInputSessionId === session.id && (
