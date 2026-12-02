@@ -35,6 +35,7 @@
 // (flagged_duplicate_academy_payment), never silently swallowed.
 import crypto from 'crypto';
 import { sendTransactionalEmail } from '../services/email.js';
+import { notifyWhatsApp } from './whatsapp/notify.js';
 
 // The one Academy price: ₦50,000 in minor units (kobo). Server-side
 // only — the client displays the price the status endpoint serves.
@@ -237,6 +238,18 @@ export async function grantAcademyEnrollment(db, { record, teacher, audit = null
       enrolled_date: new Date(now).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
     });
   }
+
+  // WhatsApp confirmation (Phase 1, env-gated dark): every enrolment —
+  // card, wallet-full and split — funnels through this one grant, so
+  // this is the single exactly-once site for the event; dedupe is
+  // anchored on the payment reference. notifyWhatsApp never throws.
+  await notifyWhatsApp({
+    event: 'academy_enrolment_confirmed',
+    dedupeKey: `academy_enrolment_confirmed:${record.reference}`,
+    userId: teacherUid,
+    teacherId: teacherUid,
+    context: { teacherName: teacher.name || teacherUser?.displayName || 'Teacher' },
+  });
 
   return settled;
 }

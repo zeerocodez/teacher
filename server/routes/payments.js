@@ -12,6 +12,7 @@ import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail,
 import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
+import { notifyWhatsApp } from '../lib/whatsapp/notify.js';
 import {
   ACADEMY_PAYMENT_TYPE,
   ACADEMY_PAYMENT_COLLECTION,
@@ -664,6 +665,28 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         await issueBookingInvoice({ parent: parentUser, sessions: createdCardSessions, paymentMethod: 'Card' });
       } catch (invoiceErr) {
         console.error('[PAYMENTS] Failed to issue booking invoice (booking unaffected):', invoiceErr);
+      }
+
+      // Transactional WhatsApp notifications (Phase 1, env-gated
+      // dark): the same booking_confirmed events as the wallet path,
+      // deduped on the first created session — a re-delivered webhook
+      // or reconcile re-run can never message either party twice.
+      // notifyWhatsApp never throws.
+      const firstCardSession = createdCardSessions[0];
+      if (firstCardSession) {
+        await notifyWhatsApp({
+          event: 'booking_confirmed_parent',
+          dedupeKey: `booking_confirmed_parent:${firstCardSession.id}`,
+          userId: effectiveParentId,
+          context: { session: firstCardSession, parentName: parentUser?.displayName || 'Parent' },
+        });
+        await notifyWhatsApp({
+          event: 'booking_confirmed_teacher',
+          dedupeKey: `booking_confirmed_teacher:${firstCardSession.id}`,
+          userId: teacherId,
+          teacherId,
+          context: { session: firstCardSession, teacherName, parentName: parentUser?.displayName || 'Parent' },
+        });
       }
 
       return { httpStatus: 200, body: { success: true, message: "Session booked and fees split successfully." }, outcome: 'booked', details: { canonicalParentId: effectiveParentId } };

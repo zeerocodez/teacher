@@ -181,6 +181,12 @@ export const collections = [
   // by the cron sweep BEFORE a money write (stuck-run reconciliation), so
   // it stays HOT by default per the classification rule above.
   'commission_sweeps',
+  // WhatsApp notification audit log (server/lib/whatsapp/notify.js): one
+  // record per dedupe key — recipient, event, template, status, provider
+  // message id. Consulted by the notify layer BEFORE every send (the
+  // exactly-once dedupe check), so it stays HOT by default per the
+  // classification rule above.
+  'whatsapp_notifications',
   // Academy enrolment payments (server/lib/academyPayment.js): one record
   // per ₦50,000 certification payment attempt — created BEFORE any money
   // moves, consulted by the webhook/verify grant path and by checkout

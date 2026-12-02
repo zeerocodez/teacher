@@ -26,6 +26,8 @@ import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
 import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
+import { notifyWhatsApp } from './lib/whatsapp/notify.js';
+import { maybeRunLessonReminders } from './lib/lessonReminders.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import {
@@ -44,7 +46,7 @@ import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherH
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
-import { sendWhatsAppNotification } from './services/whatsapp.js';
+
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
 import { decodeBioEntities } from '../src/utils/bioText.js';
@@ -1964,6 +1966,27 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
       sendTutorRequestAcknowledgement({ request: cleanRequest, matches, teachersById });
     } catch (emailErr) {
       console.error('[CONCIERGE] Tutor-request acknowledgement email failed (request still saved):', emailErr);
+    }
+
+    // WhatsApp acknowledgement (Phase 1, env-gated dark): to the number
+    // the requester gave on the form — they may have no account, so the
+    // recipient is the request's own phone. 'received' always fires;
+    // 'matched' only when smart matching found tutors, mirroring the
+    // two email subjects above. notifyWhatsApp never throws and no-ops
+    // when disabled; dedupe is anchored on the request id.
+    await notifyWhatsApp({
+      event: 'tutor_request_received',
+      dedupeKey: `tutor_request_received:${requestId}`,
+      phone: cleanRequest.phone,
+      context: { request: cleanRequest },
+    });
+    if (matches.length > 0) {
+      await notifyWhatsApp({
+        event: 'tutor_request_matched',
+        dedupeKey: `tutor_request_matched:${requestId}`,
+        phone: cleanRequest.phone,
+        context: { request: cleanRequest, matches },
+      });
     }
 
     res.json({ success: true, requestId, matchCount: matches.length, message: "Tutor match request registered successfully. An EduVista advisor will contact you shortly." });
@@ -4193,34 +4216,26 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     console.error("Failed to send booking notification email to teacher:", err);
   }
 
-  // Instant WhatsApp Transactional Dispatch
-  try {
-    const parentPhone = parentUser.phone || parentUser.whatsapp;
-    if (parentPhone) {
-      sendWhatsAppNotification(parentPhone, 'booking_confirmed_parent', {
-        parentName: parentUser.displayName || 'Parent',
-        teacherName,
-        subject: subject || defaultSubject,
-        slotDate: slot.day,
-        slotTime: slot.time,
-        arrivalPin: lastSession?.arrivalPin
-      });
-    }
-
-    const teacherUser = db.findOne('users', u => u.uid === teacherId);
-    const teacherPhone = teacherUser?.phone || teacherUser?.whatsapp || teacherProfile?.whatsapp;
-    if (teacherPhone) {
-      sendWhatsAppNotification(teacherPhone, 'lesson_booked_teacher', {
-        teacherName,
-        parentName: parentUser.displayName || 'Parent',
-        subject: subject || defaultSubject,
-        slotDate: slot.day,
-        slotTime: slot.time,
-        lessonMode: teacherProfile?.lessonModes?.includes('home') ? 'In-Person Home Tutoring' : 'Online Global'
-      });
-    }
-  } catch (waErr) {
-    console.warn("WhatsApp notification dispatch notice:", waErr.message);
+  // Transactional WhatsApp notifications (Phase 1, env-gated dark):
+  // the booking is created and escrow is locked — tell both parties.
+  // notifyWhatsApp never throws and no-ops when disabled; dedupe is
+  // anchored on the first session of the booking so a multi-slot
+  // booking messages each party exactly once.
+  const firstSession = createdSessions[0];
+  if (firstSession) {
+    await notifyWhatsApp({
+      event: 'booking_confirmed_parent',
+      dedupeKey: `booking_confirmed_parent:${firstSession.id}`,
+      userId: parentId,
+      context: { session: firstSession, parentName: parentUser.displayName || 'Parent' },
+    });
+    await notifyWhatsApp({
+      event: 'booking_confirmed_teacher',
+      dedupeKey: `booking_confirmed_teacher:${firstSession.id}`,
+      userId: teacherId,
+      teacherId,
+      context: { session: firstSession, teacherName, parentName: parentUser.displayName || 'Parent' },
+    });
   }
 
   res.json({
@@ -4400,6 +4415,14 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
       console.error("Failed to send booking confirmation email to parent:", err);
     }
 
+    // WhatsApp to the parent (Phase 1, env-gated, deduped per session).
+    await notifyWhatsApp({
+      event: 'booking_accepted',
+      dedupeKey: `booking_accepted:${session.id}`,
+      userId: session.parentId,
+      context: { session },
+    });
+
     return res.json(updated);
   } else if (action === "Reject") {
     // Full refund to the parent, reversing whichever escrow hold funded
@@ -4426,6 +4449,16 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
     } catch (err) {
       console.error("Failed to send booking rejection email to parent:", err);
     }
+
+    // WhatsApp to the parent (Phase 1, env-gated, deduped per session).
+    // The refund itself already happened inside refundPendingBooking —
+    // this message only reports the outcome.
+    await notifyWhatsApp({
+      event: 'booking_declined',
+      dedupeKey: `booking_declined:${session.id}`,
+      userId: session.parentId,
+      context: { session },
+    });
 
     return res.json(updated);
   } else {
@@ -4560,15 +4593,16 @@ app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticat
     clockLog
   });
 
-  // Notify parent on WhatsApp that tutor has safely arrived and started class
-  const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (parentUser && (parentUser.phone || parentUser.whatsapp)) {
-    sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'lesson_arrival_handshake', {
-      teacherName: session.teacherName,
-      studentName: session.studentName,
-      arrivalPin: session.arrivalPin
-    });
-  }
+  // Notify the parent on WhatsApp that the tutor has arrived and the
+  // lesson has started (Phase 1 template engine; env-gated, deduped per
+  // session). The arrival PIN itself is never a message parameter — it
+  // lives in the parent's app, which the message prompts them to open.
+  await notifyWhatsApp({
+    event: 'lesson_arrival',
+    dedupeKey: `lesson_arrival:${session.id}`,
+    userId: session.parentId,
+    context: { session },
+  });
 
   res.json({ success: true, message: "Arrival handshake verified! Lesson clock started.", session: updated });
 });
@@ -4690,6 +4724,16 @@ app.post('/api/sessions/:id/end', authenticateToken, async (req, res) => {
       'Lesson Ended by Your Tutor',
       `${session.teacherName || 'Your tutor'} ended the lesson with ${session.studentName || 'your child'} after ${elapsedMinutes} of ${SESSION_DURATION_MINUTES} minutes. Please confirm the lesson to release payment — or report an issue if it was not delivered.`
     );
+    // WhatsApp sign-off prompt (Phase 1, env-gated, deduped per
+    // session): the parent's confirmation is what releases payment,
+    // and parents live on WhatsApp — this is the message that gets the
+    // teacher paid without a chase.
+    await notifyWhatsApp({
+      event: 'signoff_needed',
+      dedupeKey: `signoff_needed:${session.id}`,
+      userId: session.parentId,
+      context: { session },
+    });
   } else {
     await createNotification(
       session.teacherId,
@@ -5719,7 +5763,18 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Commission sweep failed (escrow result unaffected):", sweepErr);
       commissionSweep = { ran: false, error: 'commission_sweep_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep });
+    // WhatsApp lesson reminders (Phase 1): day-before reminders for
+    // tomorrow's confirmed lessons, to parent and teacher. Env-gated
+    // dark — with WhatsApp notifications unconfigured this is a clean
+    // no-op. Fully isolated like the sweeps above.
+    let lessonReminders = { ran: false };
+    try {
+      lessonReminders = await maybeRunLessonReminders({ db });
+    } catch (reminderErr) {
+      console.error("Lesson reminder sweep failed (escrow result unaffected):", reminderErr);
+      lessonReminders = { ran: false, error: 'lesson_reminders_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });
@@ -6159,6 +6214,17 @@ app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admi
     }
 
     await createNotification(payoutReq.teacherId, 'payout_approved', 'Payout Approved', `Your payout of ₦${payoutReq.amount/100} has been processed and sent to your bank account.`);
+
+    // WhatsApp to the teacher (Phase 1, env-gated, deduped per payout
+    // request): the money has left for their bank — the message they
+    // will actually see today.
+    await notifyWhatsApp({
+      event: 'payout_sent',
+      dedupeKey: `payout_sent:${payoutReq.id}`,
+      userId: payoutReq.teacherId,
+      teacherId: payoutReq.teacherId,
+      context: { formattedAmount: `₦${(payoutReq.amount / 100).toLocaleString('en-US')}` },
+    });
 
     try {
       const teacherUser = db.findOne('users', u => u.uid === payoutReq.teacherId);
@@ -7512,25 +7578,18 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
     console.warn("Could not insert communication_books record:", e);
   }
 
-  // Notify Parent on WhatsApp with full Communication Book details.
-  // Skipped for placeholder entries: there is no teacher note to send, and
-  // the WhatsApp template would substitute its own filler wording.
-  const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
-    try {
-      sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
-        parentName: parentUser.displayName || 'Parent',
-        teacherName: communicationBook.teacherName,
-        studentName: communicationBook.studentName,
-        classSummary: communicationBook.classSummary,
-        homework: communicationBook.homework,
-        topicsCovered: communicationBook.topicsCovered,
-        studentEngagement: communicationBook.studentEngagement,
-        nextFocus: communicationBook.nextFocus
-      });
-    } catch (err) {
-      console.error("WhatsApp dispatch error:", err);
-    }
+  // Notify the parent on WhatsApp that the lesson report is ready
+  // (Phase 1 template engine; env-gated). Skipped for placeholder
+  // entries: there is no teacher note to point at yet. Deduped per
+  // session, so the teacher's own communication-book write below can
+  // never message the parent a second time.
+  if (!communicationBook.isPlaceholder) {
+    await notifyWhatsApp({
+      event: 'lesson_report_ready',
+      dedupeKey: `lesson_report_ready:${session.id}`,
+      userId: session.parentId,
+      context: { session },
+    });
   }
 
   // Notify Parent in-app to rate, review, and view Communication Book.
@@ -7633,25 +7692,18 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
     await db.insert('communication_books', communicationBook);
   }
 
-  // Send WhatsApp to Parent
-  // WhatsApp only when there is a real teacher note to send — for a
-  // placeholder the template would substitute its own filler wording.
-  const parentUser = db.findOne('users', u => u.uid === session.parentId);
-  if (!communicationBook.isPlaceholder && parentUser && (parentUser.phone || parentUser.whatsapp)) {
-    try {
-      sendWhatsAppNotification(parentUser.phone || parentUser.whatsapp, 'communication_book_entry', {
-        parentName: parentUser.displayName || 'Parent',
-        teacherName: communicationBook.teacherName,
-        studentName: communicationBook.studentName,
-        classSummary: communicationBook.classSummary,
-        homework: communicationBook.homework,
-        topicsCovered: communicationBook.topicsCovered,
-        studentEngagement: communicationBook.studentEngagement,
-        nextFocus: communicationBook.nextFocus
-      });
-    } catch (err) {
-      console.error("WhatsApp dispatch error:", err);
-    }
+  // Notify the parent on WhatsApp that the lesson report is ready
+  // (Phase 1 template engine; env-gated). Only when there is a real
+  // teacher note to point at — a placeholder has nothing to show.
+  // Deduped per session: later edits to the entry update the in-app
+  // diary without re-messaging the parent.
+  if (!communicationBook.isPlaceholder) {
+    await notifyWhatsApp({
+      event: 'lesson_report_ready',
+      dedupeKey: `lesson_report_ready:${session.id}`,
+      userId: session.parentId,
+      context: { session },
+    });
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
