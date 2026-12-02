@@ -26,6 +26,7 @@ import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
+import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
@@ -4060,6 +4061,16 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     formattedCost: `₦${cost/100}`,
     slot
   });
+
+  // Booking invoice (Emmanuel, 2 Dec 2026): every successful booking
+  // emails the parent a numbered, itemised invoice. issueBookingInvoice
+  // enforces exactly-once per booking and never throws — an invoice
+  // problem cannot fail or roll back a completed booking.
+  try {
+    await issueBookingInvoice({ parent: parentUser, sessions: createdSessions, paymentMethod: 'Wallet' });
+  } catch (invoiceErr) {
+    console.error("Failed to issue booking invoice (booking unaffected):", invoiceErr);
+  }
 
   // Automated notification and email alert to the teacher
   try {

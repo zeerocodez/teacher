@@ -11,6 +11,7 @@ import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
 import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from '../lib/security.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
+import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 
 dotenv.config();
 
@@ -424,13 +425,14 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
 
       // Create session booking records. Cost per session is recomputed from
       // the teacher record; the verified paid amount must cover it.
+      const createdCardSessions = [];
       if (Array.isArray(slots) && slots.length > 0) {
         const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
         const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
         const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
         for (const slot of slots) {
           const sessionId = 'sess_' + crypto.randomUUID();
-          await db.insert('sessions', {
+          const createdSession = await db.insert('sessions', {
             id: sessionId,
             parentId: effectiveParentId,
             studentId,
@@ -457,6 +459,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             clockLog: [],
             createdAt: new Date().toISOString()
           });
+          createdCardSessions.push(createdSession);
         }
       }
 
@@ -521,6 +524,18 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           studentName: studentName,
           subject: subject
         });
+      }
+
+      // Booking invoice (Emmanuel, 2 Dec 2026): every successful booking
+      // emails the parent a numbered, itemised invoice. Exactly-once is
+      // enforced inside issueBookingInvoice (invoice-number stamp on the
+      // sessions), so a re-delivered webhook or a reconcile re-run can
+      // never produce a second invoice; it never throws, so an invoice
+      // problem cannot fail a completed booking.
+      try {
+        await issueBookingInvoice({ parent: parentUser, sessions: createdCardSessions, paymentMethod: 'Card' });
+      } catch (invoiceErr) {
+        console.error('[PAYMENTS] Failed to issue booking invoice (booking unaffected):', invoiceErr);
       }
 
       return { httpStatus: 200, body: { success: true, message: "Session booked and fees split successfully." }, outcome: 'booked', details: { canonicalParentId: effectiveParentId } };

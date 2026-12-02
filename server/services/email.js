@@ -393,6 +393,71 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Best regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'booking_invoice') {
+    // Booking invoice (server/lib/bookingInvoice.js). The template data
+    // contract is SNAKE_CASE, defined by buildBookingInvoiceData() —
+    // the renderer below reads exactly those keys and nothing else.
+    // tests/bookingInvoice.test.js renders this template with realistic
+    // data and fails if any field comes out blank or "undefined".
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const lines = Array.isArray(templateData.lines) ? templateData.lines : [];
+    const escrowNote = 'This payment is held in escrow by EduVistar. It is released to your tutor only after you confirm the lesson has taken place — or automatically 24 hours after the lesson if you do not confirm.';
+    const textLines = lines.map((l, i) => `${i + 1}. ${l.tutor_name} — ${l.subject}\n   Lesson: ${l.lesson_date} at ${l.lesson_time} (${l.duration_label})\n   Amount: ${l.formatted_amount}`).join('\n');
+    body = `Hello ${templateData.parent_name},\n\nThank you for booking with EduVistar. Here is your invoice.\n\nInvoice number: ${templateData.invoice_number}\nIssued: ${templateData.issued_date}\nBilled to: ${templateData.parent_name} (${templateData.parent_email})\nPayment method: ${templateData.payment_method}\n\nItems:\n${textLines}\n\nTotal paid: ${templateData.formatted_total}\n\n${escrowNote}\n\nView your bookings: ${APP_URL}/dashboard\n\nWarm regards,\nEduVista Billing`;
+    const htmlLines = lines.map((l) => `
+          <tr>
+            <td style="padding: 10px 0; border-bottom: 1px solid rgba(46,64,54,0.08);">
+              <strong style="color: #1A1A1A;">${esc(l.tutor_name)}</strong><br>
+              <span style="color: #4A4A4A;">${esc(l.subject)}</span><br>
+              <span style="color: #4A4A4A; font-size: 13px;">${esc(l.lesson_date)}${l.lesson_time ? ` at ${esc(l.lesson_time)}` : ''} · ${esc(l.duration_label)}</span>
+            </td>
+            <td style="padding: 10px 0; border-bottom: 1px solid rgba(46,64,54,0.08); text-align: right; color: #1A1A1A; white-space: nowrap;">${esc(l.formatted_amount)}</td>
+          </tr>`).join('');
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Invoice</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Invoice ${esc(templateData.invoice_number)}</h2>
+      <p>Hello <strong>${esc(templateData.parent_name)}</strong>,</p>
+      <p>Thank you for booking with EduVistar. Your payment has been received — here is your invoice for the booking.</p>
+
+      <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Invoice number:</strong></td>
+            <td style="padding: 6px 0; text-align: right; font-family: monospace; color: #1A1A1A;">${esc(templateData.invoice_number)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Issued:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.issued_date)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Billed to:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.parent_name)}<br><span style="color: #4A4A4A;">${esc(templateData.parent_email)}</span></td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #4A4A4A;"><strong>Payment method:</strong></td>
+            <td style="padding: 6px 0; text-align: right; color: #1A1A1A;">${esc(templateData.payment_method)}</td>
+          </tr>
+        </table>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px;">
+          ${htmlLines}
+          <tr>
+            <td style="padding: 12px 0 0; color: #2E4036;"><strong>Total paid</strong></td>
+            <td style="padding: 12px 0 0; text-align: right; color: #2E4036; font-weight: bold; font-size: 16px; white-space: nowrap;">${esc(templateData.formatted_total)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        ${escrowNote}
+      </p>
+
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/dashboard">View Your Bookings</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>EduVista Billing</p>
+    `);
   } else if (templateName === 'docs_incomplete') {
     const missingItems = Array.isArray(templateData.missingItems) ? templateData.missingItems : [];
     body = `Hello ${templateData.displayName},\n\nYour EduVistar teacher profile is not complete yet, so it currently shows to parents as Provisional (Freemium) — not verified.\n\nStill outstanding on your profile:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place, our vetting team can review your documents and, when they check out, move you to Grade B — Verified Professional. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your profile: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
