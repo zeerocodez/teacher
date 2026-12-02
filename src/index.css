@@ -5,13 +5,15 @@
 @layer base {
   :root {
     --color-primary: #2E4036;     /* Moss */
-    --color-accent: #CC5833;      /* Clay */
+    --color-accent: #B84A26;      /* Clay (deepened from #CC5833 for WCAG AA text contrast) */
     --color-background: #F2F0E9;  /* Cream */
     --color-dark: #1A1A1A;        /* Charcoal */
-    
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-heading: 'Outfit', system-ui, -apple-system, sans-serif;
-    --font-drama: 'Cormorant Garamond', Georgia, serif;
+
+    /* Brand fonts: Fraunces (headings/display, incl. the italic serif
+       accent) + Inter (body/UI), loaded via Google Fonts in index.html. */
+    --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-heading: 'Fraunces', Georgia, serif;
+    --font-drama: 'Fraunces', Georgia, serif;
     --font-mono: 'IBM Plex Mono', monospace;
   }
 
@@ -56,7 +58,7 @@ html {
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #CC5833;
+  background: #B84A26;
 }
 
 /* Magnetic Micro-Interactions */
@@ -118,9 +120,15 @@ html {
 
 /* Visible keyboard focus everywhere — premium and accessible. */
 :focus-visible {
-  outline: 2px solid #CC5833;
+  outline: 2px solid #B84A26;
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* Fraunces is a variable optical-size serif — let the browser pick the
+   right optical cut for headings/display text at every size. */
+.font-heading, .font-drama {
+  font-optical-sizing: auto;
 }
 
 /* Grade tokens (shared with TeacherGradeBadge). */

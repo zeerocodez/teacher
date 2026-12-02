@@ -9,19 +9,20 @@ export default {
       colors: {
         brand: {
           moss: '#2E4036',      // Primary
-          clay: '#CC5833',      // Accent
+          clay: '#B84A26',      // Accent (deepened from #CC5833 for WCAG AA: white-on-clay 5.19:1, clay-on-cream 4.55:1)
+          'clay-light': '#E07A4E', // Terracotta tint for display/label text on dark (moss/charcoal) surfaces
           cream: '#F2F0E9',     // Background
           charcoal: '#1A1A1A',  // Text/Dark
           primary: '#2E4036',
-          accent: '#CC5833',
+          accent: '#B84A26',
           bg: '#F2F0E9',
           dark: '#1A1A1A'
         }
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-        heading: ['"Outfit"', 'sans-serif'],
-        drama: ['"Cormorant Garamond"', 'serif'],
+        sans: ['"Inter"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        heading: ['"Fraunces"', 'Georgia', 'serif'],
+        drama: ['"Fraunces"', 'Georgia', 'serif'],
         mono: ['"IBM Plex Mono"', 'monospace'],
       },
       animation: {
