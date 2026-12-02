@@ -16,7 +16,7 @@ import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
@@ -4427,6 +4427,94 @@ app.post('/api/sessions/:id/departure/signoff', authenticateToken, requireRole([
       : "Lesson signed off successfully! Escrow was already released for this session.",
     session: finalSession || updated
   });
+});
+
+// POST End a live lesson early (Parent or Teacher)
+// Emmanuel's end-lesson policy (2 Dec 2026): BOTH parties may end a lesson
+// early. Ending is a RECORD, not a settlement: it stamps who ended the
+// lesson and how many of the 60 minutes had elapsed, then prompts the
+// parent's sign-off. It deliberately does NOT change the session status,
+// does NOT touch wallets or escrow, and does NOT set any completion or
+// sign-off field — escrow still moves only via the parent's explicit
+// sign-off (departure/signoff above, whose guarded release claims
+// `escrowReleased` exactly once) or the existing 24h auto-release cron.
+// The ended state lives in additive `lessonEnded*` fields so every other
+// reader (slot blocking, the cron, the parent guide) keeps working on the
+// unchanged status.
+app.post('/api/sessions/:id/end', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  const isParent = session.parentId === req.user.uid;
+  const isTeacher = session.teacherId === req.user.uid;
+  if (!isParent && !isTeacher) {
+    return res.status(403).json({ error: "Access forbidden. Not a participant in this session." });
+  }
+  const endedByRole = isParent ? 'Parent' : 'Teacher';
+
+  // Idempotent: a repeat end call returns the recorded state untouched.
+  if (session.lessonEnded) {
+    return res.json({ success: true, alreadyEnded: true, session });
+  }
+
+  // Endable only while the lesson is live: a confirmed booking whose
+  // scheduled start has arrived, or a lesson the teacher has clocked into.
+  const interval = slotIntervalMs(session.slot);
+  const scheduledStartMs = interval ? interval.start : null;
+  const clockInMs = session.clockInTime ? Date.parse(session.clockInTime) : NaN;
+  const hasClockIn = session.clockedIn === true || Number.isFinite(clockInMs);
+  const nowMs = Date.now();
+  const startReached = scheduledStartMs !== null && nowMs >= scheduledStartMs;
+  const endableStatus = session.status === 'Scheduled' || session.status === 'In Progress';
+  if (!endableStatus || (!hasClockIn && !startReached)) {
+    return res.status(400).json({ error: "This lesson is not live yet, so it cannot be ended." });
+  }
+
+  // Elapsed minutes run from the scheduled start — or from the clock-in
+  // when the teacher clocked in earlier than the scheduled start —
+  // clamped to the fixed 60-minute lesson length.
+  let anchorMs = scheduledStartMs;
+  if (Number.isFinite(clockInMs) && (anchorMs === null || clockInMs < anchorMs)) {
+    anchorMs = clockInMs;
+  }
+  if (anchorMs === null) {
+    return res.status(400).json({ error: "This lesson's start time cannot be determined, so it cannot be ended." });
+  }
+  const elapsedMinutes = Math.max(0, Math.min(SESSION_DURATION_MINUTES, Math.floor((nowMs - anchorMs) / 60000)));
+
+  const endedAt = new Date(nowMs).toISOString();
+  const clockLog = session.clockLog || [];
+  clockLog.push({ event: 'lesson_ended', timestamp: endedAt, byRole: endedByRole, elapsedMinutes });
+
+  const updated = await db.update('sessions', id, {
+    lessonEnded: true,
+    endedByUid: req.user.uid,
+    endedByRole,
+    lessonEndedAt: endedAt,
+    lessonElapsedMinutes: elapsedMinutes,
+    clockLog
+  });
+
+  // Prompt the other party: the parent gets the sign-off prompt when the
+  // teacher ends; the teacher learns the parent ended and sign-off is due.
+  if (isTeacher) {
+    await createNotification(
+      session.parentId,
+      'lesson_ended',
+      'Lesson Ended by Your Tutor',
+      `${session.teacherName || 'Your tutor'} ended the lesson with ${session.studentName || 'your child'} after ${elapsedMinutes} of ${SESSION_DURATION_MINUTES} minutes. Please confirm the lesson to release payment — or report an issue if it was not delivered.`
+    );
+  } else {
+    await createNotification(
+      session.teacherId,
+      'lesson_ended',
+      'Lesson Ended by Parent',
+      `The parent ended the lesson with ${session.studentName || 'the student'} after ${elapsedMinutes} of ${SESSION_DURATION_MINUTES} minutes. Payment is released once the parent confirms the lesson.`
+    );
+  }
+
+  res.json({ success: true, session: updated });
 });
 
 // POST Update session class link
