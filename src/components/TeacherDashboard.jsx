@@ -13,6 +13,7 @@ import IdentityVerificationCard from './IdentityVerificationCard';
 import VerifyIdentityCta from './VerifyIdentityCta';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
+import TeacherRateCard from './TeacherRateCard';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
@@ -1547,6 +1548,10 @@ export default function TeacherDashboard({
             {/* Your public page — share kit (link, share buttons, PNG card) */}
             <div className="lg:col-span-12">
               <TeacherShareCard teacher={teacherProfile} />
+            </div>
+            {/* Your rate card — portrait PNG for WhatsApp Status / Stories */}
+            <div className="lg:col-span-12">
+              <TeacherRateCard teacher={teacherProfile} />
             </div>
             {/* Profile Builder */}
             <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
