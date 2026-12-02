@@ -1791,8 +1791,8 @@ function findRequesterAccount(request) {
 
 // POST Submit a Concierge Tutor Request (for Parents)
 // Public concierge intake — unauthenticated by design, so it sits behind
-// the same dedicated public-action limiter as /api/waitlist and
-// /api/parents/referral/hit (F-10): it stores parent names and phone
+// the same dedicated public-action limiter as /api/waitlist (F-10):
+// it stores parent names and phone
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
@@ -3537,25 +3537,6 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
   const parentTransactions = db.find('transactions', t => t.fromUserId === uid);
   const parentDisputes = db.find('disputes', d => d.raisedBy === uid);
 
-  // Fetch referrals for this parent
-  const referrals = db.find('parents', p => p.referredBy === uid);
-  const referralsList = referrals.map(r => {
-    const user = db.findOne('users', u => u.uid === r.uid);
-    return {
-      id: r.uid,
-      name: user ? user.displayName : 'Referred Parent',
-      date: new Date(parseInt(r.uid.split('_')[1]) || Date.now()).toISOString().split('T')[0],
-      status: 'Converted',
-      commission: 500000 // ₦5,000 in minor NGN
-    };
-  });
-
-  const referralStats = {
-    hits: parent.referralHits || 0,
-    conversions: referrals.length,
-    earnings: referrals.length * 500000
-  };
-
   res.json({
     parent,
     walletBalance: wallet ? wallet.balance : 0,
@@ -3565,8 +3546,6 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
     gradesLog: assignments.filter(a => a.status === 'Graded'),
     pendingAssignments: assignments.filter(a => a.status !== 'Graded'),
     transactions: parentTransactions,
-    referralsList,
-    referralStats,
     disputes: parentDisputes
   });
 });
@@ -3768,24 +3747,6 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
   });
   res.json({ success: true, walletBalance: result.balance, escrowBalance: result.escrow });
 });
-
-// POST register referral link hit
-app.post('/api/parents/referral/hit', publicActionRateLimiter, async (req, res) => {
-  const { ref } = req.body;
-  if (!ref) {
-    return res.status(400).json({ error: "Referral code is required." });
-  }
-
-  const parent = db.findOne('parents', p => p.uid === ref);
-  if (parent) {
-    await db.update('parents', parent.id, {
-      referralHits: (parent.referralHits || 0) + 1
-    });
-    return res.json({ success: true, hits: (parent.referralHits || 0) + 1 });
-  }
-  res.status(404).json({ error: "Parent not found." });
-});
-
 
 // POST submit assignments score
 app.post('/api/assignments/grade', authenticateToken, requireRole(['Teacher']), async (req, res) => {
