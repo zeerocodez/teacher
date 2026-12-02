@@ -802,6 +802,36 @@ function sanitizeUserRecord(u) {
 
 // --- 1. AUTH & USER ENDPOINTS ---
 
+// ── Auth lookup-integrity guard ───────────────────────────────────────
+// The auth endpoints below conclude "this account does not exist" from
+// a db.findOne miss against this instance's `users` cache. A users
+// collection whose Firestore load FAILED serves an empty cache, in
+// which EVERY account looks absent — the 2 Dec 12:47 incident: Google
+// sign-in for an existing parent (solutionboxx1@gmail.com) was offered
+// the new-user "Complete Registration" flow, and completing it would
+// have inserted a DUPLICATE record for the same email. This is the
+// same blind-cache seam the payment reconcile endpoint guards against
+// (see POST /api/admin/payments/reconcile), using the same db.js
+// load-state machinery (getCollectionLoadState / refreshCollectionNow):
+// a miss is only trusted when the users cache is in the 'ok' load
+// state. On a miss from an unhealthy cache, force ONE reload and
+// re-run the lookup; if the cache is still unreadable and the lookup
+// still misses, the caller refuses with a 503 retry message instead of
+// concluding the account is absent (no exists:false, no "account not
+// found", no duplicate-creating insert). When the cache is healthy the
+// guard is a no-op and every response is exactly as before.
+const ACCOUNT_VERIFY_RETRY_ERROR = "We couldn't verify your account just now. Please try again in a moment.";
+
+async function guardedUsersLookup(lookupFn) {
+  const record = lookupFn();
+  if (record) return { record, trusted: true };
+  if (getCollectionLoadState()['users']?.status === 'ok') return { record: null, trusted: true };
+  await refreshCollectionNow('users');
+  const afterReload = lookupFn();
+  if (afterReload) return { record: afterReload, trusted: true };
+  return { record: null, trusted: getCollectionLoadState()['users']?.status === 'ok' };
+}
+
 // Register a new user (Parent or Teacher)
 app.post('/api/auth/register', ...authLimiters, async (req, res) => {
   try {
@@ -814,9 +844,17 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     const sanitizedDisplayName = sanitizeText(displayName);
     const sanitizedCountry = country ? sanitizeText(country) : "Nigeria";
 
-    const existingUser = db.findOne('users', u => u.email.toLowerCase() === sanitizedEmail.toLowerCase());
+    // Duplicate check — guarded (see guardedUsersLookup): a miss from
+    // a blind users cache must not green-light inserting a second
+    // record for an email that already has an account.
+    const { record: existingUser, trusted: usersCacheTrusted } = await guardedUsersLookup(
+      () => db.findOne('users', u => u.email.toLowerCase() === sanitizedEmail.toLowerCase())
+    );
     if (existingUser) {
       return res.status(400).json({ error: "User with this email already exists." });
+    }
+    if (!usersCacheTrusted) {
+      return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
     }
 
     // A client-supplied uid is honoured ONLY when it is proven by a
@@ -1019,8 +1057,16 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
       return res.status(400).json({ error: "Email and password are required." });
     }
 
-    const user = db.findOne('users', u => u.email.toLowerCase() === email.toLowerCase());
+    // Guarded lookup (see guardedUsersLookup): "Account not found" is
+    // only concluded from a users cache that actually loaded — a blind
+    // cache gets one forced reload, then a 503 retry response instead.
+    const { record: user, trusted: usersCacheTrusted } = await guardedUsersLookup(
+      () => db.findOne('users', u => u.email.toLowerCase() === email.toLowerCase())
+    );
     if (!user) {
+      if (!usersCacheTrusted) {
+        return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
+      }
       return res.status(401).json({ error: "Account not found. Please register." });
     }
 
@@ -1197,8 +1243,21 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     const cleanAvatar = verifiedPicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(verifiedName)}&background=2E4036&color=fff&size=200&bold=true`;
     const requestedRole = req.body.role;
 
-    // 1. Check if user already exists by verified email or verified uid
-    let user = db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid));
+    // 1. Check if user already exists by verified email or verified uid.
+    // Guarded (see guardedUsersLookup): every branch below this lookup
+    // concludes the account does not exist — exists:false, the owner
+    // auto-create, the role auto-create — so a miss from a blind users
+    // cache must first survive one forced reload, and if the cache is
+    // still unreadable the sign-in refuses with a 503 retry response
+    // rather than funnelling an existing user into registration or
+    // inserting a duplicate record.
+    const { record: existingGoogleUser, trusted: usersCacheTrusted } = await guardedUsersLookup(
+      () => db.findOne('users', u => (u.email && u.email.toLowerCase() === verifiedEmail) || (verifiedUid && u.uid === verifiedUid))
+    );
+    let user = existingGoogleUser;
+    if (!user && !usersCacheTrusted) {
+      return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
+    }
 
     if (user) {
       const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
