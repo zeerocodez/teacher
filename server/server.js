@@ -1535,19 +1535,68 @@ function isApprovedTeacher(t) {
     t.status !== 'needs_revision';
 }
 
+// ── Read-path collection guard (collection integrity) ──────────────────
+// Every read in this app is served from the serving instance's in-memory
+// cache (server/db.js). A collection whose Firestore load FAILED sits in
+// the 'failed' load state with an empty cache — indistinguishable from a
+// genuinely empty collection through db.find/findOne alone. Before this
+// guard existed, user-facing reads presented that blind cache as truth:
+// the admin dashboard showed 0 teachers / 0 parents / ₦0 under a green
+// "synchronized" badge, and the public directory quietly substituted the
+// seed catalogue for the invisible real one (2 Dec 2026 incident).
+//
+// The guard — the same pattern the admin payment reconcile established —
+// is: check the load state of exactly the collections a read depends on;
+// for each one not 'ok', force ONE immediate reload of just that
+// collection; if any is still not readable, the read refuses with an
+// honest 503 instead of fabricating an empty result. Only sick
+// collections are reloaded, so Firestore read volume stays bounded.
+async function ensureCollectionsReadable(cols) {
+  let state = getCollectionLoadState();
+  for (const col of cols) {
+    if (state[col]?.status !== 'ok') {
+      await refreshCollectionNow(col);
+    }
+  }
+  state = getCollectionLoadState();
+  return cols.filter((col) => state[col]?.status !== 'ok');
+}
+
+function respondDataUnavailable(res, blind, what) {
+  return res.status(503).json({
+    error: `${what} is temporarily unavailable — the underlying data could not be read on this server right now. Please retry in a moment.`,
+    status: 'data_unavailable',
+    unavailableCollections: blind,
+  });
+}
+
+// A healthy ('ok') cache can still be STALE: instances converge on the
+// hourly refresh, so a record created seconds ago on another instance
+// may be missing here. A by-username miss therefore earns ONE forced
+// reload of the teachers collection before it may call itself a 404 —
+// rate-limited to one convergence reload per minute per instance so
+// random-username traffic cannot turn misses into a read amplifier.
+const DIRECTORY_CONVERGENCE_WINDOW_MS = 60_000;
+let lastTeachersConvergenceAt = 0;
+
 // The directory's public pool: only verified/approved teachers with
 // complete profiles. Shared by every GET /api/teachers mode — the legacy
 // list, the homepage showcase and the server-paginated directory — so all
-// three list exactly the same teachers. Falls back to the seed catalogue
-// only while the database has no verified teachers yet.
+// three list exactly the same teachers.
+//
+// NO seed substitution: this pool previously replaced an empty result
+// with the SEED_TEACHERS catalogue. That masked the 2 Dec 2026 incident —
+// while the real teachers collection was unreadable on the serving
+// instances, the public directory served the 18 seed records as if they
+// were the live directory, in seed-file order, and looked perfectly
+// healthy. An empty pool is now an honest empty directory; a BLIND pool
+// never reaches this function at all (GET /api/teachers guards the
+// teachers load state first and answers 503 instead).
 function getPublicTeacherPool() {
-  let teachers = db.find('teachers');
-  if (!Array.isArray(teachers) || teachers.length === 0) {
-    teachers = [...SEED_TEACHERS];
-  }
+  const all = db.find('teachers');
 
   // Always enforce public directory gate: only verified/approved teachers with complete profiles
-  teachers = teachers.filter(t => {
+  return (Array.isArray(all) ? all : []).filter(t => {
     const isApproved = (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
                        t.status !== 'pending_approval' &&
                        t.status !== 'onboarding' &&
@@ -1560,11 +1609,6 @@ function getPublicTeacherPool() {
     const hasRate = Number(t.rate) > 0;
     return Boolean(hasName && hasBio && hasSubjects && hasRate);
   });
-  // Fall back to seed teachers only if database has no verified teachers yet
-  if (teachers.length === 0) {
-    teachers = [...SEED_TEACHERS];
-  }
-  return teachers;
 }
 
 // Pre-aggregate sessions/reviews ONCE instead of full scans per teacher.
@@ -1626,7 +1670,15 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
 }
 
 // GET vetted teachers list with filter supports
-app.get('/api/teachers', (req, res) => {
+app.get('/api/teachers', async (req, res) => {
+  // Collection-integrity guard: the directory is only as truthful as the
+  // teachers load behind it. A blind cache must answer 503 — never an
+  // empty (or formerly seed-substituted) list presented as the directory.
+  const blind = await ensureCollectionsReadable(['teachers']);
+  if (blind.length > 0) {
+    return respondDataUnavailable(res, blind, 'The teacher directory');
+  }
+
   // Homepage showcase mode: a deterministic daily rotation of up to 8
   // SLIM card records (server/lib/teacherDirectory.js). Seeded only by
   // the Africa/Lagos date, so every instance serves the same set all
@@ -2319,8 +2371,19 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
 });
 
 // GET dynamic admin platform statistics
-app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
+    // Collection-integrity guard: every figure below is counted from a
+    // cached collection. If one of those collections could not be loaded
+    // on this instance, its figures must come back null (the dashboard
+    // renders "temporarily unavailable — retrying") with a degraded
+    // signal — never as fabricated zeros under a "synchronized" badge
+    // (the 2 Dec 2026 admin-zeros incident). Only sick collections are
+    // reloaded, one forced attempt each.
+    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets']);
+    const blindSet = new Set(blind);
+    const fig = (col, value) => (blindSet.has(col) ? null : value);
+
     const teachers = db.find('teachers');
     const approvedTeachers = teachers.filter(t => t.verified === true || t.status === 'verified' || t.status === 'active').length;
     // Pending = awaiting a vetting decision — the same two-status definition
@@ -2347,22 +2410,29 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
     const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : null;
 
     res.json({
-      approvedTeachers,
-      pendingTeachers,
-      totalTeachers: teachers.length,
-      registeredParents,
-      activeStudents,
+      approvedTeachers: fig('teachers', approvedTeachers),
+      pendingTeachers: fig('teachers', pendingTeachers),
+      totalTeachers: fig('teachers', teachers.length),
+      registeredParents: fig('users', registeredParents),
+      activeStudents: fig('students', activeStudents),
       slaWarnings: 0,
-      approvalRate,
+      approvalRate: fig('teachers', approvalRate),
       // No honest average decision time can be computed: the decision
       // endpoint (POST /api/admin/applications/respond) records no decision
       // timestamp, and db.update's updatedAt is a generic last-edit stamp
       // moved by ANY record change (profile edits, backfills, onboarding
       // saves), not by decisions. Report null — never a constant.
       avgDecisionTime: null,
-      walletBalance: adminWallet.balance || 0,
-      disputesCount: disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length,
-      totalSessions: sessions.length
+      walletBalance: fig('wallets', adminWallet.balance || 0),
+      disputesCount: fig('disputes', disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length),
+      totalSessions: fig('sessions', sessions.length),
+      // Degraded-state signal: true when at least one input collection
+      // could not be read on this instance even after a forced reload.
+      // The figures fed by those collections are null above, and
+      // unavailableCollections names them so the dashboard can mark
+      // exactly which cards are unavailable instead of showing zeros.
+      degraded: blind.length > 0,
+      unavailableCollections: blind
     });
   } catch (err) {
     console.error("Error fetching admin stats:", err);
@@ -2371,8 +2441,17 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), (req, res
 });
 
 // GET all registered parents for Admin Dashboard
-app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
+    // Collection-integrity guard: this list is assembled from five
+    // collections; a blind one would silently empty its slice of every
+    // row (no students, ₦0 wallets, missing parents). Refuse honestly
+    // instead — the dashboard keeps its previous data and flags the
+    // telemetry degraded rather than presenting an emptied list as real.
+    const blind = await ensureCollectionsReadable(['users', 'parents', 'students', 'sessions', 'wallets']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The parents list');
+    }
     const users = db.find('users') || [];
     const parentUsers = users.filter(u => u.role === 'Parent');
     const parentsData = db.find('parents') || [];
@@ -2769,8 +2848,15 @@ app.post('/api/admin/payments/reconcile', authenticateToken, requireRole(['Admin
 });
 
 // GET all teacher applications & registered teachers (Admin listings with full dossier)
-app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, requireRole(['Admin']), (req, res) => {
+app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
+    // Collection-integrity guard: the vetting pipeline and the user
+    // registry count are assembled from these collections — a blind
+    // cache must not present as "no applications".
+    const blind = await ensureCollectionsReadable(['teachers', 'users']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The teacher applications list');
+    }
     const teachers = db.find('teachers');
     const mapped = teachers.map(t => {
       const hoursElapsed = t.createdAt ? Math.max(1, Math.round((Date.now() - new Date(t.createdAt).getTime()) / (1000 * 60 * 60))) : 12;
@@ -3311,7 +3397,7 @@ app.get('/teacher/:username', (req, res, next) => {
   }
 });
 
-app.get('/api/teachers/by-username/:username', (req, res) => {
+app.get('/api/teachers/by-username/:username', async (req, res) => {
   const rawParam = req.params.username || '';
   const clean = decodeURIComponent(rawParam).replace(/^@/, '').toLowerCase().trim();
 
@@ -3320,23 +3406,46 @@ app.get('/api/teachers/by-username/:username', (req, res) => {
   // (share-kit aliases) resolve to the same teacher, and the response
   // carries the canonical username — so the SPA lands on the one true
   // profile no matter which of the teacher's links was shared.
-  let teacher = db.findOne('teachers', t =>
+  const matchesClean = (t) =>
     (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
     teacherHasAlias(t, clean) ||
     (t.uid && t.uid.toLowerCase() === clean) ||
     (t.id && String(t.id).toLowerCase() === clean) ||
-    (t.name && t.name.toLowerCase() === clean)
-  );
+    (t.name && t.name.toLowerCase() === clean);
+  const searchDb = () => db.findOne('teachers', matchesClean);
+  const searchSeed = () => SEED_TEACHERS.find(matchesClean);
+
+  let teacher = searchDb();
+
+  if (!teacher) {
+    // A miss against a BLIND cache proves nothing — the record may exist
+    // in Firestore while this instance cannot see the collection at all.
+    // Force one reload of just the teachers collection; if it still
+    // cannot be read, refuse honestly (503) instead of issuing a false
+    // 404 for a teacher who may well exist (the manny incident, 2 Dec).
+    const blind = await ensureCollectionsReadable(['teachers']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'Teacher profiles');
+    }
+    teacher = searchDb();
+  }
 
   // 2. Fall back to SEED_TEACHERS
   if (!teacher) {
-    teacher = SEED_TEACHERS.find(t =>
-      (t.username && t.username.replace(/^@/, '').toLowerCase() === clean) ||
-      teacherHasAlias(t, clean) ||
-      (t.uid && t.uid.toLowerCase() === clean) ||
-      (t.id && String(t.id).toLowerCase() === clean) ||
-      (t.name && t.name.toLowerCase() === clean)
-    );
+    teacher = searchSeed();
+  }
+
+  if (!teacher) {
+    // Convergence retry: the cache is readable but may be STALE — a
+    // teacher created or approved on another instance appears here only
+    // on the hourly refresh. One forced reload (rate-limited, see
+    // DIRECTORY_CONVERGENCE_WINDOW_MS) before the miss may call itself
+    // a 404.
+    if (Date.now() - lastTeachersConvergenceAt >= DIRECTORY_CONVERGENCE_WINDOW_MS) {
+      lastTeachersConvergenceAt = Date.now();
+      await refreshCollectionNow('teachers');
+      teacher = searchDb() || searchSeed();
+    }
   }
 
   if (!teacher) {
@@ -6621,7 +6730,13 @@ app.post('/api/notifications/read-all/:uid', authenticateToken, requireOwnerOrAd
 // --- ADMIN EMAIL & NOTIFICATION CLIENT ROUTES ---
 
 // GET all users (Admin only)
-app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/users', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  // Collection-integrity guard: an unreadable users collection must not
+  // be served as an empty registry.
+  const blind = await ensureCollectionsReadable(['users']);
+  if (blind.length > 0) {
+    return respondDataUnavailable(res, blind, 'The user registry');
+  }
   // Never return credential material — this previously sent every user's
   // passwordHash + salt to any admin session (F-05).
   const users = db.find('users');

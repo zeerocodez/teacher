@@ -1031,6 +1031,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   // sit on screen masquerading as real platform figures.
   const [adminStats, setAdminStats] = useState(null);
 
+  // Telemetry integrity: true whenever any feed behind the telemetry
+  // strip could not be read truthfully — the /admin/stats response itself
+  // reports degraded (some input collections unreadable on the server,
+  // their figures null), or a stats/list request failed outright. The
+  // sync indicator and the affected cards render "temporarily
+  // unavailable — retrying" in that state instead of presenting partial
+  // or empty data as synchronized truth (2 Dec 2026 admin-zeros fix).
+  const [telemetryDegraded, setTelemetryDegraded] = useState(false);
+
   // Teachers View Modes: 'pipeline' (Vetting Applications) or 'directory' (All Registered Teachers)
   const [teacherViewMode, setTeacherViewMode] = useState('pipeline');
   const [pipelineFilter, setPipelineFilter] = useState('all'); // 'all' | 'pending' | 'sla' | 'revision' | 'id_exceptions' | 'all_apps'
@@ -1047,6 +1056,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   const fetchAdminData = async () => {
     let freshApps = null;
+    // Tracks whether every telemetry feed was read truthfully this pass;
+    // published to telemetryDegraded once stats + lists have reported.
+    let degradedThisPass = false;
     try {
       const headers = getAuthHeaders();
       
@@ -1056,6 +1068,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         if (statsRes.ok) {
           const statsData = await statsRes.json();
           setAdminStats(statsData);
+          if (statsData.degraded) degradedThisPass = true;
         } else if (statsRes.status === 401 || statsRes.status === 403) {
           // Session rejection (expired/invalid token): hand over to
           // the shared expiry flow — App returns the admin to sign-in
@@ -1063,16 +1076,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           // Other 401/403s keep today's behaviour.
           const errData = await statsRes.json().catch(() => ({}));
           if (expireSessionIfRejected(statsRes.status, errData)) return;
+          degradedThisPass = true;
+        } else {
+          degradedThisPass = true;
         }
       } catch (e) {
+        degradedThisPass = true;
         console.warn("Failed to fetch admin stats:", e);
       }
 
       // 2. Fetch applications & teachers list
       let rawApps = [];
+      let appsFetchOk = false;
       try {
         const appRes = await fetch(`${API_BASE}/admin/applications`, { headers });
         if (appRes.ok) {
+          appsFetchOk = true;
           rawApps = await appRes.json();
         }
       } catch (e) {
@@ -1083,12 +1102,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         try {
           const tRes = await fetch(`${API_BASE}/admin/teachers`, { headers });
           if (tRes.ok) {
+            appsFetchOk = true;
             rawApps = await tRes.json();
           }
         } catch (e) {
           console.warn("Fallback to /admin/teachers failed:", e);
         }
       }
+      // Both application feeds refusing (e.g. a 503 while the server's
+      // collections are unreadable) means the pipeline figures cannot be
+      // trusted this pass — an honestly empty pipeline leaves appsFetchOk
+      // true via the successful empty response.
+      if (!appsFetchOk) degradedThisPass = true;
 
       if (Array.isArray(rawApps) && rawApps.length > 0) {
         const mappedApps = rawApps.map(app => {
@@ -1149,10 +1174,17 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           if (Array.isArray(pData)) {
             setParentsList(pData);
           }
+        } else {
+          degradedThisPass = true;
         }
       } catch (e) {
+        degradedThisPass = true;
         console.warn("Failed /admin/parents fetch:", e);
       }
+
+      // Stats + pipeline + parents have all reported: publish whether
+      // this pass read everything truthfully.
+      setTelemetryDegraded(degradedThisPass);
 
       // Fetch B2B Schools
         const schoolRes = await fetch(`${API_BASE}/admin/b2b-schools`, { headers });
@@ -1938,14 +1970,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       <div className="mb-10 space-y-3">
         <div className="flex justify-between items-center px-1">
           <div className="flex items-center gap-2">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className={`inline-block w-2.5 h-2.5 rounded-full animate-pulse ${telemetryDegraded ? 'bg-amber-500' : 'bg-emerald-500'}`} />
             <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/70 font-bold">
               PLATFORM HEALTH & COMPLIANCE TELEMETRY
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[9px] text-brand-charcoal/40 hidden sm:inline">
-              Live Cloud Data Synchronized
+            {/* The sync claim is earned, not decorative: it renders only
+                when the last fetch pass read every feed truthfully. */}
+            <span className={`font-mono text-[9px] hidden sm:inline ${telemetryDegraded ? 'text-amber-600 font-bold' : 'text-brand-charcoal/40'}`}>
+              {telemetryDegraded
+                ? 'Some data temporarily unavailable — retrying'
+                : adminStats
+                  ? 'Live Cloud Data Synchronized'
+                  : 'Connecting to live data…'}
             </span>
             <button
               onClick={fetchAdminData}
@@ -1969,9 +2007,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
               {adminStats?.approvedTeachers ?? '—'}
             </span>
-            <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-              ✓ Active on Platform
-            </span>
+            {adminStats?.unavailableCollections?.includes('teachers') ? (
+              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
+                Temporarily unavailable — retrying
+              </span>
+            ) : (
+              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
+                ✓ Active on Platform
+              </span>
+            )}
           </div>
 
           {/* Card 2: Registered Parents */}
@@ -1985,9 +2029,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
               {adminStats?.registeredParents ?? '—'}
             </span>
-            <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-              ✓ Verified Client Accounts
-            </span>
+            {adminStats?.unavailableCollections?.includes('users') ? (
+              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
+                Temporarily unavailable — retrying
+              </span>
+            ) : (
+              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
+                ✓ Verified Client Accounts
+              </span>
+            )}
           </div>
 
           {/* Card 3: Active Students */}
@@ -2001,9 +2051,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
               {adminStats?.activeStudents ?? '—'}
             </span>
-            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">
-              Enrolled Learners
-            </span>
+            {adminStats?.unavailableCollections?.includes('students') ? (
+              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
+                Temporarily unavailable — retrying
+              </span>
+            ) : (
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">
+                Enrolled Learners
+              </span>
+            )}
           </div>
 
           {/* Card 4: Registered Users */}
@@ -2049,9 +2105,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
               {adminStats?.approvalRate != null ? `${adminStats.approvalRate}%` : '—'}
             </span>
-            <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-              ✓ Benchmark &gt;75%
-            </span>
+            {adminStats?.unavailableCollections?.includes('teachers') ? (
+              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
+                Temporarily unavailable — retrying
+              </span>
+            ) : (
+              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
+                ✓ Benchmark &gt;75%
+              </span>
+            )}
           </div>
 
           {/* Card 7: Avg Decision Time */}
