@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
+import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import IntroVideoScript from './IntroVideoScript';
@@ -349,6 +350,12 @@ export default function TeacherDashboard({
           }
         });
         setRoster(Object.values(rosterMap));
+      } else if (res.status === 401 || res.status === 403) {
+        // Session rejection (expired/invalid token): hand over to the
+        // shared expiry flow — App returns the teacher to sign-in with
+        // an explanation. Other 401/403s keep today's behaviour.
+        const errData = await res.json().catch(() => ({}));
+        expireSessionIfRejected(res.status, errData);
       }
     } catch (err) {
       console.warn("Backend API offline, using local states simulation for teacher:", err);

@@ -42,6 +42,7 @@ import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
+import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -166,6 +167,26 @@ export default function App() {
   }, [currentUser ? currentUser.uid : null]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authResetToken, setAuthResetToken] = useState('');
+  // Notice shown at the top of the sign-in modal — currently only the
+  // session-expired message (see utils/sessionExpiry.js).
+  const [authNotice, setAuthNotice] = useState('');
+
+  // Session expiry: when any wired API call finds the stored token
+  // rejected (utils/sessionExpiry.js clears the stored session and
+  // broadcasts the event), drop the in-memory user, leave the
+  // now-dead dashboard, and reopen sign-in with a plain explanation —
+  // instead of leaving the user on a live-looking dashboard whose
+  // actions all fail with a raw token error.
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setCurrentUser(null);
+      setCurrentView('home');
+      setAuthNotice(SESSION_EXPIRED_MESSAGE);
+      setIsAuthOpen(true);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, []);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedChatSession, setSelectedChatSession] = useState(null);
@@ -728,6 +749,7 @@ export default function App() {
     }
     setCurrentUser(cleanUser);
     setIsAuthOpen(false);
+    setAuthNotice('');
 
     // If there is an active pending booking from clicking "Book Lesson", fulfill it immediately!
     if (pendingBooking && pendingBooking.teacher) {
@@ -2954,8 +2976,9 @@ export default function App() {
       <Suspense fallback={<ModalLoadingFallback />}>
         <AuthModal
           isOpen={isAuthOpen}
-          onClose={() => { setIsAuthOpen(false); setAuthResetToken(''); }}
+          onClose={() => { setIsAuthOpen(false); setAuthResetToken(''); setAuthNotice(''); }}
           onSuccess={handleAuthSuccess}
+          notice={authNotice}
           initialTab={authTab}
           initialRole={authRole}
           resetToken={authResetToken}

@@ -34,6 +34,7 @@ import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
 import { translations } from '../locales/i18n';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { expireSessionIfRejected } from '../utils/sessionExpiry';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -141,6 +142,10 @@ export default function ParentDashboard({
         }
       } else {
         const err = await res.json();
+        // An expired token must not surface as a raw inline error on
+        // a dashboard that looks signed in — the shared expiry flow
+        // returns the parent to sign-in with an explanation instead.
+        if (expireSessionIfRejected(res.status, err)) return;
         setAddChildError(err.error || 'Failed to add student');
       }
     } catch (err) {
@@ -377,6 +382,13 @@ export default function ParentDashboard({
         if (data.referralStats) {
           setReferralStats(data.referralStats);
         }
+      } else if (res.status === 401 || res.status === 403) {
+        // Session rejection (expired/invalid token): hand over to the
+        // shared expiry flow — App returns the parent to sign-in with
+        // an explanation instead of this dashboard silently sitting on
+        // stale data. Other 401/403s keep today's behaviour.
+        const errData = await res.json().catch(() => ({}));
+        if (expireSessionIfRejected(res.status, errData)) return;
       }
 
       // Fetch Communication Book records

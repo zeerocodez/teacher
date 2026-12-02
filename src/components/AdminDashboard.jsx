@@ -47,6 +47,7 @@ import {
   Send
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -1055,6 +1056,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         if (statsRes.ok) {
           const statsData = await statsRes.json();
           setAdminStats(statsData);
+        } else if (statsRes.status === 401 || statsRes.status === 403) {
+          // Session rejection (expired/invalid token): hand over to
+          // the shared expiry flow — App returns the admin to sign-in
+          // with an explanation — and stop loading with a dead token.
+          // Other 401/403s keep today's behaviour.
+          const errData = await statsRes.json().catch(() => ({}));
+          if (expireSessionIfRejected(statsRes.status, errData)) return;
         }
       } catch (e) {
         console.warn("Failed to fetch admin stats:", e);

@@ -47,7 +47,7 @@ function formatAuthError(err) {
   return raw.replace(/^Firebase:\s*Error\s*\([^)]*\)\.?\s*/i, '').trim() || 'Authentication failed. Please verify your details.';
 }
 
-export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'login', initialRole = 'Parent', resetToken = '' }) {
+export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'login', initialRole = 'Parent', resetToken = '', notice = '' }) {
   const [activeTab, setActiveTab] = useState(initialTab); // 'login' or 'register'
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -836,6 +836,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             Sign Up
           </button>
         </div>
+        )}
+
+        {/* Session notice (e.g. "Your session expired. Please sign in
+            again." after a token rejection bounced the user here) */}
+        {notice && authView === 'auth' && (
+          <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-2.5 rounded-xl mb-4 font-sans leading-relaxed">
+            {notice}
+          </div>
         )}
 
         {/* Error Alert */}
