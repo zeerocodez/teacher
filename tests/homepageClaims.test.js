@@ -84,14 +84,25 @@ test('homepage: grade explainer renders the canonical wording from teacherGrade.
   assert.ok(appJsx.includes("from './utils/teacherGrade'"), 'App.jsx must import the shared grade module');
 });
 
-test('homepage: hero keeps the pre-L5 headline and the two-CTAs layout (Emmanuel, 2 Dec 2026)', () => {
-  // Headline + subhead come from i18n; pinned to the c812b5b (pre-L5) strings.
-  assert.ok(i18n.includes('Find trusted private tutors'), 'old hero headline line 1 missing from i18n');
-  assert.ok(i18n.includes('for online and home lessons'), 'old hero headline line 2 missing from i18n');
+test('homepage: hero keeps the two-CTAs layout and the dual-audience headline (Emmanuel, 2 Dec 2026)', () => {
+  // Headline + subhead come from i18n. Line 1 is the pre-L5 string,
+  // unchanged. Line 2 and the subhead were RE-PINNED on 2 Dec 2026
+  // under Emmanuel's dual-audience directive ("some users are not
+  // parents. they want private home lessons / online coaching for
+  // themselves... redo the copy of the home page to address this"):
+  // the hero now names both audiences — parents booking for a child
+  // (still the primary audience) and adults booking for themselves.
+  // The previous pins ('for online and home lessons'; 'Secure
+  // payments, lesson tracking, and real-time progress updates for
+  // parents.') asserted the parent-only wording this directive
+  // replaced, so they were updated here rather than deleted.
+  assert.ok(i18n.includes('Find trusted private tutors'), 'hero headline line 1 missing from i18n');
+  assert.ok(i18n.includes('for your child — or for you'), 'dual-audience hero headline line 2 missing from i18n');
   assert.ok(
-    i18n.includes('Secure payments, lesson tracking, and real-time progress updates for parents.'),
-    'old hero subhead missing from i18n'
+    i18n.includes("for your child's tutoring, or your own."),
+    'dual-audience hero subhead missing from i18n'
   );
+  assert.ok(!i18n.includes('real-time progress updates for parents'), 'parent-only hero subhead is back in i18n');
   // The hero carries exactly two action buttons — "Request a Tutor" and
   // "Become a Tutor" (Emmanuel, 2 Dec 2026: the homepage had ~10 buttons;
   // Log in / Sign up live in the header). "Find Verified Tutors" left the
@@ -208,6 +219,31 @@ test('homepage: FAQ answers the real parent objections', () => {
     'Is it safe for a tutor to come to my home?',
   ]) {
     assert.ok(appJsx.includes(q), `FAQ is missing the parent objection: ${q}`);
+  }
+});
+
+test('homepage: dual-audience copy — adults learning for themselves (Emmanuel, 2 Dec 2026)', () => {
+  // The homepage addresses adult self-learners as a first-class
+  // audience, on top of the For Myself mechanics (learnerType fork +
+  // auto-created self profile). Pins: the dedicated section exists,
+  // its pursuit categories stay at category level (they list things
+  // an adult can learn — never a claim that a tutor is available for
+  // each today), the adult progress angle is stated, and the adult
+  // FAQ entries are present. The section's CTA routes through the
+  // same Request a Tutor flow; the hero keeps exactly its two
+  // standing CTAs (asserted in the hero test above).
+  assert.ok(appJsx.includes('LEARNING FOR YOURSELF'), 'adult-learners section eyebrow missing');
+  assert.ok(appJsx.includes('Not every learner is a child.'), 'adult-learners section heading missing');
+  assert.ok(appJsx.includes('Things you can learn for yourself'), 'adult pursuits label missing');
+  assert.ok(appJsx.includes('IELTS Preparation'), 'adult pursuit categories missing');
+  assert.ok(appJsx.includes('Proof of your own progress'), 'adult report angle missing');
+  for (const q of [
+    'Can I book lessons for myself, as an adult?',
+    'Can the tutor come to my home, or is it online only?',
+    'How do I pay for my own lessons?',
+    "Will I see how I'm progressing?",
+  ]) {
+    assert.ok(appJsx.includes(q), `FAQ is missing the adult-learner question: ${q}`);
   }
 });
 
