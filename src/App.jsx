@@ -2253,7 +2253,7 @@ export default function App() {
                 to certain — in four steps.
               </h2>
               <p className="font-sans text-brand-charcoal/70 mt-6 text-base leading-relaxed">
-                No agency markups. No paying a stranger in advance. Whether your child needs WAEC or JAMB prep, IGCSE support, or primary school foundations — at home in Lagos or online from anywhere — here is exactly how it works.
+                No agency markups. No paying a stranger in advance. Whether your child needs WAEC or JAMB prep, IGCSE support, or primary school foundations — or you are booking lessons for yourself — at home in Lagos or online from anywhere — here is exactly how it works.
               </p>
             </div>
 
@@ -2530,6 +2530,97 @@ export default function App() {
         </div>
       </section>
 
+      {/* Learning for Yourself — adult learners (Emmanuel, 2 Dec 2026).
+          EduVistar is not only for parents booking for a child: adults
+          book private home lessons and online coaching for themselves.
+          The For Myself mechanics (the learnerType fork at signup and
+          on the request form, plus the auto-created self profile) carry
+          them; this section speaks to them directly, with the same
+          protections stated in adult terms. Pursuit chips are category
+          level only — they list things an adult can learn, never a
+          claim that a tutor is available for each today (where no tutor
+          exists yet, the request form captures the demand). */}
+      <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">LEARNING FOR YOURSELF</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
+              Not every learner is a child.
+              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">Some of them are you.</span>
+            </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-6 text-base leading-relaxed">
+              Adults book private tutors on EduVistar for their own goals — one-to-one, at home or online. And everything that protects a parent protects you too: the tutor's grade and vetting checklist are on the profile before you book, your payment waits in escrow until the lesson actually happens, and after every lesson your tutor writes up what you covered and what comes next — so your progress is something you can read, not just feel.
+            </p>
+          </div>
+
+          <div className="mb-14">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold text-center mb-5">Things you can learn for yourself</h3>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {[
+                'French, Spanish & German',
+                'Piano & Other Instruments',
+                'Singing & Voice Training',
+                'Coding & Programming',
+                'IELTS Preparation',
+                'Professional & Certification Exams',
+                'Adult Exam Retakes'
+              ].map((pursuit) => (
+                <span
+                  key={pursuit}
+                  className="font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 border border-brand-moss/10 rounded-full px-4 py-2"
+                >
+                  {pursuit}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-14">
+            <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm hover-lift">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-4">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Check the tutor first</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                Every profile carries the tutor's grade — Grade A, Grade B or Provisional — with the vetting checklist behind it, item by item, including anything that has not been checked yet.
+              </p>
+            </div>
+            <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm hover-lift">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-4">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Your money waits in escrow</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                You pay lesson by lesson. The fee is released to the tutor only after the lesson happens — on your sign-off, or automatically 24 hours later. A lesson that never happens is never released.
+              </p>
+            </div>
+            <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-[2.5rem] p-8 shadow-sm hover-lift">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 mb-4">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Proof of your own progress</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                After every lesson, your tutor writes what you covered, how you did, and the next step. It lands in your dashboard, alongside your attendance and lesson history.
+              </p>
+            </div>
+          </div>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setIsRequestTutorOpen(true)}
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 min-h-[52px] rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-brand-clay/25"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Request a Tutor</span>
+            </button>
+            <p className="font-sans text-brand-charcoal/60 text-xs mt-4 max-w-md mx-auto leading-relaxed">
+              The form starts by asking who the lessons are for — choose "Myself" and your own learner profile is created on your account.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Tutor Showcase (Pillars 1, 2, 3, 4, 7) — the homepage shows a
           rotating selection of up to 8 tutors (slim records, a new
           rotation daily), NOT the whole catalogue: the payload stays
@@ -2704,7 +2795,7 @@ export default function App() {
             <div>
               <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">COMMON QUESTIONS</span>
               <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss leading-tight tracking-tight">
-                Questions every parent asks us.
+                Questions every parent — and adult learner — asks us.
               </h2>
               <p className="font-sans text-brand-charcoal/70 mt-6 text-sm leading-relaxed">
                 Still unsure about something? Message us on WhatsApp and talk to a real person on our team.
@@ -2750,6 +2841,22 @@ export default function App() {
               {
                 q: "Is it safe for a tutor to come to my home?",
                 a: "Home lessons are never off the record. Your tutor can only clock in on arrival with the 4-digit PIN shown on your parent dashboard, so you always know the lesson actually started. Grade A tutors have also passed background and home-lesson clearance. And every lesson is booked, paid through escrow, and reported in your Communication Book — so there is always a trail."
+              },
+              {
+                q: "Can I book lessons for myself, as an adult?",
+                a: "Yes — EduVistar is not only for parents. When you request a tutor or sign up, the first question is who the lessons are for: choose 'Myself' and your own learner profile is created on your account. From there you book, pay and follow your lessons the same way a parent does — the difference is that the reports are about your progress."
+              },
+              {
+                q: "Can the tutor come to my home, or is it online only?",
+                a: "Either, depending on the tutor. Each tutor's profile and rate card show the modes they offer — home lessons, online, or both — and the areas they cover, so you can check before you book. If a tutor comes to you, they clock in with the arrival PIN on your dashboard, exactly as with children's lessons, and the lesson is reported afterwards like any other."
+              },
+              {
+                q: "How do I pay for my own lessons?",
+                a: "The same way parents do. Top up your wallet by card or bank transfer, then book: the fee for that lesson moves into escrow and is released only after the lesson happens. You always see the tutor's rate on their profile before you book, and you receive an invoice by email for every booking."
+              },
+              {
+                q: "Will I see how I'm progressing?",
+                a: "Yes. After every lesson your tutor writes up what was covered, how you did, and what comes next. It sits in your dashboard with your attendance and lesson history — so your progress is something you can point to, not just a feeling."
               }
             ].map((item, idx) => {
               const isOpen = openFaqIdx === idx;
