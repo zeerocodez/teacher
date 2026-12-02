@@ -8,7 +8,7 @@ import path from 'path';
 import fs from 'fs';
 import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { db, seedDatabase, connectDb } from './db.js';
@@ -249,13 +249,58 @@ if (!JWT_SECRET) {
   }
 }
 
+// Auth rate limiting is scoped per ACCOUNT, not per IP alone.
+// Nigerian mobile ISPs use carrier-grade NAT (CGNAT): thousands of real
+// subscribers share one public IP, so an IP-only auth limit lets
+// strangers lock each other out of login — one person's repeated failed
+// attempts would burn every other user's budget from that IP (seen in
+// production 2 Dec 2026). The per-account limiter below keys on
+// IP + account email wherever the request carries an email; a separate
+// generous per-IP backstop still blunts credential-stuffing floods.
+//
+// Extract the account key for an auth request. Never throws: a missing
+// or malformed body falls back to the IP-only key, so these routes can
+// never 500 because of the limiter.
+const authAccountKey = (req) => {
+  const ipKey = ipKeyGenerator(req.ip);
+  try {
+    const email = req.body && typeof req.body.email === 'string'
+      ? req.body.email.trim().toLowerCase()
+      : '';
+    return email ? `${ipKey}|${email}` : ipKey;
+  } catch {
+    return ipKey;
+  }
+};
+
+// Per-account auth budget: 10 attempts per 15 minutes for one account
+// from one IP, shared across login, register, forgot-password,
+// reset-password and Google sign-in. A different account from the same
+// IP has its own independent budget.
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  keyGenerator: authAccountKey,
+  message: { error: "Too many attempts for this account, please try again after 15 minutes." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Per-IP auth backstop: 300 auth attempts per 15 minutes across ALL
+// accounts from one IP. Its only job is blunting credential-stuffing
+// floods — reaching it through genuine use would take 30 accounts each
+// exhausting their full per-account budget from the same IP, which no
+// plausible crowd of real users behind one NAT does.
+const authIpBackstopLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
   message: { error: "Too many authentication attempts from this IP, please try again after 15 minutes." },
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Every auth route gets both limiters, backstop first.
+const authLimiters = [authIpBackstopLimiter, authRateLimiter];
 
 const supportRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -281,9 +326,18 @@ const publicActionRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Global per-IP ceiling: a blunt DoS backstop, NOT an application
+// throttle. The client polls notifications every 5s (180 requests per
+// 15 min per tab) and chat messages every 3s while a chat is open
+// (300 per 15 min), so one ordinary user with a couple of tabs and a
+// chat open legitimately makes ~1,000 requests per 15 minutes. The old
+// ceiling of 150 sat far below one user's normal load and locked real
+// users out mid-session (production, 2 Dec 2026). 3,000 gives ~3x
+// headroom over that worst case — plus room for a few users behind one
+// home/office NAT — while still capping one IP at ~3.3 requests/second.
 const globalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 150,
+  max: 3000,
   message: { error: "Too many overall requests from this IP, please try again after 15 minutes." },
   standardHeaders: true,
   legacyHeaders: false,
@@ -748,7 +802,7 @@ function sanitizeUserRecord(u) {
 // --- 1. AUTH & USER ENDPOINTS ---
 
 // Register a new user (Parent or Teacher)
-app.post('/api/auth/register', authRateLimiter, async (req, res) => {
+app.post('/api/auth/register', ...authLimiters, async (req, res) => {
   try {
     const { email, displayName, role, country, password, username: requestedUsername, referredBy, uid: clientUid, eliteCertificate, avatar, photoURL } = req.body;
     if (!email || !displayName || !role) {
@@ -957,7 +1011,7 @@ app.post('/api/auth/register', authRateLimiter, async (req, res) => {
 });
 
 // Login user
-app.post('/api/auth/login', authRateLimiter, async (req, res) => {
+app.post('/api/auth/login', ...authLimiters, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -1008,7 +1062,7 @@ function passwordResetUrl(rawToken) {
   return `${base}/?reset_token=${rawToken}`;
 }
 
-app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
+app.post('/api/auth/forgot-password', ...authLimiters, async (req, res) => {
   try {
     const { email } = req.body || {};
     if (!email || typeof email !== 'string' || !email.trim()) {
@@ -1047,7 +1101,7 @@ app.post('/api/auth/forgot-password', authRateLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/auth/reset-password', authRateLimiter, async (req, res) => {
+app.post('/api/auth/reset-password', ...authLimiters, async (req, res) => {
   try {
     const { token, password } = req.body || {};
     if (!token || typeof token !== 'string') {
@@ -1101,7 +1155,7 @@ app.post('/api/auth/reset-password', authRateLimiter, async (req, res) => {
 });
 
 // Google Auth Endpoint (verifies Firebase ID Token cryptographically server-side)
-app.post('/api/auth/google', authRateLimiter, async (req, res) => {
+app.post('/api/auth/google', ...authLimiters, async (req, res) => {
   try {
     const authHeader = req.headers['authorization'];
     const idToken = (authHeader && authHeader.split(' ')[1]) || req.body.idToken || req.body.token;
