@@ -19,7 +19,6 @@ import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
-import { evaluateAcademyBooking } from './lib/academyBookingGate.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
@@ -2712,16 +2711,15 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
     }
   }
 
-  // Academy grandfathering anchor (Part 2): stamp the FIRST approval
-  // moment on the teacher record. This endpoint historically recorded
-  // no decision timestamp (see the admin-stats note elsewhere in this
-  // file: db.update's updatedAt changes on every mutation, so it can
-  // never say when approval happened), and the booking-time Academy
-  // gate compares approval against Academy activation to run
-  // Emmanuel's 60-day grandfather window. Set once — a re-approval or
-  // reactivation never moves the anchor. Records approved before this
-  // field existed carry no stamp and are treated as pre-activation by
-  // the gate (see server/lib/academyBookingGate.js).
+  // Approval-moment record: stamp the FIRST approval moment on the
+  // teacher record. This endpoint historically recorded no decision
+  // timestamp (see the admin-stats note elsewhere in this file:
+  // db.update's updatedAt changes on every mutation, so it can never
+  // say when approval happened). The stamp is kept purely as the
+  // record of when approval happened — since 2 Dec 2026 no booking
+  // decision reads it (the Academy booking gate that once compared
+  // it against Academy activation is removed). Set once — a
+  // re-approval or reactivation never moves the anchor.
   if (['Approve', 'ApproveGradeB', 'ApproveGradeA', 'ApproveFreemium', 'Activate'].includes(action)
       && !teacher.approvedAt) {
     updatedFields = { ...updatedFields, approvedAt: new Date().toISOString() };
@@ -3422,20 +3420,11 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
       return { error: { status: 403, message: "This teacher is not currently approved for bookings." } };
     }
 
-    // Academy readiness gate (Part 2): while the Academy is inactive
-    // this is a strict no-op. Once active, a teacher takes bookings
-    // only for lesson modes they are Academy-ready for — subject to
-    // Emmanuel's 60-day grandfather window for teachers approved
-    // before activation. Runs before any escrow moves; the parent
-    // sees only the plain message (the missing-module detail is the
-    // teacher's, surfaced on their own dashboard).
-    const academyDecision = evaluateAcademyBooking({
-      teacher: teacherProfile,
-      progressRecords: db.find('academy_progress', p => p.userId === teacherProfile.uid),
-    });
-    if (!academyDecision.allowed) {
-      return { error: { status: 403, message: academyDecision.message, code: academyDecision.code } };
-    }
+    // Academy readiness is NOT a booking condition (Emmanuel, 2 Dec
+    // 2026 — the Part 2 booking gate and its grandfather window are
+    // removed): every approved teacher is bookable whatever their
+    // Academy progress. Readiness still feeds Academy certification
+    // and the Grade A criterion — it just never blocks a booking.
 
     // Double-booking check: 60-minute interval overlap against the teacher's
     // ACTIVE sessions (pending, scheduled, … — only cancelled / rejected /
@@ -5613,7 +5602,8 @@ app.get('/api/academy/status/:userId', authenticateToken, requireRole(['Teacher'
       };
     }),
     // Track readiness (Core / Online / Home) computed from the completed
-    // set — the same computation Part 2 enforces at booking creation.
+    // set — informational only: it drives the dashboard's Academy
+    // certification-progress panel. It never gates bookings.
     readiness: getAcademyReadiness(progress),
     certified,
     completedAt: certified

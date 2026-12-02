@@ -301,15 +301,15 @@ export function isModuleUnlocked(progressRecords, moduleId) {
 
 // ---------------------------------------------------------------------------
 // Readiness tracks (READINESS_MAP.md) — computed from the SET of
-// completed module ids, never from "highest module reached". Part 2 of
-// the integration calls getAcademyReadiness() from booking creation:
-// a booking may proceed only when `core.complete` is true AND, for an
-// online session, `online.complete`, or for an in-person session,
-// `home.complete`. This function is pure: pass the teacher's
-// academy_progress records (db.find('academy_progress', p => p.userId
-// === uid)) and read the booleans. Grandfathering for already-approved
-// teachers is a Part 2 policy layer on top of this, not part of the
-// readiness computation itself.
+// completed module ids, never from "highest module reached". The
+// tracks describe progress toward Academy certification (all 12
+// modules; the Grade A criterion reads the same computation). Since
+// 2 Dec 2026 readiness NEVER gates bookings — Emmanuel removed the
+// Part 2 booking gate and its grandfather window, so every approved
+// teacher is bookable regardless of Academy progress. This function
+// is pure: pass the teacher's academy_progress records
+// (db.find('academy_progress', p => p.userId === uid)) and read the
+// booleans.
 // ---------------------------------------------------------------------------
 export const CORE_MODULE_IDS = [1, 2, 3, 4, 5, 9, 10, 11, 12];
 export const ONLINE_MODULE_IDS = [...CORE_MODULE_IDS, 6, 7];

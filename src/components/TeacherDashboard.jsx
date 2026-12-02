@@ -2853,21 +2853,22 @@ export default function TeacherDashboard({
               </div>
             )}
 
-            {/* Booking readiness — the Part 2 booking gate in the
-                teacher's own terms: which lesson types they are ready
-                for, and exactly which modules stand between them and
-                the rest. Computed server-side (the status payload's
-                `readiness`); this panel only renders it. */}
+            {/* Academy certification progress — informational only.
+                Bookings never depend on Academy progress (the booking
+                gate was removed 2 Dec 2026): this panel shows what
+                remains toward Academy Certified, per readiness track.
+                Computed server-side (the status payload's `readiness`);
+                this panel only renders it. */}
             {academyStatus?.readiness && (
               <div className="border border-brand-moss/10 rounded-2xl p-5 bg-brand-cream/5 space-y-3">
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-brand-clay" />
-                  <h4 className="font-heading font-bold text-sm text-brand-moss">Booking Readiness</h4>
+                  <h4 className="font-heading font-bold text-sm text-brand-moss">Academy Certification Progress</h4>
                 </div>
                 <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
                   {academyStatus.active
-                    ? 'The Academy is active: parents can book you only for the lesson types you are ready for. Teachers approved before launch have a 60-day window to catch up — completing the modules below opens the rest.'
-                    : 'When the Academy launches, parents will be able to book you only for the lesson types you are ready for — teachers approved before launch get a 60-day window to catch up. Your standing today:'}
+                    ? 'Your bookings are never affected by the Academy — parents can book every lesson type you offer, whatever your progress here. This panel tracks your path to Academy Certified (all 12 modules), which also counts toward Grade A. Each track below shows what remains on that path.'
+                    : 'When the Academy launches, you can work through the modules toward Academy Certified (all 12 modules), which also counts toward Grade A. Your bookings are never affected by Academy progress. Your standing today:'}
                 </p>
                 {[
                   { key: 'online', label: 'Online lessons' },
@@ -2884,7 +2885,7 @@ export default function TeacherDashboard({
                         <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       )}
                       <div>
-                        <span className="font-bold text-brand-moss">{label}: {track.complete ? 'Ready' : 'Not yet'}</span>
+                        <span className="font-bold text-brand-moss">{label} track: {track.complete ? 'Complete' : 'In progress'}</span>
                         {!track.complete && Array.isArray(track.missing) && track.missing.length > 0 && (
                           <span className="block text-brand-charcoal/60 mt-0.5">
                             Still to complete: {track.missing.map(titleOf).join('; ')}.
