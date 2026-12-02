@@ -99,7 +99,6 @@ export default function TeacherDashboard({
 
   // Reputation & Leaderboard Position states
   const [leaderboardOptIn, setLeaderboardOptIn] = useState(true);
-  const [referrals, setReferrals] = useState([]);
 
   // Session Clock Log Modal States
   const [isClockLogOpen, setIsClockLogOpen] = useState(false);
@@ -2750,62 +2749,8 @@ export default function TeacherDashboard({
               </div>
             </div>
 
-            {/* Growth tools: referrals and profile views */}
+            {/* Growth tools: profile views */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Referral Programme */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-                <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">GROWTH CAMPAIGN</span>
-                  <h4 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Referral Programme</h4>
-                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1">Earn 10% commission on referred teacher revenues for 3 months.</p>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={`https://eduvista.com/register?ref=${currentUser.uid}`}
-                    className="flex-1 bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs font-mono select-all focus:outline-none"
-                  />
-                  <button
-                    onClick={() => { navigator.clipboard.writeText(`https://eduvista.com/register?ref=${currentUser.uid}`); alert('Referral link copied to clipboard!'); }}
-                    className="bg-brand-clay text-white px-4 py-2 rounded-xl font-heading font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-brand-clay/90"
-                  >
-                    Copy Link
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto pt-4 border-t border-brand-moss/5">
-                  <span className="text-[10px] text-brand-charcoal/50 uppercase font-bold block mb-2">Referred Teachers</span>
-                  <table className="w-full text-left font-sans text-2xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-brand-moss/10 text-brand-charcoal/40 font-mono uppercase tracking-wider">
-                        <th className="py-2">Teacher Name</th>
-                        <th className="py-2">Status</th>
-                        <th className="py-2 text-right">Commission Earned</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-brand-moss/5 text-brand-charcoal/80">
-                      {referrals.length === 0 ? (
-                        <tr>
-                          <td colSpan="3" className="py-6 text-center text-brand-charcoal/40 text-xs italic">
-                            No referred teachers yet. Share your invite link above to earn 10% commission.
-                          </td>
-                        </tr>
-                      ) : (
-                        referrals.map((r, idx) => (
-                          <tr key={idx}>
-                            <td className="py-2 font-bold text-brand-moss">{r.name}</td>
-                            <td className="py-2"><span className="font-mono bg-emerald-50 text-emerald-800 py-0.5 px-2 rounded-full uppercase tracking-wider text-[8px] border border-emerald-100">{r.status}</span></td>
-                            <td className="py-2 text-right font-bold text-brand-moss">{formatCurrency(r.commission, selectedCurrency)}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
               {/* Profile Analytics */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
                 <div>

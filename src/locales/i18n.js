@@ -18,15 +18,7 @@ export const translations = {
     supportPlaceholder: "Type your query...",
     supportGreeting: "Hello! I am your EduVista Virtual Assistant. 🤖 How can I help you find the perfect tutor or organize lessons today? For direct support, WhatsApp us at +234 813 645 1607.",
     authTitle: "🔐 Secured zero-trust local environment authentication.",
-    defaultCredentials: "📋 Default Demo Accounts (Auto-fill)",
-    affiliateTitle: "🤝 Affiliate & Referral Program",
-    affiliateSub: "Share the love, build the bridge, and earn commissions.",
-    referralLink: "🔗 Your Shareable Referral Link",
-    copiedLink: "✅ Copied!",
-    totalReferrals: "👥 Total Referrals",
-    accruedEarnings: "💰 Accrued Earnings",
-    referralHits: "📈 Referral Hits",
-    conversions: "💎 Conversions"
+    defaultCredentials: "📋 Default Demo Accounts (Auto-fill)"
   },
   fr: {
     navFindTeachers: "Trouver des enseignants",
@@ -46,15 +38,7 @@ export const translations = {
     supportPlaceholder: "Tapez votre question...",
     supportGreeting: "Bonjour! Je suis votre assistant virtuel EduVista. Comment puis-je vous aider à planifier vos cours aujourd'hui? Pour un support direct, contactez-nous sur WhatsApp au +234 813 645 1607.",
     authTitle: "Authentification de l'environnement local zéro-trust sécurisée.",
-    defaultCredentials: "Comptes de démonstration par défaut (Remplissage automatique)",
-    affiliateTitle: "Programme d'Affiliation",
-    affiliateSub: "Partagez l'amour, construisez le pont et gagnez des commissions.",
-    referralLink: "Votre lien de parrainage partageable",
-    copiedLink: "Copié!",
-    totalReferrals: "Parrainages Totaux",
-    accruedEarnings: "Gains accumulés",
-    referralHits: "Clics de parrainage",
-    conversions: "Conversions"
+    defaultCredentials: "Comptes de démonstration par défaut (Remplissage automatique)"
   },
   sw: {
     navFindTeachers: "Tafuta Walimu",
@@ -74,14 +58,6 @@ export const translations = {
     supportPlaceholder: "Andika swali lako...",
     supportGreeting: "Habari! Mimi ni Msaidizi wako wa EduVista. Je, ninawezaje kukusaidia kupata mwalimu bora leo? Kwa msaada wa haraka, tuandikie WhatsApp kwa +234 813 645 1607.",
     authTitle: "Uthibitishaji wa mazingira ya ndani ya zero-trust salama.",
-    defaultCredentials: "Akaunti za Demo (Jaza Kiotomatiki)",
-    affiliateTitle: "Mpango wa Ubia",
-    affiliateSub: "Shiriki upendo, jenga daraja, na ujipatie tume.",
-    referralLink: "Kiungo chako cha Rufaa",
-    copiedLink: "Imenakiliwa!",
-    totalReferrals: "Rufaa Zote",
-    accruedEarnings: "Mapato Yanayopatikana",
-    referralHits: "Mibofyo ya Rufaa",
-    conversions: "Ubadilishaji"
+    defaultCredentials: "Akaunti za Demo (Jaza Kiotomatiki)"
   }
 };

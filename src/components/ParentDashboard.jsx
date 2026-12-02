@@ -23,7 +23,6 @@ import {
   Clipboard,
   Search,
   GraduationCap,
-  Gift,
   ArrowUpRight,
   ChevronDown,
   Check,
@@ -65,18 +64,11 @@ export default function ParentDashboard({
   onTeacherSelect,
   onBack
 }) {
-  const [activeTab, setActiveTab] = useState('progress'); // 'progress' | 'communication_book' | 'marketplace' | 'billing' | 'disputes' | 'affiliate'
+  const [activeTab, setActiveTab] = useState('progress'); // 'progress' | 'communication_book' | 'marketplace' | 'billing' | 'disputes'
   const [tutorBrowseView, setTutorBrowseView] = useState('directory'); // 'directory' | 'leaderboard'
   const localT = t || ((key) => translations[lang]?.[key] || translations['en']?.[key] || key);
 
-  const [copied, setCopied] = useState(false);
   const [communicationBookEntries, setCommunicationBookEntries] = useState([]);
-  const [referralsList, setReferralsList] = useState([]);
-  const [referralStats, setReferralStats] = useState({
-    hits: 0,
-    conversions: 0,
-    earnings: 0
-  });
 
   const [selectedChild, setSelectedChild] = useState('');
   const [students, setStudents] = useState([]);
@@ -376,12 +368,6 @@ export default function ParentDashboard({
           } else {
             setSelectedChild('');
           }
-        }
-        if (data.referralsList) {
-          setReferralsList(data.referralsList);
-        }
-        if (data.referralStats) {
-          setReferralStats(data.referralStats);
         }
       } else if (res.status === 401 || res.status === 403) {
         // Session rejection (expired/invalid token): hand over to the
@@ -1111,13 +1097,6 @@ export default function ParentDashboard({
                 subtitle: '24/7 Resolution',
                 icon: ShieldCheck,
                 badge: 'Zero Risk'
-              },
-              {
-                id: 'affiliate',
-                label: 'Refer & Earn',
-                subtitle: '₦5,000 / Referral',
-                icon: Gift,
-                badge: 'Earn Credits'
               }
             ].map((tab, idx) => {
               const Icon = tab.icon;
@@ -2936,152 +2915,6 @@ export default function ParentDashboard({
               <span>For immediate priority support, WhatsApp our help desk directly at:</span>
               <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-brand-clay hover:underline font-bold font-mono">+234 813 645 1607</a>
             </p>
-          </div>
-
-        </div>
-      )}
-
-      {/* ACTIVE SECTION: AFFILIATE & REFERRALS */}
-      {activeTab === 'affiliate' && (
-        <div className="space-y-8 animate-fade-up">
-          
-          {/* Header */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">PARTNERSHIP INTERACTION</span>
-            <h3 className="font-heading font-bold text-2xl text-brand-moss">{localT('affiliateTitle')}</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70">
-              {localT('affiliateSub')}
-            </p>
-          </div>
-
-          {/* Referral Link Copy Area */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
-            <h4 className="font-heading font-bold text-sm text-brand-moss">{localT('referralLink')}</h4>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <input
-                type="text"
-                readOnly
-                value={`${window.location.origin}/?ref=${parentUid}`}
-                className="flex-1 bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-4 py-3 font-mono text-xs text-brand-moss focus:outline-none select-all"
-              />
-              <button
-                onClick={() => {
-                  const shareUrl = `${window.location.origin}/?ref=${parentUid}`;
-                  if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(shareUrl)
-                      .then(() => {
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
-                      })
-                      .catch((err) => {
-                        console.error('Failed to copy text: ', err);
-                        // fallback copy
-                        const textArea = document.createElement('textarea');
-                        textArea.value = shareUrl;
-                        textArea.style.position = 'fixed';
-                        textArea.style.opacity = '0';
-                        document.body.appendChild(textArea);
-                        textArea.focus();
-                        textArea.select();
-                        try {
-                          document.execCommand('copy');
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 2000);
-                        } catch (e) {
-                          console.error('Fallback copy failed', e);
-                        }
-                        document.body.removeChild(textArea);
-                      });
-                  } else {
-                    const textArea = document.createElement('textarea');
-                    textArea.value = shareUrl;
-                    textArea.style.position = 'fixed';
-                    textArea.style.opacity = '0';
-                    document.body.appendChild(textArea);
-                    textArea.focus();
-                    textArea.select();
-                    try {
-                      document.execCommand('copy');
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    } catch (e) {
-                      console.error('Fallback copy failed', e);
-                    }
-                    document.body.removeChild(textArea);
-                  }
-                }}
-                className="bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider px-6 py-3 rounded-full shadow-md transition-all flex items-center justify-center gap-1.5"
-              >
-                {copied ? localT('copiedLink') : 'Copy Link'}
-              </button>
-            </div>
-          </div>
-
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{localT('referralHits')}</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{referralStats.hits}</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1 font-bold">Unique tracking link visits</span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{localT('conversions')}</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{referralStats.conversions}</span>
-              <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-1">✓ {localT('totalReferrals')}</span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{localT('accruedEarnings')}</span>
-              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">
-                {formatCurrency(convertMinor(referralStats.earnings, selectedCurrency), selectedCurrency)}
-              </span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1 font-bold">Withdrawable referral commission</span>
-            </div>
-          </div>
-
-          {/* Referrals List Table */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
-            <h4 className="font-heading font-bold text-sm text-brand-moss">Your Referrals History</h4>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-sans text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-brand-moss/10 text-brand-charcoal/50 font-mono text-[9px] uppercase tracking-wider">
-                    <th className="py-2.5 pb-4">Referred Parent</th>
-                    <th className="py-2.5 pb-4">Date</th>
-                    <th className="py-2.5 pb-4">Status</th>
-                    <th className="py-2.5 pb-4 text-right">Commission</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-moss/5 text-brand-charcoal/80">
-                  {referralsList.length === 0 ? (
-                    <tr>
-                      <td colSpan="4" className="py-8 text-center text-brand-charcoal/40 text-xs italic">
-                        No referred parents yet. Share your link above to begin earning commissions.
-                      </td>
-                    </tr>
-                  ) : (
-                    referralsList.map((ref) => (
-                      <tr key={ref.id}>
-                        <td className="py-3.5 font-bold text-brand-moss">{ref.name}</td>
-                        <td className="py-3.5 font-mono text-[10px]">{ref.date}</td>
-                        <td className="py-3.5">
-                          <span className={`font-mono text-[9px] font-bold uppercase px-2 py-0.5 rounded ${
-                            ref.status === 'Converted' ? 'bg-emerald-50 text-emerald-800' : 'bg-brand-cream/50 text-brand-charcoal/60'
-                          }`}>
-                            {ref.status}
-                          </span>
-                        </td>
-                        <td className="py-3.5 text-right font-bold text-brand-moss">
-                          {ref.commission > 0 
-                            ? formatCurrency(convertMinor(ref.commission, selectedCurrency), selectedCurrency)
-                            : '—'
-                          }
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
           </div>
 
         </div>

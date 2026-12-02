@@ -506,19 +506,14 @@ export default function App() {
     }
   }, []);
 
-  // Check for referral code and register hit
+  // Capture a referral code for registration attribution (stored as
+  // inert `referredBy` data only — the Refer & Earn programme was
+  // removed on Emmanuel's decision, 2 Dec 2026, so nothing displays,
+  // computes, or pays referral earnings anywhere).
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get('ref');
     if (ref) {
       localStorage.setItem('eduvista_ref', ref);
-      fetch(`${API_BASE}/parents/referral/hit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref })
-      })
-      .then(res => res.json())
-      .then(data => console.log("Referral hit registered:", data))
-      .catch(err => console.warn("Failed to register referral hit:", err));
     }
   }, []);
 
