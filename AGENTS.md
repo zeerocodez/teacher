@@ -13,6 +13,8 @@ Zeero holds standing authorization to merge pull requests into `main` on this re
 
 After merging, Zeero verifies production by loading the live site and reports the merge and the verification in chat.
 
-Zeero must NOT push directly to `main`, force-push, merge PRs authored by anyone else, or merge when any condition above is unmet — in those cases Zeero reports and waits for Emmanuel's word.
+Zeero must NOT force-push, merge PRs authored by anyone else, or merge when any condition above is unmet — in those cases Zeero reports and waits for Emmanuel's word.
+
+**Direct pushes to `main` (granted by Emmanuel Effiong, 2 Dec 2026):** Zeero may push his own commissioned work directly to `main` on this repository, keeping the same discipline — test evidence green against a measured baseline before the push, production verified by loading the live site after, and the push reported in chat. Force-push remains prohibited.
 
 This authorization is revocable or narrowable by Emmanuel at any time. The current text of this section is the operative record.
