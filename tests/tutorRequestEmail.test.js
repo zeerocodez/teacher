@@ -10,7 +10,9 @@
 //   - The no-match case is honest: still searching, an advisor follows
 //     up (the existing human flow). No teacher is fabricated.
 //   - Requests without a usable email address still succeed and simply
-//     send nothing.
+//     send nothing. (Sender-level contract only — since 2 Dec 2026 the
+//     ROUTE rejects requests without a valid email with a 400; see
+//     tests/tutorRequestRequiredEmail.test.js.)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -248,7 +250,13 @@ test('POST /api/tutor-requests with no matching teacher sends the honest no-matc
   assert.match(records[0].body, /searching our teacher network/);
 });
 
-test('POST /api/tutor-requests without an email still succeeds and sends nothing', async () => {
+test('POST /api/tutor-requests without an email is now REJECTED (400) — Emmanuel, 2 Dec 2026', async () => {
+  // NOTE (reversed 2 Dec 2026): this route previously accepted requests
+  // with no email and simply sent nothing. Emmanuel directed the
+  // opposite — verbatim: "parents email should not be optional... we
+  // need it for transactional emails" — so a missing/invalid email is a
+  // 400 and nothing is stored or sent. Full matrix in
+  // tests/tutorRequestRequiredEmail.test.js.
   const res = await api('POST', '/api/tutor-requests', {
     body: {
       parentName: 'No Email Parent',
@@ -260,8 +268,10 @@ test('POST /api/tutor-requests without an email still succeeds and sends nothing
       budget: 'standard',
     },
   });
-  assert.equal(res.status, 200);
-  assert.equal(res.json.success, true);
+  assert.equal(res.status, 400);
+  assert.match(res.json.error, /email/i);
+  const stored = db.find('tutor_requests', (r) => r.phone === '08030003333');
+  assert.equal(stored.length, 0, 'a rejected request must not be stored');
   const stray = readSentEmails().filter((e) => e.template === 'tutor_request_matches' && (!e.to || e.to === ''));
   assert.equal(stray.length, 0);
 });

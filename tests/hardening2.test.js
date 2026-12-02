@@ -344,7 +344,10 @@ test('public teacher reviews do not expose the parent account uid', async () => 
 test('F-10: POST /api/tutor-requests is rate limited like the other public intakes', async () => {
   let lastStatus = 0;
   for (let i = 0; i < 31; i++) {
-    const res = await api('POST', '/api/tutor-requests', { body: { parentName: `Limiter Probe ${i}`, phone: '08030000000' } });
+    // Probes carry a valid email: since 2 Dec 2026 the route requires
+    // one (400 without), and this test measures the LIMITER — accepted
+    // requests are what it counts.
+    const res = await api('POST', '/api/tutor-requests', { body: { parentName: `Limiter Probe ${i}`, phone: '08030000000', email: `limiter.probe.${i}@example.com` } });
     lastStatus = res.status;
     if (i < 30) assert.equal(res.status, 200, `request ${i + 1} should be accepted`);
   }

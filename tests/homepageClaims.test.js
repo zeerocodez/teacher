@@ -29,6 +29,8 @@ const BANNED_PHRASES = [
   'Guaranteed Results',
   'Money-Back Guarantee',
   'money-back guarantee',
+  '100% money-back',
+  'money-back escrow',
   '100% Refundable Guarantee',
   '100% Tutor Fit',
   '100% Vetted',
@@ -136,6 +138,27 @@ test('directory & showcase: no blanket verification claims (A2 honesty)', () => 
     assert.ok(!source.includes('100% escrow payment protection guaranteed'), `${file} still carries the old guarantee wording`);
   }
   assert.ok(directory.includes('We show you the checklist'), 'A2 headline missing from the directory header');
+});
+
+test('request modal: no money-back overclaim; approved escrow framing instead (2 Dec 2026)', () => {
+  // The Request a Tutor modal carried the last surviving sibling of the
+  // claims the offers build deleted: "All lessons are backed by 100%
+  // money-back escrow protection." Escrow is a hold-and-release
+  // mechanism, not a money-back guarantee. The approved framing states
+  // the mechanism plainly. Sweep is case-insensitive and covers both
+  // hyphenation styles so the claim cannot creep back in any variant.
+  const modal = readSrc('src/components/RequestTutorModal.jsx');
+  const lower = modal.toLowerCase();
+  assert.ok(!lower.includes('money-back'), 'modal still carries a money-back claim');
+  assert.ok(!lower.includes('money back'), 'modal still carries a money-back claim');
+  assert.ok(
+    modal.includes('held in escrow and only released when you confirm the lesson'),
+    'approved escrow framing missing from the request modal'
+  );
+  assert.ok(
+    modal.includes("if the lesson doesn't happen, you don't pay"),
+    'approved no-lesson-no-pay framing missing from the request modal'
+  );
 });
 
 test('homepage: FAQ answers the real parent objections', () => {
