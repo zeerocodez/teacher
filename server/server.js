@@ -18,6 +18,7 @@ import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
+import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
@@ -3197,15 +3198,20 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
 // was paid, for this parent, for exactly this amount. The old endpoint
 // credited any amount on request (free money) and has been removed.
 app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, async (req, res) => {
-  const { amount, parentId, reference, paymentReference } = req.body;
+  const { amount, reference, paymentReference } = req.body;
   const ref = reference || paymentReference;
   const amountMinor = Math.round(Number(amount || 0));
   if (!amountMinor || amountMinor <= 0) {
     return res.status(400).json({ error: "Invalid topup amount." });
   }
-  if (req.user.role !== 'Admin' && req.user.uid !== parentId) {
-    return res.status(403).json({ error: "Access forbidden. User identity mismatch." });
-  }
+  // Canonical payer identity comes from the authenticated token, never
+  // from a client-supplied id (same rule as /payments/checkout in
+  // routes/payments.js): the old identity-mismatch 403 fired whenever
+  // the client's stored id and the token disagreed on identifier FORM
+  // for the same person. A body parentId is ignored for identity; the
+  // credit below lands on the token user's canonical wallet.
+  const payerRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
+  const parentId = payerRecord ? canonicalUid(payerRecord) : req.user.uid;
   if (!ref) {
     return res.status(400).json({ error: "A Paystack payment reference is required. Complete payment at checkout first — wallet credit is only issued after Paystack verifies the payment." });
   }
@@ -3228,8 +3234,16 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
         return res.status(400).json({ error: "Paid amount does not match the requested top-up amount. No funds were credited." });
       }
       const metaParent = tx.metadata?.parentId;
-      if (metaParent && metaParent !== parentId) {
-        return res.status(400).json({ error: "Payment reference belongs to a different account. No funds were credited." });
+      if (metaParent) {
+        // Compare canonical-to-canonical: checkout metadata written
+        // before the identity fix may carry any identifier form of the
+        // SAME parent (record id / Firebase uid) and must still verify;
+        // a reference initialized for a DIFFERENT parent is refused.
+        const metaRecord = resolveUserByIdentifier(db, metaParent);
+        const metaCanonical = metaRecord ? canonicalUid(metaRecord) : metaParent;
+        if (metaCanonical !== parentId) {
+          return res.status(400).json({ error: "Payment reference belongs to a different account. No funds were credited." });
+        }
       }
     } catch (err) {
       console.error("Paystack topup verification failed:", err);

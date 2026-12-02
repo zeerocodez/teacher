@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from '../db.js';
+import { resolveUserRecord } from './userResolution.js';
 
 // ── Capabilities (same account, both functions) ─────────────────────────────
 // A user record has ONE primary `role` ('Teacher' | 'Parent' | 'Student' |
@@ -61,7 +62,14 @@ export function createAuthenticateToken(jwtSecret) {
     if (getApps().length > 0) {
       getAuth().verifyIdToken(token)
         .then((decodedToken) => {
-          const user = db.findOne('users', u => u.uid === decodedToken.uid);
+          // Resolve by ANY identifier form (uid, then record id, then the
+          // token's verified email): accounts whose record uid is a
+          // server-generated id differ from their Firebase uid, and keying
+          // req.user to the raw Firebase uid made every downstream
+          // uid-keyed lookup (wallets, checkout, ownership checks) miss
+          // the record. When the record resolves, req.user carries the
+          // record's canonical uid, exactly like the JWT path below.
+          const user = resolveUserRecord(db, { uid: decodedToken.uid, email: decodedToken.email });
           if (user) {
             req.user = { uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email, displayName: user.displayName };
           } else {
