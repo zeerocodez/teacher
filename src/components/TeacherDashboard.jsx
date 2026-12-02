@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
+import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import IntroVideoScript from './IntroVideoScript';
@@ -62,7 +63,9 @@ export default function TeacherDashboard({
   const [commDraftNote, setCommDraftNote] = useState('');
 
   // Tab State
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
+  // Session continuity: resume on the tab the teacher last used.
+  const [activeTab, setActiveTab] = useState(() => getDashboardTab('Teacher') || 'overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
+  useEffect(() => { saveDashboardTab('Teacher', activeTab); }, [activeTab]);
 
   // Availability Grid states
   const [availabilityGrid, setAvailabilityGrid] = useState({

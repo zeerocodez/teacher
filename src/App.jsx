@@ -42,6 +42,7 @@ import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
+import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -144,12 +145,19 @@ export default function App() {
     if (match) return 'teacher_profile';
     const hash = window.location.hash;
     if (hash === '#dashboard') return 'dashboard';
+    // Session continuity (Emmanuel, 2 Dec 2026): explicit URL signals
+    // above always win; otherwise a returning user resumes at their
+    // saved place (utils/continuity.js) instead of the homepage.
+    const restored = getRestoredNav();
+    if (restored) return restored.view;
     return 'home';
   });
   const [profileUsername, setProfileUsername] = useState(() => {
     const path = window.location.pathname;
     const match = path.match(/\/teacher\/([^/]+)/);
-    return match ? match[1] : '';
+    if (match) return match[1];
+    const restored = getRestoredNav();
+    return restored && restored.view === 'teacher_profile' ? restored.profileUsername : '';
   });
   const [pendingBooking, setPendingBooking] = useState(null);
   const [isTutorOnboarding, setIsTutorOnboarding] = useState(false);
@@ -160,9 +168,23 @@ export default function App() {
   const effectiveRole = dualCapable && activeView && hasCapability(currentUser, activeView)
     ? activeView
     : (currentUser ? currentUser.role : null);
+  const continuityUidRef = useRef(currentUser ? currentUser.uid : null);
   useEffect(() => {
     // A different account signing in starts from its own primary view.
     setActiveView(null);
+    // Session continuity is per-account and ends with the session:
+    // when the signed-in uid moves away from the previous account —
+    // sign-out, session expiry, the Firebase listener ending a dead
+    // session, or a different account signing in — wipe the saved
+    // place so nobody inherits another user's (or a dead session's)
+    // position. Every logout path ends by clearing the stored user,
+    // so this one watch covers them all; expireSession() also clears
+    // continuity directly.
+    const uid = currentUser ? currentUser.uid : null;
+    if (continuityUidRef.current && uid !== continuityUidRef.current) {
+      clearContinuity();
+    }
+    if (uid) continuityUidRef.current = uid;
   }, [currentUser ? currentUser.uid : null]);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authResetToken, setAuthResetToken] = useState('');
@@ -518,11 +540,11 @@ export default function App() {
 
   // Handle URL path client-side routing and hash checking
   useEffect(() => {
-    const handleUrlCheck = () => {
+    const handleUrlCheck = (isBoot = false) => {
       const path = window.location.pathname;
       const hash = window.location.hash;
       const match = path.match(/\/teacher\/([^/]+)/);
-      
+
       if (match) {
         const username = match[1];
         setCurrentView('teacher_profile');
@@ -549,6 +571,35 @@ export default function App() {
             setCurrentView('dashboard');
             setProfileUsername('');
           }
+        } else if (isBoot) {
+          // Session continuity (Emmanuel, 2 Dec 2026): on a fresh page
+          // load with a neutral URL, a returning user resumes at their
+          // saved place instead of being reset to the homepage. The
+          // URL is aligned to the restored view (replaceState — no new
+          // history entry) so a later refresh or Back behaves sanely.
+          // This restore runs ONLY at boot: on popstate/hashchange a
+          // neutral URL still means home, exactly as before, so the
+          // Back button can never be trapped by the saved state.
+          const restored = getRestoredNav();
+          if (restored && restored.view === 'teacher_profile') {
+            const basePath = path.startsWith('/EduVista') ? '/EduVista' : '';
+            window.history.replaceState({}, '', `${basePath}/teacher/${restored.profileUsername}`);
+            setCurrentView('teacher_profile');
+            setProfileUsername(restored.profileUsername);
+          } else if (restored && restored.view === 'dashboard') {
+            window.history.replaceState({}, '', `${path}#dashboard`);
+            setCurrentView('dashboard');
+            setProfileUsername('');
+          } else if (restored && restored.view === 'tutors') {
+            setCurrentView('tutors');
+            setProfileUsername('');
+          } else {
+            setCurrentView('home');
+            setProfileUsername('');
+            setTimeout(() => {
+              ScrollTrigger.refresh();
+            }, 100);
+          }
         } else {
           // Keep the home page alive! Default on eduvistar.com is ALWAYS home view.
           // Users access their dashboard via the prominent header button.
@@ -562,13 +613,81 @@ export default function App() {
       }
     };
 
-    handleUrlCheck();
-    window.addEventListener('popstate', handleUrlCheck);
-    window.addEventListener('hashchange', handleUrlCheck);
+    handleUrlCheck(true);
+    const onNavEvent = () => handleUrlCheck(false);
+    window.addEventListener('popstate', onNavEvent);
+    window.addEventListener('hashchange', onNavEvent);
     return () => {
-      window.removeEventListener('popstate', handleUrlCheck);
-      window.removeEventListener('hashchange', handleUrlCheck);
+      window.removeEventListener('popstate', onNavEvent);
+      window.removeEventListener('hashchange', onNavEvent);
     };
+  }, []);
+
+  // Session continuity: persist the user's place as it changes, so
+  // the boot restore above has something current to return to.
+  useEffect(() => {
+    saveNavState({ view: currentView, profileUsername });
+  }, [currentView, profileUsername]);
+
+  // Session continuity: App owns the booking draft's identity fields
+  // (which teacher, which student, whether the modal was open);
+  // BookingModal owns the selections themselves and patches them into
+  // the same draft. Selections only — payment state is never saved.
+  useEffect(() => {
+    const teacherUid = selectedTeacherForBooking
+      ? (selectedTeacherForBooking.uid || selectedTeacherForBooking.id || '')
+      : '';
+    if (!isBookingOpen && !teacherUid) return;
+    patchFlowDraft('booking', {
+      open: isBookingOpen,
+      teacherUid,
+      studentId: selectedStudentForBooking
+        ? (selectedStudentForBooking.uid || selectedStudentForBooking.id || '')
+        : '',
+      studentName: selectedStudentForBooking ? (selectedStudentForBooking.name || '') : '',
+    });
+  }, [isBookingOpen, selectedTeacherForBooking, selectedStudentForBooking]);
+
+  // Session continuity: auto-resume overlays that were open when the
+  // tab died (mobile reload, discarded tab) — once per boot, only
+  // within the 24-hour auto-resume window (utils/continuity.js).
+  const autoResumedRef = useRef(false);
+  useEffect(() => {
+    if (autoResumedRef.current) return;
+    autoResumedRef.current = true;
+
+    const requestDraft = getFlowDraft('requestTutor');
+    if (draftWantsAutoresume(requestDraft)) {
+      setIsRequestTutorOpen(true);
+    }
+
+    if (currentUser) {
+      const onboardingDraft = getFlowDraft('onboarding');
+      if (draftWantsAutoresume(onboardingDraft)) {
+        setIsTutorOnboarding(true);
+        setCurrentView('dashboard');
+      }
+
+      const bookingDraft = getFlowDraft('booking');
+      if (draftWantsAutoresume(bookingDraft) && bookingDraft.teacherUid) {
+        (async () => {
+          const fullTeacher = await ensureFullTeacherRecord({ uid: bookingDraft.teacherUid, id: bookingDraft.teacherUid });
+          // Only resume with a REAL record — if hydration failed the
+          // helper returns the bare {uid} stub, and opening a booking
+          // for a phantom teacher would be worse than not resuming.
+          if (fullTeacher && fullTeacher.name) {
+            setSelectedTeacherForBooking(fullTeacher);
+            setSelectedStudentForBooking(bookingDraft.studentId
+              ? { id: bookingDraft.studentId, name: bookingDraft.studentName || '' }
+              : null);
+            setIsBookingOpen(true);
+          }
+        })();
+      }
+    }
+    // Boot-only by design (autoResumedRef guards re-entry); the
+    // values read here are the boot values on purpose and this must
+    // not re-run as the session changes.
   }, []);
 
   // Refresh GSAP ScrollTriggers when showing the homepage layout

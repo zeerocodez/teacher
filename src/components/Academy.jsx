@@ -5,6 +5,7 @@ import {
   Users, PlusCircle, CreditCard, Clock, Globe, Upload, ClipboardCheck
 } from 'lucide-react';
 import { uploadFileHosted } from '../utils/upload.js';
+import { getFlowDraft, saveFlowDraft } from '../utils/continuity.js';
 
 export default function Academy({ 
   currentUser, 
@@ -14,7 +15,12 @@ export default function Academy({
   onUnlockBadge,
   onRegisterClick
 }) {
-  const [activeTab, setActiveTab] = useState('modules'); // 'modules', 'roleplay', 'forum', 'certificate'
+  // Session continuity: a teacher mid-Academy returns to the module
+  // and lesson they were in (utils/continuity.js). Progress itself
+  // already persists server-side; this draft carries only the UI
+  // position, and only for a signed-in teacher.
+  const [academyDraft] = useState(() => (currentUser?.uid ? getFlowDraft('academy') : null));
+  const [activeTab, setActiveTab] = useState(() => (['modules', 'roleplay', 'forum', 'certificate'].includes(academyDraft?.activeTab) ? academyDraft.activeTab : 'modules')); // 'modules', 'roleplay', 'forum', 'certificate'
   const [enrolled, setEnrolled] = useState(false);
   // Launch gate: the server is the source of truth for whether the
   // Academy is active (the status payload's `active` flag). null = the
@@ -47,13 +53,19 @@ export default function Academy({
   const [academyMotivation, setAcademyMotivation] = useState('');
   
   // Progress states
-  const [activeModule, setActiveModule] = useState(1);
+  const [activeModule, setActiveModule] = useState(() => (Number.isInteger(academyDraft?.activeModule) && academyDraft.activeModule >= 1 ? academyDraft.activeModule : 1));
   const [completedModules, setCompletedModules] = useState([]);
   const [totalModules, setTotalModules] = useState(12);
   const [xp, setXp] = useState(0);
 
   // Lesson reader state: which lesson is expanded in the workspace.
-  const [openLesson, setOpenLesson] = useState(null);
+  const [openLesson, setOpenLesson] = useState(() => (typeof academyDraft?.openLesson === 'string' || typeof academyDraft?.openLesson === 'number' ? academyDraft.openLesson : null));
+
+  // Session continuity: persist the Academy position as it changes.
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    saveFlowDraft('academy', { activeTab, activeModule, openLesson });
+  }, [activeTab, activeModule, openLesson, currentUser?.uid]);
 
   // Quiz states: answers are kept per module as an array of selected
   // answer TEXTS in question order; the server grades the whole bank.

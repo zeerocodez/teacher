@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
@@ -12,39 +13,50 @@ import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsEx
 import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
-  const [step, setStep] = useState(1);
+  // Session continuity: a wizard interrupted by a tab reload resumes
+  // at the same step with the same entries (utils/continuity.js). The
+  // draft holds the teacher's newest UNSAVED edits, so it is applied
+  // after — and wins over — the persisted-record prefill below. The
+  // agreement checkbox is deliberately NOT part of the draft: the
+  // Tutor Agreement attestation is re-ticked every session.
+  const [draft] = useState(() => getFlowDraft('onboarding'));
+  const draftRef = useRef(draft);
+  const draftStr = (v, fallback) => (typeof v === 'string' ? v : fallback);
+  const draftArr = (v, fallback) => (Array.isArray(v) ? v : fallback);
+  const draftStep = draft && Number.isInteger(draft.step) ? Math.min(Math.max(draft.step, 1), 4) : 1;
+  const [step, setStep] = useState(draftStep);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isAgreementOpen, setIsAgreementOpen] = useState(false);
 
   // Step 1: Personal Info
-  const [name, setName] = useState(currentUser?.displayName || '');
-  const [username, setUsername] = useState('');
-  const [location, setLocation] = useState('Lagos, Nigeria');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [linkedin, setLinkedin] = useState('');
-  const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
-  const [videoStandardDeclared, setVideoStandardDeclared] = useState(false);
-  const [videoDurationOk, setVideoDurationOk] = useState(false);
-  const [bio, setBio] = useState('');
-  const [avatar, setAvatar] = useState(currentUser?.avatar || '');
+  const [name, setName] = useState(() => draftStr(draft?.name, currentUser?.displayName || ''));
+  const [username, setUsername] = useState(() => draftStr(draft?.username, ''));
+  const [location, setLocation] = useState(() => draftStr(draft?.location, 'Lagos, Nigeria'));
+  const [whatsapp, setWhatsapp] = useState(() => draftStr(draft?.whatsapp, ''));
+  const [linkedin, setLinkedin] = useState(() => draftStr(draft?.linkedin, ''));
+  const [socialLinks, setSocialLinks] = useState(() => (draft?.socialLinks && typeof draft.socialLinks === 'object' && !Array.isArray(draft.socialLinks) ? draft.socialLinks : { instagram: '', x: '', facebook: '', tiktok: '', youtube: '' }));
+  const [videoStandardDeclared, setVideoStandardDeclared] = useState(() => draft?.videoStandardDeclared ?? false);
+  const [videoDurationOk, setVideoDurationOk] = useState(() => draft?.videoDurationOk ?? false);
+  const [bio, setBio] = useState(() => draftStr(draft?.bio, ''));
+  const [avatar, setAvatar] = useState(() => draftStr(draft?.avatar, currentUser?.avatar || ''));
 
   // Step 2: Subjects & Curriculums
-  const [selectedSubjects, setSelectedSubjects] = useState([]);
-  const [customSubjectInput, setCustomSubjectInput] = useState('');
-  const [selectedCurricula, setSelectedCurricula] = useState([]);
-  const [customCurriculumInput, setCustomCurriculumInput] = useState('');
+  const [selectedSubjects, setSelectedSubjects] = useState(() => draftArr(draft?.selectedSubjects, []));
+  const [customSubjectInput, setCustomSubjectInput] = useState(() => draftStr(draft?.customSubjectInput, ''));
+  const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
+  const [customCurriculumInput, setCustomCurriculumInput] = useState(() => draftStr(draft?.customCurriculumInput, ''));
 
   // Step 3: Rates, Lesson Modes & Availability
-  const [currency, setCurrency] = useState('NGN');
-  const [lessonModes, setLessonModes] = useState(['online']);
-  const [timezone, setTimezone] = useState('Africa/Lagos');
-  const [classroomLink, setClassroomLink] = useState('');
-  const [recordingTool, setRecordingTool] = useState('');
-  const [rate, setRate] = useState(4000); // ₦4,000 hourly default
-  const [yearsExperience, setYearsExperience] = useState('');
-  const [availability, setAvailability] = useState({
+  const [currency, setCurrency] = useState(() => draftStr(draft?.currency, 'NGN'));
+  const [lessonModes, setLessonModes] = useState(() => draftArr(draft?.lessonModes, ['online']));
+  const [timezone, setTimezone] = useState(() => draftStr(draft?.timezone, 'Africa/Lagos'));
+  const [classroomLink, setClassroomLink] = useState(() => draftStr(draft?.classroomLink, ''));
+  const [recordingTool, setRecordingTool] = useState(() => draftStr(draft?.recordingTool, ''));
+  const [rate, setRate] = useState(() => (Number.isFinite(draft?.rate) ? draft.rate : 4000)); // ₦4,000 hourly default
+  const [yearsExperience, setYearsExperience] = useState(() => draft?.yearsExperience ?? '');
+  const [availability, setAvailability] = useState(() => (draft?.availability && typeof draft.availability === 'object' && !Array.isArray(draft.availability) ? draft.availability : {
     Monday: [],
     Tuesday: [],
     Wednesday: [],
@@ -52,7 +64,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     Friday: [],
     Saturday: [],
     Sunday: []
-  });
+  }));
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const hourlySlots = ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM'];
@@ -67,11 +79,39 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     });
   };
 
-  // Step 4: Uploads
-  const [videoUrl, setVideoUrl] = useState('');
-  const [govIdUrl, setGovIdUrl] = useState('');
-  const [degreeUrl, setDegreeUrl] = useState('');
-  const [cvUrl, setCvUrl] = useState('');
+  // Step 4: Uploads (hosted URLs only — never file objects)
+  const [videoUrl, setVideoUrl] = useState(() => draftStr(draft?.videoUrl, ''));
+  const [govIdUrl, setGovIdUrl] = useState(() => draftStr(draft?.govIdUrl, ''));
+  const [degreeUrl, setDegreeUrl] = useState(() => draftStr(draft?.degreeUrl, ''));
+  const [cvUrl, setCvUrl] = useState(() => draftStr(draft?.cvUrl, ''));
+
+  // Session continuity: persist the wizard's step + entries as they
+  // change, and stamp the draft closed on a deliberate unmount (Back,
+  // completion) — a tab death runs no cleanup, leaving open:true,
+  // which is exactly what App's boot auto-resume looks for.
+  useEffect(() => {
+    saveFlowDraft('onboarding', {
+      open: true, step, name, username, location, whatsapp, linkedin,
+      socialLinks, videoStandardDeclared, videoDurationOk, bio, avatar,
+      selectedSubjects, customSubjectInput, selectedCurricula,
+      customCurriculumInput, currency, lessonModes, timezone,
+      classroomLink, recordingTool, rate, yearsExperience, availability,
+      videoUrl, govIdUrl, degreeUrl, cvUrl,
+    });
+  }, [step, name, username, location, whatsapp, linkedin, socialLinks,
+      videoStandardDeclared, videoDurationOk, bio, avatar,
+      selectedSubjects, customSubjectInput, selectedCurricula,
+      customCurriculumInput, currency, lessonModes, timezone,
+      classroomLink, recordingTool, rate, yearsExperience, availability,
+      videoUrl, govIdUrl, degreeUrl, cvUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (getFlowDraft('onboarding')) {
+        patchFlowDraft('onboarding', { open: false });
+      }
+    };
+  }, []);
   
   const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
   // Profile photo awaiting the teacher's best-photo confirmation (modal).
@@ -151,6 +191,38 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     };
   };
 
+  // Re-apply the continuity draft over a record prefill: the draft
+  // holds edits the teacher made but never submitted, which are
+  // strictly newer than anything the record can hold.
+  const applyDraft = (d) => {
+    if (!d) return;
+    setName(draftStr(d.name, name));
+    setUsername(draftStr(d.username, username));
+    setLocation(draftStr(d.location, location));
+    setWhatsapp(draftStr(d.whatsapp, whatsapp));
+    setLinkedin(draftStr(d.linkedin, linkedin));
+    if (d.socialLinks && typeof d.socialLinks === 'object' && !Array.isArray(d.socialLinks)) setSocialLinks(d.socialLinks);
+    if (typeof d.videoStandardDeclared === 'boolean') setVideoStandardDeclared(d.videoStandardDeclared);
+    if (typeof d.videoDurationOk === 'boolean') setVideoDurationOk(d.videoDurationOk);
+    setBio(draftStr(d.bio, bio));
+    setAvatar(draftStr(d.avatar, avatar));
+    setSelectedSubjects(draftArr(d.selectedSubjects, selectedSubjects));
+    setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
+    setCurrency(draftStr(d.currency, currency));
+    setLessonModes(draftArr(d.lessonModes, lessonModes));
+    setTimezone(draftStr(d.timezone, timezone));
+    setClassroomLink(draftStr(d.classroomLink, classroomLink));
+    setRecordingTool(draftStr(d.recordingTool, recordingTool));
+    if (Number.isFinite(d.rate)) setRate(d.rate);
+    if (d.yearsExperience !== undefined) setYearsExperience(d.yearsExperience);
+    if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability)) setAvailability(d.availability);
+    setVideoUrl(draftStr(d.videoUrl, videoUrl));
+    setGovIdUrl(draftStr(d.govIdUrl, govIdUrl));
+    setDegreeUrl(draftStr(d.degreeUrl, degreeUrl));
+    setCvUrl(draftStr(d.cvUrl, cvUrl));
+    if (Number.isInteger(d.step)) setStep(Math.min(Math.max(d.step, 1), 4));
+  };
+
   // Load the teacher's own persisted record and prefill every field
   // from it. The dashboard endpoint is owner-only and returns the full
   // record (no approval gate), unlike the public by-uid route.
@@ -179,6 +251,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setDegreeUrl(s.degreeUrl);
     setCvUrl(s.cvUrl);
     if (s.videoStandardMet) setVideoStandardDeclared(true);
+    // The continuity draft (unsaved edits) is newer than the record —
+    // it wins wherever both have something to say.
+    applyDraft(draftRef.current);
   };
 
   const loadPersistedRecord = async () => {
@@ -338,6 +413,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
       if (response.ok) {
         const data = await response.json();
+        // Onboarding is finished — the continuity draft has served
+        // its purpose and must not resume a completed wizard.
+        clearFlowDraft('onboarding');
         onComplete(data);
       } else {
         const err = await response.json();

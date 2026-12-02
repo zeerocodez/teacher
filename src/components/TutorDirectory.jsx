@@ -21,6 +21,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
@@ -56,18 +57,24 @@ export default function TutorDirectory({
     }
   }, [initialTeachers, serverPaginated]);
 
+  // Session continuity: the directory re-opens with the search and
+  // filters the user last used (utils/continuity.js validates and
+  // sanitizes the saved set). Page is deliberately NOT restored —
+  // this component's own filter-change logic restarts pagination.
+  const [savedFilters] = useState(() => getDirectoryFilters());
+
   // Search & Filter States
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedMode, setSelectedMode] = useState('all'); // 'all' | 'home' | 'online'
-  const [selectedCity, setSelectedCity] = useState('All'); // 'All' | 'Lagos_Island' | 'Lagos_Mainland' | 'Abuja' | 'PortHarcourt' | 'Online'
-  const [selectedStage, setSelectedStage] = useState('All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
-  const [selectedSubject, setSelectedSubject] = useState('All');
-  const [selectedExperience, setSelectedExperience] = useState('All');
-  const [selectedGrade, setSelectedGrade] = useState('All'); // 'All' | 'Grade A' | 'Grade B' | 'Freemium' — via the ONE shared grade module
-  const [rateFilterTier, setRateFilterTier] = useState('All'); // 'All' | 'under_3500' | '3500_5000' | 'above_5000' | 'custom'
-  const [maxHourlyRate, setMaxHourlyRate] = useState(15000); // in standard NGN units
-  const [sortBy, setSortBy] = useState('recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [searchQuery, setSearchQuery] = useState(() => savedFilters?.searchQuery ?? '');
+  const [selectedMode, setSelectedMode] = useState(() => savedFilters?.selectedMode ?? 'all'); // 'all' | 'home' | 'online'
+  const [selectedCity, setSelectedCity] = useState(() => savedFilters?.selectedCity ?? 'All'); // 'All' | 'Lagos_Island' | 'Lagos_Mainland' | 'Abuja' | 'PortHarcourt' | 'Online'
+  const [selectedStage, setSelectedStage] = useState(() => savedFilters?.selectedStage ?? 'All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
+  const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
+  const [selectedExperience, setSelectedExperience] = useState(() => savedFilters?.selectedExperience ?? 'All');
+  const [selectedGrade, setSelectedGrade] = useState(() => savedFilters?.selectedGrade ?? 'All'); // 'All' | 'Grade A' | 'Grade B' | 'Freemium' — via the ONE shared grade module
+  const [rateFilterTier, setRateFilterTier] = useState(() => savedFilters?.rateFilterTier ?? 'All'); // 'All' | 'under_3500' | '3500_5000' | 'above_5000' | 'custom'
+  const [maxHourlyRate, setMaxHourlyRate] = useState(() => savedFilters?.maxHourlyRate ?? 15000); // in standard NGN units
+  const [sortBy, setSortBy] = useState(() => savedFilters?.sortBy ?? 'recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
+  const [viewMode, setViewMode] = useState(() => savedFilters?.viewMode ?? 'grid'); // 'grid' | 'list'
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [trustModalTutor, setTrustModalTutor] = useState(null);
 
@@ -151,6 +158,16 @@ export default function TutorDirectory({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [debouncedMaxRate, setDebouncedMaxRate] = useState(15000);
   const lastDirectoryFilterKeyRef = useRef(null);
+
+  // Session continuity: persist the filter set as it changes.
+  useEffect(() => {
+    saveDirectoryFilters({
+      searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
+      selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, viewMode,
+    }, directoryPage);
+  }, [searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
+      selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy,
+      viewMode, directoryPage]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchQuery), 350);

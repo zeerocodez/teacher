@@ -33,6 +33,7 @@ import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
 import LessonTimer from './LessonTimer';
 import { translations } from '../locales/i18n';
+import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 
@@ -64,7 +65,9 @@ export default function ParentDashboard({
   onTeacherSelect,
   onBack
 }) {
-  const [activeTab, setActiveTab] = useState('progress'); // 'progress' | 'communication_book' | 'marketplace' | 'billing' | 'disputes'
+  // Session continuity: resume on the tab the parent last used.
+  const [activeTab, setActiveTab] = useState(() => getDashboardTab('Parent') || 'progress'); // 'progress' | 'communication_book' | 'marketplace' | 'billing' | 'disputes'
+  useEffect(() => { saveDashboardTab('Parent', activeTab); }, [activeTab]);
   const [tutorBrowseView, setTutorBrowseView] = useState('directory'); // 'directory' | 'leaderboard'
   const localT = t || ((key) => translations[lang]?.[key] || translations['en']?.[key] || key);
 

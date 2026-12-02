@@ -16,13 +16,17 @@
 // keys off the exact error text, never the status alone.
 //
 // expireSession() clears the same localStorage keys a manual logout
-// clears and broadcasts SESSION_EXPIRED_EVENT; App.jsx listens for it
+// clears — including the session-continuity entry (utils/continuity.js),
+// so a dead session's saved place can never resurrect it — and
+// broadcasts SESSION_EXPIRED_EVENT; App.jsx listens for it
 // and returns the user to the sign-in modal with
 // SESSION_EXPIRED_MESSAGE. Call sites opt in via
 // expireSessionIfRejected(status, parsedBody) — it returns true when
 // the response was a session rejection (the caller should stop, the
 // sign-in screen is on its way) and false otherwise, leaving all
 // other error handling untouched.
+
+import { clearContinuity } from './continuity.js';
 
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
 export const SESSION_EXPIRED_EVENT = 'eduvista:session-expired';
@@ -44,6 +48,7 @@ let expiryLatched = false;
 export function expireSession() {
   localStorage.removeItem('eduvista_user');
   localStorage.removeItem('eduvista_token');
+  clearContinuity();
   if (expiryLatched) return;
   expiryLatched = true;
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));

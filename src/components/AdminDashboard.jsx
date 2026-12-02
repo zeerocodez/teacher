@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
+import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -246,7 +247,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   // Active sub-section view
-  const [activeSubSection, setActiveSubSection] = useState('financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
+  // Session continuity: resume on the section the admin last used.
+  const [activeSubSection, setActiveSubSection] = useState(() => getDashboardTab('Admin') || 'financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
+  useEffect(() => { saveDashboardTab('Admin', activeSubSection); }, [activeSubSection]);
 
   useEffect(() => {
     if (activeSubSection === 'vetting') fetchPracticalQueue();

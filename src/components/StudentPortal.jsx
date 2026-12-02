@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { Sparkles, Trophy, Flame, Award, BarChart3, Calendar, FileText, CheckCircle2, Clock, PlayCircle, FolderOpen, ArrowRight, User, Download } from 'lucide-react';
 
 export default function StudentPortal({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
   const [studentData, setStudentData] = useState(null);
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'assignments' | 'portfolio'
+  // Session continuity: resume on the tab the student last used.
+  const [activeTab, setActiveTab] = useState(() => getDashboardTab('Student') || 'overview'); // 'overview' | 'assignments' | 'portfolio'
+  useEffect(() => { saveDashboardTab('Student', activeTab); }, [activeTab]);
   const [submissionLink, setSubmissionLink] = useState('');
   const [submittingId, setSubmittingId] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');

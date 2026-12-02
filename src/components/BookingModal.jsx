@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { X, Calendar, CreditCard, Shield, ShieldCheck, Clock, Lock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { 
@@ -185,6 +186,69 @@ export default function BookingModal({
       setConfirmedBooking(null);
     }
   }, [isOpen, preselectedSlots, slots]);
+
+  // Session continuity: restore the selections from an interrupted
+  // booking (utils/continuity.js) once per open, after the sync above
+  // has applied its defaults. Slots are matched by (dateString, time)
+  // — the modal's slot ids are positional and do not survive a reload.
+  const bookingRestoredForRef = useRef(null);
+  useEffect(() => {
+    if (!isOpen) {
+      bookingRestoredForRef.current = null;
+      return;
+    }
+    if (!teacher || slots.length === 0) return;
+    const teacherUid = teacher.uid || teacher.id;
+    if (!teacherUid || bookingRestoredForRef.current === teacherUid) return;
+    bookingRestoredForRef.current = teacherUid;
+    const draft = getFlowDraft('booking');
+    const sel = draft && draft.teacherUid === teacherUid ? draft.selections : null;
+    if (!sel) return;
+    if (sel.bookingType === 'package' || sel.bookingType === 'single') setBookingType(sel.bookingType);
+    if (['starter', 'standard', 'intensive'].includes(sel.selectedPackage)) setSelectedPackage(sel.selectedPackage);
+    if (Array.isArray(sel.recurringDays) && sel.recurringDays.length > 0) setRecurringDays(sel.recurringDays);
+    if (typeof sel.selectedSubject === 'string' && sel.selectedSubject) setSelectedSubject(sel.selectedSubject);
+    if (typeof sel.selectedCurriculum === 'string' && sel.selectedCurriculum) setSelectedCurriculum(sel.selectedCurriculum);
+    if (typeof sel.isSiblingBundle === 'boolean') setIsSiblingBundle(sel.isSiblingBundle);
+    if (Array.isArray(sel.slots) && sel.slots.length > 0) {
+      const ids = slots.filter(s =>
+        sel.slots.some(ps => ps && ps.dateString === s.dateString && ps.time === s.time)
+      ).map(s => s.id);
+      if (ids.length > 0) setSelectedSlots(ids);
+    }
+  }, [isOpen, teacher, slots]);
+
+  // Session continuity: persist the selections (and ONLY the
+  // selections — payment method, card and OTP state are never saved)
+  // into the booking draft App owns the identity fields of.
+  useEffect(() => {
+    if (!isOpen || !teacher || confirmedBooking) return;
+    const teacherUid = teacher.uid || teacher.id;
+    if (!teacherUid) return;
+    patchFlowDraft('booking', {
+      selections: {
+        bookingType,
+        selectedPackage,
+        recurringDays,
+        selectedSubject,
+        selectedCurriculum,
+        isSiblingBundle,
+        slots: selectedSlots
+          .map(id => {
+            const s = slots.find(x => x.id === id);
+            return s ? { dateString: s.dateString, time: s.time } : null;
+          })
+          .filter(Boolean),
+      },
+    });
+  }, [isOpen, teacher, confirmedBooking, bookingType, selectedPackage,
+      recurringDays, selectedSlots, selectedSubject, selectedCurriculum,
+      isSiblingBundle, slots]);
+
+  // A completed booking ends the draft — there is nothing to resume.
+  useEffect(() => {
+    if (confirmedBooking) clearFlowDraft('booking');
+  }, [confirmedBooking]);
 
   const packageSessionsCount = selectedPackage === 'starter' ? 8 : (selectedPackage === 'intensive' ? 16 : 12);
   const packageMultiplier = selectedPackage === 'starter' ? 1.0 : (selectedPackage === 'intensive' ? 0.90 : 0.95);

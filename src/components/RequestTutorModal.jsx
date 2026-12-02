@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { 
   X, 
   Sparkles, 
@@ -20,7 +21,11 @@ import {
 } from 'lucide-react';
 
 export default function RequestTutorModal({ isOpen, onClose }) {
-  const [step, setStep] = useState(1);
+  // Session continuity: a request interrupted by a tab reload resumes
+  // at the same step with the same answers (utils/continuity.js).
+  const [draft] = useState(() => getFlowDraft('requestTutor'));
+  const draftStep = draft && Number.isInteger(draft.step) ? Math.min(Math.max(draft.step, 1), 4) : 1;
+  const [step, setStep] = useState(draftStep);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [matchCount, setMatchCount] = useState(null);
@@ -28,27 +33,54 @@ export default function RequestTutorModal({ isOpen, onClose }) {
   const [emailError, setEmailError] = useState('');
 
   // Form Data
-  const [studentClass, setStudentClass] = useState('Primary (Ages 6–11)');
-  const [selectedSubjects, setSelectedSubjects] = useState(['Mathematics']);
-  const [customSubjectInput, setCustomSubjectInput] = useState('');
+  const [studentClass, setStudentClass] = useState(() => draft?.studentClass ?? 'Primary (Ages 6–11)');
+  const [selectedSubjects, setSelectedSubjects] = useState(() => (Array.isArray(draft?.selectedSubjects) && draft.selectedSubjects.length > 0 ? draft.selectedSubjects : ['Mathematics']));
+  const [customSubjectInput, setCustomSubjectInput] = useState(() => draft?.customSubjectInput ?? '');
 
   // Sibling Bundle State (10% Discount)
-  const [isSiblingBundle, setIsSiblingBundle] = useState(false);
-  const [siblingGrade, setSiblingGrade] = useState('Primary (Ages 6–11)');
-  const [siblingSubjects, setSiblingSubjects] = useState('');
-  
-  const [lessonMode, setLessonMode] = useState('home'); // 'home' | 'online' | 'both'
-  const [locationCity, setLocationCity] = useState('Lagos');
-  const [locationArea, setLocationArea] = useState('');
-  
-  const [frequency, setFrequency] = useState('3 Days / Week (Recommended)');
-  const [preferredTime, setPreferredTime] = useState('After School (4:00 PM – 6:00 PM)');
-  const [budgetTier, setBudgetTier] = useState('standard'); // 'starter' | 'standard' | 'intensive'
-  
-  const [parentName, setParentName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [notes, setNotes] = useState('');
+  const [isSiblingBundle, setIsSiblingBundle] = useState(() => draft?.isSiblingBundle ?? false);
+  const [siblingGrade, setSiblingGrade] = useState(() => draft?.siblingGrade ?? 'Primary (Ages 6–11)');
+  const [siblingSubjects, setSiblingSubjects] = useState(() => draft?.siblingSubjects ?? '');
+
+  const [lessonMode, setLessonMode] = useState(() => draft?.lessonMode ?? 'home'); // 'home' | 'online' | 'both'
+  const [locationCity, setLocationCity] = useState(() => draft?.locationCity ?? 'Lagos');
+  const [locationArea, setLocationArea] = useState(() => draft?.locationArea ?? '');
+
+  const [frequency, setFrequency] = useState(() => draft?.frequency ?? '3 Days / Week (Recommended)');
+  const [preferredTime, setPreferredTime] = useState(() => draft?.preferredTime ?? 'After School (4:00 PM – 6:00 PM)');
+  const [budgetTier, setBudgetTier] = useState(() => draft?.budgetTier ?? 'standard'); // 'starter' | 'standard' | 'intensive'
+
+  const [parentName, setParentName] = useState(() => draft?.parentName ?? '');
+  const [phone, setPhone] = useState(() => draft?.phone ?? '');
+  const [email, setEmail] = useState(() => draft?.email ?? '');
+  const [notes, setNotes] = useState(() => draft?.notes ?? '');
+
+  // Session continuity: persist the in-progress request while the
+  // modal is open; stamp it closed (data kept for a manual re-open)
+  // when the user deliberately closes it; drop it once submitted.
+  useEffect(() => {
+    if (isOpen) {
+      saveFlowDraft('requestTutor', {
+        open: true, step, studentClass, selectedSubjects, customSubjectInput,
+        isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
+        locationCity, locationArea, frequency, preferredTime, budgetTier,
+        parentName, phone, email, notes,
+      });
+    }
+  }, [isOpen, step, studentClass, selectedSubjects, customSubjectInput,
+      isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
+      locationCity, locationArea, frequency, preferredTime, budgetTier,
+      parentName, phone, email, notes]);
+
+  useEffect(() => {
+    if (!isOpen && getFlowDraft('requestTutor')) {
+      patchFlowDraft('requestTutor', { open: false });
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (submitted) clearFlowDraft('requestTutor');
+  }, [submitted]);
 
   const commonSubjects = [
     'Mathematics',
