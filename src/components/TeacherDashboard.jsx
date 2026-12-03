@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, validateIntroVideoUrl } from '../utils/avatar';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
@@ -423,6 +423,19 @@ export default function TeacherDashboard({
     // its error is shown verbatim below.
     if (normalizeUsername(username) !== normalizeUsername(teacherProfile?.username || '')) {
       const verdict = validateUsername(username);
+      if (!verdict.ok) {
+        setProfileMessage(`⚠️ ${verdict.error}`);
+        return;
+      }
+    }
+    // Vetting Phase 1 (playability at capture): a NEWLY pasted video link
+    // that cannot actually play — e.g. a file-hosting page link — is
+    // refused here instead of being stored to fail in front of a parent.
+    // Only a changed value is judged: a link already on the record is
+    // left exactly as it is, so editing other profile fields is never
+    // blocked by a legacy value.
+    if (videoUrl && videoUrl !== (teacherProfile?.videoUrl || '')) {
+      const verdict = validateIntroVideoUrl(videoUrl);
       if (!verdict.ok) {
         setProfileMessage(`⚠️ ${verdict.error}`);
         return;
@@ -1956,12 +1969,12 @@ export default function TeacherDashboard({
                   <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
                   <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                    <span>My intro video follows the standard above (about 1 minute of me teaching, clean background, good light, clear audio).</span>
+                    <span>My intro video follows the standard above (1 minute of me actually teaching, camera steady with no shake, clean background, good light, clear audio).</span>
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/60 block mb-1">Video URL (YouTube, Loom, MP4)</label>
+                      <label className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/60 block mb-1">Video URL (YouTube, Vimeo, MP4)</label>
                       <input
                         type="url"
                         placeholder="https://www.youtube.com/watch?v=... or direct .mp4 link"
@@ -1984,6 +1997,13 @@ export default function TeacherDashboard({
                       )}
                     </div>
                   </div>
+
+                  {/* Capture validation for a newly pasted link (Vetting Phase 1) */}
+                  {videoUrl && videoUrl !== (teacherProfile?.videoUrl || '') && !validateIntroVideoUrl(videoUrl).ok && (
+                    <p role="alert" className="text-[11px] font-sans text-red-800 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5 leading-relaxed">
+                      {validateIntroVideoUrl(videoUrl).error}
+                    </p>
+                  )}
 
                   {/* Video Live Preview — the SAME shared player parents and admin use */}
                   {videoUrl && (

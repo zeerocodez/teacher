@@ -3,11 +3,11 @@ export const VIDEO_STANDARD = {
   minSeconds: 45,
   maxSeconds: 75,
   checklist: [
-    'About 1 minute long (45–75 seconds).',
-    'You, actually teaching — explain one real concept on camera.',
+    '1 minute long (45–75 seconds is accepted).',
+    'You, actually teaching — teach one real concept to the camera, as if to a student. This is a teaching demo, not a talking-head introduction — and no real child needs to be on camera.',
     'A clean, beautiful background (tidy room or plain wall, nothing distracting).',
     'Good light on your face and clear audio (quiet space, speak up).',
-    'Landscape (sideways) framing, camera steady at eye level.',
+    'Landscape (sideways) framing, camera at eye level — prop your phone or camera on a stable surface, so there is no shake. Parents watch this video before they book, so give it your best quality.',
   ],
 };
 export const PHOTO_STANDARD = {

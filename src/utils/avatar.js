@@ -114,6 +114,99 @@ export function getPlayableVideoSource(videoUrl) {
   return { kind: 'file', src: url };
 }
 
+// ── Capture-time intro-video validation (Vetting Adjustment, Phase 1) ──────
+// getPlayableVideoSource() above is deliberately lenient when RENDERING a
+// stored record: any non-YouTube/Vimeo URL is handed to a <video> tag.
+// That leniency is exactly how file-hosting VIEW pages were stored as
+// "videos" and then died in front of parents — a Google Drive / Dropbox /
+// Loom share link is a web PAGE, not a video file, and a browser cannot
+// play a page as video. At CAPTURE time the rule is stricter: a pasted
+// link must positively resolve to something playable —
+//   · a recognised YouTube or Vimeo URL (the player embeds it), or
+//   · a direct media file (path ends .mp4 / .webm / .mov / .m4v), or
+//   · one of our own /uploads/ paths, or a Cloudinary video delivery URL.
+// Anything else is rejected in the form, with guidance, BEFORE it can be
+// stored. This gates new pastes at the moment of capture only — records
+// already stored are not re-judged or rewritten by it.
+const MEDIA_FILE_PATH = /\.(mp4|webm|mov|m4v)$/i;
+
+// Sharing services whose links are web pages rather than video files.
+// Used ONLY to name the service in the guidance message — the playability
+// test itself is the positive rules above, so an unlisted page host is
+// rejected too (with the generic message).
+const PAGE_LINK_SERVICES = [
+  { pattern: /drive\.google\.com/, name: 'Google Drive' },
+  { pattern: /dropbox\.com/, name: 'Dropbox' },
+  { pattern: /onedrive\.live\.com|1drv\.ms|sharepoint\.com/, name: 'OneDrive' },
+  { pattern: /loom\.com/, name: 'Loom' },
+  { pattern: /wetransfer\.com/, name: 'WeTransfer' },
+];
+
+const INTRO_VIDEO_UPLOAD_GUIDANCE =
+  'Upload the video file here instead, or paste a YouTube or Vimeo link.';
+
+// Returns { ok: true, kind } for a link a parent's browser can play, or
+// { ok: false, code, error } with plain, teacher-facing guidance.
+export function validateIntroVideoUrl(videoUrl) {
+  if (!videoUrl || typeof videoUrl !== 'string' || !videoUrl.trim()) {
+    return { ok: false, code: 'empty', error: 'No video link provided yet.' };
+  }
+  const url = videoUrl.trim();
+  if (!isRealTeacherVideo(url)) {
+    return {
+      ok: false,
+      code: 'not-hosted',
+      error: `That link cannot be used as an intro video. ${INTRO_VIDEO_UPLOAD_GUIDANCE}`,
+    };
+  }
+  const playable = getPlayableVideoSource(url);
+  if (playable && (playable.kind === 'youtube' || playable.kind === 'vimeo')) {
+    return { ok: true, kind: playable.kind };
+  }
+  // kind 'file': the resolver assumed a direct file — require the URL to
+  // positively identify as one before it may be stored.
+  if (url.startsWith('/uploads/')) return { ok: true, kind: 'file' };
+  let parsed = null;
+  try { parsed = new URL(url); } catch { /* fall through with no host/path */ }
+  const host = (parsed?.hostname || '').toLowerCase();
+  const pathname = parsed ? parsed.pathname : url.split(/[?#]/)[0];
+  // A Dropbox share link serves an HTML preview page unless it carries
+  // raw=1 (Dropbox's render-the-file parameter) — even when the file name
+  // ends in .mp4.
+  if ((host === 'dropbox.com' || host === 'www.dropbox.com') && !/[?&]raw=1(?:&|#|$)/.test(url)) {
+    return {
+      ok: false,
+      code: 'page-link',
+      error: `That is a Dropbox page link, not a video file — it cannot play on your profile. ${INTRO_VIDEO_UPLOAD_GUIDANCE}`,
+    };
+  }
+  if (MEDIA_FILE_PATH.test(pathname)) return { ok: true, kind: 'file' };
+  // Cloudinary video delivery serves the asset itself even when the URL
+  // carries no file extension.
+  if (host === 'res.cloudinary.com' && pathname.includes('/video/')) {
+    return { ok: true, kind: 'file' };
+  }
+  const service = PAGE_LINK_SERVICES.find(s => s.pattern.test(url.toLowerCase()));
+  if (service) {
+    return {
+      ok: false,
+      code: 'page-link',
+      error: `That is a ${service.name} page link, not a video file — it cannot play on your profile. ${INTRO_VIDEO_UPLOAD_GUIDANCE}`,
+    };
+  }
+  return {
+    ok: false,
+    code: 'not-a-file',
+    error: `That link does not point directly to a video file, so parents would not be able to play it. Upload the video file here instead, or paste a YouTube, Vimeo or direct video-file link (ending in .mp4, .webm or .mov).`,
+  };
+}
+
+// Boolean form of validateIntroVideoUrl — the ONE playability test the
+// grade helper (teacherGrade.js) and the capture forms share.
+export function isPlayableIntroVideoUrl(videoUrl) {
+  return validateIntroVideoUrl(videoUrl).ok;
+}
+
 /**
  * Checks whether a stored cover image is the teacher's own uploaded media
  * (not a stock/placeholder URL seeded or pasted onto the record).

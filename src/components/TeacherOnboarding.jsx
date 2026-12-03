@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
-import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User } from 'lucide-react';
+import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User, ExternalLink } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, validateIntroVideoUrl } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
 import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import IntroVideoScript from './IntroVideoScript';
@@ -396,6 +396,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setError('You started entering bank details — verify the account name, or clear the bank fields to continue without a payout account for now.');
       return;
     }
+    // Vetting Phase 1 (playability at capture): a pasted video link that
+    // cannot actually play — e.g. a file-hosting page link — must never be
+    // stored as the intro video. It is refused here, at capture, with
+    // guidance, instead of failing later in front of a parent.
+    const videoVerdict = validateIntroVideoUrl(videoUrl);
+    if (!videoVerdict.ok) {
+      setError(videoVerdict.error);
+      return;
+    }
     setLoading(true);
 
     // The payload builder falls back to the persisted record for any
@@ -456,6 +465,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setLoading(false);
     }
   };
+
+  // Live capture validation for the pasted video link (Vetting Phase 1):
+  // shown under the URL field and gates the Submit button below.
+  const videoUrlVerdict = videoUrl.trim() ? validateIntroVideoUrl(videoUrl) : null;
+  const videoUrlInvalid = Boolean(videoUrlVerdict && !videoUrlVerdict.ok);
 
   return (
     <section className="relative py-28 px-6 md:px-16 lg:px-24 bg-brand-cream min-h-screen flex items-center justify-center">
@@ -1030,6 +1044,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <div className="mt-2 pt-2 border-t border-brand-moss/10">
                     <IntroVideoScript />
                   </div>
+                  <div className="mt-2 pt-2 border-t border-brand-moss/10 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>No video yet? Recordly is a free screen recorder that runs in your browser — record your intro with it, then upload the file below.</span>
+                    <a
+                      href="https://recordly.site"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] font-bold text-brand-clay underline decoration-brand-clay/40 underline-offset-2"
+                    >
+                      Open Recordly <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
                   <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds). Photo standard: {PHOTO_STANDARD.checklist.join(' ')}</span>
                 </div>
                 <div className="space-y-3">
@@ -1060,7 +1085,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
                   <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                    <span>I confirm my intro video follows the standard above: about 1 minute of me teaching, clean background, good light and clear audio.</span>
+                    <span>I confirm my intro video follows the standard above: 1 minute of me actually teaching, camera steady with no shake, clean background, good light and clear audio.</span>
                   </label>
 
                   {/* Manual URL input fallback */}
@@ -1071,9 +1096,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       placeholder="Or paste video URL (e.g. YouTube, Cloudinary, etc.)"
                       value={videoUrl}
                       onChange={(e) => setVideoUrl(e.target.value)}
+                      aria-invalid={videoUrlInvalid}
                       className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-r-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                     />
                   </div>
+                  {videoUrlInvalid && (
+                    <p role="alert" className="text-xs font-sans text-red-800 bg-red-50 border border-red-200 rounded-xl px-4 py-3 leading-relaxed">
+                      {videoUrlVerdict.error}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1143,7 +1174,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           ) : (
             <button
               onClick={handleSubmit}
-              disabled={loading || !recordLoaded || !videoUrl || !govIdUrl || !degreeUrl || !cvUrl || !agreedToTerms}
+              disabled={loading || !recordLoaded || !videoUrl || videoUrlInvalid || !govIdUrl || !degreeUrl || !cvUrl || !agreedToTerms}
               className="flex-1 py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-brand-clay/10 transition-all disabled:opacity-40"
             >
               {loading ? 'Submitting Application...' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />

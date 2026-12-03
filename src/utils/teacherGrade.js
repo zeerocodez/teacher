@@ -12,6 +12,7 @@
 // actually present on the teacher record.
 
 import { MIN_BIO_CHARS } from './bioRule.js';
+import { isPlayableIntroVideoUrl } from './avatar.js';
 
 function hasUrl(v) {
   return typeof v === 'string' && v.trim().length > 0 && !v.startsWith('blob:') && !v.startsWith('data:');
@@ -25,6 +26,20 @@ function badgesOf(t) {
 export function hasAcademyCertification(t) {
   const badges = badgesOf(t);
   return badges.some(b => b.includes('academy') || b.includes('ai-cert') || b.includes('ai_cert') || b.includes('certified') || b.includes('elite'));
+}
+// Playable intro video (Vetting Adjustment Phase 1 — spec §2.1/§6): the
+// teacher's videoUrl is a real hosted URL that the shared player can
+// actually play — a recognised YouTube/Vimeo embed or a direct media
+// file. A pasted file-hosting PAGE link (a Google Drive view page, a
+// Dropbox share page) is a real hosted URL but is NOT playable, so it
+// does not count here even though the presence-only check above does.
+// DEFINITION ONLY in Phase 1: no grade criterion reads this helper yet
+// (the Grade B criterion change is a later phase). The capture forms
+// validate with the same underlying test (validateIntroVideoUrl in
+// avatar.js), so the supply of new videos is fixed before any standard
+// is judged against it.
+export function hasPlayableIntroVideo(teacher) {
+  return isPlayableIntroVideoUrl(teacher?.videoUrl);
 }
 export function isVideoStandardMet(t) {
   // Explicit admin/system flag wins; otherwise a real hosted video counts as
