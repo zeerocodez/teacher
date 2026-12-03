@@ -130,13 +130,20 @@ test('teacherSeo: the server meta builder uses the same shared helper', () => {
 
 test('mobile: directory card actions cannot squeeze and the price block can shrink', () => {
   const src = readRepo('src/components/TutorDirectory.jsx');
-  // Updated by the production-polish build: PR #40's flex-wrap footer
-  // still let the intro-video button crush Book Lesson into a vertical
-  // pill, so the footer is now a two-up grid plus a full-width video row
-  // (pinned in productionPolish.test.js). Same intent — the actions stay
-  // readable on narrow cards — stronger structure.
-  assert.ok(src.includes('grid grid-cols-2 gap-2'), 'card actions sit two-up so they cannot squeeze on narrow cards');
-  assert.ok(!src.includes('btn-magnetic flex-1'), 'the old shrinkable flex-1 Book Lesson button must be gone');
+  // Updated by the card-overflow fix (3 Dec 2026): the two-up grid
+  // pinned here before still clipped the labels — it forced each
+  // button to half the card at every width (~102px at the ~260px lg
+  // card for a ~145px label, zero slack even at ~347px), and the
+  // header row crushed teacher names beside the rate block. The
+  // footer is now a wrapping flex row whose buttons hold a
+  // label-width floor (they stack full-width instead of squeezing),
+  // and the header row wraps so the rate drops below the name rather
+  // than crushing it (pinned in productionPolish.test.js). Same
+  // intent — the actions and the name stay readable on narrow
+  // cards — stronger structure.
+  assert.ok(src.includes('flex flex-wrap gap-2'), 'card actions sit in a wrapping row so they stack instead of squeezing');
+  assert.ok(src.includes('min-w-[8.75rem]'), 'each action button holds a floor width wide enough for its full label');
+  assert.ok(!src.includes('grid grid-cols-2 gap-2'), 'the forced two-up grid that clipped the labels must be gone');
   assert.ok(!src.includes('leading-none whitespace-nowrap'), 'the rate must not be nowrap');
   assert.ok(src.includes('text-right min-w-0 pl-2'), 'the rate block must be allowed to shrink');
   assert.ok(!src.includes('text-right shrink-0 pl-2'), 'the old shrink-0 rate block must be gone');

@@ -1388,9 +1388,15 @@ export function TeacherCard({
       className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group overflow-hidden"
     >
       <div>
-        {/* Top Header: Avatar, Name, Trust Badge & Hourly Rate */}
-        <div className="flex items-start justify-between gap-3 mb-4 min-w-0">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        {/* Top Header: Avatar, Name, Trust Badge & Hourly Rate.
+            The row WRAPS (3 Dec 2026 card-overflow fix): the name
+            block holds a floor width, so when a card is too narrow
+            for name + rate side by side — above all when the
+            showcase's indicative-FX line widens the rate block — the
+            rate drops to its own line instead of crushing the name
+            to a letter and an ellipsis. */}
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4 min-w-0">
+          <div className="flex items-center gap-3 min-w-[11rem] flex-1">
             <div className="relative shrink-0">
               <img
                 src={getTeacherAvatar(tutor.avatar, tutor.name)}
@@ -1408,9 +1414,9 @@ export function TeacherCard({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h4 
+                <h4
                   onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                  className="font-heading font-bold text-base text-brand-moss group-hover:text-brand-clay transition-colors truncate cursor-pointer"
+                  className="font-heading font-bold text-base text-brand-moss group-hover:text-brand-clay transition-colors line-clamp-2 leading-snug cursor-pointer min-w-0"
                   title={tutor.name}
                 >
                   {tutor.name}
@@ -1427,8 +1433,10 @@ export function TeacherCard({
 
           {/* Hourly Rate Display — the block may shrink and the
               rate may wrap: a nowrap rate in a shrink-0 block
-              overflowed narrow cards and clipped at the edge. */}
-          <div className="text-right min-w-0 pl-2">
+              overflowed narrow cards and clipped at the edge.
+              ml-auto keeps it right-aligned when the header wrap
+              drops it to its own line (see header note above). */}
+          <div className="text-right min-w-0 pl-2 ml-auto">
             <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
               {safeFormatCurrency(convertedRate, selectedCurrency)}
             </span>
@@ -1544,18 +1552,22 @@ export function TeacherCard({
         <TeacherGradeBadge teacher={tutor} />
       </div>
 
-      {/* Card Actions Footer — Book Lesson and View Profile sit
-          two-up in a grid (each always half the card), and the
-          intro-video action gets its own full-width row. The old
-          single flex row let the video button's long label crush
-          the flex-1 Book Lesson button into a narrow vertical
-          pill ("BOO/ESSO") on cards that have a video. */}
+      {/* Card Actions Footer — Book Lesson and View Profile share
+          a wrapping flex row (3 Dec 2026 card-overflow fix): each
+          button holds a floor width wide enough for its full
+          label, so the pair sits two-up only where the card can
+          actually fit both labels, and stacks full-width below
+          that. The previous two-up grid forced each button to
+          half the card at EVERY width — at the ~260px lg card
+          (and with zero slack even at ~347px) the nowrap labels
+          clipped ("BOOK LESSO…") or spilled past the button edge.
+          The intro-video action keeps its own full-width row. */}
       <div className="pt-4 border-t border-brand-moss/5">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => onBookClick && onBookClick(tutor)}
-            className="btn-magnetic w-full py-2.5 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="btn-magnetic flex-1 min-w-[8.75rem] py-2.5 px-3 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
           </button>
@@ -1563,7 +1575,7 @@ export function TeacherCard({
           <button
             type="button"
             onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-            className="w-full py-2.5 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 min-w-[8.75rem] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
             title="View Full Public Profile"
           >
             View Profile

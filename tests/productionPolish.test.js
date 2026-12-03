@@ -209,16 +209,25 @@ test('academy homepage: the guest grid groups modules by the four stages, with p
 
 // ── Fix 3: directory card footer cannot squeeze Book Lesson ───────────────
 
-test('directory card footer: two-up grid + full-width video row, no flex-1 squeeze', () => {
+test('directory card footer: wrapping action row with label-width floors + full-width video row', () => {
   const src = readSrc('src/components/TutorDirectory.jsx');
   const heading = src.indexOf('Card Actions Footer');
   assert.ok(heading > -1, 'card actions footer exists');
   const start = src.lastIndexOf('{/*', heading);
   // Strip JSX comments first: the footer's own comment explains the old
-  // flex-1 defect in prose, and only class structure is being pinned.
+  // grid defect in prose, and only class structure is being pinned.
   const footer = src.slice(start, src.indexOf('LIST VIEW', start)).replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
-  assert.ok(footer.includes('grid grid-cols-2'), 'Book Lesson / View Profile sit in a two-up grid');
-  assert.ok(!footer.includes('flex-1'), 'Book Lesson is no longer a shrinkable flex-1 item');
+  // Updated by the card-overflow fix (3 Dec 2026): the two-up grid
+  // pinned here before still clipped the labels — it forced each
+  // button to half the card at EVERY width (~102px at the ~260px lg
+  // card for a ~145px label, zero slack even at ~347px). The footer
+  // is now a wrapping flex row whose buttons each hold a floor width
+  // wide enough for the full label: two-up only where both labels
+  // fit, stacked full-width below that. Render-verified in headless
+  // Chromium at card widths 261/308/328/347/398px — no label spill.
+  assert.ok(footer.includes('flex flex-wrap gap-2'), 'Book Lesson / View Profile sit in a wrapping flex row');
+  assert.ok(!footer.includes('grid grid-cols-2'), 'the forced two-up grid that clipped the labels is gone');
+  assert.ok(footer.includes('min-w-[8.75rem]'), 'each action button holds a floor width wide enough for its full label');
   assert.ok(footer.includes('whitespace-nowrap'), 'action labels cannot wrap mid-word');
   assert.ok(footer.includes('mt-2 w-full'), 'the intro-video action takes its own full-width row');
 });
