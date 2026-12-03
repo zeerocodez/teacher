@@ -73,6 +73,14 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   if (req.body.parentId && req.body.parentId !== parentId) {
     console.log(`[PAYMENTS] Checkout ignoring client-supplied parentId ${req.body.parentId}; payer is the token user ${parentId}.`);
   }
+  // Booking fields destined for the Paystack metadata of a session_booking
+  // charge (built inside the validation block below, from server-side
+  // values). The webhook's session_booking branch fulfils the booking
+  // FROM the charge metadata — teacherId, slots, studentId and friends —
+  // so a charge initialised without them can only be flagged, never
+  // booked. Until this forwarding existed, every card-paid booking was
+  // flagged at the webhook for exactly that reason.
+  let bookingMetadata = null;
   // For session bookings the amount is recomputed from the teacher's server
   // record — a client-supplied amount is never trusted for what was bought.
   if (req.body.paymentType === 'session_booking' && req.body.teacherId && Array.isArray(req.body.slots) && req.body.slots.length > 0) {
@@ -113,6 +121,29 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     const pricing = teacher ? computeBookingTotal(teacher, req.body.slots) : null;
     if (!pricing) return res.status(400).json({ error: "Teacher or slots are invalid for pricing." });
     amount = pricing.totalCost;
+    // Every gate above passed: capture the booking fields the webhook
+    // will need, from values THIS server validated — the canonical
+    // teacher uid from the teacher record (never the raw client id),
+    // the exact slots just priced and conflict-checked, and the learner
+    // fields the client supplied (top-level, or its nested metadata
+    // object where the client groups them). Strings only, length-capped:
+    // Paystack metadata values are scalars, and slots travel as a JSON
+    // string (the webhook branch parses both forms).
+    const nestedMeta = (req.body.metadata && typeof req.body.metadata === 'object' && !Array.isArray(req.body.metadata)) ? req.body.metadata : {};
+    const metaStr = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+    bookingMetadata = {};
+    bookingMetadata.teacherId = teacher.uid || teacher.id;
+    const fwdTeacherName = metaStr(req.body.teacherName) || metaStr(nestedMeta.teacherName) || metaStr(teacher.name);
+    if (fwdTeacherName) bookingMetadata.teacherName = fwdTeacherName;
+    const fwdStudentId = metaStr(req.body.studentId, 120) || metaStr(nestedMeta.studentId, 120);
+    if (fwdStudentId) bookingMetadata.studentId = fwdStudentId;
+    const fwdStudentName = metaStr(req.body.studentName) || metaStr(nestedMeta.studentName);
+    if (fwdStudentName) bookingMetadata.studentName = fwdStudentName;
+    const fwdSubject = metaStr(nestedMeta.subject) || metaStr(req.body.subject);
+    if (fwdSubject) bookingMetadata.subject = fwdSubject;
+    const fwdCurriculum = metaStr(nestedMeta.curriculum) || metaStr(req.body.curriculum);
+    if (fwdCurriculum) bookingMetadata.curriculum = fwdCurriculum;
+    bookingMetadata.slots = JSON.stringify(req.body.slots);
   }
   amount = Math.round(Number(amount));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
@@ -161,7 +192,14 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
             // Server-computed charge amount only — a client-supplied
             // amountNgnMinor is never echoed into metadata (F-02b), and
             // the webhook ignores metadata amounts regardless.
-            amountNgnMinor: currency === 'NGN' ? paystackAmount : null
+            amountNgnMinor: currency === 'NGN' ? paystackAmount : null,
+            // Session bookings only (null for top-ups): the booking
+            // fields validated above, forwarded so the webhook can
+            // fulfil the booking from the charge metadata exactly as
+            // the wallet path books it. Without these, the webhook's
+            // defences correctly flag the charge — the booking fields
+            // are its only source for what was bought.
+            ...(bookingMetadata || {})
           }
         })
       });
