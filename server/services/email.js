@@ -480,7 +480,12 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const firstName = String(templateData.parent_name || 'Parent').split(' ')[0];
     const whenLine = templateData.slot_label ? ` (${templateData.slot_label})` : '';
-    body = `Hello ${firstName},\n\nYour ${templateData.subject} lesson with ${templateData.teacher_name}${whenLine} is complete — we hope it went well.\n\nWould you take a moment to review the lesson? Your star rating and a few words appear on ${templateData.teacher_name}'s public profile, help other parents choose with confidence, and help your tutor improve.\n\nIt takes less than a minute: open your dashboard, find the completed lesson, and tap "Leave a Review".\n\nOpen your dashboard: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
+    // Self-learner accounts (learner_type 'self' — the "For Myself"
+    // fork) are learners, not parents choosing for a child: the one
+    // audience word in this template branches for them. Anything else
+    // renders the original word, byte-identically.
+    const audienceWord = templateData.learner_type === 'self' ? 'learners' : 'parents';
+    body = `Hello ${firstName},\n\nYour ${templateData.subject} lesson with ${templateData.teacher_name}${whenLine} is complete — we hope it went well.\n\nWould you take a moment to review the lesson? Your star rating and a few words appear on ${templateData.teacher_name}'s public profile, help other ${audienceWord} choose with confidence, and help your tutor improve.\n\nIt takes less than a minute: open your dashboard, find the completed lesson, and tap "Leave a Review".\n\nOpen your dashboard: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
     htmlBody = getHtmlWrapper(subject, `
       <div style="text-align: center; margin-bottom: 25px;">
         <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Your Lesson</span>
@@ -488,7 +493,7 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">How was your lesson?</h2>
       <p>Hello <strong>${esc(firstName)}</strong>,</p>
       <p>Your ${esc(templateData.subject)} lesson with <strong>${esc(templateData.teacher_name)}</strong>${esc(whenLine)} is complete — we hope it went well.</p>
-      <p>Would you take a moment to review the lesson? Your star rating and a few words appear on ${esc(templateData.teacher_name)}'s public profile, help other parents choose with confidence, and help your tutor improve.</p>
+      <p>Would you take a moment to review the lesson? Your star rating and a few words appear on ${esc(templateData.teacher_name)}'s public profile, help other ${audienceWord} choose with confidence, and help your tutor improve.</p>
       <p>It takes less than a minute: open your dashboard, find the completed lesson, and tap <strong>Leave a Review</strong>.</p>
       <div style="text-align: center;">
         <a class="button" href="${APP_URL}/dashboard">Review Your Lesson</a>

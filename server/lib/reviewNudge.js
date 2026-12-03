@@ -25,6 +25,9 @@
 //     stamped (skippedNoProvider) — a later configured run can still
 //     deliver the nudge.
 //   - Fixture mailboxes (@eduvista.com) never receive the nudge.
+//   - Self-learner accounts (learnerType 'self' on the parents record)
+//     are addressed as learners in the one audience phrase the template
+//     carries; every other account receives the original copy.
 
 import { sendTransactionalEmail, isMailConfigured } from '../services/email.js';
 import { isFixtureEmailAddress } from './docReminders.js';
@@ -72,7 +75,10 @@ export function isReviewNudgeDue(session, reviewedSessionIds, now = new Date()) 
 // 'review_nudge' renderer reads (the booking-invoice contract: the
 // renderer reads ONLY these keys, so a missing fact renders as an empty
 // string in tests, never as "undefined" in a parent's inbox).
-export function buildReviewNudgeData({ parent, session } = {}) {
+// learner_type carries the account's "For Myself" fork value: the exact
+// value 'self' selects the learner-addressed audience word in the
+// template; anything else renders the original copy.
+export function buildReviewNudgeData({ parent, session, learnerType } = {}) {
   const slot = (session && typeof session.slot === 'object' && session.slot) || {};
   const slotLabel = [str(slot.day), str(slot.time)].filter(Boolean).join(' at ');
   return {
@@ -80,15 +86,16 @@ export function buildReviewNudgeData({ parent, session } = {}) {
     teacher_name: str(session?.teacherName) || 'your tutor',
     subject: str(session?.subject) || 'your lesson',
     slot_label: slotLabel,
+    learner_type: learnerType === 'self' ? 'self' : 'child',
   };
 }
 
-function defaultSendNudge({ to, session, parent }) {
+function defaultSendNudge({ to, session, parent, learnerType }) {
   const record = sendTransactionalEmail(
     to,
     reviewNudgeSubject(session),
     REVIEW_NUDGE_TEMPLATE,
-    buildReviewNudgeData({ parent, session })
+    buildReviewNudgeData({ parent, session, learnerType })
   );
   return Boolean(record) && record.status !== 'not_sent_no_provider';
 }
@@ -116,6 +123,17 @@ export async function runReviewNudge({ db, now = new Date(), sendEmail, mailConf
     db.find('reviews', () => true).map((r) => r && r.sessionId).filter(Boolean)
   );
 
+  // The "For Myself" fork value lives on the parents record (the users
+  // record does not carry it) — the same lookup the parent-activation
+  // sweep uses. Only the exact value 'self' selects the learner copy; a
+  // missing parents record or any other value keeps the original copy.
+  const learnerTypeByUid = new Map(
+    db.find('parents', () => true).map((p) => [
+      p && p.uid,
+      p && p.learnerType === 'self' ? 'self' : 'child',
+    ])
+  );
+
   const sessions = db.find('sessions', () => true);
   summary.considered = sessions.length;
 
@@ -135,7 +153,8 @@ export async function runReviewNudge({ db, now = new Date(), sendEmail, mailConf
         continue;
       }
 
-      const sent = await doSend({ to: email, session, parent });
+      const learnerType = learnerTypeByUid.get(session.parentId) || 'child';
+      const sent = await doSend({ to: email, session, parent, learnerType });
       if (sent) {
         summary.sent += 1;
         await db.update('sessions', session.id, { reviewNudgeSentAt: now.toISOString() });

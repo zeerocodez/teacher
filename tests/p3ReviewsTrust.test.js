@@ -310,7 +310,10 @@ test('unit: nudge is due only for old, completed, unreviewed, unstamped lessons'
 
 test('unit: nudge data builder is snake_case and complete', () => {
   const data = buildReviewNudgeData({ parent: { displayName: 'Pat Parent' }, session: mkSession() });
-  assert.deepEqual(Object.keys(data).sort(), ['parent_name', 'slot_label', 'subject', 'teacher_name']);
+  // learner_type joined the contract in the self-learner copy pass
+  // (3 Dec 2026): it carries the account's "For Myself" fork value.
+  assert.deepEqual(Object.keys(data).sort(), ['learner_type', 'parent_name', 'slot_label', 'subject', 'teacher_name']);
+  assert.equal(data.learner_type, 'child', 'no fork value → the original audience');
   assert.equal(data.parent_name, 'Pat Parent');
   assert.equal(data.teacher_name, 'Uma Unrated');
   assert.equal(data.slot_label, 'Tuesday at 10:00 AM');

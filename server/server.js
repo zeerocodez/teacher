@@ -8206,13 +8206,24 @@ app.post('/api/admin/emails/send-welcome', authenticateToken, requireRole(['Admi
     return res.status(400).json({ error: "Email, display name, and role are required." });
   }
   try {
+    // The learner-addressed welcome variant is selected by the exact
+    // value 'self'. An explicit one in the request wins; otherwise the
+    // account's stored "For Myself" fork value is used (parents record,
+    // joined via the users record by email — the same lookup the
+    // activation and review-nudge sweeps use). The admin UI's resend
+    // button sends no learnerType, so without this lookup a resent
+    // welcome to a self-learner would render the child copy. Anything
+    // unresolved renders the original parent copy.
+    let learnerType = req.body.learnerType;
+    if (learnerType !== 'self' && role === 'Parent') {
+      const account = db.findOne('users', (u) => typeof u.email === 'string' && u.email.toLowerCase() === String(email).toLowerCase());
+      const parentRecord = account ? db.findOne('parents', (p) => p.uid === account.uid) : null;
+      if (parentRecord && parentRecord.learnerType === 'self') learnerType = 'self';
+    }
     const record = sendTransactionalEmail(email, "Welcome to EduVista Africa!", "welcome", {
       displayName,
       role,
-      // Optional: an admin resending to a self-learner account may pass
-      // learnerType 'self' for the learner-addressed variant; anything
-      // else renders the original parent copy.
-      learnerType: req.body.learnerType
+      learnerType
     });
     res.json({ success: true, email: record });
   } catch (err) {
