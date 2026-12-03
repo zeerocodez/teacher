@@ -34,6 +34,7 @@ import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
+import { buildLearnerPassport, buildPassportSummary, passportSummaryLine, renderPassportHtml } from './lib/progressPassport.js';
 import {
   ACADEMY_ENROLLMENT_PRICE_MINOR, ACADEMY_PAYMENT_TYPE, ACADEMY_PAYMENT_COLLECTION,
   ACADEMY_PAYMENT_LEDGER_TYPE, ACADEMY_PAYMENT_RESUME_WINDOW_MS, paystackKeyLooksTest,
@@ -1875,7 +1876,7 @@ function findRequesterAccount(request) {
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
-  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone } = req.body;
+  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone, studentId } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
@@ -1938,6 +1939,26 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   const ownTeacherProfile = requesterAccount
     ? db.findOne('teachers', t => t.uid === requesterAccount.uid)
     : null;
+
+  // Progress Passport sharing (Phase 5): when a signed-in parent files
+  // the request FOR one of their existing learners, the request carries a
+  // compact passport summary (lessons so far, subjects, topics covered,
+  // current focus) so the newly matched teacher can start from where the
+  // learner actually is. Ownership is verified against the requester's
+  // own account — a studentId that is not theirs is ignored silently, and
+  // a summary failure never loses the request. Only the summary travels;
+  // the raw history stays behind the passport's own access control.
+  if (studentId && requesterAccount) {
+    try {
+      const learner = db.findOne('students', s =>
+        (s.uid === studentId || s.id === studentId) && s.parentUid === requesterAccount.uid);
+      if (learner) {
+        cleanRequest.passportContext = buildPassportSummary(db, learner);
+      }
+    } catch (passportErr) {
+      console.error('[CONCIERGE] Passport context failed (request still saved):', passportErr);
+    }
+  }
   const matchRoster = ownTeacherProfile
     ? db.find('teachers', t => t.uid !== ownTeacherProfile.uid)
     : db.find('teachers');
@@ -2102,8 +2123,16 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
     try {
       const teacher = db.findOne('teachers', t => (t.uid || t.id) === updates.assignedTeacherId);
       const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
+      // Passport context (Phase 5): when the parent shared their
+      // learner's Progress Passport summary on this request, the assigned
+      // teacher receives exactly that summary — where the learner is,
+      // what they have covered, and the current focus — and nothing more
+      // of the learner's history.
+      const passportLine = request.passportContext
+        ? ` Learner context from their Progress Passport: ${passportSummaryLine(request.passportContext)}.`
+        : '';
       await createNotification(updates.assignedTeacherId, 'tutor_request', 'New Tutor Assignment',
-        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}. The EduVista team will introduce you to the parent.`);
+        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}.${passportLine} The EduVista team will introduce you to the parent.`);
       const parentAccount = findRequesterAccount(request);
       if (parentAccount) {
         await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
@@ -3751,6 +3780,51 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
     transactions: parentTransactions,
     disputes: parentDisputes
   });
+});
+
+// ── Progress Passport (Phase 5) ─────────────────────────────────────────────
+// The passport belongs to the family: only the parent who owns the
+// learner record (or the learner's own account — the self-learner case,
+// whose account uid IS the record's parentUid) or an Admin may read it.
+// A teacher NEVER reads a passport through these routes — a teacher only
+// ever receives the compact summary a parent chose to share on a tutor
+// request (see passportContext in POST /api/tutor-requests).
+async function loadPassportForRequest(req, res) {
+  const blind = await ensureCollectionsReadable(['students', 'sessions', 'communication_books', 'assignments']);
+  if (blind.length) {
+    respondDataUnavailable(res, blind, 'The Progress Passport');
+    return null;
+  }
+  const { studentId } = req.params;
+  const student = db.findOne('students', s => s.uid === studentId || s.id === studentId);
+  if (!student) {
+    res.status(404).json({ error: "Learner profile not found." });
+    return null;
+  }
+  const isOwner = req.user.uid === student.parentUid || req.user.uid === (student.uid || student.id);
+  if (req.user.role !== 'Admin' && !isOwner) {
+    res.status(403).json({ error: "Access forbidden. This passport belongs to another family." });
+    return null;
+  }
+  return student;
+}
+
+app.get('/api/parents/students/:studentId/passport', authenticateToken, async (req, res) => {
+  const student = await loadPassportForRequest(req, res);
+  if (!student) return;
+  res.json({ passport: buildLearnerPassport(db, student) });
+});
+
+// The portable artefact: the SAME aggregation rendered as a branded,
+// print-friendly document the parent can hand to a new teacher or school.
+app.get('/api/parents/students/:studentId/passport/download', authenticateToken, async (req, res) => {
+  const student = await loadPassportForRequest(req, res);
+  if (!student) return;
+  const passport = buildLearnerPassport(db, student);
+  const slug = String(student.name || 'learner').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'learner';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="eduvistar-progress-passport-${slug}.html"`);
+  res.send(renderPassportHtml(passport));
 });
 
 // GET Student dashboard data

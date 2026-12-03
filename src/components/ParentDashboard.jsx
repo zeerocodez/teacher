@@ -34,6 +34,7 @@ import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
 import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
+import ProgressPassport from './ProgressPassport';
 import { translations } from '../locales/i18n';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
@@ -378,6 +379,7 @@ export default function ParentDashboard({
 
   // Lesson Home (Phase 2): the per-session home opened from a session card.
   const [lessonHomeSessionId, setLessonHomeSessionId] = useState(null);
+  const [passportStudent, setPassportStudent] = useState(null);
 
   // Wallet Top-up States
   const [topupAmount, setTopupAmount] = useState('10000'); // in raw base units (e.g. 10000 NGN)
@@ -1520,7 +1522,36 @@ export default function ParentDashboard({
               </div>
             );
           })()}
-          
+
+          {/* Progress Passport entry (Phase 5): the active learner's
+              progress OVER TIME — and the document a family can hand to
+              a new teacher or school. */}
+          {activeStudent && (activeStudent.uid || activeStudent.id) && (
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading font-bold text-brand-moss">
+                    {activeStudent.name || 'Learner'}&rsquo;s Progress Passport
+                  </h3>
+                  <p className="font-sans text-xs text-brand-charcoal/60 leading-relaxed mt-0.5">
+                    Every lesson, topic, grasp score and teacher report in one place — and a document
+                    you can download and hand to a new teacher or school.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPassportStudent(activeStudent)}
+                className="min-h-[48px] px-6 inline-flex items-center justify-center rounded-full bg-brand-moss hover:bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
+              >
+                View Passport
+              </button>
+            </div>
+          )}
+
           {/* Child Selection and AI Insight Banner */}
           <div className="flex flex-col lg:flex-row justify-between items-stretch gap-6">
             
@@ -3260,6 +3291,14 @@ export default function ParentDashboard({
           />
         );
       })()}
+
+      {/* PROGRESS PASSPORT MODAL (Phase 5) */}
+      {passportStudent && (
+        <ProgressPassport
+          student={passportStudent}
+          onClose={() => setPassportStudent(null)}
+        />
+      )}
 
       {/* SESSION CLOCK LOG MODAL */}
       {isClockLogOpen && selectedClockSession && (

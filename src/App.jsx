@@ -3260,6 +3260,7 @@ export default function App() {
           isOpen={isRequestTutorOpen}
           onClose={() => setIsRequestTutorOpen(false)}
           requestSeed={requestSeed}
+          currentUser={currentUser}
         />
       </Suspense>
 

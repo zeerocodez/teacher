@@ -34,7 +34,7 @@ const PREFERRED_TIME_OPTIONS = [
   { value: 'Flexible', label: 'Flexible / Discuss with Tutor' },
 ];
 
-export default function RequestTutorModal({ isOpen, onClose, requestSeed = null }) {
+export default function RequestTutorModal({ isOpen, onClose, requestSeed = null, currentUser = null }) {
   // Session continuity: a request interrupted by a tab reload resumes
   // at the same step with the same answers (utils/continuity.js).
   const [draft] = useState(() => getFlowDraft('requestTutor'));
@@ -93,6 +93,44 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
   const [phone, setPhone] = useState(() => draft?.phone ?? '');
   const [email, setEmail] = useState(() => draft?.email ?? '');
   const [notes, setNotes] = useState(() => draft?.notes ?? '');
+
+  // Progress Passport sharing (Phase 5): a signed-in parent filing a
+  // request for one of their EXISTING learners may attach that learner's
+  // passport summary (lessons so far, topics covered, current focus) so
+  // the new tutor starts from where the learner actually is. Optional,
+  // never in the continuity draft — the share choice is made fresh each
+  // time — and the server re-verifies ownership before attaching
+  // anything, so a stale or foreign id attaches nothing.
+  const [myLearners, setMyLearners] = useState([]);
+  const [passportStudentId, setPassportStudentId] = useState('');
+  useEffect(() => {
+    if (!isOpen || !currentUser?.uid) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = localStorage.getItem('eduvista_token');
+        const res = await fetch(`/api/parents/dashboard/${currentUser.uid}`, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+          }
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (!cancelled && Array.isArray(data.students)) setMyLearners(data.students);
+      } catch { /* the picker simply does not render */ }
+    })();
+    return () => { cancelled = true; };
+  }, [isOpen, currentUser?.uid]);
+
+  // A "Myself" request maps naturally onto the account's self-learner
+  // record — preselect it so its passport can travel with the request.
+  useEffect(() => {
+    if (learnerType === 'self' && !passportStudentId && myLearners.length > 0) {
+      const self = myLearners.find(s => s && s.isSelf);
+      if (self) setPassportStudentId(self.uid || self.id || '');
+    }
+  }, [learnerType, myLearners, passportStudentId]);
 
   // Demand-capture seed: arriving from a directory empty state (or a
   // homepage "new subjects" chip) opens the form with that subject
@@ -211,7 +249,11 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
       preferredTime,
       timezone,
       budget: budgetTier,
-      notes
+      notes,
+      // Phase 5: present only when the parent picked one of their own
+      // learners above; the server attaches that learner's passport
+      // summary to the request after verifying ownership.
+      ...(passportStudentId ? { studentId: passportStudentId } : {})
     };
 
     try {
@@ -422,6 +464,59 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                     </button>
                   </div>
                 </div>
+
+                {/* Progress Passport sharing (Phase 5): signed-in parents
+                    with existing learners can carry that learner's
+                    passport summary into this request. Radio rows, not a
+                    native select — same ≥48px tap-target rule as the
+                    level picker below. */}
+                {myLearners.length > 0 && (
+                  <div>
+                    <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
+                      Is this for one of your learners?
+                    </span>
+                    <div role="radiogroup" aria-label="Share a learner's Progress Passport summary" className="space-y-2">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={passportStudentId === ''}
+                        onClick={() => setPassportStudentId('')}
+                        className={`w-full min-h-[48px] py-3 px-3.5 rounded-xl border text-left text-xs font-heading font-bold transition-all cursor-pointer ${
+                          passportStudentId === ''
+                            ? 'border-brand-clay bg-brand-clay/5 text-brand-moss shadow-xs'
+                            : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                        }`}
+                      >
+                        No — a new learner / not sure yet
+                      </button>
+                      {myLearners.filter(s => s && (s.uid || s.id)).map(s => {
+                        const sid = s.uid || s.id;
+                        const selected = passportStudentId === sid;
+                        return (
+                          <button
+                            key={sid}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setPassportStudentId(sid)}
+                            className={`w-full min-h-[48px] py-3 px-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              selected
+                                ? 'border-brand-clay bg-brand-clay/5 shadow-xs'
+                                : 'border-brand-moss/10 bg-white hover:bg-brand-moss/5'
+                            }`}
+                          >
+                            <span className="text-xs font-heading font-bold text-brand-moss block">
+                              {s.name}{s.isSelf ? ' (You)' : ''}
+                            </span>
+                            <span className="text-[11px] font-sans text-brand-charcoal/60 block mt-0.5">
+                              Share their Progress Passport summary — lessons so far, topics covered and current focus — with the new tutor.
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
