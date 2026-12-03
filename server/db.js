@@ -429,60 +429,125 @@ function writeCollectionToFile(collection) {
   }
 }
 
-// Persist document operations to Firestore, MongoDB or Local JSON Files
+// ── Persist failure record ─────────────────────────────────────────────
+// A persist that fails must never be invisible. Until this fix the three
+// helpers below caught every backend write error, logged one line, and
+// returned as if the write had landed — so during a Firestore outage a
+// write "succeeded" while never persisting, and the writing instance
+// alone held the record until it died (the persistDocument*
+// error-swallowing hazard flagged in the 2 Dec 2026 integrity
+// diagnosis). Now every failure is (1) logged loudly as a DATABASE
+// ALERT, (2) kept in this in-memory record (newest last, capped) where
+// an operator can find it after the fact via getPersistFailures(), and
+// (3) reported to the db.insert/update/delete wrappers, which roll the
+// cache mutation back and throw — a caller's success response can never
+// again rest on a write that never landed.
+const PERSIST_FAILURES = [];
+const PERSIST_FAILURE_CAP = 200;
+
+function recordPersistFailure(collection, operation, id, err) {
+  const entry = {
+    collection,
+    operation,
+    id: id || null,
+    error: err?.message || String(err),
+    at: new Date().toISOString(),
+  };
+  PERSIST_FAILURES.push(entry);
+  if (PERSIST_FAILURES.length > PERSIST_FAILURE_CAP) PERSIST_FAILURES.shift();
+  console.error(`DATABASE ALERT: persist ${operation} FAILED for collection '${collection}'${id ? ` (id: ${id})` : ''}: ${entry.error}. The change was NOT saved to the database and has been rolled back in memory. See getPersistFailures().`);
+  return entry;
+}
+
+// Production-named access to the persist-failure record above (the same
+// pattern as getCollectionLoadState): operators and health surfaces can
+// inspect recent failed writes instead of discovering them by accident.
+export function getPersistFailures() {
+  return PERSIST_FAILURES.map((f) => ({ ...f }));
+}
+
+function persistFailedError(collection, operation) {
+  const err = new Error(`Failed to save the ${operation} to the ${collection} collection — the database write did not land. Please retry.`);
+  err.code = 'PERSIST_FAILED';
+  err.status = 503;
+  return err;
+}
+
+// Persist document operations to Firestore, MongoDB or Local JSON Files.
+// Each helper returns true when the write landed and false when it did
+// not (the failure is recorded by recordPersistFailure); the db wrappers
+// below turn a false into a rollback + throw.
 async function persistDocumentInsert(collection, doc) {
+  const docId = doc.id || doc.uid || null;
   if (isFirestore) {
     try {
-      const docId = doc.id || doc.uid || crypto.randomUUID();
-      await firestoreDb.collection(collection).doc(docId).set(doc);
+      await firestoreDb.collection(collection).doc(docId || crypto.randomUUID()).set(doc);
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error inserting into Firestore [${collection}]:`, err);
+      recordPersistFailure(collection, 'insert', docId, err);
+      return false;
     }
   } else if (isMongo && mongoStore) {
     try {
       await mongoStore.insertDoc(collection, doc);
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error inserting into MongoDB [${collection}]:`, err);
+      recordPersistFailure(collection, 'insert', docId, err);
+      return false;
     }
-  } else {
-    writeCollectionToFile(collection);
+  } else if (!writeCollectionToFile(collection)) {
+    recordPersistFailure(collection, 'insert', docId, new Error('local JSON fallback write failed'));
+    return false;
   }
+  return true;
 }
 
 async function persistDocumentUpdate(collection, id, doc) {
   if (isFirestore) {
     try {
       await firestoreDb.collection(collection).doc(id).set(doc, { merge: true });
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error updating Firestore [${collection}]:`, err);
+      recordPersistFailure(collection, 'update', id, err);
+      return false;
     }
   } else if (isMongo && mongoStore) {
     try {
       await mongoStore.replaceDoc(collection, id, doc);
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error updating MongoDB [${collection}]:`, err);
+      recordPersistFailure(collection, 'update', id, err);
+      return false;
     }
-  } else {
-    writeCollectionToFile(collection);
+  } else if (!writeCollectionToFile(collection)) {
+    recordPersistFailure(collection, 'update', id, new Error('local JSON fallback write failed'));
+    return false;
   }
+  return true;
 }
 
 async function persistDocumentDelete(collection, id) {
   if (isFirestore) {
     try {
       await firestoreDb.collection(collection).doc(id).delete();
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error deleting from Firestore [${collection}]:`, err);
+      recordPersistFailure(collection, 'delete', id, err);
+      return false;
     }
   } else if (isMongo && mongoStore) {
     try {
       await mongoStore.deleteDoc(collection, id);
+      return true;
     } catch (err) {
-      console.error(`Database Migration: Error deleting from MongoDB [${collection}]:`, err);
+      recordPersistFailure(collection, 'delete', id, err);
+      return false;
     }
-  } else {
-    writeCollectionToFile(collection);
+  } else if (!writeCollectionToFile(collection)) {
+    recordPersistFailure(collection, 'delete', id, new Error('local JSON fallback write failed'));
+    return false;
   }
+  return true;
 }
 
 // Initialize ONLY the Firebase Admin app (credentials discovery). This
@@ -914,7 +979,15 @@ export const db = {
     };
     data.push(newDoc);
     noteLocalWrite(collection);
-    await persistDocumentInsert(collection, newDoc);
+    const persisted = await persistDocumentInsert(collection, newDoc);
+    if (!persisted) {
+      // The write never landed: the record must not live on in this
+      // instance's cache pretending to be saved. Roll the cache
+      // mutation back and fail the caller honestly.
+      const idx = data.indexOf(newDoc);
+      if (idx !== -1) data.splice(idx, 1);
+      throw persistFailedError(collection, 'insert');
+    }
     return newDoc;
   },
 
@@ -927,14 +1000,21 @@ export const db = {
     const index = data.findIndex(item => item.id === id || item.uid === id);
     if (index === -1) return null;
 
+    const previousDoc = data[index];
     const updatedDoc = {
-      ...data[index],
+      ...previousDoc,
       ...updates,
       updatedAt: new Date().toISOString()
     };
     data[index] = updatedDoc;
     noteLocalWrite(collection);
-    await persistDocumentUpdate(collection, id, updatedDoc);
+    const persisted = await persistDocumentUpdate(collection, id, updatedDoc);
+    if (!persisted) {
+      // Roll back to the pre-update record: the database still holds
+      // that version, so the cache must too.
+      data[index] = previousDoc;
+      throw persistFailedError(collection, 'update');
+    }
     return updatedDoc;
   },
 
@@ -944,9 +1024,15 @@ export const db = {
     const index = data.findIndex(item => item.id === id || item.uid === id);
     if (index === -1) return false;
 
-    data.splice(index, 1);
+    const [removedDoc] = data.splice(index, 1);
     noteLocalWrite(collection);
-    await persistDocumentDelete(collection, id);
+    const persisted = await persistDocumentDelete(collection, id);
+    if (!persisted) {
+      // The record still exists in the database — restore it in the
+      // cache rather than letting this instance believe it is gone.
+      data.splice(index, 0, removedDoc);
+      throw persistFailedError(collection, 'delete');
+    }
     return true;
   }
 };

@@ -2912,7 +2912,7 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     // signal — never as fabricated zeros under a "synchronized" badge
     // (the 2 Dec 2026 admin-zeros incident). Only sick collections are
     // reloaded, one forced attempt each.
-    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets']);
+    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests']);
     const blindSet = new Set(blind);
     const fig = (col, value) => (blindSet.has(col) ? null : value);
 
@@ -2933,6 +2933,19 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     const disputes = db.find('disputes');
     const sessions = db.find('sessions');
     const adminWallet = db.findOne('wallets', w => w.uid === 'admin_1') || { balance: 0 };
+    // Financials figures (minor units, like every wallet figure): total
+    // actually disbursed to teachers = approved payout requests only
+    // (pending/rejected requests never moved money); total held in live
+    // escrow = the escrow balance summed over every wallet. These feed
+    // the dashboard's Financials cards, which previously rendered
+    // hardcoded ₦0 literals — each is nulled by fig() when its source
+    // collection is blind, never presented as a real zero.
+    const payoutRequests = db.find('payout_requests');
+    const disbursedToDate = payoutRequests
+      .filter(p => p.status === 'approved')
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const heldInEscrow = db.find('wallets')
+      .reduce((sum, w) => sum + (Number(w.escrow) || 0), 0);
     
     const slaWarnings = 0; // Artificial overdue warnings removed
 
@@ -2956,6 +2969,8 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
       // saves), not by decisions. Report null — never a constant.
       avgDecisionTime: null,
       walletBalance: fig('wallets', adminWallet.balance || 0),
+      disbursedToDate: fig('payout_requests', disbursedToDate),
+      heldInEscrow: fig('wallets', heldInEscrow),
       disputesCount: fig('disputes', disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length),
       totalSessions: fig('sessions', sessions.length),
       // Degraded-state signal: true when at least one input collection
@@ -4090,7 +4105,14 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
         country: user.country || "Nigeria",
         referralHits: 0
       };
-      db.insert('parents', parent);
+      // Fire-and-forget by design (the dashboard renders from the local
+      // object either way), but never silently: db.insert now rejects
+      // when the persist does not land, and an un-caught rejection here
+      // would be an unhandled promise rejection — log it loudly so the
+      // failed write is findable (see getPersistFailures in db.js).
+      db.insert('parents', parent).catch((err) => {
+        console.error(`DATABASE ALERT: parent record insert for uid ${uid} did not persist:`, err.message);
+      });
     } else {
       return res.status(404).json({ error: "Parent dashboard not found." });
     }
@@ -6925,6 +6947,16 @@ app.post('/api/payout/request', authenticateToken, requireRole(['Teacher', 'Admi
 
 // GET Admin Wallet Balance
 app.get('/api/admin/wallet', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  // Lookup-integrity guard (same discipline as the payment reconcile):
+  // this endpoint find-or-INSERTS a wallet. Against a blind wallets
+  // cache (failed load), the find would miss a wallet that really
+  // exists and the insert would mint a duplicate/phantom one — so the
+  // collection must be proven readable (one forced reload) before any
+  // find-or-insert; while blind it refuses honestly with zero writes.
+  const blind = await ensureCollectionsReadable(['wallets']);
+  if (blind.length > 0) {
+    return respondDataUnavailable(res, blind, 'The admin wallet');
+  }
   let wallet = db.findOne('wallets', w => w.uid === req.user.uid);
   if (!wallet) {
     wallet = await db.insert('wallets', {

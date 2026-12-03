@@ -2188,13 +2188,25 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
             <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disbursed to date</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">₦0</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">To verified teacher accounts</span>
+              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">
+                {adminStats?.disbursedToDate != null ? formatCurrency(convertMinor(adminStats.disbursedToDate, selectedCurrency), selectedCurrency) : '—'}
+              </span>
+              {adminStats?.unavailableCollections?.includes('payout_requests') ? (
+                <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
+              ) : (
+                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">To verified teacher accounts</span>
+              )}
             </div>
             <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Held in Live Escrow</span>
-              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">₦0</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Pending student clock verification</span>
+              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">
+                {adminStats?.heldInEscrow != null ? formatCurrency(convertMinor(adminStats.heldInEscrow, selectedCurrency), selectedCurrency) : '—'}
+              </span>
+              {adminStats?.unavailableCollections?.includes('wallets') ? (
+                <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
+              ) : (
+                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Pending student clock verification</span>
+              )}
             </div>
             <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Commission Rates</span>
