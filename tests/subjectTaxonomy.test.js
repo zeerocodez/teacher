@@ -105,10 +105,19 @@ test('taxonomy: homepage "Subjects our tutors teach" chips include the new subje
 });
 
 test('taxonomy: admin revenue subject filter offers the new subjects', () => {
-  const src = readSrc('src/components/AdminDashboard.jsx');
+  // RE-PINNED 3 Dec 2026 (admin dashboard simplification, Phase 3): the
+  // admin revenue chart whose subject filter this test pinned was a
+  // hard-coded drawing with invented figures and was removed with the
+  // fake panels. The guarantee that matters survives where the filter
+  // drew from: every new subject is a first-class entry in the
+  // canonical catalogue (the same catalogue-scan pattern as the
+  // no-rename test below). The chart filter itself must stay gone.
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   for (const s of NEW_SUBJECTS) {
-    assert.ok(src.includes(`<option value="${s}">`), `AdminDashboard revenue subject filter is missing an option for "${s}"`);
+    assert.ok(catalogue.includes(`'${s}'`), `subjectCatalogue is missing "${s}"`);
   }
+  const admin = readSrc('src/components/AdminDashboard.jsx');
+  assert.ok(!admin.includes('revenueSubjectFilter'), 'the removed revenue chart filter must not return');
 });
 
 test('taxonomy: no existing subject option was renamed or removed', () => {

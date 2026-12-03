@@ -183,7 +183,12 @@ test('AdminDashboard: phantom pre-check reads and fabricated credential claims s
   assert.ok(!src.includes('Pedagogy Check Core'), 'fabricated Gemini verification attribution must not return');
   assert.ok(!src.includes('2026-06-10 Verified'), 'hard-coded verification date must not return');
   assert.ok(src.includes('computeVettingPrechecks'), 'panel must use the real computed checks');
-  assert.ok(src.includes('Verification details not recorded'), 'credential modal must admit when no verification is recorded');
+  // RE-PINNED 3 Dec 2026 (admin simplification Phase 3): the credential
+  // viewer modal — whose honest "Verification details not recorded"
+  // fallback this assertion pinned — was removed with the fake/dead
+  // panels: no caller anywhere ever set a credential, so the modal
+  // could never open. The honesty requirement survives as a ban.
+  assert.ok(!src.includes('viewingCredential'), 'the caller-less credential viewer modal must not return');
   const server = readSrc('server/server.js');
   assert.ok(!server.includes('t.geminiBioScore') && !server.includes('t.idMatch') && !server.includes('t.duplicateCheck'), 'server must not re-emit phantom fields');
 });

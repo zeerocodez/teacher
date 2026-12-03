@@ -57,7 +57,6 @@ import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildWhatsAppLink } from '../utils/whatsappLink';
-import { SEED_TEACHERS } from '../data/seedTeachers';
 
 // Announcement composer prefill — the Teacher Share Kit launch message.
 // {firstName} and {pageUrl} are substituted per recipient on the server
@@ -291,7 +290,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [moneyTab, setMoneyTab] = useState('finance'); // 'finance' | 'disputes'
   const [peopleTab, setPeopleTab] = useState('teachers'); // 'teachers' | 'parents' | 'teacher-waitlist'
   const [teacherStatusFilter, setTeacherStatusFilter] = useState('pending'); // 'pending' | 'revision' | 'id_exceptions' | 'approved' | 'all'
-  const [toolsTab, setToolsTab] = useState('email'); // 'maintenance' | 'email' | 'b2b' | 'compliance' | 'config' | 'groups'
+  const [toolsTab, setToolsTab] = useState('email'); // 'maintenance' | 'email' | 'b2b'
   useEffect(() => { saveDashboardTab('Admin', activeSubSection); }, [activeSubSection]);
 
   useEffect(() => {
@@ -301,16 +300,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [b2bSubTab, setB2bSubTab] = useState('accounts'); // 'accounts' | 'api_manager'
   
   // Interactive mock lists
-  const [applications, setApplications] = useState(SEED_TEACHERS);
+  const [applications, setApplications] = useState([]);
   
   const [selectedApp, setSelectedApp] = useState(null);
   const [rejectReason, setRejectReason] = useState('Blurry ID document');
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [vetId, setVetId] = useState(false);
-  const [vetDegree, setVetDegree] = useState(false);
-  const [vetVideo, setVetVideo] = useState(false);
 
   // Educator In-Place Profile Editor
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -325,9 +321,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [editSuccessMsg, setEditSuccessMsg] = useState('');
 
   useEffect(() => {
-    setVetId(false);
-    setVetDegree(false);
-    setVetVideo(false);
     if (selectedApp) {
       setEditForm({
         name: selectedApp.name || '',
@@ -397,13 +390,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   // Financial Stats & Chart Currency Filter
-  const [chartCurrency, setChartCurrency] = useState('NGN');
-  const [chartTrend, setChartTrend] = useState('Monthly'); // 'Monthly' | 'Weekly'
-  const [revenueSubjectFilter, setRevenueSubjectFilter] = useState('All');
-  const [revenueCountryFilter, setRevenueCountryFilter] = useState('All');
 
   // Payout Queue State
   const [payouts, setPayouts] = useState([]);
+  const [bulkApproving, setBulkApproving] = useState(false);
 
   // Admin Wallet State
   const [adminWalletBalance, setAdminWalletBalance] = useState(0);
@@ -1176,8 +1166,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [pipelineFilter, setPipelineFilter] = useState('all'); // 'all' | 'pending' | 'sla' | 'revision' | 'id_exceptions' | 'all_apps'
   const [directorySearch, setDirectorySearch] = useState('');
   const [directoryFilter, setDirectoryFilter] = useState('all'); // 'all' | 'verified' | 'pending' | 'grade_a' | 'grade_b'
-  const [showAdminAlertsDropdown, setShowAdminAlertsDropdown] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     const cost = parseFloat(refundCalcCost || 0);
@@ -1325,16 +1313,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             id: sch.uid || sch.id,
             uid: sch.uid,
             name: sch.name,
-            contact: sch.contact || 'Dr. Alabi',
-            contractValue: sch.contractValue || 120000000,
-            flatFee: sch.flatFee || 40000000,
+            contact: sch.contact || 'Not provided',
+            contractValue: sch.contractValue || 0,
+            flatFee: sch.flatFee || 0,
             studentsCount: sch.registeredStudentsCount || 0,
-            studentsLimit: sch.studentsLimit || 100,
-            teachersCount: sch.teachersCount || 8,
-            assignedTeachers: sch.assignedTeachers || ["Mr. Adebayo Okafor", "Mrs. Chioma"],
+            studentsLimit: sch.studentsLimit ?? null,
+            teachersCount: sch.teachersCount || 0,
+            assignedTeachers: sch.assignedTeachers || [],
             portalAccess: sch.status === 'active',
-            renewalDate: sch.renewalDate || '2026-06-30',
-            reporting: sch.reporting || { totalSessions: 320, subjectsUsed: ["Mathematics", "Physics", "Chemistry"], avgProgress: "84%" },
+            renewalDate: sch.renewalDate || null,
+            reporting: sch.reporting || null,
             apiKey: sch.apiKey,
             apiKeyStatus: sch.status
           }));
@@ -1357,7 +1345,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             name: p.teacherName || p.teacherId,
             amount: p.amount,
             processor: p.payoutMethod || 'Wallet/Bank',
-            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : 'Paid')),
+            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : (p.status === 'rejected' ? 'Rejected' : 'Paid'))),
             date: new Date(p.requestedAt).toLocaleDateString(),
             bankDetails: p.bankDetails || null,
             error: p.errorDetails || null
@@ -1522,77 +1510,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  // Policy Defaults
-  const [policyFlexFee, setPolicyFlexFee] = useState(0); // flex fee
-  const [policyModFee, setPolicyModFee] = useState(25); // mod fee
-  const [policyStrictFee, setPolicyStrictFee] = useState(50); // strict fee
-
-  const [refunds, setRefunds] = useState([]);
-  const [refundAudits, setRefundAudits] = useState([]);
-
-  // Groups and Subscription Bundles
-  const [groups, setGroups] = useState([]);
-  const [bundles, setBundles] = useState([]);
 
   // GDPR compliance panel
-  const [gdprRequests, setGdprRequests] = useState([]);
-  const [cookieConsentLogs, setCookieConsentLogs] = useState([]);
-  const [policyVersions, setPolicyVersions] = useState([
-    { version: 'v2.1', date: '2026-04-12', status: 'Active (NDPR Certified)' }
-  ]);
-  const [breachLogs, setBreachLogs] = useState([]);
-
-  // Background Checks
-  const [backgroundChecks, setBackgroundChecks] = useState([]);
-
-  // Flagged Reviews Moderation Queue
-  const [flaggedReviews, setFlaggedReviews] = useState([]);
-  const [clarificationRequestedId, setClarificationRequestedId] = useState(null);
-  const [moderationAuditLogs, setModerationAuditLogs] = useState([]);
-
-  // Platform Configuration Settings
-  const [configCommission, setConfigCommission] = useState(17);
-  const [configCommissionTier2, setConfigCommissionTier2] = useState(15);
-  const [configCommissionTier3, setConfigCommissionTier3] = useState(12);
-  const [configRefundWindow, setConfigRefundWindow] = useState(48); // hours
-  const [configLateJoin, setConfigLateJoin] = useState(15); // minutes
-  const [configExchangeRateFreq, setConfigExchangeRateFreq] = useState('Daily'); // Daily / Hourly / Manual
-  const [configLeaderboardFreq, setConfigLeaderboardFreq] = useState('Weekly'); // Every 24h / Weekly / Real-time
-  const [configAcademyPassMark, setConfigAcademyPassMark] = useState(80); // percent
-  const [configBadgeConditions, setConfigBadgeConditions] = useState({
-    perfectAttendance: '100% attendance in a month',
-    assignmentChampion: '10 consecutive on-time homeworks',
-    topScorer: '5 consecutive scores above 90%'
-  });
-
-  // Rejection reason analytics database
-  const [rejectionReasons, setRejectionReasons] = useState([
-    { reason: 'Blurry credentials', count: 0, color: 'bg-brand-clay' }, // >40% threshold warning triggers!
-    { reason: 'Poor video presentation', count: 0, color: 'bg-brand-moss' },
-    { reason: 'Incomplete bio', count: 0, color: 'bg-brand-moss' },
-    { reason: 'Duplicate account detection', count: 0, color: 'bg-brand-moss' }
-  ]);
-
-  // Dispute Recording Vow Request Form (Two-person authorization)
-  const [recordingDisputeId, setRecordingDisputeId] = useState('');
-  const [recordingReason, setRecordingReason] = useState('');
-  const [recordingApprover, setRecordingApprover] = useState('System Admin');
-  const [recordingRequests, setRecordingRequests] = useState([]);
-
-  // Bulk invite code generation
-  const [bulkInviteSchoolId, setBulkInviteSchoolId] = useState(null);
-  const [bulkInviteQty, setBulkInviteQty] = useState(5);
-  const [generatedBulkCodes, setGeneratedBulkCodes] = useState([]);
-
-  // B2B school invoices
-  const [invoices, setInvoices] = useState([]);
-
-  // Vetting stats
-  const approvalRate = 0;
-  const avgDecisionTime = 0;
 
   // Credential document viewer modal
-  const [viewingCredential, setViewingCredential] = useState(null);
 
   // Dispute resolution notes map
   const [disputeResolutionNotes, setDisputeResolutionNotes] = useState({});
@@ -1602,16 +1523,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [payoutFilterStatus, setPayoutFilterStatus] = useState('All');
   const [payoutFilterAmount, setPayoutFilterAmount] = useState('All');
 
-  // Emergency refund override form
-  const [overrideTxId, setOverrideTxId] = useState('');
-  const [overridePercent, setOverridePercent] = useState('100');
-  const [overrideReason, setOverrideReason] = useState('Parent emergency connection failure');
-
-  // Collapsible roster state
-  const [expandedGroupRosterId, setExpandedGroupRosterId] = useState(null);
-
   // Review moderation - flagged mass reviewer list
-  const [flaggedReviewers, setFlaggedReviewers] = useState([]);
 
   // Feedback Toasts
   const [toastMessage, setToastMessage] = useState('');
@@ -1765,7 +1677,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             name: p.teacherName || p.teacherId,
             amount: p.amount,
             processor: p.payoutMethod || 'Wallet/Bank',
-            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : 'Paid')),
+            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : (p.status === 'rejected' ? 'Rejected' : 'Paid'))),
             date: new Date(p.requestedAt).toLocaleDateString(),
             bankDetails: p.bankDetails || null,
             error: p.errorDetails || null
@@ -1777,16 +1689,46 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     } catch (err) {
       console.error('Error requesting admin payout:', err);
-      setAdminPayoutMessage('Withdrawal simulation complete.');
+      setAdminPayoutMessage('Network error — the withdrawal request did not reach the server. Nothing was submitted; please try again.');
     } finally {
       setIsRequestingAdminPayout(false);
       setTimeout(() => setAdminPayoutMessage(''), 5000);
     }
   };
 
-  const handleBulkApprovePayouts = () => {
-    setPayouts(prev => prev.map(p => p.status === 'Pending' || p.status === 'Scheduled' ? { ...p, status: 'Processing' } : p));
-    triggerToast('Bulk approval registered: payout transfers scheduled on Paystack/Wise processors.');
+  // Bulk Approve is WIRED (Phase 3): it loops the existing per-payout
+  // respond endpoint — POST /api/admin/payouts/:id/respond, action
+  // 'approve' — for every payout still 'Pending' client-side (the only
+  // status the endpoint accepts; 'Scheduled' is server 'approved' and
+  // would 400). Per-item results are surfaced, then the queue resyncs
+  // from the server. No new endpoint.
+  const handleBulkApprovePayouts = async () => {
+    const pending = payouts.filter(p => p.status === 'Pending');
+    if (pending.length === 0) {
+      triggerToast('No pending payouts to approve.');
+      return;
+    }
+    setBulkApproving(true);
+    let approved = 0;
+    const failures = [];
+    for (const p of pending) {
+      try {
+        const response = await fetch(`${API_BASE}/admin/payouts/${p.id}/respond`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ action: 'approve' })
+        });
+        if (response.ok) approved += 1;
+        else failures.push(p.name || p.id);
+      } catch (err) {
+        failures.push(p.name || p.id);
+      }
+    }
+    setBulkApproving(false);
+    triggerToast(failures.length === 0
+      ? `Bulk approve complete: ${approved} payout${approved === 1 ? '' : 's'} approved.`
+      : `Bulk approve: ${approved} approved, ${failures.length} failed (${failures.join(', ')}). Failed payouts are unchanged — see the queue.`);
+    fetchAdminData();
   };
 
   const handlePayoutAction = async (payoutId, action) => {
@@ -1808,54 +1750,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  const handleRetryPayout = (payoutId) => {
-    setPayouts(prev => prev.map(p => p.id === payoutId ? { ...p, status: 'Processing', error: null } : p));
-    triggerToast(`Retrying failed payout ID ${payoutId} via API...`);
-  };
 
-  const handleProcessRefund = (refundId) => {
-    const rf = refunds.find(r => r.id === refundId);
-    if (!rf) return;
-    setRefunds(prev => prev.filter(r => r.id !== refundId));
-    setRefundAudits(prev => [
-      { id: `aud_${Date.now()}`, parentName: rf.parentName, amount: rf.fee, reason: rf.subject, adminId: 'admin_1', timestamp: 'Just now' },
-      ...prev
-    ]);
-    triggerToast(`Refund of ${formatCurrency(convertMinor(rf.fee, selectedCurrency), selectedCurrency)} released back to ${rf.parentName}.`);
-  };
-
-  const handleBulkApproveRefunds = () => {
-    if (refunds.length === 0) {
-      triggerToast('No pending refunds to approve.');
-      return;
-    }
-    refunds.forEach(rf => {
-      setRefundAudits(prev => [
-        { id: `aud_${Date.now()}_${rf.id}`, parentName: rf.parentName, amount: rf.fee, reason: `${rf.subject} (Bulk Approved)`, adminId: 'admin_1', timestamp: 'Just now' },
-        ...prev
-      ]);
-    });
-    setRefunds([]);
-    triggerToast('Bulk approved all pending trial refunds.');
-  };
-
-  const handleEmergencyRefundOverride = (e) => {
-    e.preventDefault();
-    if (!overrideTxId) return;
-    const amount = 400000; // Mock 4,000 NGN transaction
-    setRefundAudits(prev => [
-      { id: `aud_${Date.now()}`, parentName: `Tx Override: ${overrideTxId}`, amount, reason: `EMERGENCY OVERRIDE (Refund ${overridePercent}%) - Reason: ${overrideReason}`, adminId: 'admin_1', timestamp: 'Just now' },
-      ...prev
-    ]);
-    triggerToast(`Emergency policy override executed for ${overrideTxId} at ${overridePercent}% refund.`);
-    setOverrideTxId('');
-    setOverrideReason('Parent emergency connection failure');
-  };
-
-  const handleProcessBundleRefund = (bundleId) => {
-    setBundles(prev => prev.map(b => b.id === bundleId ? { ...b, refundRequested: false, remaining: 0 } : b));
-    triggerToast('Bundle cancellation refund processed. Remaining sessions voided.');
-  };
 
   const handleAddB2bSchool = async (e) => {
     e.preventDefault();
@@ -1880,7 +1775,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           teachersCount: newSchoolTeachersList.split(',').length,
           assignedTeachers: newSchoolTeachersList.split(',').map(s => s.trim()),
           portalAccess: createdSchool.status === 'active',
-          renewalDate: '2027-06-10',
+          renewalDate: createdSchool.renewalDate || null,
           reporting: { totalSessions: 0, subjectsUsed: [], avgProgress: 'N/A' },
           apiKey: createdSchool.apiKey,
           apiKeyStatus: createdSchool.status
@@ -1901,22 +1796,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  const handleGenerateApiKey = (schoolId) => {
-    setB2bSchools(prev => prev.map(s => {
-      if (s.id === schoolId || s.uid === schoolId) {
-        const rand = Math.random().toString(36).substring(2, 8);
-        const namePart = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-        return {
-          ...s,
-          apiKey: `eb_b2b_${namePart}_key_${rand}`,
-          apiKeyStatus: 'active'
-        };
-      }
-      return s;
-    }));
-    const sch = b2bSchools.find(s => s.id === schoolId || s.uid === schoolId);
-    triggerToast(`API Key generated for ${sch?.name}!`);
-  };
 
   const handleRevokeApiKey = async (schoolId) => {
     const sch = b2bSchools.find(s => s.id === schoolId || s.uid === schoolId);
@@ -1949,78 +1828,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  const handleTogglePortalAccess = (schoolId) => {
-    setB2bSchools(prev => prev.map(s => s.id === schoolId ? { ...s, portalAccess: !s.portalAccess } : s));
-    const sch = b2bSchools.find(s => s.id === schoolId);
-    triggerToast(`Portal access ${sch?.portalAccess ? 'REVOKED' : 'ACTIVATED'} for ${sch?.name}`);
-  };
 
-  const handleGenerateBulkCodes = (schoolId, qty) => {
-    const sch = b2bSchools.find(s => s.id === schoolId);
-    if (!sch) return;
-    const prefix = sch.name.split(' ').map(w => w[0]).join('').toUpperCase();
-    const codes = [];
-    for (let i = 0; i < qty; i++) {
-      const code = `EB-INV-${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
-      codes.push(code);
-    }
-    setGeneratedBulkCodes(codes);
-    setBulkInviteSchoolId(schoolId);
-    triggerToast(`Generated ${qty} bulk student invite codes for ${sch.name}.`);
-  };
-
-  const handleGenerateSchoolInvoice = (school) => {
-    const newInvoice = {
-      id: `inv_${Date.now()}`,
-      schoolName: school.name,
-      invoiceNo: `EB-26-${Math.floor(10 + Math.random() * 89)}-${Math.floor(10 + Math.random() * 89)}`,
-      amount: school.flatFee,
-      date: new Date().toISOString().split('T')[0],
-      status: 'Unpaid'
-    };
-    setInvoices(prev => [newInvoice, ...prev]);
-    triggerToast(`Monthly invoice ${newInvoice.invoiceNo} successfully generated for ${school.name}.`);
-  };
-
-  const handleActionGdpr = (id) => {
-    setGdprRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'Completed' } : r));
-    triggerToast(`Compliance SLA updated: GDPR deletion task processed successfully.`);
-  };
-
-  const handleRequestRecording = (e) => {
-    e.preventDefault();
-    const newReq = {
-      id: `rec_req_${Date.now()}`,
-      disputeId: recordingDisputeId,
-      reason: recordingReason,
-      adminId: 'admin_1',
-      status: 'Approved & Active (Expires in 72h)',
-      timestamp: 'Just now'
-    };
-    setRecordingRequests(prev => [newReq, ...prev]);
-    triggerToast(`Recording permission verified: 72h access window activated for dispute investigation.`);
-  };
-
-  const handleVerifyBackground = (teacherId) => {
-    // Stamp the REAL date the admin clicked verify — never a hard-coded one.
-    const today = new Date();
-    const expiry = new Date(today);
-    expiry.setFullYear(expiry.getFullYear() + 1);
-    const isoDay = (d) => d.toISOString().slice(0, 10);
-    setBackgroundChecks(prev => prev.map(b => b.id === teacherId ? { ...b, verifiedDate: isoDay(today), expiryDate: isoDay(expiry), premiumTier: true } : b));
-    triggerToast(`Academic background check verified. Verification seal attached.`);
-  };
-
-  const handleReviewModeration = (reviewId, action, reason = '') => {
-    setFlaggedReviews(prev => prev.filter(r => r.id !== reviewId));
-    if (action === 'Remove Review') {
-      setModerationAuditLogs(prev => [
-        { id: `mod_log_${Date.now()}`, reviewId, action, reason, adminId: 'admin_1', timestamp: 'Just now' },
-        ...prev
-      ]);
-    }
-    triggerToast(`Review moderated. Action: ${action} ${reason ? `(${reason})` : ''}`);
-  };
 
   const pendingApps = applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding');
   const infoRequestedApps = applications.filter(a => a.status === 'info_requested' || a.status === 'needs_revision');
@@ -2262,10 +2070,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {[
             { id: 'maintenance', label: 'Data Maintenance' },
             { id: 'email', label: 'Email & Announcements' },
-            { id: 'b2b', label: 'B2B Partners' },
-            { id: 'compliance', label: 'Compliance & Safety' },
-            { id: 'config', label: 'Config & Moderation' },
-            { id: 'groups', label: 'Groups & Bundles' }
+            { id: 'b2b', label: 'B2B Partners' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -2466,212 +2271,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             })()}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* SVG Revenue trend chart */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
-              <div className="flex justify-between items-center flex-wrap gap-4 mb-6">
-                <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REVENUE TREND</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Gross Revenue & Net Commission</h3>
-                </div>
-                {/* Filters */}
-                <div className="flex gap-2">
-                  <select 
-                    value={chartCurrency} 
-                    onChange={(e) => setChartCurrency(e.target.value)}
-                    className="bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-2.5 py-1 text-xs focus:outline-none"
-                  >
-                    <option value="NGN">NGN (₦)</option>
-                    <option value="USD">USD ($)</option>
-                    <option value="GBP">GBP (£)</option>
-                  </select>
-                  <select 
-                    value={chartTrend} 
-                    onChange={(e) => setChartTrend(e.target.value)}
-                    className="bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-2.5 py-1 text-xs focus:outline-none"
-                  >
-                    <option value="Monthly">Monthly View</option>
-                    <option value="Weekly">Weekly View</option>
-                    <option value="Daily">Daily View</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Advanced Breakdowns Filters */}
-              <div className="grid grid-cols-2 gap-4 mb-6 pt-4 border-t border-brand-moss/5 text-xs">
-                <div>
-                  <label className="block font-mono text-[9px] text-brand-charcoal/50 uppercase mb-1">Filter by Subject</label>
-                  <select 
-                    value={revenueSubjectFilter} 
-                    onChange={(e) => setRevenueSubjectFilter(e.target.value)}
-                    className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
-                  >
-                    <option value="All">All Subjects</option>
-                    <option value="Mathematics">Mathematics</option>
-                    <option value="Physics">Physics</option>
-                    <option value="Chemistry">Chemistry</option>
-                    <option value="Yoruba Language">Yoruba Language</option>
-                    <option value="Igbo Language">Igbo Language</option>
-                    <option value="Hausa Language">Hausa Language</option>
-                    <option value="Efik Language">Efik Language</option>
-                    <option value="Ibibio Language">Ibibio Language</option>
-                    <option value="Christian Religious Studies">Christian Religious Studies</option>
-                    <option value="Nigerian Culture & Heritage">Nigerian Culture &amp; Heritage</option>
-                    <option value="French Language">French Language</option>
-                    <option value="Spanish Language">Spanish Language</option>
-                    <option value="German Language">German Language</option>
-                    <option value="Piano & Keyboard">Piano &amp; Keyboard</option>
-                    <option value="Guitar">Guitar</option>
-                    <option value="Violin">Violin</option>
-                    <option value="Singing & Voice Training">Singing &amp; Voice Training</option>
-                    <option value="Music Theory">Music Theory</option>
-                    <option value="Python Programming">Python Programming</option>
-                    <option value="Web Development">Web Development</option>
-                    <option value="Data Analysis">Data Analysis</option>
-                    <option value="Public Speaking & Communication">Public Speaking &amp; Communication</option>
-                    <option value="IELTS Preparation">IELTS Preparation</option>
-                    <option value="SAT Preparation">SAT Preparation</option>
-                    <option value="Accounting (ACCA/ICAN)">Accounting (ACCA/ICAN)</option>
-                    <option value="Artificial Intelligence (AI)">Artificial Intelligence (AI)</option>
-                    <option value="AI Automation">AI Automation</option>
-                    <option value="AI Image & Video Generation">AI Image &amp; Video Generation</option>
-                    <option value="Digital Marketing">Digital Marketing</option>
-                    <option value="Social Media Marketing & Management">Social Media Marketing &amp; Management</option>
-                    <option value="Content Creation & Video Editing">Content Creation &amp; Video Editing</option>
-                    <option value="Graphic Design">Graphic Design</option>
-                    <option value="UI/UX Design">UI/UX Design</option>
-                    <option value="Copywriting">Copywriting</option>
-                    <option value="Remote Sales">Remote Sales</option>
-                    <option value="Tech Sales">Tech Sales</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-mono text-[9px] text-brand-charcoal/50 uppercase mb-1">Filter by Country</label>
-                  <select 
-                    value={revenueCountryFilter} 
-                    onChange={(e) => setRevenueCountryFilter(e.target.value)}
-                    className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
-                  >
-                    <option value="All">All Countries</option>
-                    <option value="Nigeria">Nigeria</option>
-                    <option value="Ghana">Ghana</option>
-                    <option value="Kenya">Kenya</option>
-                    <option value="South Africa">South Africa</option>
-                    <option value="Uganda">Uganda</option>
-                    <option value="Rwanda">Rwanda</option>
-                    <option value="Cameroon">Cameroon</option>
-                    <option value="Tanzania">Tanzania</option>
-                    <option value="Egypt">Egypt</option>
-                    <option value="Senegal">Senegal</option>
-                    <option value="Ethiopia">Ethiopia</option>
-                    <option value="United Kingdom">United Kingdom</option>
-                    <option value="United States">United States</option>
-                    <option value="Canada">Canada</option>
-                    <option value="Australia">Australia</option>
-                    <option value="Germany">Germany</option>
-                    <option value="France">France</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Responsive SVG Sparkline Chart */}
-              <div className="w-full h-48 bg-brand-cream/10 border border-brand-moss/5 rounded-2xl p-4 flex flex-col justify-between relative overflow-hidden">
-                <svg viewBox="0 0 500 150" className="w-full h-36 stroke-brand-moss fill-none stroke-[2.5] overflow-visible">
-                  <defs>
-                    <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#CC5833" stopOpacity="0.25"/>
-                      <stop offset="100%" stopColor="#CC5833" stopOpacity="0"/>
-                    </linearGradient>
-                  </defs>
-                  
-                  {/* Grid Lines */}
-                  <line x1="0" y1="30" x2="500" y2="30" stroke="#f1ece5" strokeWidth="1" />
-                  <line x1="0" y1="75" x2="500" y2="75" stroke="#f1ece5" strokeWidth="1" />
-                  <line x1="0" y1="120" x2="500" y2="120" stroke="#f1ece5" strokeWidth="1" strokeDasharray="3" />
-
-                  {/* Area fill */}
-                  <path 
-                    d={
-                      chartTrend === 'Monthly' 
-                        ? "M0,130 Q80,40 160,80 T320,30 T480,45 L480,150 L0,150 Z"
-                        : chartTrend === 'Weekly'
-                        ? "M0,110 Q80,90 160,50 T320,85 T480,30 L480,150 L0,150 Z"
-                        : "M0,80 Q80,120 160,95 T320,40 T480,65 L480,150 L0,150 Z"
-                    } 
-                    fill="url(#chartGrad)" 
-                    stroke="none"
-                  />
-                  {/* Revenue Line */}
-                  <path 
-                    d={
-                      chartTrend === 'Monthly' 
-                        ? "M0,130 Q80,40 160,80 T320,30 T480,45"
-                        : chartTrend === 'Weekly'
-                        ? "M0,110 Q80,90 160,50 T320,85 T480,30"
-                        : "M0,80 Q80,120 160,95 T320,40 T480,65"
-                    } 
-                    className="stroke-brand-clay"
-                  />
-                  
-                  {/* Commision Line (Offset) */}
-                  <path 
-                    d={
-                      chartTrend === 'Monthly' 
-                        ? "M0,140 Q80,85 160,110 T320,60 T480,80"
-                        : chartTrend === 'Weekly'
-                        ? "M0,120 Q80,110 160,80 T320,105 T480,50"
-                        : "M0,100 Q80,130 160,115 T320,60 T480,85"
-                    } 
-                    className="stroke-brand-moss"
-                    strokeDasharray="4"
-                  />
-
-                  {/* Interactive Nodes */}
-                  {chartTrend === 'Monthly' && (
-                    <>
-                      <circle cx="160" cy="80" r="4" fill="#2E4036" />
-                      <circle cx="320" cy="30" r="4" fill="#CC5833" />
-                    </>
-                  )}
-                  {chartTrend === 'Weekly' && (
-                    <>
-                      <circle cx="160" cy="50" r="4" fill="#2E4036" />
-                      <circle cx="480" cy="30" r="4" fill="#CC5833" />
-                    </>
-                  )}
-                  {chartTrend === 'Daily' && (
-                    <>
-                      <circle cx="320" cy="40" r="4" fill="#2E4036" />
-                      <circle cx="480" cy="65" r="4" fill="#CC5833" />
-                    </>
-                  )}
-                </svg>
-
-                {/* X Axis Labels */}
-                <div className="flex justify-between font-mono text-[9px] text-brand-charcoal/50 px-2 mt-2">
-                  <span>{chartTrend === 'Monthly' ? 'Jan' : chartTrend === 'Weekly' ? 'Week 1' : 'Mon'}</span>
-                  <span>{chartTrend === 'Monthly' ? 'Mar' : chartTrend === 'Weekly' ? 'Week 2' : 'Wed'}</span>
-                  <span>{chartTrend === 'Monthly' ? 'May' : chartTrend === 'Weekly' ? 'Week 3' : 'Fri'}</span>
-                  <span>{chartTrend === 'Monthly' ? 'Jun (Current)' : chartTrend === 'Weekly' ? 'Week 4' : 'Sun (Today)'}</span>
-                </div>
-              </div>
-
-              {/* Forecast and Subscriptions Analytics */}
-              <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-brand-moss/5 font-sans text-xs">
-                <div className="bg-brand-cream/35 border border-brand-moss/5 rounded-2xl p-4">
-                  <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block">Active auto-renew packages</span>
-                  <span className="font-heading font-bold text-base text-brand-moss block mt-1">₦6.8M / month</span>
-                  <span className="text-[10px] text-brand-charcoal/60 mt-1 block">Recurring subscription forecast baseline.</span>
-                </div>
-                <div className="bg-brand-cream/35 border border-brand-moss/5 rounded-2xl p-4">
-                  <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block">Projected Commission</span>
-                  <span className="font-heading font-bold text-base text-brand-clay block mt-1">₦1.15M</span>
-                  <span className="text-[10px] text-brand-charcoal/60 mt-1 block">Based on 17% standard platform commission.</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 space-y-8">
+          <div className="space-y-8">
+            <div className="space-y-8">
               {/* Automated 24h Escrow Release Engine & Holds */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
                 <div className="flex justify-between items-start gap-4">
@@ -2845,11 +2446,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SETTLEMENT ENGINE</span>
                   <h3 className="font-heading font-bold text-lg text-brand-moss">Payout Queue Log</h3>
                 </div>
-                <button 
+                <button
                   onClick={handleBulkApprovePayouts}
-                  className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5"
+                  disabled={bulkApproving}
+                  className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  Bulk Approve
+                  {bulkApproving ? 'Approving…' : 'Bulk Approve'}
                 </button>
               </div>
 
@@ -2880,7 +2482,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <option value="Failed">Failed</option>
                     <option value="Processing">Processing</option>
                     <option value="Paid">Paid</option>
-                    <option value="Frozen">Frozen</option>
+                    <option value="Rejected">Rejected</option>
                   </select>
                 </div>
                 <div>
@@ -2901,18 +2503,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && (payoutFilterStatus === 'All' || payoutFilterStatus === 'Failed')).length > 0 && (
                 <div className="space-y-2.5">
                   <span className="font-mono text-[8px] font-bold text-rose-600 block tracking-wider uppercase animate-pulse">Failed Transfers (Action Required)</span>
+                  <p className="font-sans text-[10px] text-brand-charcoal/60">A failed transfer automatically refunds the teacher's wallet, so the teacher can request a new payout. A failed payout request itself is closed — there is no retry.</p>
                   {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor)).map(p => (
                     <div key={p.id} className="border border-rose-200 bg-rose-50/10 rounded-2xl p-3 flex justify-between items-center text-xs">
                       <div>
                         <span className="font-bold text-brand-moss block">{p.name}</span>
                         <span className="font-mono text-[8px] text-rose-700 mt-0.5 block">{p.error}</span>
                       </div>
-                      <button 
-                        onClick={() => handleRetryPayout(p.id)}
-                        className="bg-rose-700 hover:bg-rose-800 text-white font-mono text-[9px] uppercase font-bold py-1 px-3 rounded-lg"
-                      >
-                        Retry Payout
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -2955,30 +2552,33 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
-                      {pay.status === 'Pending' && pay.bankDetails?.accountNumber && (
-                        <button 
-                          onClick={() => handleExecuteDirectTransfer(pay)}
-                          disabled={transferringPayoutId === pay.id}
-                          className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                    {pay.status === 'Pending' && (
+                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
+                        {pay.bankDetails?.accountNumber ? (
+                          <button
+                            onClick={() => handleExecuteDirectTransfer(pay)}
+                            disabled={transferringPayoutId === pay.id}
+                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                          >
+                            <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
+                            {transferringPayoutId === pay.id ? 'Disbursing...' : 'Disburse via Paystack ⚡'}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handlePayoutAction(pay.id, 'Scheduled')}
+                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handlePayoutAction(pay.id, 'Rejected')}
+                          className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
                         >
-                          <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
-                          {transferringPayoutId === pay.id ? 'Disbursing...' : 'Disburse via Paystack ⚡'}
+                          Reject Payout
                         </button>
-                      )}
-                      <button 
-                        onClick={() => handlePayoutAction(pay.id, 'Paid')}
-                        className="font-mono text-[9px] uppercase font-bold text-brand-moss hover:underline"
-                      >
-                        Release Early
-                      </button>
-                      <button 
-                        onClick={() => handlePayoutAction(pay.id, 'Frozen')}
-                        className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
-                      >
-                        Freeze Escrow
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -3819,42 +3419,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         )}
                       </div>
 
-                      {/* Required Vetting Checklists */}
-                      <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
-                        <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                          <ShieldCheck className="w-4 h-4 text-brand-clay" /> Compliance Verification Checklist
-                        </h5>
-                        <div className="space-y-2">
-                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={vetId}
-                              onChange={(e) => setVetId(e.target.checked)}
-                              className="rounded border-brand-moss/20 text-brand-moss focus:ring-brand-moss w-4 h-4"
-                            />
-                            <span className="text-[11px] text-brand-charcoal/80">Verify government ID matches candidate identity</span>
-                          </label>
-                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={vetDegree}
-                              onChange={(e) => setVetDegree(e.target.checked)}
-                              className="rounded border-brand-moss/20 text-brand-moss focus:ring-brand-moss w-4 h-4"
-                            />
-                            <span className="text-[11px] text-brand-charcoal/80">Verify university degree credentials and qualifications</span>
-                          </label>
-                          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={vetVideo}
-                              onChange={(e) => setVetVideo(e.target.checked)}
-                              className="rounded border-brand-moss/20 text-brand-moss focus:ring-brand-moss w-4 h-4"
-                            />
-                            <span className="text-[11px] text-brand-charcoal/80">Confirm pedagogical communication standards</span>
-                          </label>
-                        </div>
-                      </div>
-
                       {/* 1-CLICK TIER APPROVAL & DECISION ACTION SUITE */}
                       <div className="space-y-3 pt-4 border-t border-brand-moss/10">
                         <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">
@@ -4301,29 +3865,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <div>
                 <h4 className="font-heading font-bold text-sm text-brand-moss">Active Dispute Resolution Centre</h4>
                 <p className="font-sans text-[11px] text-brand-charcoal/70">
-                  Currently tracking 4 open disputes. 2 pending admin review, 1 awaiting teacher response, 1 resolved. Oldest open dispute: 31 hours.
+                  {(() => {
+                    const open = disputes.filter(d => !String(d.status).includes('Resolved'));
+                    const oldest = oldestWaitLabel(open.map(d => d.createdAt));
+                    return `${open.length} open dispute${open.length === 1 ? '' : 's'}${oldest ? ` · ${oldest}` : ''} · ${disputes.length - open.length} resolved. Counts come from the live disputes feed.`;
+                  })()}
                 </p>
               </div>
             </div>
-            <span className="bg-rose-600 text-white font-mono text-[9px] uppercase tracking-wider py-1 px-3 rounded-full font-bold">
-              Resolution SLA: 48h
-            </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
+          <div>
             {/* Disputes Management Panel */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
               <div className="flex justify-between items-center flex-wrap gap-4 border-b border-brand-moss/5 pb-3">
                 <div>
                   <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">OPEN DISPUTES PIPELINE</span>
                   <h3 className="font-heading font-bold text-lg text-brand-moss">Arbitration Cases</h3>
-                </div>
-                {/* Dispute Analytics Category tags */}
-                <div className="flex gap-1.5 text-[8px] font-mono font-bold">
-                  <span className="bg-rose-50 border border-rose-200 text-rose-800 px-2 py-0.5 rounded">Clock discrepancies (2)</span>
-                  <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded">No-shows (1)</span>
-                  <span className="bg-blue-50 border border-blue-200 text-blue-800 px-2 py-0.5 rounded">Quality concerns (1)</span>
                 </div>
               </div>
               
@@ -4418,599 +3976,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
             </div>
 
-            {/* Session Refund Queue & Policy Configuration */}
-            <div className="lg:col-span-5 space-y-8">
-              
-              {/* Cancellation Policy Defaults editor */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">POLICY MANAGEMENT</span>
-                <h3 className="font-heading font-bold text-base text-brand-moss">Cancellation Policy Defaults</h3>
-                
-                <div className="space-y-3 font-sans text-xs">
-                  <div>
-                    <div className="flex justify-between font-mono text-[9px] mb-1">
-                      <span>Flexible Policy Default Deduction</span>
-                      <span>{policyFlexFee}%</span>
-                    </div>
-                    <input type="range" min="0" max="100" value={policyFlexFee} onChange={(e) => setPolicyFlexFee(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between font-mono text-[9px] mb-1">
-                      <span>Moderate Policy Default Deduction</span>
-                      <span>{policyModFee}%</span>
-                    </div>
-                    <input type="range" min="0" max="100" value={policyModFee} onChange={(e) => setPolicyModFee(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between font-mono text-[9px] mb-1">
-                      <span>Strict Policy Default Deduction</span>
-                      <span>{policyStrictFee}%</span>
-                    </div>
-                    <input type="range" min="0" max="100" value={policyStrictFee} onChange={(e) => setPolicyStrictFee(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                  <button 
-                    onClick={() => triggerToast(`Policy defaults updated: Flex ${policyFlexFee}%, Moderate ${policyModFee}%, Strict ${policyStrictFee}%`)}
-                    className="w-full py-2 bg-brand-moss hover:bg-brand-moss/95 text-white font-bold rounded-lg uppercase tracking-wider text-[10px]"
-                  >
-                    Save policy configurations
-                  </button>
-                </div>
-              </div>
-
-              {/* Refund Calculator */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REFUND ESTIMATOR</span>
-                <h3 className="font-heading font-bold text-base text-brand-moss">Refund Amount Calculator</h3>
-                <div className="space-y-3 font-sans text-xs">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Lesson Cost (NGN)</label>
-                      <input 
-                        type="number" 
-                        value={refundCalcCost}
-                        onChange={(e) => setRefundCalcCost(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Deduction Fee (%)</label>
-                      <input 
-                        type="number" 
-                        value={refundCalcDeduct}
-                        onChange={(e) => setRefundCalcDeduct(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div className="bg-brand-cream/50 border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center">
-                    <span className="font-bold text-[10px] text-brand-moss">Estimated Net Refund:</span>
-                    <span className="font-heading font-bold text-sm text-brand-clay">₦{refundCalcResult.toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Emergency Refund Override */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">OVERRIDE CONSOLE</span>
-                <h3 className="font-heading font-bold text-base text-brand-moss">Emergency Refund Override</h3>
-                <p className="font-sans text-[10px] text-brand-charcoal/70 leading-relaxed">
-                  Manually override standard deduction guidelines for high-priority emergency cases. Logged directly to audit database.
-                </p>
-                <form onSubmit={handleEmergencyRefundOverride} className="space-y-3 font-sans text-xs">
-                  <div>
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Transaction Reference Code</label>
-                    <input 
-                      type="text" 
-                      required 
-                      placeholder="e.g. TXN-8940-XY"
-                      value={overrideTxId}
-                      onChange={(e) => setOverrideTxId(e.target.value)}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Refund Amount (%)</label>
-                      <select 
-                        value={overridePercent} 
-                        onChange={(e) => setOverridePercent(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-2.5 py-2.5 text-[10px]"
-                      >
-                        <option value="100">100% (Full Refund)</option>
-                        <option value="75">75% Refund</option>
-                        <option value="50">50% Refund</option>
-                        <option value="25">25% Refund</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Authorization Reason</label>
-                      <input 
-                        type="text" 
-                        required 
-                        placeholder="e.g. System connection crash"
-                        value={overrideReason}
-                        onChange={(e) => setOverrideReason(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <button 
-                    type="submit" 
-                    className="w-full bg-brand-clay hover:bg-brand-clay/95 text-white font-bold text-[10px] uppercase tracking-wider py-3 rounded-full shadow-sm transition-colors"
-                  >
-                    Execute Emergency Override
-                  </button>
-                </form>
-              </div>
-
-              {/* Session Refund Queue */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <div className="flex justify-between items-center border-b border-brand-moss/5 pb-2">
-                  <div>
-                    <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REFUND PIPELINE (5-DAY SLA)</span>
-                    <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Session Refund Queue</h3>
-                  </div>
-                  {refunds.length > 0 && (
-                    <button 
-                      onClick={handleBulkApproveRefunds}
-                      className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300"
-                    >
-                      Bulk Approve
-                    </button>
-                  )}
-                </div>
-                
-                
-                <div className="space-y-3">
-                  {refunds.map((ref) => (
-                    <div key={ref.id} className="border border-brand-moss/5 rounded-xl p-4 flex justify-between items-center gap-4 bg-brand-cream/5">
-                      <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">{ref.parentName}</h4>
-                        <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5">{ref.subject}</span>
-                        <span className="font-mono text-[8px] text-brand-clay font-bold block mt-1 uppercase">SLA: {ref.slaDays} Days Remaining</span>
-                      </div>
-                      <div className="text-right flex flex-col items-end gap-2">
-                        <span className="font-heading font-bold text-xs text-brand-moss">{formatCurrency(convertMinor(ref.fee, selectedCurrency), selectedCurrency)}</span>
-                        <button 
-                          onClick={() => handleProcessRefund(ref.id)}
-                          className="bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[9px] uppercase font-bold py-1 px-3 rounded-lg shadow-sm"
-                        >
-                          Release Refund
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {refunds.length === 0 && (
-                    <span className="font-sans text-[10px] text-brand-charcoal/40 block text-center py-4">No pending refund releases.</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Refund Audit Logs */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">AUDIT TRAIL</span>
-                <h3 className="font-heading font-bold text-sm text-brand-moss">Refund Logs</h3>
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {refundAudits.map((aud) => (
-                    <div key={aud.id} className="border-b border-brand-moss/5 pb-2 text-[10px] flex justify-between items-start gap-4">
-                      <div>
-                        <span className="font-bold block text-brand-moss">Returned to {aud.parentName}</span>
-                        <span className="text-brand-charcoal/50 block mt-0.5 font-mono">{aud.reason} · Admin: {aud.adminId}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-bold text-brand-clay block">{formatCurrency(convertMinor(aud.amount, selectedCurrency), selectedCurrency)}</span>
-                        <span className="text-[8px] text-brand-charcoal/40 block mt-0.5">{aud.timestamp}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 4: GROUPS & BUNDLES */}
-      {activeSubSection === 'tools' && toolsTab === 'groups' && (
-        <div className="space-y-8 animate-fade-up">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* Group Classes Oversight */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">STUDENT ROSTER CAPS</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">Group Classes Oversight</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Platform limits set maximum group capacity to 10 students. Any active group exceeding this limit triggers a critical compliance flag.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                {groups.map((grp) => (
-                  <div key={grp.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-3 bg-brand-cream/5">
-                    <div className="flex justify-between items-start gap-4 flex-wrap">
-                      <div>
-                        <h4 className="font-heading font-bold text-sm text-brand-moss">{grp.name}</h4>
-                        <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-0.5">
-                          Tutor: <b>{grp.teacher}</b> · Rate: <b>{formatCurrency(convertMinor(grp.fee, selectedCurrency), selectedCurrency)}/student</b>
-                        </span>
-                        <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Schedule: {grp.schedule}</span>
-                      </div>
-                      <div className="text-right flex items-center gap-2">
-                        <span className={`font-mono text-[9px] uppercase tracking-wider py-1 px-3 rounded-full border font-bold ${
-                          grp.enrolled > 10 
-                            ? 'bg-rose-50 border-rose-200 text-rose-800 animate-pulse'
-                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        }`}>
-                          {grp.enrolled} / 10 Enrolled
-                        </span>
-                      </div>
-                    </div>
-
-                    {grp.enrolled > 10 && (
-                      <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 flex items-start gap-2.5">
-                        <AlertTriangle className="w-4.5 h-4.5 text-rose-600 shrink-0" />
-                        <span className="text-[10px] text-rose-800 font-mono">
-                          Compliance Alert: Group size limits exceeded. Escrow calculations are split among 11 active students. Payouts require administrator audit check.
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-3 gap-2 font-mono text-[9px] text-center pt-2 border-t border-brand-moss/5 bg-white rounded-xl p-3 border border-brand-moss/5">
-                      <div>
-                        <span className="text-brand-charcoal/50 block">Class Revenue</span>
-                        <span className="font-bold text-brand-moss text-xs">{formatCurrency(convertMinor(grp.revenue, selectedCurrency), selectedCurrency)}</span>
-                      </div>
-                      <div>
-                        <span className="text-brand-charcoal/50 block">Avg Attendance</span>
-                        <span className="font-bold text-brand-moss text-xs">{grp.attendance}</span>
-                      </div>
-                      <div>
-                        <span className="text-brand-charcoal/50 block">Platform Comm. (17%)</span>
-                        <span className="font-bold text-brand-clay text-xs">
-                          {formatCurrency(convertMinor(Math.round(grp.revenue * 0.17), selectedCurrency), selectedCurrency)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-2">
-                      <button
-                        onClick={() => setExpandedGroupRosterId(expandedGroupRosterId === grp.id ? null : grp.id)}
-                        className="font-mono text-[9px] uppercase font-bold text-brand-moss hover:underline"
-                      >
-                        {expandedGroupRosterId === grp.id ? 'Hide Student Roster' : 'View Student Roster'}
-                      </button>
-                    </div>
-
-                    {expandedGroupRosterId === grp.id && grp.studentRoster && (
-                      <div className="mt-3 bg-white border border-brand-moss/10 rounded-xl p-3.5 space-y-1.5 animate-fade-up">
-                        <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block">Enrolled Student Roster ({grp.studentRoster.length})</span>
-                        <div className="grid grid-cols-2 gap-2 text-xs text-brand-charcoal/80 font-sans">
-                          {grp.studentRoster.map((student, i) => (
-                            <div key={i} className="flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-brand-clay" />
-                              <span>{student}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Subscription Bundles */}
-            <div className="lg:col-span-5 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SUBSCRIPTION ENGINE</span>
-                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Subscription Bundle Manager</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Shows active pre-paid parent subscription packages. Discounts: 8-pack (5%), 12-pack (10%), 20-pack (15%).
-                </p>
-              </div>
-
-              {/* Stats & Discount breakdown */}
-              <div className="grid grid-cols-2 gap-4 my-4">
-                <div className="bg-brand-cream/35 border border-brand-moss/5 rounded-2xl p-4">
-                  <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block">Total Bundle Revenue</span>
-                  <span className="font-heading font-bold text-lg text-brand-moss block mt-1">₦14.8M</span>
-                  <span className="text-[9px] text-emerald-600 font-bold block mt-1">✓ Active package revenue</span>
-                </div>
-                <div className="bg-brand-cream/35 border border-brand-moss/5 rounded-2xl p-4">
-                  <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block">Discount Rates Ledger</span>
-                  <span className="font-sans text-[10px] text-brand-charcoal/80 block mt-1">
-                    • 8-pack: <b className="text-brand-clay">5% off</b><br />
-                    • 12-pack: <b className="text-brand-clay">10% off</b><br />
-                    • 20-pack: <b className="text-brand-clay">15% off</b>
-                  </span>
-                </div>
-              </div>
-
-              {/* Unused Sessions Bundle Refund requests queue */}
-              {bundles.filter(b => b.refundRequested).length > 0 && (
-                <div className="space-y-2.5">
-                  <span className="font-mono text-[8px] font-bold text-rose-600 tracking-wider uppercase block">Unused Session Refund Requests</span>
-                  {bundles.filter(b => b.refundRequested).map(b => (
-                    <div key={b.id} className="border border-rose-200 bg-rose-50/10 rounded-2xl p-4 space-y-2 text-xs">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <span className="font-bold text-brand-moss block">{b.parentName}</span>
-                          <span className="text-brand-charcoal/60 mt-0.5 block">{b.pack} · {b.remaining} unused sessions</span>
-                        </div>
-                        <button 
-                          onClick={() => handleProcessBundleRefund(b.id)}
-                          className="bg-rose-700 hover:bg-rose-800 text-white font-mono text-[9px] uppercase font-bold py-1 px-3 rounded-lg shadow-sm"
-                        >
-                          Process Refund
-                        </button>
-                      </div>
-                      <span className="text-[10px] italic text-brand-charcoal/70 block bg-white rounded border border-brand-moss/5 p-2">
-                        "Reason: {b.refundReason}"
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Active Bundles Ledger</span>
-                {bundles.map((bundle) => (
-                  <div key={bundle.id} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3 bg-brand-cream/5">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">{bundle.parentName}</h4>
-                        <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5">
-                          Child: <b>{bundle.child}</b> · Pack: <b>{bundle.pack}</b>
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-brand-moss/10 bg-white block text-brand-moss font-bold">
-                          {bundle.used} / {bundle.used + bundle.remaining} Used
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="w-full bg-brand-moss/5 rounded-full h-1.5 overflow-hidden">
-                      <div 
-                        className="bg-brand-moss h-1.5 rounded-full transition-all duration-500" 
-                        style={{ width: `${(bundle.used / (bundle.used + bundle.remaining)) * 100}%` }} 
-                      />
-                    </div>
-
-                    <div className="flex justify-between items-center text-[9px] font-mono text-brand-charcoal/50 pt-1">
-                      <span>Expiry: {bundle.expiry}</span>
-                      <span className={bundle.autoRenew ? 'text-emerald-600 font-bold' : 'text-brand-clay'}>
-                        {bundle.autoRenew ? 'Auto-Renew Active' : 'Manual Expiry'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 5: COMPLIANCE & SAFETY */}
-      {activeSubSection === 'tools' && toolsTab === 'compliance' && (
-        <div className="space-y-8 animate-fade-up">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* NDPR Compliance panel */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">DATA PROTECTION</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">NDPR / GDPR Compliance Logs</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Track customer data download and deletion requests to ensure alignment with standard 72h SLA notifications.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                {gdprRequests.map((req) => (
-                  <div key={req.id} className="border border-brand-moss/5 rounded-xl p-4 flex justify-between items-center gap-4 bg-brand-cream/5">
-                    <div>
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">{req.type}</span>
-                      <h4 className="font-heading font-bold text-xs text-brand-moss mt-1">User: {req.user}</h4>
-                      <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-0.5">Submitted: {req.submitted}</span>
-                    </div>
-                    <div className="text-right flex flex-col items-end gap-1.5">
-                      <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                        req.status === 'Completed'
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
-                          : 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                      }`}>
-                        {req.status}
-                      </span>
-                      {req.status === 'Pending' ? (
-                        <button 
-                          onClick={() => handleActionGdpr(req.id)}
-                          className="bg-brand-moss text-white font-mono text-[9px] uppercase font-bold py-1 px-3 rounded-lg"
-                        >
-                          Action Request
-                        </button>
-                      ) : (
-                        <span className="font-mono text-[8px] text-brand-charcoal/40 uppercase">Actioned (admin_1)</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Cookie Consent Audit Log */}
-              <div className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 space-y-2.5">
-                <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block">Cookie Consent Audit Log</span>
-                <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
-                  {cookieConsentLogs.map(log => (
-                    <div key={log.id} className="flex justify-between items-center text-[9px] font-mono border-b border-brand-moss/5 pb-1">
-                      <span className="text-brand-charcoal/80">IP: {log.ip} · Status: <b>{log.consent}</b></span>
-                      <span className="text-brand-charcoal/40">{log.date}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Privacy Policy Version History */}
-              <div className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 space-y-2.5">
-                <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block">Privacy Policy Version Ledger</span>
-                <div className="space-y-1.5 text-[10px]">
-                  {policyVersions.map((v, i) => (
-                    <div key={i} className="flex justify-between items-center font-mono border-b border-brand-moss/5 pb-1">
-                      <span className="text-brand-moss font-bold">Policy version {v.version}</span>
-                      <span className="text-brand-charcoal/50">Released: {v.date} · {v.status}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="border-t border-brand-moss/5 pt-4 space-y-3">
-                <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block">Privacy Incidents Ledger</span>
-                <div className="space-y-2">
-                  {breachLogs.map((log) => (
-                    <div key={log.id} className="border border-dashed border-brand-moss/20 rounded-xl p-3 text-[10px] font-mono flex justify-between items-center gap-4">
-                      <div>
-                        <span className="text-brand-moss font-bold block">Incident log: {log.incident}</span>
-                        <span className="text-brand-charcoal/50 block mt-0.5">Date: {log.date} · Status: {log.status}</span>
-                      </div>
-                      <span className="text-brand-clay font-bold">{log.auditStatus || 'Audited'}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Background Check Verification Seals */}
-            <div className="lg:col-span-5 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">VERIFICATION SIGNALS</span>
-                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Background Check Seals</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Manually attach verified status badges to tutors after reviewing extended third-party compliance reports. Tracks annual renewal.
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                {backgroundChecks.map((bc) => (
-                  <div key={bc.id} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3 bg-brand-cream/5">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">{bc.name}</h4>
-                        <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5">
-                          Type: {bc.checkType}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                          bc.verifiedDate === 'Pending'
-                            ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                            : 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
-                        }`}>
-                          {bc.verifiedDate === 'Pending' ? 'Pending Vetting' : 'Verified Seal'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between items-center text-[9px] font-mono text-brand-charcoal/50">
-                      <span>Annual Expiry: {bc.expiryDate}</span>
-                      {bc.verifiedDate === 'Pending' ? (
-                        <button 
-                          onClick={() => handleVerifyBackground(bc.id)}
-                          className="bg-brand-moss text-white px-3 py-1 rounded-lg hover:bg-brand-clay transition-all font-bold"
-                        >
-                          Verify seal
-                        </button>
-                      ) : (
-                        <span className="text-emerald-600 font-bold">✓ Badge Visible on profile</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Recording access - Dispute Only Vow Form */}
-            <div className="lg:col-span-12 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-              <div className="md:col-span-6 space-y-4">
-                <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">PRIVACY PROTOCOL</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Recording Access Vows (Dispute-Only)</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
-                    Access to student-teacher class videos is restricted. To review recording files for dispute evidence, you must submit a two-person authorization audit log request below. (Logs stored for 7 years).
-                  </p>
-                </div>
-
-                <form onSubmit={handleRequestRecording} className="space-y-3 font-sans text-xs">
-                  <div>
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Dispute Reference ID</label>
-                    <select 
-                      value={recordingDisputeId} 
-                      onChange={(e) => setRecordingDisputeId(e.target.value)}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
-                    >
-                      {disputes.length > 0 ? (
-                        disputes.map(d => (
-                          <option key={d.id} value={d.id}>{d.id} ({d.reason || 'Active Dispute'})</option>
-                        ))
-                      ) : (
-                        <option value="">No active disputes on file</option>
-                      )}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Audit Log Justification Details</label>
-                    <textarea 
-                      required
-                      rows="2"
-                      value={recordingReason}
-                      onChange={(e) => setRecordingReason(e.target.value)}
-                      placeholder="e.g. Must confirm if audio feed dropped for more than 10 mins..."
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl p-3 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Secondary Admin Sign-off / Witness Name</label>
-                    <input 
-                      type="text" 
-                      required
-                      value={recordingApprover}
-                      onChange={(e) => setRecordingApprover(e.target.value)}
-                      placeholder="e.g. System Admin" 
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none text-xs"
-                    />
-                  </div>
-                  <button 
-                    type="submit" 
-                    className="bg-brand-clay hover:bg-brand-clay/95 text-white font-mono text-[9px] uppercase tracking-widest font-bold py-3 px-6 rounded-full shadow-md"
-                  >
-                    Authorize Recording Review
-                  </button>
-                </form>
-              </div>
-
-              <div className="md:col-span-6 space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">RECORDING ACCESS AUDIT TRAIL</span>
-                <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-                  {recordingRequests.map((req) => (
-                    <div key={req.id} className="border border-brand-moss/5 rounded-xl p-4 bg-brand-cream/10 space-y-2">
-                      <div className="flex justify-between items-center text-[9px] font-mono">
-                        <span className="font-bold text-brand-moss">Dispute: {req.disputeId}</span>
-                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase">{req.status}</span>
-                      </div>
-                      <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed italic">
-                        "{req.reason}"
-                      </p>
-                      <div className="flex justify-between text-[8px] font-mono text-brand-charcoal/40 uppercase pt-1 border-t border-brand-moss/5">
-                        <span>Admin Requestor: {req.adminId}</span>
-                        <span>Date: {req.timestamp}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
 
           </div>
         </div>
@@ -5053,35 +4018,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">CORPORATE PARTNERS</span>
                   <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">B2B School Partnerships</h3>
                   <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                    Configure contract levels, school renewal alerts, invoices, and aggregate progress reporting.
+                    Configure contract levels, school renewal alerts, and aggregate progress reporting.
                   </p>
                 </div>
 
                 <div className="space-y-4">
-                  {/* Bulk Invite Code Global Output Panel */}
-                  {generatedBulkCodes.length > 0 && bulkInviteSchoolId && (
-                    <div className="border border-brand-moss/20 bg-white rounded-3xl p-5 space-y-3 shadow-md animate-fade-up">
-                      <div className="flex justify-between items-center border-b border-brand-moss/5 pb-2">
-                        <span className="font-mono text-[10px] text-brand-clay font-bold uppercase tracking-wider">
-                          Generated Bulk Invite Codes ({b2bSchools.find(s => s.id === bulkInviteSchoolId)?.name})
-                        </span>
-                        <button 
-                          onClick={() => { setGeneratedBulkCodes([]); setBulkInviteSchoolId(null); }} 
-                          className="font-mono text-[8px] uppercase font-bold text-brand-charcoal/40 hover:text-brand-clay"
-                        >
-                          Clear Codes
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-32 overflow-y-auto pr-1">
-                        {generatedBulkCodes.map((c, i) => (
-                          <div key={i} className="bg-brand-cream/35 border border-brand-moss/5 rounded-lg p-2 font-mono text-[10px] text-center flex items-center justify-between select-all hover:bg-brand-cream transition-colors">
-                            <span className="font-bold text-brand-moss">{c}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <span className="font-sans text-[8px] text-brand-charcoal/50 block block-center">Click any code to select and copy it.</span>
-                    </div>
-                  )}
 
                   {b2bSchools.map((sch) => (
                     <div key={sch.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-3 bg-brand-cream/5">
@@ -5094,7 +4035,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           
                           {/* Contract Renewal Countdown Alert */}
                           {(() => {
-                            const diffTime = new Date(sch.renewalDate) - new Date('2026-06-10');
+                            if (!sch.renewalDate) {
+                              return (
+                                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1.5">
+                                  Renewal: no date on record
+                                </span>
+                              );
+                            }
+                            const diffTime = new Date(sch.renewalDate) - new Date();
                             const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
                             if (diffDays <= 30) {
                               return (
@@ -5114,19 +4062,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             );
                           })()}
 
-                          {/* Portal Access Status display */}
+                          {/* Portal Access Status display (read-only:
+                              it reflects the school record's status;
+                              the old toggle flipped local state only) */}
                           <div className="flex items-center gap-2 mt-2">
                             <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50">Admin Portal Access:</span>
-                            <button 
-                              onClick={() => handleTogglePortalAccess(sch.id)}
-                              className={`font-mono text-[8px] uppercase tracking-widest font-bold py-0.5 px-2 rounded border transition-all ${
-                                sch.portalAccess 
-                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100/50' 
-                                  : 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100/50'
-                              }`}
-                            >
-                              {sch.portalAccess ? 'Active (Click to Suspend)' : 'Suspended (Click to Activate)'}
-                            </button>
+                            <span className={`font-mono text-[8px] uppercase tracking-widest font-bold py-0.5 px-2 rounded border ${
+                              sch.portalAccess
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-rose-50 border-rose-200 text-rose-800'
+                            }`}>
+                              {sch.portalAccess ? 'Active' : 'Suspended'}
+                            </span>
                           </div>
                         </div>
 
@@ -5145,7 +4092,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </div>
                         <div>
                           <span className="text-brand-charcoal/50 block">Student slots</span>
-                          <span className="font-bold text-brand-moss text-xs">{sch.studentsCount} / {sch.studentsLimit} accounts</span>
+                          <span className="font-bold text-brand-moss text-xs">{sch.studentsCount} / {sch.studentsLimit ?? '—'} accounts</span>
                         </div>
                         <div>
                           <span className="text-brand-charcoal/50 block">Assigned Teachers</span>
@@ -5154,38 +4101,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </div>
 
                       <div className="flex gap-2 items-center justify-end pt-2 flex-wrap">
-                        <div className="flex items-center gap-1 bg-white border border-brand-moss/10 rounded-lg px-2 py-1 text-[9px] font-mono text-brand-charcoal">
-                          <span>Qty:</span>
-                          <input 
-                            type="number" 
-                            min="1" 
-                            max="50" 
-                            defaultValue="5"
-                            id={`bulk_qty_${sch.id}`}
-                            className="w-8 text-center bg-transparent focus:outline-none font-bold text-brand-moss border-l border-brand-moss/5 ml-1"
-                          />
-                        </div>
-                        <button 
-                          onClick={() => setSelectedB2bSchool(sch)}
-                          className="font-mono text-[9px] uppercase tracking-widest text-brand-moss font-bold border border-brand-moss/10 px-3 py-1.5 rounded-lg hover:bg-brand-moss/5 transition-all flex items-center gap-1.5 bg-white"
-                        >
-                          <Eye className="w-3 h-3" /> View Report
-                        </button>
-                        <button 
-                          onClick={() => {
-                            const qtyVal = parseInt(document.getElementById(`bulk_qty_${sch.id}`)?.value || '5');
-                            handleGenerateBulkCodes(sch.id, qtyVal);
-                          }}
-                          className="font-mono text-[9px] uppercase tracking-widest text-brand-moss font-bold border border-brand-moss/10 px-3 py-1.5 rounded-lg hover:bg-brand-moss/5 transition-all bg-white"
-                        >
-                          Generate Bulk Codes
-                        </button>
-                        <button 
-                          onClick={() => handleGenerateSchoolInvoice(sch)}
-                          className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/10 px-3 py-1.5 rounded-lg hover:bg-brand-clay/5 transition-all bg-white"
-                        >
-                          Generate Invoice
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -5288,52 +4203,25 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       <button onClick={() => setSelectedB2bSchool(null)} className="text-[10px] font-mono text-brand-clay font-bold hover:underline">Close</button>
                     </div>
                     <h4 className="font-heading font-bold text-sm text-brand-moss">{selectedB2bSchool.name} Reports</h4>
-                    <div className="space-y-2 text-xs font-sans text-brand-charcoal/80">
-                      <div className="flex justify-between"><span>Anonymised sessions:</span><b>{selectedB2bSchool.reporting.totalSessions} Sessions</b></div>
-                      <div className="flex justify-between"><span>Average student progress:</span><b>{selectedB2bSchool.reporting.avgProgress}</b></div>
-                      <div>
-                        <span className="block mb-1">Subjects categories used:</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {selectedB2bSchool.reporting.subjectsUsed.map(s => (
-                            <span key={s} className="bg-brand-moss/5 text-brand-moss font-mono text-[9px] px-2 py-0.5 rounded border border-brand-moss/10">{s}</span>
-                          ))}
+                    {selectedB2bSchool.reporting ? (
+                      <div className="space-y-2 text-xs font-sans text-brand-charcoal/80">
+                        <div className="flex justify-between"><span>Anonymised sessions:</span><b>{selectedB2bSchool.reporting.totalSessions} Sessions</b></div>
+                        <div className="flex justify-between"><span>Average student progress:</span><b>{selectedB2bSchool.reporting.avgProgress}</b></div>
+                        <div>
+                          <span className="block mb-1">Subjects categories used:</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {selectedB2bSchool.reporting.subjectsUsed.map(s => (
+                              <span key={s} className="bg-brand-moss/5 text-brand-moss font-mono text-[9px] px-2 py-0.5 rounded border border-brand-moss/10">{s}</span>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    ) : (
+                      <p className="font-sans text-xs text-brand-charcoal/60">No report data has been recorded for this school yet.</p>
+                    )}
                   </div>
                 )}
 
-                {/* Monthly School Invoices Log */}
-                <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">FINANCIAL OUTSTANDINGS</span>
-                  <h3 className="font-heading font-bold text-base text-brand-moss">Monthly School Invoices</h3>
-                  
-                  <div className="space-y-3.5 max-h-60 overflow-y-auto pr-1">
-                    {invoices.map((inv) => (
-                      <div key={inv.id} className="border border-brand-moss/5 rounded-xl p-3 flex justify-between items-center text-xs bg-brand-cream/5">
-                        <div>
-                          <span className="font-bold text-brand-moss block">{inv.schoolName}</span>
-                          <span className="font-mono text-[8px] text-brand-charcoal/50 block uppercase mt-0.5">
-                            Inv: {inv.invoiceNo} · Date: {inv.date}
-                          </span>
-                        </div>
-                        <div className="text-right flex flex-col items-end gap-1.5">
-                          <span className="font-heading font-bold text-brand-moss text-xs">
-                            {formatCurrency(convertMinor(inv.amount, selectedCurrency), selectedCurrency)}
-                          </span>
-                          <span className={`font-mono text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                            inv.status === 'Paid' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800 animate-pulse'
-                          }`}>
-                            {inv.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                    {invoices.length === 0 && (
-                      <div className="py-4 text-center font-sans text-brand-charcoal/40 text-[10px]">No invoices recorded. Click "Generate Invoice" on a B2B School account card.</div>
-                    )}
-                  </div>
-                </div>
               </div>
 
             </div>
@@ -5402,25 +4290,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               >
                                 Revoke Key
                               </button>
-                            ) : (
-                              <button
-                                onClick={() => handleGenerateApiKey(sch.id)}
-                                className="font-mono text-[9px] uppercase tracking-widest text-brand-moss font-bold border border-brand-moss/10 hover:bg-brand-cream/35 px-2 py-1 rounded-lg transition-all"
-                              >
-                                Issue Key
-                              </button>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       ) : (
                         <div className="flex justify-between items-center bg-brand-cream/20 border border-dashed border-brand-moss/20 rounded-xl p-4 text-center">
-                          <span className="font-sans text-[11px] text-brand-charcoal/50">No API authorization key is active for this school.</span>
-                          <button
-                            onClick={() => handleGenerateApiKey(sch.id)}
-                            className="font-mono text-[9px] uppercase tracking-widest text-brand-moss font-bold border border-brand-moss/20 hover:bg-white bg-brand-cream/30 px-3 py-2 rounded-lg transition-all"
-                          >
-                            Generate API Key
-                          </button>
+                          <span className="font-sans text-[11px] text-brand-charcoal/50">No API authorization key is active for this school. Key issuance is not available in this console.</span>
                         </div>
                       )}
                     </div>
@@ -5483,382 +4358,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </div>
               </div>
 
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* SECTION 7: CONFIG & MODERATION */}
-      {activeSubSection === 'tools' && toolsTab === 'config' && (
-        <div className="space-y-8 animate-fade-up">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* Flagged reviews queue */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">MODERATION ENGINE</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">Flagged Reviews Moderation Queue</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Review student/parent feedback flagged as inappropriate by teachers. Decisions trigger notification releases.
-                </p>
-              </div>
-
-              {/* Flagged Reviewers Pattern Warnings */}
-              <div className="space-y-3 bg-rose-50 border border-rose-200/50 rounded-2xl p-4 font-sans text-xs">
-                <h5 className="font-heading font-bold text-xs text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 animate-pulse" /> Biometric Reviewer Pattern Warnings
-                </h5>
-                <div className="space-y-2">
-                  {flaggedReviewers.map((rev, i) => (
-                    <div key={i} className="flex justify-between items-center text-[10px] border-b border-rose-100/30 pb-2 last:border-b-0 last:pb-0">
-                      <div>
-                        <span className="font-bold text-brand-moss block">{rev.username}</span>
-                        <span className="text-[9px] text-brand-charcoal/60 mt-0.5 block">Submissions: <b>{rev.negativeCount} low-star reviews flagged</b></span>
-                      </div>
-                      <span className={`font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded border ${
-                        rev.negativeCount >= 3 
-                          ? 'bg-rose-100 border-rose-300 text-rose-800 animate-pulse'
-                          : 'bg-amber-50 border-amber-200 text-amber-800'
-                      }`}>
-                        {rev.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {flaggedReviews.map((rev) => (
-                  <div key={rev.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-3 bg-brand-cream/5">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">Review by {rev.author}</h4>
-                        <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5">
-                          Target Teacher: <b>{rev.teacherName}</b> · Session: <b>{rev.sessionContext}</b>
-                        </span>
-                      </div>
-                      <div className="flex gap-0.5 text-brand-clay shrink-0">
-                        {[...Array(5)].map((_, i) => (
-                          <Star key={i} className={`w-3 h-3 ${i < rev.score ? 'fill-brand-clay' : 'text-brand-moss/20'}`} />
-                        ))}
-                      </div>
-                    </div>
-
-                    <p className="font-sans text-xs text-brand-charcoal/80 bg-white p-3 rounded-xl border border-brand-moss/5 leading-relaxed">
-                      "Review: {rev.text}"
-                    </p>
-
-                    <p className="font-sans text-[10px] text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3 font-mono leading-relaxed">
-                      Teacher Flag Justification: "{rev.flagReason}"
-                    </p>
-
-                    {clarificationRequestedId === rev.id ? (
-                      <div className="bg-white border border-brand-moss/10 rounded-xl p-3 flex gap-2 w-full mt-3">
-                        <input 
-                          type="text" 
-                          placeholder="Type moderator note for removal..."
-                          id={`mod_note_${rev.id}`}
-                          className="flex-1 bg-brand-cream/20 border border-brand-moss/15 rounded-lg px-3 py-1.5 focus:outline-none focus:border-brand-clay text-xs"
-                        />
-                        <button 
-                          onClick={() => {
-                            const note = document.getElementById(`mod_note_${rev.id}`)?.value || 'Policy Violation';
-                            handleReviewModeration(rev.id, 'Remove Review', note);
-                            setClarificationRequestedId(null);
-                          }}
-                          className="bg-brand-clay text-white px-3 py-1.5 rounded-lg font-bold"
-                        >
-                          Confirm Remove
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex gap-2 justify-end pt-2 border-t border-brand-moss/5">
-                        <button 
-                          onClick={() => handleReviewModeration(rev.id, 'Keep Review')}
-                          className="font-mono text-[9px] uppercase font-bold text-brand-moss hover:underline"
-                        >
-                          Keep Review
-                        </button>
-                        <button 
-                          onClick={() => setClarificationRequestedId(rev.id)}
-                          className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
-                        >
-                          Remove Review
-                        </button>
-                        <button 
-                          onClick={() => triggerToast('Clarification request notification sent back to Parent.')}
-                          className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 hover:underline"
-                        >
-                          Request Clarification
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {flaggedReviews.length === 0 && (
-                  <span className="font-sans text-[10px] text-brand-charcoal/40 block text-center py-4">No reviews currently flagged for moderation.</span>
-                )}
-              </div>
-
-              {/* Moderation audit logs */}
-              {moderationAuditLogs.length > 0 && (
-                <div className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 space-y-2">
-                  <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block">Compliance review removal logs</span>
-                  <div className="space-y-1.5 text-[9px] font-mono">
-                    {moderationAuditLogs.map((log, i) => (
-                      <div key={i} className="flex justify-between border-b border-brand-moss/5 pb-1">
-                        <span>Removed Review {log.reviewId} - Reason: <b>{log.reason}</b></span>
-                        <span>Admin: {log.adminId} · {log.timestamp}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Platform Configuration */}
-            <div className="lg:col-span-5 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">GLOBAL SYSTEM METRICS</span>
-                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Platform Config Panel</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                  Adjust global platform financial boundaries and escrow timing window parameters.
-                </p>
-              </div>
-
-              <div className="space-y-4 font-sans text-xs">
-                {/* Commission per tier */}
-                <div className="bg-brand-cream/20 rounded-xl p-3 border border-brand-moss/5 space-y-3">
-                  <span className="font-heading font-bold text-[10px] uppercase text-brand-moss block">Commission Tiers</span>
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-[9px] font-mono uppercase text-brand-charcoal/60">Tier 1 Commission (Base)</span>
-                      <span className="font-mono font-bold text-brand-moss">{configCommission}%</span>
-                    </div>
-                    <input type="range" min="5" max="30" value={configCommission} onChange={(e) => setConfigCommission(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-[9px] font-mono uppercase text-brand-charcoal/60">Tier 2 Commission (Premium)</span>
-                      <span className="font-mono font-bold text-brand-moss">{configCommissionTier2}%</span>
-                    </div>
-                    <input type="range" min="5" max="30" value={configCommissionTier2} onChange={(e) => setConfigCommissionTier2(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between mb-1">
-                      <span className="text-[9px] font-mono uppercase text-brand-charcoal/60">Tier 3 Commission (Elite)</span>
-                      <span className="font-mono font-bold text-brand-moss">{configCommissionTier3}%</span>
-                    </div>
-                    <input type="range" min="5" max="30" value={configCommissionTier3} onChange={(e) => setConfigCommissionTier3(parseInt(e.target.value))} className="w-full accent-brand-moss" />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/60 text-[9px]">Session Refund Window</label>
-                    <span className="font-mono font-bold text-brand-moss">{configRefundWindow} Hours</span>
-                  </div>
-                  <input 
-                    type="range" 
-                    min="12" 
-                    max="168" 
-                    step="12"
-                    value={configRefundWindow}
-                    onChange={(e) => setConfigRefundWindow(parseInt(e.target.value))}
-                    className="w-full accent-brand-moss"
-                  />
-                </div>
-
-                {/* Additional config items */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[8px] font-mono uppercase text-brand-charcoal/50 mb-1">Exchange rate update</label>
-                    <select 
-                      value={configExchangeRateFreq} 
-                      onChange={(e) => setConfigExchangeRateFreq(e.target.value)}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-2.5 py-2 text-[10px]"
-                    >
-                      <option value="Daily">Daily Sync</option>
-                      <option value="Hourly">Hourly Sync</option>
-                      <option value="Manual">Manual Trigger</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[8px] font-mono uppercase text-brand-charcoal/50 mb-1">Leaderboard refresh</label>
-                    <select 
-                      value={configLeaderboardFreq} 
-                      onChange={(e) => setConfigLeaderboardFreq(e.target.value)}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-2.5 py-2 text-[10px]"
-                    >
-                      <option value="Daily">Daily</option>
-                      <option value="Weekly">Weekly</option>
-                      <option value="Real-time">Real-time</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[8px] font-mono uppercase text-brand-charcoal/50 mb-1">AI Academy Pass Mark</label>
-                    <input 
-                      type="number"
-                      value={configAcademyPassMark}
-                      onChange={(e) => setConfigAcademyPassMark(parseInt(e.target.value))}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 text-[10px]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[8px] font-mono uppercase text-brand-charcoal/50 mb-1">Late Join (mins)</label>
-                    <input 
-                      type="number"
-                      value={configLateJoin}
-                      onChange={(e) => setConfigLateJoin(parseInt(e.target.value))}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 text-[10px]"
-                    />
-                  </div>
-                </div>
-
-                {/* Badge conditions editor */}
-                <div className="bg-brand-cream/20 rounded-xl p-3 border border-brand-moss/5 space-y-2">
-                  <span className="font-heading font-bold text-[10px] uppercase text-brand-moss block">Badge Trigger Editor</span>
-                  <div>
-                    <span className="text-[8px] font-mono uppercase text-brand-charcoal/40 block mb-0.5">Perfect Attendance Condition</span>
-                    <input type="text" value={configBadgeConditions.perfectAttendance} onChange={(e) => setConfigBadgeConditions({...configBadgeConditions, perfectAttendance: e.target.value})} className="w-full bg-white border border-brand-moss/10 rounded-lg px-2.5 py-1 text-[10px]" />
-                  </div>
-                  <div>
-                    <span className="text-[8px] font-mono uppercase text-brand-charcoal/40 block mb-0.5">Assignment Champion Condition</span>
-                    <input type="text" value={configBadgeConditions.assignmentChampion} onChange={(e) => setConfigBadgeConditions({...configBadgeConditions, assignmentChampion: e.target.value})} className="w-full bg-white border border-brand-moss/10 rounded-lg px-2.5 py-1 text-[10px]" />
-                  </div>
-                  <div>
-                    <span className="text-[8px] font-mono uppercase text-brand-charcoal/40 block mb-0.5">Top Scorer Condition</span>
-                    <input type="text" value={configBadgeConditions.topScorer} onChange={(e) => setConfigBadgeConditions({...configBadgeConditions, topScorer: e.target.value})} className="w-full bg-white border border-brand-moss/10 rounded-lg px-2.5 py-1 text-[10px]" />
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <button 
-                    onClick={() => triggerToast('Platform configuration settings successfully updated.')}
-                    className="w-full bg-brand-clay hover:bg-brand-clay/95 text-white font-bold text-xs uppercase tracking-wider py-3 rounded-full shadow-sm"
-                  >
-                    Save Platform Config
-                  </button>
-                </div>
-              </div>
-
-              {/* Rejection reason analytics breakdown */}
-              <div className="border-t border-brand-moss/5 pt-4 space-y-3">
-                <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block">Rejection Reason Analytics</span>
-                <p className="font-sans text-[10px] text-brand-charcoal/65 leading-relaxed">
-                  Distribution log of application rejection reasons. If a category exceeds 40%, onboarding instructions are optimized.
-                </p>
-
-                {/* Over 40% Threshold warning banner */}
-                {rejectionReasons.some(r => r.count >= 40) && (
-                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-start gap-2 animate-pulse">
-                    <AlertOctagon className="w-5.5 h-5.5 text-rose-600 shrink-0" />
-                    <span className="font-mono text-[9px] text-rose-800 leading-normal">
-                      Quality Advisory: "{rejectionReasons.find(r => r.count >= 40)?.reason}" exceeds the 40% threshold. Recommended action triggered: Update Onboarding Step 4 with clearer image resolution upload specifications.
-                    </span>
-                  </div>
-                )}
-
-                <div className="space-y-2.5 font-mono text-[9px]">
-                  {rejectionReasons.map((r, i) => (
-                    <div key={i}>
-                      <div className="flex justify-between mb-1">
-                        <span>{r.reason}</span>
-                        <span className="font-bold">{r.count}%</span>
-                      </div>
-                      <div className="w-full bg-brand-moss/5 rounded-full h-1.5 overflow-hidden">
-                        <div className={`h-1.5 ${r.color}`} style={{ width: `${r.count}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Rejection Rate Trend SVG Chart */}
-                <div className="mt-4 pt-4 border-t border-brand-moss/5">
-                  <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block mb-2">Rejection Rate Trend (4 Weeks)</span>
-                  <div className="h-24 bg-brand-cream/10 border border-brand-moss/5 rounded-xl p-2.5 flex flex-col justify-between">
-                    <svg viewBox="0 0 200 60" className="w-full h-14 stroke-brand-moss fill-none stroke-[2] overflow-visible">
-                      <path d="M10,50 L50,38 L110,12 L170,18" className="stroke-brand-clay" />
-                      <circle cx="10" cy="50" r="2.5" fill="#CC5833" />
-                      <circle cx="50" cy="38" r="2.5" fill="#CC5833" />
-                      <circle cx="110" cy="12" r="2.5" fill="#CC5833" />
-                      <circle cx="170" cy="18" r="2.5" fill="#CC5833" />
-                    </svg>
-                    <div className="flex justify-between font-mono text-[7px] text-brand-charcoal/40 px-1">
-                      <span>Wk 1 (15%)</span>
-                      <span>Wk 2 (28%)</span>
-                      <span>Wk 3 (45% - alert)</span>
-                      <span>Wk 4 (42%)</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* SECTION: TEACHER WAITLIST (Ring 2 demand map) */}
-      {activeSubSection === 'people' && peopleTab === 'teacher-waitlist' && (
-        <div className="space-y-6 animate-fade-up">
-          <div>
-            <h3 className="font-heading font-bold text-lg text-brand-moss">Teacher Waitlist — Teachers Outside Nigeria</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-2xl">
-              Teachers who tried to register from a country where EduVistar teacher registration hasn't opened yet.
-              They hold no account and no teacher profile — this list is the demand map for opening Ring 2
-              (other African countries) and judging Ring 3 interest. Ring 2 = Africa, Ring 3 = rest of the world.
-            </p>
-          </div>
-
-          {loadingWaitlist ? (
-            <p className="font-sans text-xs text-brand-charcoal/60">Loading waitlist…</p>
-          ) : teacherWaitlist.length === 0 ? (
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-8 text-center">
-              <h4 className="font-heading font-bold text-base text-brand-moss mb-1">No Waitlist Entries Yet</h4>
-              <p className="font-sans text-xs text-brand-charcoal/60">When a teacher outside Nigeria tries to register, their entry will appear here.</p>
-            </div>
-          ) : (
-            <div className="bg-white border border-brand-moss/10 rounded-3xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left min-w-[760px]">
-                  <thead>
-                    <tr className="border-b border-brand-moss/10 bg-brand-moss/5">
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Teacher</th>
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Country</th>
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Ring</th>
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Subjects</th>
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Curricula</th>
-                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Joined</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {teacherWaitlist.map(entry => (
-                      <tr key={entry.id} className="border-b border-brand-moss/5 align-top">
-                        <td className="px-4 py-3">
-                          <div className="font-sans font-bold text-xs text-brand-charcoal">{entry.name}</div>
-                          <div className="font-sans text-[11px] text-brand-charcoal/60">{entry.email}</div>
-                          {entry.phone && <div className="font-sans text-[11px] text-brand-charcoal/60">{entry.phone}</div>}
-                        </td>
-                        <td className="px-4 py-3 font-sans text-xs text-brand-charcoal">{entry.country}</td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-block font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${entry.ring === 2 ? 'bg-brand-moss/10 text-brand-moss' : 'bg-brand-clay/10 text-brand-clay'}`}>
-                            Ring {entry.ring}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/80">{(entry.subjects || []).join(', ') || '—'}</td>
-                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/80">{(entry.curricula || []).join(', ') || '—'}</td>
-                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/60 whitespace-nowrap">
-                          {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </div>
           )}
         </div>
@@ -6397,6 +4896,38 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 )}
               </div>
 
+              {/* Refund Calculator */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REFUND ESTIMATOR</span>
+                <h3 className="font-heading font-bold text-base text-brand-moss">Refund Amount Calculator</h3>
+                <div className="space-y-3 font-sans text-xs">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Lesson Cost (NGN)</label>
+                      <input 
+                        type="number" 
+                        value={refundCalcCost}
+                        onChange={(e) => setRefundCalcCost(e.target.value)}
+                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Deduction Fee (%)</label>
+                      <input 
+                        type="number" 
+                        value={refundCalcDeduct}
+                        onChange={(e) => setRefundCalcDeduct(e.target.value)}
+                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="bg-brand-cream/50 border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center">
+                    <span className="font-bold text-[10px] text-brand-moss">Estimated Net Refund:</span>
+                    <span className="font-heading font-bold text-sm text-brand-clay">₦{refundCalcResult.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+
             {/* Clear Test Parents — moved from the Parents registry
                 header (Phase 2 demotion): a rare maintenance action,
                 not a registry action */}
@@ -6446,7 +4977,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="border border-brand-moss/10 rounded-2xl p-6 bg-brand-cream/10 space-y-4">
               <div className="space-y-1 font-mono text-[10px] border-b border-brand-moss/5 pb-3">
                 <div><span className="text-brand-charcoal/40">ID:</span> <span className="text-brand-moss font-bold">{selectedViewEmail.id}</span></div>
-                <div><span className="text-brand-charcoal/40">FROM:</span> <span className="text-brand-moss">EduVista Africa &lt;onboarding@resend.dev&gt;</span></div>
+                <div><span className="text-brand-charcoal/40">FROM:</span> <span className="text-brand-moss">{selectedViewEmail.from || 'EduVista Africa <support@eduvistar.com>'}</span></div>
                 <div><span className="text-brand-charcoal/40">TO:</span> <span className="text-brand-moss font-bold">{selectedViewEmail.to}</span></div>
                 <div><span className="text-brand-charcoal/40">SUBJECT:</span> <span className="text-brand-clay font-bold">{selectedViewEmail.subject}</span></div>
                 <div><span className="text-brand-charcoal/40">DATE:</span> <span className="text-brand-charcoal">{new Date(selectedViewEmail.sentAt).toLocaleString()}</span></div>
@@ -7023,69 +5554,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 })}
             </div>
           )}
-        </div>
-      )}
-
-      {/* CREDENTIAL DOCUMENT VIEWER MODAL */}
-      {viewingCredential && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={() => setViewingCredential(null)} />
-          <div className="relative bg-white border border-brand-moss/20 rounded-[2.5rem] w-full max-w-lg p-8 shadow-2xl z-10 font-sans text-xs">
-            <div className="flex justify-between items-start mb-6 pb-2 border-b border-brand-moss/10">
-              <div>
-                <span className="font-mono text-[8px] uppercase tracking-wider text-brand-clay block font-bold">{viewingCredential.type}</span>
-                <h3 className="font-heading font-bold text-base text-brand-moss mt-0.5">Verification Dossier Preview</h3>
-              </div>
-              <button 
-                onClick={() => setViewingCredential(null)} 
-                className="text-brand-clay hover:underline font-mono text-[10px] font-bold"
-              >
-                Close (Esc)
-              </button>
-            </div>
-
-            {/* Document body mockup */}
-            <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-6 shadow-inner text-center space-y-4 relative overflow-hidden">
-              {/* Security Watermark */}
-              <div className="absolute inset-0 flex items-center justify-center select-none pointer-events-none opacity-[0.03] font-mono text-3xl font-extrabold rotate-12">
-                EDUVISTA SECURE DOCK
-              </div>
-              
-              <div className="w-16 h-16 bg-brand-moss/5 rounded-full flex items-center justify-center mx-auto border border-brand-moss/15">
-                <ShieldCheck className="w-8 h-8 text-brand-clay" />
-              </div>
-
-              <div className="space-y-1">
-                <h4 className="font-heading font-bold text-sm text-brand-moss">{viewingCredential.name}</h4>
-                <p className="font-sans text-[10px] text-brand-charcoal/65">Document uploaded by the teacher. Verification is a manual review by the EduVistar vetting team — no AI has verified this document.</p>
-              </div>
-
-              <div className="bg-white border border-brand-moss/5 rounded-xl p-4 text-[11px] font-mono inline-block text-left mx-auto space-y-1">
-                <div><span className="text-brand-charcoal/40">DOC:</span> <b className="text-brand-moss">{viewingCredential.type.toUpperCase()}</b></div>
-                {viewingCredential.idNumber && (
-                  <div><span className="text-brand-charcoal/40">REG NO:</span> <b className="text-brand-moss">{viewingCredential.idNumber}</b></div>
-                )}
-                {viewingCredential.degreeName && (
-                  <div><span className="text-brand-charcoal/40">CREDENTIAL:</span> <b className="text-brand-moss">{viewingCredential.degreeName}</b></div>
-                )}
-                <div><span className="text-brand-charcoal/40">VERIFICATION:</span> <b className="text-brand-moss">{viewingCredential.verifiedAt ? `Verified ${viewingCredential.verifiedAt}${viewingCredential.verifiedBy ? ` by ${viewingCredential.verifiedBy}` : ''}` : 'Verification details not recorded'}</b></div>
-              </div>
-
-              {/* Decorative document mockup image */}
-              <div className="w-full h-32 rounded-xl overflow-hidden border border-brand-moss/10 bg-brand-charcoal">
-                <img src={viewingCredential.image} alt="Verification document scan" className="w-full h-full object-cover opacity-90" />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button 
-                onClick={() => setViewingCredential(null)}
-                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md"
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

@@ -132,10 +132,19 @@ test('surfaces: marketplace chips AND standardSubjects include every expansion s
 });
 
 test('surfaces: admin revenue filter offers every expansion subject', () => {
-  const src = readSrc('src/components/AdminDashboard.jsx');
+  // RE-PINNED 3 Dec 2026 (admin dashboard simplification, Phase 3): the
+  // admin revenue chart whose subject filter this test pinned was a
+  // hard-coded drawing with invented figures (₦6.8M/month, ₦1.15M
+  // projected commission) and was removed with the fake panels. The
+  // guarantee that matters survives where the filter drew from: every
+  // expansion subject is a first-class entry in the canonical
+  // catalogue. The chart filter itself must stay gone.
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
   for (const s of EXPANSION) {
-    assert.ok(src.includes(`<option value="${s}">`), `AdminDashboard revenue filter is missing "${s}"`);
+    assert.ok(catalogue.includes(`'${s}'`), `subjectCatalogue is missing "${s}"`);
   }
+  const admin = readSrc('src/components/AdminDashboard.jsx');
+  assert.ok(!admin.includes('revenueSubjectFilter'), 'the removed revenue chart filter must not return');
 });
 
 test('surfaces: server directory standard list is built from the catalogue', () => {
