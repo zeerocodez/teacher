@@ -908,15 +908,13 @@ export default function ParentDashboard({
           : 'Tell us who is learning, so every lesson is matched to your child.'),
       actionLabel: isSelfAccount
         ? (guideHasStudents ? 'Add a child' : 'Add myself as the learner')
-        : (guideHasStudents ? 'Add another child' : 'Add your child'),
-      action: isSelfAccount && !guideHasStudents ? handleAddSelf : () => openAddChild()
+        : (guideHasStudents ? 'Add another child' : 'Add your child')
     },
     {
       n: 2,
       title: 'Fund your wallet',
       line: 'Add money once, then pay for lessons from your balance. Your money stays protected until you confirm the lesson happened — it is only released to the tutor after that.',
-      actionLabel: guideWalletFunded ? 'View wallet' : 'Add money',
-      action: () => setActiveTab('billing')
+      actionLabel: guideWalletFunded ? 'View wallet' : 'Add money'
     },
     {
       n: 3,
@@ -926,15 +924,13 @@ export default function ParentDashboard({
         : (isSelfAccount
           ? 'Browse tutors by grade and vetting checklist, pick a time that suits you, and book in minutes.'
           : 'Browse tutors by grade and vetting checklist, pick a time that suits your family, and book in minutes.'),
-      actionLabel: guideHasBooking ? 'Book another lesson' : 'Browse tutors',
-      action: () => setActiveTab('marketplace')
+      actionLabel: guideHasBooking ? 'Book another lesson' : 'Browse tutors'
     },
     {
       n: 4,
       title: 'Attend the lesson',
       line: 'At the lesson time, join from your sessions list — online or at home, your tutor will be ready. Afterwards, Step 5 is how your tutor gets paid.',
-      actionLabel: 'View my lessons',
-      action: goToMySessions
+      actionLabel: 'View my lessons'
     },
     {
       n: 5,
@@ -942,10 +938,31 @@ export default function ParentDashboard({
       line: guideSignoffDue
         ? 'A lesson has taken place and is waiting for you. Confirm it held to release your tutor\'s payment.'
         : 'After each lesson, confirm it held. That confirmation is what releases payment to your tutor — then tell us how it went.',
-      actionLabel: 'Confirm a lesson',
-      action: goToMySessions
+      actionLabel: 'Confirm a lesson'
     }
   ];
+
+  // Step actions are dispatched here, from the rendered button's onClick,
+  // rather than stored on the step objects above. A handler stored in a
+  // render-built data array is indistinguishable from render data to the
+  // react-hooks refs rule (openAddChild legitimately reads a ref inside its
+  // click handler), and that failed CI lint on 3 Dec 2026. The dispatch
+  // below reproduces the previous per-step actions exactly.
+  const runGuideStepAction = (step) => {
+    if (step.n === 1) {
+      if (isSelfAccount && !guideHasStudents) {
+        handleAddSelf();
+      } else {
+        openAddChild();
+      }
+    } else if (step.n === 2) {
+      setActiveTab('billing');
+    } else if (step.n === 3) {
+      setActiveTab('marketplace');
+    } else {
+      goToMySessions();
+    }
+  };
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
@@ -1091,7 +1108,7 @@ export default function ParentDashboard({
                   </div>
                   <button
                     type="button"
-                    onClick={step.action}
+                    onClick={() => runGuideStepAction(step)}
                     className={`shrink-0 rounded-full px-4 py-2 font-heading text-[10px] font-bold uppercase tracking-wider transition-colors ${
                       isCurrent
                         ? 'bg-brand-clay text-white shadow-sm hover:bg-brand-moss'

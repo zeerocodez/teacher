@@ -15,7 +15,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund
       - name: Lint (fails on errors; warnings tracked separately)
         run: npm run lint
-      - name: Tests
-        run: npm test
       - name: Build
         run: npm run build
+      - name: Tests
+        run: npm test
