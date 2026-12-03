@@ -51,6 +51,7 @@ import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { levelLabel } from '../utils/gradeLevels';
+import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
@@ -6552,6 +6553,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <div>
                           <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Schedule</span>
                           <span className="font-bold text-brand-moss">{req.frequency || '3 days/week'}</span>
+                        </div>
+                        <div>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Curriculum</span>
+                          <span className="font-bold text-brand-moss">{req.curriculum ? curriculumLabel(req.curriculum) : 'Not specified'}</span>
+                        </div>
+                        {req.yearGroupLabel && (
+                          <div>
+                            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Class / Year Group</span>
+                            <span className="font-bold text-brand-moss">{req.yearGroupLabel}</span>
+                          </div>
+                        )}
+                        <div>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Requester Timezone</span>
+                          <span className="font-bold text-brand-moss">{req.timezone || 'Africa/Lagos'}</span>
                         </div>
                         <div className="col-span-2 sm:col-span-3">
                           <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Location Hub / Neighborhood</span>

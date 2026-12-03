@@ -12,6 +12,7 @@ import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { CURRICULA } from '../utils/curricula';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import IdentityVerificationCard from './IdentityVerificationCard';
 import VerifyIdentityCta from './VerifyIdentityCta';
@@ -124,7 +125,6 @@ export default function TeacherDashboard({
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [customSubjectInput, setCustomSubjectInput] = useState('');
   const [selectedCurricula, setSelectedCurricula] = useState([]);
-  const [customCurriculumInput, setCustomCurriculumInput] = useState('');
   const [selectedLanguages, setSelectedLanguages] = useState([]);
   const [avatar, setAvatar] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -967,7 +967,12 @@ export default function TeacherDashboard({
   // The offered subjects are the canonical catalogue (utils/subjectCatalogue.js) —
   // school subjects plus the 2 Dec 2026 expansion groups. Rendered grouped below.
   const availableSubjects = ALL_SUBJECTS;
-  const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
+  // The offered curricula are the canonical list (utils/curricula.js),
+  // shared with onboarding and the request flow and enforced by the
+  // server on save. Legacy free-text values already on the record still
+  // render below as removable chips, but only canonical values are
+  // stored from this save on.
+  const availableCurricula = CURRICULA;
   const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "Efik", "Ibibio", "French", "Swahili"];
 
   // What the finished application still needs (subjects, bio, documents,
@@ -2090,30 +2095,12 @@ export default function TeacherDashboard({
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 flex gap-2 max-w-sm">
-                    <input
-                      type="text"
-                      placeholder="Other curriculum (e.g. Custom standard)"
-                      value={customCurriculumInput}
-                      onChange={(e) => setCustomCurriculumInput(e.target.value)}
-                      className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = customCurriculumInput.trim();
-                        if (val) {
-                          if (!selectedCurricula.includes(val)) {
-                            setSelectedCurricula(prev => [...prev, val]);
-                          }
-                          setCustomCurriculumInput('');
-                        }
-                      }}
-                      className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
-                    >
-                      Add
-                    </button>
-                  </div>
+                  {/* No free-text adder: curricula come from the canonical
+                      list only ("Other" covers anything unlisted) — the
+                      server stores canonical values and nothing else. */}
+                  <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                    Pick every school system you can teach. If yours is not listed, choose "Other".
+                  </p>
                 </div>
 
                 <div>

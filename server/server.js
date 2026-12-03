@@ -58,6 +58,7 @@ import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
 import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
+import { normalizeRequestCurriculum, sanitizeTeacherCurricula, cleanYearGroupLabel, curriculumLabel } from '../src/utils/curricula.js';
 
 dotenv.config();
 
@@ -1986,7 +1987,7 @@ function findRequesterAccount(request) {
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
-  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone, studentId } = req.body;
+  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone, studentId, curriculum, yearGroupLabel } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
@@ -2034,6 +2035,16 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     // advisors can see at a glance whether they are matching for the
     // requester's child or for the requester themselves.
     learnerType: normalizeLearnerType(learnerType),
+    // Curriculum (Emmanuel, 3 Dec 2026): international parents state
+    // the school system the lessons must follow, so the concierge can
+    // match a teacher who knows it. Canonical values only
+    // (src/utils/curricula.js): an unrecognised value stores as
+    // 'Not sure' — a request is never rejected over this field — and
+    // an absent one stays null (unset, never invented). The year-group
+    // label is the requester's own words for the class ("Year 5"),
+    // stored verbatim, trimmed and capped.
+    curriculum: normalizeRequestCurriculum(curriculum),
+    yearGroupLabel: cleanYearGroupLabel(yearGroupLabel),
     status: 'Pending Match',
     createdAt: nowIso,
     submittedAt: nowIso
@@ -2241,8 +2252,19 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
       const passportLine = request.passportContext
         ? ` Learner context from their Progress Passport: ${passportSummaryLine(request.passportContext)}.`
         : '';
+      // Curriculum (3 Dec 2026): when the requester stated the school
+      // system (and their own class/year-group label for it), the
+      // assigned teacher hears it up front — one summary line, exactly
+      // what the requester said, nothing inferred. Absent on both
+      // fields → no line at all.
+      const curriculumParts = [];
+      if (request.curriculum) curriculumParts.push(curriculumLabel(request.curriculum));
+      if (request.yearGroupLabel) curriculumParts.push(request.yearGroupLabel);
+      const curriculumLine = curriculumParts.length > 0
+        ? ` Curriculum: ${curriculumParts.join(' — ')}.`
+        : '';
       await createNotification(updates.assignedTeacherId, 'tutor_request', 'New Tutor Assignment',
-        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}.${passportLine} The EduVista team will introduce you to the parent.`);
+        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}.${curriculumLine}${passportLine} The EduVista team will introduce you to the parent.`);
       const parentAccount = findRequesterAccount(request);
       if (parentAccount) {
         await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
@@ -2404,7 +2426,10 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       location: location ? sanitizeText(location) : 'Nigeria',
       rate: rate ? parseInt(rate, 10) : 400000,
       subjects: Array.isArray(subjects) ? subjects : [],
-      curricula: Array.isArray(curricula) ? curricula : [],
+      // Canonical curricula only (src/utils/curricula.js): the profile
+      // pickers offer the canonical list, and anything else submitted
+      // is dropped here — never stored, never displayed as a claim.
+      curricula: sanitizeTeacherCurricula(curricula) ?? [],
       languages: Array.isArray(languages) ? languages : ['English'],
       bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
@@ -2449,7 +2474,10 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     location: location ? sanitizeText(location) : teacher.location,
     rate: rate !== undefined ? parseInt(rate, 10) : teacher.rate,
     subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
-    curricula: Array.isArray(curricula) ? curricula : teacher.curricula,
+    // Canonical curricula only (src/utils/curricula.js): a submitted
+    // array is stored as its canonical subset; a non-array submission
+    // keeps the value already on record.
+    curricula: sanitizeTeacherCurricula(curricula) ?? teacher.curricula,
     languages: Array.isArray(languages) ? languages : teacher.languages,
     bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
@@ -2632,7 +2660,9 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     rate: rate ? parseInt(rate, 10) : 0,
     bio: bio ? decodeBioEntities(sanitizeText(bio)) : "",
     subjects: subjects || [],
-    curricula: curricula || [],
+    // Canonical curricula only (src/utils/curricula.js): free-text
+    // values submitted by older clients are dropped, never stored.
+    curricula: sanitizeTeacherCurricula(curricula) ?? [],
     languages: languages || [],
     availability: availability || {},
     videoUrl: videoUrl || "",

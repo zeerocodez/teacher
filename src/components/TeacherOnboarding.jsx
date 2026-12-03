@@ -13,6 +13,7 @@ import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsEx
 import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
 import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { CURRICULA } from '../utils/curricula';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Session continuity: a wizard interrupted by a tab reload resumes
@@ -48,7 +49,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [selectedSubjects, setSelectedSubjects] = useState(() => draftArr(draft?.selectedSubjects, []));
   const [customSubjectInput, setCustomSubjectInput] = useState(() => draftStr(draft?.customSubjectInput, ''));
   const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
-  const [customCurriculumInput, setCustomCurriculumInput] = useState(() => draftStr(draft?.customCurriculumInput, ''));
 
   // Step 3: Rates, Lesson Modes & Availability
   const [currency, setCurrency] = useState(() => draftStr(draft?.currency, 'NGN'));
@@ -102,14 +102,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       open: true, step, name, username, location, whatsapp, linkedin,
       socialLinks, videoStandardDeclared, videoDurationOk, bio, avatar,
       selectedSubjects, customSubjectInput, selectedCurricula,
-      customCurriculumInput, currency, lessonModes, timezone,
+      currency, lessonModes, timezone,
       classroomLink, recordingTool, rate, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl,
     });
   }, [step, name, username, location, whatsapp, linkedin, socialLinks,
       videoStandardDeclared, videoDurationOk, bio, avatar,
       selectedSubjects, customSubjectInput, selectedCurricula,
-      customCurriculumInput, currency, lessonModes, timezone,
+      currency, lessonModes, timezone,
       classroomLink, recordingTool, rate, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl]);
 
@@ -302,7 +302,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // The offered subjects are the canonical catalogue (utils/subjectCatalogue.js) —
   // school subjects plus the 2 Dec 2026 expansion groups. Rendered grouped below.
   const availableSubjects = ALL_SUBJECTS;
-  const availableCurricula = ["WAEC", "JAMB", "IGCSE", "Cambridge", "IB Diploma", "Primary (Ages 6-11)", "Middle School (Ages 12-14)", "High School (Ages 15-18)"];
+  // The offered curricula are the canonical list (utils/curricula.js) —
+  // the school systems a teacher can declare, shared with the request
+  // flow and enforced by the server on save. The old chip list mixed
+  // exam boards (WAEC, JAMB) and age bands in as "curricula"; values
+  // like those already on a record still render below as removable
+  // chips (they are the record's own words), but only canonical values
+  // are stored from this save on.
+  const availableCurricula = CURRICULA;
 
   const toggleSubject = (s) => {
     setSelectedSubjects(prev =>
@@ -752,30 +759,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     </button>
                   ))}
                 </div>
-                <div className="mt-3 flex gap-2 max-w-sm">
-                  <input
-                    type="text"
-                    placeholder="Other curriculum (e.g. Custom standard)"
-                    value={customCurriculumInput}
-                    onChange={(e) => setCustomCurriculumInput(e.target.value)}
-                    className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const val = customCurriculumInput.trim();
-                      if (val) {
-                        if (!selectedCurricula.includes(val)) {
-                          setSelectedCurricula(prev => [...prev, val]);
-                        }
-                        setCustomCurriculumInput('');
-                      }
-                    }}
-                    className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
-                  >
-                    Add
-                  </button>
-                </div>
+                {/* No free-text adder: curricula come from the canonical
+                    list only ("Other" covers anything unlisted) — the
+                    server stores canonical values and nothing else. */}
+                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                  Pick every school system you can teach. If yours is not listed, choose "Other".
+                </p>
               </div>
             </div>
           </div>

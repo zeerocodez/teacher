@@ -3,6 +3,7 @@ import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../
 import { EXPANSION_GROUPS } from '../utils/subjectCatalogue';
 import { GRADE_LEVEL_GROUPS, SIBLING_LEVEL_GROUPS, ADULT_LEVEL_VALUE, normalizeLevelValue, isKnownLevel } from '../utils/gradeLevels';
 import { getUserTimezone, getTimezoneAbbr, COMMON_TIMEZONES, isValidTimeZone } from '../utils/timezone';
+import { CURRICULA, YEAR_GROUP_LABEL_MAX } from '../utils/curricula';
 import { 
   X, 
   Sparkles, 
@@ -75,6 +76,16 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
     const saved = draft?.timezone;
     return (typeof saved === 'string' && isValidTimeZone(saved)) ? saved : getUserTimezone();
   });
+
+  // Curriculum (Emmanuel, 3 Dec 2026): the school system the lessons
+  // should follow — asked of EVERY requester (many Lagos schools run
+  // Cambridge; this is not diaspora-only) and emphasised when the
+  // request comes from outside Africa/Lagos. Optional: no selection
+  // sends nothing and the request stores no curriculum. The year-group
+  // label is the requester's own words for the class ("Year 5").
+  const [curriculum, setCurriculum] = useState(() => (typeof draft?.curriculum === 'string' ? draft.curriculum : ''));
+  const [yearGroupLabel, setYearGroupLabel] = useState(() => (typeof draft?.yearGroupLabel === 'string' ? draft.yearGroupLabel : ''));
+  const isOutsideLagos = timezone !== 'Africa/Lagos';
 
   // "Who are the lessons for?" fork (Emmanuel, 2 Dec 2026): 'child' is
   // the original parent flow; 'self' is an adult requesting lessons for
@@ -162,12 +173,14 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
         isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
         locationCity, locationArea, frequency, preferredTime, budgetTier,
         parentName, phone, email, notes, learnerType, timezone,
+        curriculum, yearGroupLabel,
       });
     }
   }, [isOpen, step, studentClass, selectedSubjects, customSubjectInput,
       isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
       locationCity, locationArea, frequency, preferredTime, budgetTier,
-      parentName, phone, email, notes, learnerType, timezone]);
+      parentName, phone, email, notes, learnerType, timezone,
+      curriculum, yearGroupLabel]);
 
   useEffect(() => {
     if (!isOpen && getFlowDraft('requestTutor')) {
@@ -261,7 +274,12 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
       // Phase 5: present only when the parent picked one of their own
       // learners above; the server attaches that learner's passport
       // summary to the request after verifying ownership.
-      ...(passportStudentId ? { studentId: passportStudentId } : {})
+      ...(passportStudentId ? { studentId: passportStudentId } : {}),
+      // Curriculum capture (3 Dec 2026): present only when the
+      // requester actually answered — an unanswered field sends
+      // nothing and the server stores no curriculum for the request.
+      ...(curriculum ? { curriculum } : {}),
+      ...(yearGroupLabel.trim() ? { yearGroupLabel: yearGroupLabel.trim() } : {})
     };
 
     try {
@@ -568,6 +586,63 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+
+                {/* Curriculum (Emmanuel, 3 Dec 2026): the school system
+                    the lessons should follow — asked of every requester,
+                    because many Lagos schools run Cambridge too. Same
+                    tappable-row pattern as the level picker above. When
+                    the requester's timezone is outside Africa/Lagos the
+                    block is visually emphasised: matching a teacher who
+                    knows the child's school system matters most there.
+                    Optional — an unanswered field stores nothing. */}
+                <div className={isOutsideLagos ? 'rounded-2xl border-2 border-brand-clay/40 bg-brand-clay/5 p-3.5' : ''}>
+                  <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1">
+                    Curriculum {isOutsideLagos && <span className="text-brand-clay">· Helps us match well</span>}
+                  </span>
+                  <span className="font-sans text-[11px] text-brand-charcoal/60 block mb-2 leading-relaxed">
+                    {isOutsideLagos
+                      ? 'You are requesting from outside Nigeria — tell us the curriculum so we can match a teacher who knows the school system behind these lessons.'
+                      : 'The school system the lessons should follow, if any — it helps us match a teacher who already knows it.'}
+                  </span>
+                  <div role="radiogroup" aria-label="Curriculum" className="space-y-1.5">
+                    {CURRICULA.map(c => {
+                      const active = curriculum === c;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setCurriculum(c)}
+                          className={`w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left text-sm transition-all cursor-pointer ${
+                            active
+                              ? 'border-brand-clay bg-brand-clay/5 text-brand-moss font-bold shadow-xs'
+                              : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                          }`}
+                        >
+                          <span className={`w-[18px] h-[18px] rounded-full border-2 shrink-0 flex items-center justify-center ${active ? 'border-brand-clay' : 'border-brand-moss/30'}`}>
+                            {active && <span className="w-2 h-2 rounded-full bg-brand-clay" />}
+                          </span>
+                          <span className="leading-snug">{c}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-3">
+                    <label htmlFor="request-year-group" className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">
+                      {isSelfRequest ? 'Your Class / Year Group (Optional)' : 'Class / Year Group at Their School (Optional)'}
+                    </label>
+                    <input
+                      id="request-year-group"
+                      type="text"
+                      value={yearGroupLabel}
+                      maxLength={YEAR_GROUP_LABEL_MAX}
+                      onChange={(e) => setYearGroupLabel(e.target.value)}
+                      placeholder="e.g. Year 5, Grade 4, Primary 5"
+                      className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-sm focus:outline-none focus:border-brand-clay"
+                    />
                   </div>
                 </div>
 

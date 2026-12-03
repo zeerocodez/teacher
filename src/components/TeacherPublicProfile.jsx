@@ -31,6 +31,7 @@ import PublicRateCard from './PublicRateCard';
 import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
+import { curriculumLabel } from '../utils/curricula';
 
 export default function TeacherPublicProfile({ 
   username, 
@@ -950,11 +951,17 @@ export default function TeacherPublicProfile({
                     )}
                     {Array.isArray(teacher.curricula) && teacher.curricula.length > 0 && (
                     <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Curriculum Standards</span>
+                      {/* "Teaches" badges (3 Dec 2026): exactly the
+                          curricula the teacher selected on their profile
+                          — canonical labels via utils/curricula.js,
+                          legacy stored strings verbatim. The section
+                          renders ONLY when at least one is on record:
+                          no empty section, no implied capability. */}
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Teaches</span>
                       <div className="flex gap-1.5 flex-wrap">
                         {teacher.curricula.map(curr => (
                           <span key={curr} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-clay border border-brand-clay/10">
-                            {curr}
+                            {curriculumLabel(curr)}
                           </span>
                         ))}
                       </div>
