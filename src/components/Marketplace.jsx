@@ -571,7 +571,7 @@ export default function Marketplace({
                         if (badge === 'badge-bg-checked' && backgroundMet) {
                           return (
                             <span key={badge} className="bg-amber-50/80 border border-brand-clay/30 text-brand-clay font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full shadow-sm flex items-center gap-1 whitespace-nowrap">
-                              <ShieldCheck className="w-2.5 h-2.5 text-brand-clay fill-brand-clay/10" /> BACKGROUND CHECKED
+                              <ShieldCheck className="w-2.5 h-2.5 text-brand-clay fill-brand-clay/10" /> DOCUMENTS REVIEWED
                             </span>
                           );
                         }

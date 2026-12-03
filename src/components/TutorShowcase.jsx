@@ -211,10 +211,10 @@ export default function TutorShowcase({
           </div>
           <div>
             <h4 className="font-heading font-bold text-base text-white">
-              100% Escrow Payment Protection
+              Escrow on every lesson
             </h4>
             <p className="font-sans text-xs text-brand-cream/80 mt-0.5 max-w-xl leading-relaxed">
-              Lesson funds are safely held in escrow until the lesson completes. If a tutor cancels or experiences connection loss, your credits are refunded immediately.
+              Lesson funds are held in escrow until the lesson completes. If a lesson doesn't happen, the fee is not released to the tutor.
             </p>
           </div>
         </div>

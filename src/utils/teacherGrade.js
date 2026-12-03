@@ -110,7 +110,13 @@ export function getTeacherGrade(teacher) {
     { key: 'academy', label: 'Elite Teachers Academy certified', met: academy, detail: academy ? 'Academy certification badge earned.' : 'Academy certification not yet earned (required for Grade A).' },
     { key: 'experience', label: '5+ years teaching experience', met: years >= 5, detail: years > 0 ? `${years} year${years === 1 ? '' : 's'} of experience on record.` : 'Experience not yet recorded.' },
     { key: 'rating', label: 'Rating 4.8+ from at least 10 parent reviews', met: Number.isFinite(rating) && rating >= 4.8 && reviewsCount >= 10, detail: reviewsCount > 0 ? `Current rating ${Number.isFinite(rating) ? rating : '—'} from ${reviewsCount} review${reviewsCount === 1 ? '' : 's'}.` : 'No parent reviews yet — this criterion cannot be met without real reviews.' },
-    { key: 'background', label: 'Background / home-lesson clearance verified', met: backgroundOk, detail: backgroundOk ? 'Background / home-lesson clearance verified.' : 'Background check not yet verified (required for Grade A).' },
+    // Promise audit (3 Dec 2026, EV-B5): this criterion was labelled
+    // "Background / home-lesson clearance" — no background-check
+    // provider exists; what actually happens is an admin review of the
+    // teacher's home-lesson documents during vetting. The label now
+    // says exactly that. The criterion KEY ('background') and the met
+    // logic are unchanged — only the wording was dishonest.
+    { key: 'background', label: 'Home-lesson documents reviewed by our admin team', met: backgroundOk, detail: backgroundOk ? 'Home-lesson documents reviewed by our admin team.' : 'Home-lesson documents not yet reviewed by our admin team (required for Grade A).' },
   ];
   const byKey = Object.fromEntries(criteria.map(c => [c.key, c.met]));
 
@@ -195,7 +201,7 @@ export function getTrustDisplay(teacher) {
 }
 
 export const GRADE_EXPLAINER = [
-  { grade: 'Grade A', label: 'Grade A — Elite Verified', text: 'Our highest trust level. Identity, degree, CV and background check all verified, intro video and photo to standard, Elite Teachers Academy certified, and either 5+ years of experience or a 4.8+ rating from at least 10 real parent reviews.' },
+  { grade: 'Grade A', label: 'Grade A — Elite Verified', text: 'Our highest trust level. Identity, degree and CV verified, home-lesson documents reviewed by our admin team, intro video and photo to standard, Elite Teachers Academy certified, and either 5+ years of experience or a 4.8+ rating from at least 10 real parent reviews.' },
   { grade: 'Grade B', label: 'Grade B — Verified Professional', text: 'Fully vetted and approved to teach. Identity, degree and CV checked by our admin team during vetting, a complete profile, and a photo that meets the standard.' },
   { grade: 'Freemium', label: 'Freemium — Provisional', text: 'Registered but vetting is not complete. A Freemium teacher is NOT verified — documents, video or approval are still outstanding, which is why the missing items are listed openly.' },
 ];

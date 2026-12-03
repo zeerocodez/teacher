@@ -118,17 +118,22 @@ test('rate card: a Freemium teacher gets NO verified wording anywhere on the car
 });
 
 // ---------- why-choose points: strictly from true signals ----------
+// UPDATED 3 Dec 2026 (promise audit, EV-B5): the home-lesson point was
+// renamed from "Background-cleared for home lessons" to the honest
+// label — no background-check provider exists; the point now names
+// what actually happens (admin document review), matching the grade
+// checklist's renamed criterion in teacherGrade.js.
 test('rate card: why points follow the approved priority and cap at 4', () => {
   assert.deepEqual(buildWhyPoints(DORCAS), [
     'WAEC & JAMB exam-prep specialist',
     'Government ID verified by EduVistar',
     'Degree & credentials verified',
-    'Background-cleared for home lessons',
+    'Home-lesson documents reviewed by our admin team',
   ]);
   // Everything true at once: the Academy point is the one pushed out.
   const all = buildWhyPoints({ ...DORCAS, badges: ['Academy Certified'] });
   assert.equal(all.length, 4);
-  assert.equal(all[3], 'Background-cleared for home lessons');
+  assert.equal(all[3], 'Home-lesson documents reviewed by our admin team');
   assert.ok(!all.includes('EduVistar Academy Certified'));
 });
 

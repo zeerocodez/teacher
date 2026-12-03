@@ -356,6 +356,120 @@ test('homepage: international section — diaspora front door, capability framin
   }
 });
 
+test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed from every public surface', () => {
+  // Emmanuel's instruction, 3 Dec 2026: "Fix the EduVistar banned
+  // survivors + false FAQ now" — executing the promise audit
+  // (~/workspace/growth/PROMISE_AUDIT.md), findings EV-B1–B5 and
+  // EV-N1–N4. What was removed/corrected:
+  //   EV-B1  the fit-guarantee badge on every teacher profile AND its
+  //          twin banner in the booking modal (staffed re-match +
+  //          wallet-credit promises the platform does not operate;
+  //          A5 Priority Rematch stays unpublished).
+  //   EV-B2  the "100% Escrow Payment Protection" banners (directory +
+  //          showcase) incl. the "refunded immediately" speed promise
+  //          → mechanism wording ("Escrow on every lesson").
+  //   EV-B3  the "100% Escrow Protected" pill on profiles → "Paid
+  //          through escrow"; same swap on the booking modal chip.
+  //   EV-B4  the Trust Shield modal's "100% Escrow Protection" line →
+  //          the mechanism ("tutors are only paid after a lesson
+  //          takes place").
+  //   EV-B5  the "background clearance" criterion family renamed to
+  //          what actually happens — home-lesson documents reviewed
+  //          by the admin team — in the shared grade data (label,
+  //          detail, Grade A descriptor), the rate-card point, the
+  //          Trust Shield modal's rendering of that criterion, the
+  //          Marketplace badge, and three homepage lines. The
+  //          criterion KEY and met logic are untouched.
+  //   EV-N1  the payment FAQ's false currency list (Paystack charges
+  //          NGN and USD only) + the wallet card's currency checklist.
+  //   EV-N2  "plus reviews from real parents" deleted from How It
+  //          Works step 1 (zero real reviews exist yet).
+  //   EV-N3  the request modal's blanket in-home claim ("all in-home
+  //          tutors have verified government IDs and physical
+  //          guarantor clearances") → points at the per-tutor
+  //          checklist instead.
+  //   EV-N4  the Academy "QR-verified badge" claim → the plain
+  //          certificate + profile badge wording (no QR-verification
+  //          feature exists).
+  // The EV-U* softenings and the Academy placements line (EV-U3) are
+  // deliberately NOT touched — they await Emmanuel's decisions.
+  const surfaces = {
+    'src/App.jsx': appJsx,
+    'src/components/TeacherPublicProfile.jsx': readSrc('src/components/TeacherPublicProfile.jsx'),
+    'src/components/BookingModal.jsx': readSrc('src/components/BookingModal.jsx'),
+    'src/components/TutorDirectory.jsx': readSrc('src/components/TutorDirectory.jsx'),
+    'src/components/TutorShowcase.jsx': readSrc('src/components/TutorShowcase.jsx'),
+    'src/components/TrustShieldModal.jsx': readSrc('src/components/TrustShieldModal.jsx'),
+    'src/components/Marketplace.jsx': readSrc('src/components/Marketplace.jsx'),
+    'src/components/Academy.jsx': readSrc('src/components/Academy.jsx'),
+    'src/components/RequestTutorModal.jsx': readSrc('src/components/RequestTutorModal.jsx'),
+    'src/utils/teacherGrade.js': readSrc('src/utils/teacherGrade.js'),
+    'src/utils/teacherRateCard.js': readSrc('src/utils/teacherRateCard.js'),
+  };
+  const banned = [
+    'Tutor Fit',
+    'Peace-of-Mind',
+    'Free Replacement Guarantee',
+    'Fit Guarantee',
+    'Good Match Guarantee',
+    're-match your child',
+    'credit your wallet',
+    '100% Escrow',
+    '100% escrow',
+    'refunded immediately',
+    'background clearance',
+    'Background clearance',
+    'background check',
+    'Background check',
+    'Background-cleared',
+    'BACKGROUND CHECKED',
+    'Home Lesson Clearance',
+    'physical guarantor clearances',
+    'All in-home tutors have verified',
+    'USD, GBP, EUR, GHS',
+    'NGN, USD, GBP',
+    'reviews from real parents',
+    'QR-verified',
+  ];
+  for (const [file, source] of Object.entries(surfaces)) {
+    for (const phrase of banned) {
+      assert.ok(!source.includes(phrase), `${file} still contains promise-audit banned phrase: "${phrase}"`);
+    }
+  }
+  // The honest replacements are in place:
+  const directory = surfaces['src/components/TutorDirectory.jsx'];
+  const showcase = surfaces['src/components/TutorShowcase.jsx'];
+  for (const [name, src] of Object.entries({ directory, showcase })) {
+    assert.ok(src.includes('Escrow on every lesson'), `${name} must carry the honest escrow headline`);
+    assert.ok(src.includes('the fee is not released to the tutor'), `${name} must state the escrow mechanism, not a refund-speed promise`);
+  }
+  const profile = surfaces['src/components/TeacherPublicProfile.jsx'];
+  assert.ok(profile.includes('✓ Paid through escrow'), 'profile pill must use the honest escrow wording');
+  assert.ok(profile.includes('Booked through escrow'), 'profile booking panel must carry the escrow mechanism note');
+  const shield = surfaces['src/components/TrustShieldModal.jsx'];
+  assert.ok(shield.includes('Escrow: tutors are only paid after a lesson takes place'), 'Trust Shield modal must state the escrow mechanism');
+  assert.ok(shield.includes('Home-Lesson Documents Review'), 'Trust Shield modal must use the renamed criterion');
+  assert.ok(appJsx.includes('Lessons are charged in naira (or USD)'), 'payment FAQ must state the true charge currencies');
+  assert.ok(appJsx.includes('Charged in naira or USD — your bank converts'), 'wallet card must state the true charge currencies');
+  assert.ok(
+    surfaces['src/utils/teacherGrade.js'].includes("label: 'Home-lesson documents reviewed by our admin team'"),
+    'grade checklist criterion must carry the honest label'
+  );
+  assert.ok(
+    surfaces['src/utils/teacherRateCard.js'].includes('Home-lesson documents reviewed by our admin team'),
+    'rate-card point must carry the honest label'
+  );
+  assert.ok(surfaces['src/components/Marketplace.jsx'].includes('DOCUMENTS REVIEWED'), 'marketplace badge must use the honest label');
+  assert.ok(
+    surfaces['src/components/Academy.jsx'].includes('A digital certificate and a certification badge on your marketplace profile'),
+    'Academy copy must not claim a QR-verification feature'
+  );
+  assert.ok(
+    surfaces['src/components/RequestTutorModal.jsx'].includes('profiles show exactly which checks are complete'),
+    'request modal must point at the per-tutor checklist instead of a blanket claim'
+  );
+});
+
 test('homepage: indicative FX equivalents derive only from real rates (3 Dec 2026)', () => {
   // Display aid only (expansion plan §3.4 Option A): EduVistar
   // charges in ₦; the equivalent is a rough guide beside the real

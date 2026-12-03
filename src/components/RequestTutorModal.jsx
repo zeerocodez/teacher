@@ -914,7 +914,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
                     </div>
                     <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-800 text-[11px] flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>All in-home tutors have verified government IDs and physical guarantor clearances.</span>
+                      <span>In-home tutors' profiles show exactly which checks are complete — government ID and documents — before you book.</span>
                     </div>
                   </div>
                 )}

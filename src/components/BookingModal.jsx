@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
-import { X, Calendar, CreditCard, Shield, ShieldCheck, Clock, Lock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
+import { X, Calendar, CreditCard, Shield, Clock, Lock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import {
   getUserTimezone,
@@ -943,7 +943,7 @@ export default function BookingModal({
               </div>
               <div className="text-right">
                 <span className="font-heading font-bold text-base text-brand-moss block">{formattedTotalRate}</span>
-                <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-700 block font-bold">100% Escrow Protected</span>
+                <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-700 block font-bold">Paid through escrow</span>
               </div>
             </div>
 
@@ -1141,20 +1141,13 @@ export default function BookingModal({
               </div>
             )}
 
-            {/* 100% Tutor Fit & Peace-of-Mind Guarantee Banner */}
-            <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4 mb-5 space-y-2 text-[11px] font-sans text-emerald-950 shadow-xs">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span className="font-heading font-bold text-xs uppercase tracking-wider text-emerald-900">
-                  EduVista 100% Tutor Fit & Free Replacement Guarantee
-                </span>
-              </div>
-              <ul className="space-y-1.5 text-2xs text-emerald-900/90 pl-1 list-disc list-inside">
-                <li><b>1st Lesson Fit Guarantee:</b> If your child and tutor don't click during the first lesson, we will re-assign another vetted educator and credit your wallet for a free replacement lesson.</li>
-                <li><b>100% Escrow Protection:</b> Lesson fees are securely locked in platform escrow and released to the tutor only after verified session completion.</li>
-                <li><b>Vetted & Audited Security:</b> NIN identity checked, university degrees audited, and 2 professional guarantors on file for child safety.</li>
-              </ul>
-            </div>
+            {/* Promise audit (3 Dec 2026): the fit / free-replacement
+                guarantee banner that stood here is REMOVED. It promised
+                a re-assignment service and a wallet credit the platform
+                does not operate, an absolute escrow guarantee, and
+                guarantors on file for every tutor — none of which the
+                platform can claim today. Escrow itself is explained
+                plainly in the payment copy below. */}
 
             {/* Payment Processor */}
             <div className="mb-6">

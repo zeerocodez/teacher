@@ -842,8 +842,8 @@ export default function Academy({
                 <div className="flex items-start gap-3">
                   <CheckCircle className="w-5 h-5 text-emerald-400 mt-0.5" />
                   <div>
-                    <span className="font-heading font-bold text-white text-xs block">Verified Digital Certificate & Profile Badge</span>
-                    <span className="font-sans text-2xs text-brand-cream/50 leading-relaxed">Embed a QR-verified badge directly inside your marketplace card profile.</span>
+                    <span className="font-heading font-bold text-white text-xs block">Digital Certificate & Profile Badge</span>
+                    <span className="font-sans text-2xs text-brand-cream/50 leading-relaxed">A digital certificate and a certification badge on your marketplace profile.</span>
                   </div>
                 </div>
               </div>

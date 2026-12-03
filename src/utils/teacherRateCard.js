@@ -123,7 +123,7 @@ export function buildWhyPoints(teacher) {
   if (exams.length > 0) points.push(`${joinExams(exams)} exam-prep specialist`);
   if (shield.identityVerified) points.push('Government ID verified by EduVistar');
   if (shield.credentialsVerified) points.push('Degree & credentials verified');
-  if (shield.homeLessonCleared) points.push('Background-cleared for home lessons');
+  if (shield.homeLessonCleared) points.push('Home-lesson documents reviewed by our admin team');
   if (hasAcademyCertification(t)) points.push('EduVistar Academy Certified');
   points.push(PLATFORM_WHY_POINT);
   return points.slice(0, 4);

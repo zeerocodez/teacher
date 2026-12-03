@@ -2190,7 +2190,7 @@ export default function App() {
             <div className="flex-1 bg-emerald-50/60 border-l-4 border-emerald-500 p-5 rounded-r-[1.5rem]">
               <span className="font-mono text-xs uppercase tracking-wider text-emerald-600 font-bold block mb-1">SEE THE VETTING — NOT JUST A PROMISE OF IT</span>
               <p className="font-sans text-brand-charcoal/90 text-sm leading-relaxed">
-                Every EduVistar tutor carries a grade — Grade A, Grade B, or Provisional — and their profile shows the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, background clearance. If something hasn't been checked yet, the profile says so openly. A Provisional tutor is never dressed up as verified.
+                Every EduVistar tutor carries a grade — Grade A, Grade B, or Provisional — and their profile shows the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, and home-lesson documents reviewed by our admin team. If something hasn't been checked yet, the profile says so openly. A Provisional tutor is never dressed up as verified.
               </p>
             </div>
           </div>
@@ -2224,7 +2224,7 @@ export default function App() {
                 <div className="space-y-1 mt-1">
                   <h4 className="font-heading font-bold text-brand-moss text-lg">Choose with your eyes open</h4>
                   <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                    Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the full vetting checklist behind it, plus reviews from real parents — so the grade tells you what has actually been checked before you ever book.
+                    Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the full vetting checklist behind it — so the grade tells you what has actually been checked before you ever book.
                   </p>
                 </div>
               </div>
@@ -2752,7 +2752,7 @@ export default function App() {
                 <span className="font-mono text-xs text-brand-clay-light tracking-widest block">01 // VETTING &amp; GRADES</span>
                 <h3 className="font-heading font-bold text-3xl sm:text-5xl text-white">Vetting You Can Inspect Yourself</h3>
                 <p className="font-sans text-brand-cream/70 text-base leading-relaxed">
-                  Our admin team checks each tutor's government ID, degree and CV. The result is a public grade on every profile — Grade A, Grade B, or Provisional — with the full checklist behind it, including background and home-lesson clearance for Grade A. Nothing is hidden, and a tutor who is still being vetted is labelled Provisional, never verified.
+                  Our admin team checks each tutor's government ID, degree and CV. The result is a public grade on every profile — Grade A, Grade B, or Provisional — with the full checklist behind it, including home-lesson documents reviewed by our admin team for Grade A. Nothing is hidden, and a tutor who is still being vetted is labelled Provisional, never verified.
                 </p>
               </div>
               <div className="flex items-center justify-center h-full min-h-[220px] sm:min-h-[300px]">
@@ -2896,15 +2896,15 @@ export default function App() {
               },
               {
                 q: "How do I pay?",
-                a: "Top up your EduVistar wallet using Paystack — card or bank transfer — in naira, or in USD, GBP, EUR, GHS or CAD if you are paying from abroad. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
+                a: "Top up your EduVistar wallet using Paystack — card or bank transfer. Lessons are charged in naira (or USD); if you're paying from abroad, your bank converts at its own rate. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
               },
               {
                 q: "How do I know the tutor is really qualified?",
-                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, and for Grade A, background clearance and Elite Teachers Academy certification. Grade A and Grade B tutors have completed vetting. A tutor still being vetted is labelled Provisional, with the missing items listed openly on their profile."
+                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, and for Grade A, home-lesson documents reviewed by our admin team and Elite Teachers Academy certification. Grade A and Grade B tutors have completed vetting. A tutor still being vetted is labelled Provisional, with the missing items listed openly on their profile."
               },
               {
                 q: "Is it safe for a tutor to come to my home?",
-                a: "Home lessons are never off the record. Your tutor can only clock in on arrival with the 4-digit PIN shown on your parent dashboard, so you always know the lesson actually started. Grade A tutors have also passed background and home-lesson clearance. And every lesson is booked, paid through escrow, and reported in your Communication Book — so there is always a trail."
+                a: "Home lessons are never off the record. Your tutor can only clock in on arrival with the 4-digit PIN shown on your parent dashboard, so you always know the lesson actually started. Grade A tutors have also had their home-lesson documents reviewed by our admin team. And every lesson is booked, paid through escrow, and reported in your Communication Book — so there is always a trail."
               },
               {
                 q: "Can I book lessons for myself, as an adult?",
@@ -3068,7 +3068,7 @@ export default function App() {
                 </p>
                 <ul className="space-y-3 font-sans text-xs text-brand-charcoal/80">
                   <li className="flex items-center gap-2">✓ Paystack card &amp; bank transfer top-up</li>
-                  <li className="flex items-center gap-2">✓ NGN, USD, GBP, EUR, GHS &amp; CAD</li>
+                  <li className="flex items-center gap-2">✓ Charged in naira or USD — your bank converts</li>
                   <li className="flex items-center gap-2">✓ Full wallet history in your dashboard</li>
                 </ul>
               </div>

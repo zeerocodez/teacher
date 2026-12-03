@@ -403,7 +403,7 @@ export default function TeacherPublicProfile({
             </div>
             <div className="text-right font-sans text-xs text-brand-charcoal/60">
               <span className="inline-block bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider mb-1">
-                ✓ 100% Escrow Protected
+                ✓ Paid through escrow
               </span>
               <span className="block text-[11px]">60 min 1-on-1 private lesson</span>
             </div>
@@ -598,14 +598,17 @@ export default function TeacherPublicProfile({
             </button>
           </div>
 
-          {/* 100% Tutor Fit Guarantee Badge */}
+          {/* Escrow note (promise audit, 3 Dec 2026): the fit-guarantee
+              badge that stood here is REMOVED — it promised a staffed
+              re-match service and a wallet credit the platform does not
+              operate. What remains is the mechanism, stated plainly. */}
           <div className="p-3 bg-emerald-50 border border-emerald-200/90 rounded-2xl text-center font-sans space-y-1">
             <div className="flex items-center justify-center gap-1.5 text-emerald-900 font-bold text-[11px]">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
-              <span>100% Tutor Fit & Peace-of-Mind Guarantee</span>
+              <span>Booked through escrow</span>
             </div>
             <p className="text-[10px] text-emerald-800/80 leading-relaxed">
-              If your first lesson isn't exceptional, we will re-match your child with another elite tutor and credit your wallet.
+              Every lesson is booked through escrow — your payment is held and released to the tutor only after the lesson is signed off, or automatically after 24 hours.
             </p>
           </div>
         </div>

@@ -40,14 +40,14 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
     },
     {
       icon: Home,
-      title: "Home Lesson Clearance & Guarantors",
+      title: "Home-Lesson Documents Review",
       met: isHomeTutor ? criteria.background === true : null,
-      status: isHomeTutor ? statusFor(criteria.background, "Cleared ✓") : "N/A (Online Only)",
+      status: isHomeTutor ? statusFor(criteria.background, "Reviewed ✓") : "N/A (Online Only)",
       badgeColor: isHomeTutor ? badgeFor(criteria.background) : "bg-brand-moss/10 text-brand-moss",
       desc: !isHomeTutor
-        ? "Educator teaches exclusively online. In-person home visits are disabled, and physical address clearance is not required for online-only delivery."
+        ? "Educator teaches exclusively online. In-person home visits are disabled, so no home-lesson document review is required for online-only delivery."
         : criteria.background
-        ? "Physical residential address confirmed along with 2 verified professional/community guarantors on file for child safety in in-person home tutoring."
+        ? "This tutor's home-lesson documents have been reviewed by our admin team."
         : notYetDesc
     },
     {
@@ -115,7 +115,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
 
         <div className="mt-6 pt-4 border-t border-brand-moss/10 text-center">
           <p className="text-[10px] font-mono text-brand-charcoal/60 mb-3">
-            🔒 100% Escrow Protection: Tutors are only paid after verified classes.
+            🔒 Escrow: tutors are only paid after a lesson takes place.
           </p>
           <button
             onClick={onClose}
