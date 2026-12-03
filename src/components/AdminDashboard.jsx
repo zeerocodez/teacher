@@ -88,6 +88,27 @@ const ANNOUNCEMENT_AUDIENCE_LABELS = {
   parents: 'Parents'
 };
 
+// One figure card in the Admin Money View. `value` is minor units (or a
+// plain count when `isCount`); null renders "—" — and when the figure's
+// source collection is in `unavailableSources` the card says why, in the
+// same amber "temporarily unavailable" language as the neighbouring
+// Financials cards, instead of presenting an unknown as a zero.
+function MoneyFigureCard({ label, value, fmt, isCount = false, unavailable = false, note, accent = false }) {
+  return (
+    <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{label}</span>
+      <span className={`font-heading font-bold text-2xl block mt-1 ${accent ? 'text-brand-clay' : 'text-brand-moss'}`}>
+        {value != null ? (isCount ? Number(value).toLocaleString() : fmt(value)) : '—'}
+      </span>
+      {unavailable ? (
+        <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
+      ) : (
+        note ? <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">{note}</span> : null
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboard({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
   const API_BASE = '/api';
 
@@ -1072,6 +1093,65 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   // instead of placeholder numbers, so a failed stats request can never
   // sit on screen masquerading as real platform figures.
   const [adminStats, setAdminStats] = useState(null);
+
+  // Admin Money View (GET /api/admin/money): totals + period flows +
+  // revenue block. Null until the first successful response — the cards
+  // render "—" rather than placeholder figures, same honesty rule as
+  // adminStats. Period boundaries are Africa/Lagos calendar windows
+  // resolved server-side; 'custom' applies only via its Apply button so
+  // a half-typed date range never fires a request.
+  const [moneyData, setMoneyData] = useState(null);
+  const [moneyPeriod, setMoneyPeriod] = useState('month');
+  const [moneyFrom, setMoneyFrom] = useState('');
+  const [moneyTo, setMoneyTo] = useState('');
+  const [moneyError, setMoneyError] = useState('');
+
+  const fetchMoneyView = async (period, from, to) => {
+    try {
+      const params = new URLSearchParams({ period });
+      if (period === 'custom') {
+        if (from) params.set('from', from);
+        if (to) params.set('to', to);
+      }
+      const res = await fetch(`${API_BASE}/admin/money?${params.toString()}`, { headers: getAuthHeaders() });
+      if (res.ok) {
+        setMoneyData(await res.json());
+        setMoneyError('');
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        if (expireSessionIfRejected(res.status, errData)) return;
+        setMoneyError(errData.error || 'The money view could not be loaded.');
+      }
+    } catch (e) {
+      console.warn('Failed to fetch admin money view:', e);
+      setMoneyError('The money view could not be loaded.');
+    }
+  };
+
+  // Auto-load on entering Financials and on preset-period changes
+  // (same inline-fetch shape as the announcement-count effect above;
+  // the custom range loads only through its Apply button).
+  useEffect(() => {
+    if (activeSubSection !== 'financials' || moneyPeriod === 'custom') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/admin/money?period=${moneyPeriod}`, { headers: getAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok) {
+          setMoneyData(data);
+          setMoneyError('');
+        } else {
+          if (expireSessionIfRejected(res.status, data)) return;
+          setMoneyError(data.error || 'The money view could not be loaded.');
+        }
+      } catch {
+        if (!cancelled) setMoneyError('The money view could not be loaded.');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeSubSection, moneyPeriod]);
 
   // Telemetry integrity: true whenever any feed behind the telemetry
   // strip could not be read truthfully — the /admin/stats response itself
@@ -2177,6 +2257,128 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {/* SECTION 1: FINANCIALS & PAYOUTS */}
       {activeSubSection === 'financials' && (
         <div className="space-y-8 animate-fade-up">
+          {/* MONEY VIEW (GET /api/admin/money): current totals, period
+              flows and the revenue block. Periods are Africa/Lagos
+              calendar windows resolved server-side. Figures arrive null
+              when a source collection could not be read — the cards
+              render "— / temporarily unavailable", never a fake zero. */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">MONEY VIEW</span>
+                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Platform Money</h3>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ['today', 'Today'],
+                  ['week', 'This Week'],
+                  ['month', 'This Month'],
+                  ['custom', 'Custom Range'],
+                ].map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => setMoneyPeriod(kind)}
+                    className={`min-h-[44px] px-4 rounded-xl border text-xs font-bold transition-all ${moneyPeriod === kind ? 'bg-brand-moss text-white border-brand-moss' : 'bg-white text-brand-charcoal border-brand-moss/15 hover:border-brand-clay/40'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {moneyPeriod === 'custom' && (
+              <div className="flex flex-wrap items-end gap-3 bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm">
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">From</span>
+                  <input
+                    type="date"
+                    value={moneyFrom}
+                    onChange={(e) => setMoneyFrom(e.target.value)}
+                    className="min-h-[44px] bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-3 text-sm focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">To</span>
+                  <input
+                    type="date"
+                    value={moneyTo}
+                    onChange={(e) => setMoneyTo(e.target.value)}
+                    className="min-h-[44px] bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-3 text-sm focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => fetchMoneyView('custom', moneyFrom, moneyTo)}
+                  className="min-h-[44px] px-5 rounded-xl bg-brand-clay text-white text-xs font-bold hover:opacity-90 transition-all"
+                >
+                  Apply Range
+                </button>
+              </div>
+            )}
+
+            {moneyError && (
+              <p className="font-mono text-[10px] text-rose-600 font-bold">{moneyError}</p>
+            )}
+
+            {(() => {
+              const fmt = (minor) => formatCurrency(convertMinor(minor, selectedCurrency), selectedCurrency);
+              const unav = moneyData?.unavailableCollections || [];
+              const srcDown = (...cols) => cols.some((c) => unav.includes(c));
+              const periodLabel = moneyData?.period
+                ? (() => {
+                    const opts = { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' };
+                    const start = new Date(moneyData.period.start).toLocaleDateString('en-GB', opts);
+                    const end = new Date(new Date(moneyData.period.end).getTime() - 86400000).toLocaleDateString('en-GB', opts);
+                    return start === end ? start : `${start} – ${end}`;
+                  })()
+                : '';
+              return (
+                <>
+                  <div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">Totals — right now</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <MoneyFigureCard label="Total Parent Wallet Balances" value={moneyData?.totals?.parentWalletBalances} fmt={fmt} unavailable={srcDown('wallets', 'users')} note="Spendable balance across parent wallets" />
+                      <MoneyFigureCard label="Held in Escrow" value={moneyData?.totals?.heldInEscrow} fmt={fmt} unavailable={srcDown('wallets')} note="Locked for booked lessons" accent />
+                      <MoneyFigureCard label="Platform Commission Balance" value={moneyData?.totals?.commissionBalance} fmt={fmt} unavailable={srcDown('wallets')} note="Admin wallet, after sweeps" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">
+                      Flows{periodLabel ? ` — ${periodLabel} (Africa/Lagos)` : ''}
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                      <MoneyFigureCard label="Top-ups Received" value={moneyData?.flows?.topupsReceived} fmt={fmt} unavailable={srcDown('transactions')} note="Card + bank transfer, credited" />
+                      <MoneyFigureCard label="Booking Value (GMV)" value={moneyData?.flows?.bookingValue} fmt={fmt} unavailable={srcDown('sessions')} note="Active bookings created in period" />
+                      <MoneyFigureCard label="Escrow Released" value={moneyData?.flows?.escrowReleased} fmt={fmt} unavailable={srcDown('transactions')} note="Lessons completed & settled" />
+                      <MoneyFigureCard label="Commission Earned" value={moneyData?.flows?.commissionEarned} fmt={fmt} unavailable={srcDown('transactions')} note="Platform share of released lessons" />
+                      <MoneyFigureCard label="Payouts Disbursed" value={moneyData?.flows?.payoutsDisbursed} fmt={fmt} unavailable={srcDown('payout_requests')} note="Approved payouts in period" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">Revenue</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <MoneyFigureCard
+                        label="MRR"
+                        value={moneyData?.revenue?.mrr}
+                        fmt={fmt}
+                        unavailable={srcDown('transactions')}
+                        note={moneyData?.commissionRate != null
+                          ? `${moneyData.commissionRate}% commission on released lessons, trailing 30 days`
+                          : 'Commission on released lessons, trailing 30 days'}
+                      />
+                      <MoneyFigureCard label="Commission This Month" value={moneyData?.revenue?.commissionMonthToDate} fmt={fmt} unavailable={srcDown('transactions')} note="Month to date (Africa/Lagos)" />
+                      <MoneyFigureCard label="Active Term Series" value={moneyData?.revenue?.activeSeriesCount} fmt={fmt} isCount unavailable={srcDown('sessions')} note="Series with lessons still to run" />
+                      <MoneyFigureCard label="Booked Recurring Value" value={moneyData?.revenue?.bookedRecurringValue} fmt={fmt} unavailable={srcDown('sessions')} note="Remaining unreleased series lessons" />
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
           {/* Financial Stats strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">

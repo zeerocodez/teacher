@@ -31,6 +31,7 @@ import { notifyWhatsApp } from './lib/whatsapp/notify.js';
 import { maybeRunLessonReminders } from './lib/lessonReminders.js';
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
+import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
@@ -2984,6 +2985,52 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
   } catch (err) {
     console.error("Error fetching admin stats:", err);
     res.status(500).json({ error: "Failed to compile admin stats." });
+  }
+});
+
+// GET admin money view (Emmanuel, 3 Dec 2026): total wallet balances
+// plus money flows for a selectable period — today | week | month |
+// custom (from/to Lagos calendar dates) — and the revenue block (MRR
+// on its stated basis: commission on released lessons, trailing 30
+// days). All definitions live in server/lib/adminMoney.js, audited
+// against the stored ledger/wallet/session shapes. Same integrity
+// discipline as /api/admin/stats: figures fed by an unreadable
+// collection come back null with the source named in
+// unavailableCollections — never as fabricated zeros.
+app.get('/api/admin/money', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const resolved = resolveMoneyPeriod({ period: req.query.period, from: req.query.from, to: req.query.to });
+    if (resolved.error) {
+      return res.status(400).json({ error: resolved.error });
+    }
+    const blind = await ensureCollectionsReadable(MONEY_COLLECTIONS);
+    const blindSet = new Set(blind);
+    const money = computeAdminMoney(db, {
+      startMs: resolved.startMs,
+      endMs: resolved.endMs,
+      nowMs: Date.now(),
+      blindSet,
+    });
+    // The MRR card's stated basis carries the configured commission
+    // rate — the same fallback releaseSessionEscrow applies (15 when
+    // no config record exists). Label only: every figure above sums
+    // stored commission, never this rate.
+    const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
+    res.json({
+      period: {
+        kind: resolved.kind,
+        start: new Date(resolved.startMs).toISOString(),
+        end: new Date(resolved.endMs).toISOString(),
+        timezone: MONEY_TIMEZONE,
+      },
+      commissionRate: blindSet.has('platform_config') ? null : (config.commissionRate || 15),
+      ...money,
+      degraded: blind.length > 0,
+      unavailableCollections: blind
+    });
+  } catch (err) {
+    console.error("Error fetching admin money view:", err);
+    res.status(500).json({ error: "Failed to compile the money view." });
   }
 });
 
