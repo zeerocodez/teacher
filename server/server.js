@@ -8366,14 +8366,23 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
   }
 
   const graded = assignments.filter(a => a.status === 'Graded');
+  // Honest metric: the average exists ONLY when graded work exists. It
+  // used to default to 85 with no graded assignments — an invented
+  // figure that was fed to Gemini as the child's real average and
+  // returned raw in the response JSON. Now it is null, the same
+  // discipline as progressPassport.js (a missing average stays null).
   const avgGrade = graded.length > 0
     ? Math.round(graded.reduce((sum, g) => sum + (g.grade?.score || 0), 0) / graded.length)
-    : 85;
+    : null;
 
   const apiKey = process.env.GEMINI_API_KEY;
   let reportText = "";
 
-  if (apiKey) {
+  // Gemini is only asked to narrate when a real recorded average
+  // exists. With no graded work there are no metrics to analyse, so
+  // the endpoint answers with the honest data-only summary below —
+  // the same state the no-key path has always produced.
+  if (apiKey && avgGrade !== null) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
       const payload = {
@@ -8382,7 +8391,7 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
             text: `You are an AI Educational Specialist for EduVista Africa. Generate a detailed 4-point student progress report for parent review.
             Student Name: ${studentName}
             Average Grade: ${avgGrade}%
-            Teacher Notes: ${teacherNotes || 'Consistently attentive and active.'}
+            Teacher Notes: ${teacherNotes || 'None provided.'}
             Graded Submissions: ${JSON.stringify(graded.map(g => ({ title: g.title, score: g.grade?.score })))}
             Provide concise sections for: 1. Academic Strengths, 2. Areas for Growth, 3. Attendance & Engagement, 4. Recommended Action Plan.`
           }]
@@ -8440,27 +8449,46 @@ app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwne
   const pending = assignments.filter(a => a.status !== 'Graded');
   const completedSessions = sessions.filter(s => s.status === 'Completed');
 
+  // Honest metrics: each figure exists ONLY when its underlying
+  // records exist. They used to default to 80 (average) and 95
+  // (attendance) — invented figures the Gemini path fed into the
+  // prompt as the child's real metrics and returned raw in the JSON.
+  // Now both are null when there is no data, the same discipline as
+  // parentDigest.js (a null attendance rate when no lesson reached an
+  // outcome) and progressPassport.js (a null average with no scores).
   const avgGrade = graded.length > 0
     ? Math.round(graded.reduce((sum, g) => sum + (g.grade?.score || 0), 0) / graded.length)
-    : 80;
+    : null;
 
   const attendanceRate = sessions.length > 0
     ? Math.round((completedSessions.length / sessions.length) * 100)
-    : 95;
+    : null;
+
+  // The honest response: real recorded metrics (null where none
+  // exist) and a plain statement that no AI narrative is available.
+  // The no-key path has always returned this shape; the Gemini path
+  // returns it too when there is no recorded data at all to analyse.
+  const honestInsightPayload = () => ({
+    insight: null,
+    unavailable: true,
+    message: `AI insight is unavailable right now. Recorded data for ${studentName}: average score ${graded.length > 0 ? avgGrade + '/100' : 'not yet available (no graded assignments)'}, attendance ${sessions.length > 0 ? attendanceRate + '%' : 'not yet available (no sessions recorded)'}, ${completedSessions.length} completed session(s).`,
+    timestamp: new Date().toISOString(),
+    level: graded.length > 0 ? (avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION") : "INSUFFICIENT DATA",
+    avgGrade: graded.length > 0 ? avgGrade : null,
+    attendanceRate: sessions.length > 0 ? attendanceRate : null
+  });
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     // No fabricated per-child narratives: return the real recorded metrics
     // and say plainly that AI narrative is unavailable.
-    return res.json({
-      insight: null,
-      unavailable: true,
-      message: `AI insight is unavailable right now. Recorded data for ${studentName}: average score ${graded.length > 0 ? avgGrade + '/100' : 'not yet available (no graded assignments)'}, attendance ${sessions.length > 0 ? attendanceRate + '%' : 'not yet available (no sessions recorded)'}, ${completedSessions.length} completed session(s).`,
-      timestamp: new Date().toISOString(),
-      level: graded.length > 0 ? (avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION") : "INSUFFICIENT DATA",
-      avgGrade: graded.length > 0 ? avgGrade : null,
-      attendanceRate: sessions.length > 0 ? attendanceRate : null
-    });
+    return res.json(honestInsightPayload());
+  }
+
+  if (avgGrade === null && attendanceRate === null) {
+    // Nothing real to analyse: never ask Gemini to narrate invented
+    // metrics — answer with the same honest state as the no-key path.
+    return res.json(honestInsightPayload());
   }
 
   try {
@@ -8471,7 +8499,7 @@ app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwne
           text: `You are an expert pedagogical AI educational analyst. Analyze this student's learning analytics and write a concise, encouraging, and highly specific 3-line diagnostic weekly digest for their parent. Focus on concrete statistics and soft/hard skills.
           
           Student Name: ${studentName}
-          Subject Metrics: Average assessment score of ${avgGrade}/100, Attendance rate of ${attendanceRate}%.
+          Subject Metrics: Average assessment score of ${avgGrade !== null ? `${avgGrade}/100` : 'not yet available (no graded assignments)'}, Attendance rate of ${attendanceRate !== null ? `${attendanceRate}%` : 'not yet available (no sessions recorded)'}.
           Graded Assignments: ${JSON.stringify(graded.map(g => ({ title: g.title, score: g.grade?.score, feedback: g.grade?.feedback })))}
           Pending Assignments: ${JSON.stringify(pending.map(p => p.title))}
           Completed Sessions: ${completedSessions.length}`
@@ -8491,7 +8519,10 @@ app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwne
     res.json({
       insight: insightText.trim(),
       timestamp: new Date().toISOString(),
-      level: avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION",
+      // With no graded work there is no comprehension level to claim —
+      // the no-key path calls this INSUFFICIENT DATA, and so does this
+      // path now (it used to fall through to "HIGH COMPREHENSION").
+      level: avgGrade === null ? "INSUFFICIENT DATA" : (avgGrade >= 90 ? "EXCEPTIONAL" : "HIGH COMPREHENSION"),
       avgGrade,
       attendanceRate
     });

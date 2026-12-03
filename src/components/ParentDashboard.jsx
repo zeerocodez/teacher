@@ -542,7 +542,10 @@ export default function ParentDashboard({
       });
       if (res.ok) {
         const data = await res.json();
-        setAiInsight(data.insight);
+        // Honest unavailable / not-enough-data responses carry
+        // insight: null plus a plain-language `message` — show the
+        // message rather than an empty quote card.
+        setAiInsight(data.insight || data.message || '');
       }
     } catch (err) {
       console.warn("Failed to fetch AI insights:", err);
