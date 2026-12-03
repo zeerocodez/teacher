@@ -687,6 +687,41 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   }, [activeSubSection]);
 
+  // Teacher Waitlist (country step, 3 Dec 2026): non-Nigerian teacher
+  // applicants routed here from registration — the Ring 2 demand map.
+  // Read-only list; entries are created by POST /api/teacher-waitlist.
+  const [teacherWaitlist, setTeacherWaitlist] = useState([]);
+  const [loadingWaitlist, setLoadingWaitlist] = useState(false);
+
+  const fetchTeacherWaitlist = async () => {
+    setLoadingWaitlist(true);
+    try {
+      const res = await fetch(`${API_BASE}/teacher-waitlist`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTeacherWaitlist(Array.isArray(data) ? data : []);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch teacher waitlist:", err);
+    } finally {
+      setLoadingWaitlist(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTeacherWaitlist();
+    // eslint-disable-next-line
+  }, []);
+
+  useEffect(() => {
+    if (activeSubSection === 'teacher-waitlist') {
+      fetchTeacherWaitlist();
+    }
+    // eslint-disable-next-line
+  }, [activeSubSection]);
+
   const handleUpdateRequestStatus = async (requestId, status, matchedIds = null) => {
     try {
       const bodyPayload = { status };
@@ -1951,6 +1986,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             { id: 'users', label: `👥 Parents & Teachers (${parentsList.length})` },
             { id: 'concierge', label: `📋 Concierge CRM (${tutorRequests.filter(r => r.status !== 'Closed').length})` },
             { id: 'vetting', label: `Teachers & Vetting (${pendingApps.length} pending)` },
+            { id: 'teacher-waitlist', label: `🌍 Teacher Waitlist (${teacherWaitlist.length})` },
             { id: 'disputes', label: 'Disputes & Policy' },
             { id: 'groups', label: 'Groups & Bundles' },
             { id: 'compliance', label: 'Compliance & Safety' },
@@ -5537,6 +5573,68 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
 
           </div>
+        </div>
+      )}
+
+      {/* SECTION: TEACHER WAITLIST (Ring 2 demand map) */}
+      {activeSubSection === 'teacher-waitlist' && (
+        <div className="space-y-6 animate-fade-up">
+          <div>
+            <h3 className="font-heading font-bold text-lg text-brand-moss">Teacher Waitlist — Teachers Outside Nigeria</h3>
+            <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-2xl">
+              Teachers who tried to register from a country where EduVistar teacher registration hasn't opened yet.
+              They hold no account and no teacher profile — this list is the demand map for opening Ring 2
+              (other African countries) and judging Ring 3 interest. Ring 2 = Africa, Ring 3 = rest of the world.
+            </p>
+          </div>
+
+          {loadingWaitlist ? (
+            <p className="font-sans text-xs text-brand-charcoal/60">Loading waitlist…</p>
+          ) : teacherWaitlist.length === 0 ? (
+            <div className="bg-white border border-brand-moss/10 rounded-3xl p-8 text-center">
+              <h4 className="font-heading font-bold text-base text-brand-moss mb-1">No Waitlist Entries Yet</h4>
+              <p className="font-sans text-xs text-brand-charcoal/60">When a teacher outside Nigeria tries to register, their entry will appear here.</p>
+            </div>
+          ) : (
+            <div className="bg-white border border-brand-moss/10 rounded-3xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left min-w-[760px]">
+                  <thead>
+                    <tr className="border-b border-brand-moss/10 bg-brand-moss/5">
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Teacher</th>
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Country</th>
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Ring</th>
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Subjects</th>
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Curricula</th>
+                      <th className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss px-4 py-3">Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teacherWaitlist.map(entry => (
+                      <tr key={entry.id} className="border-b border-brand-moss/5 align-top">
+                        <td className="px-4 py-3">
+                          <div className="font-sans font-bold text-xs text-brand-charcoal">{entry.name}</div>
+                          <div className="font-sans text-[11px] text-brand-charcoal/60">{entry.email}</div>
+                          {entry.phone && <div className="font-sans text-[11px] text-brand-charcoal/60">{entry.phone}</div>}
+                        </td>
+                        <td className="px-4 py-3 font-sans text-xs text-brand-charcoal">{entry.country}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-block font-mono text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${entry.ring === 2 ? 'bg-brand-moss/10 text-brand-moss' : 'bg-brand-clay/10 text-brand-clay'}`}>
+                            Ring {entry.ring}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/80">{(entry.subjects || []).join(', ') || '—'}</td>
+                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/80">{(entry.curricula || []).join(', ') || '—'}</td>
+                        <td className="px-4 py-3 font-sans text-[11px] text-brand-charcoal/60 whitespace-nowrap">
+                          {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

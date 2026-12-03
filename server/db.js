@@ -198,6 +198,13 @@ export const collections = [
   'reviews',
   'b2b_schools',
   'tutor_requests',
+  // Teacher waitlist (country step in teacher registration, 3 Dec
+  // 2026): non-Nigerian teacher applicants are routed here instead of
+  // into accounts/onboarding. Consulted BEFORE every insert (the
+  // dedupe-by-email check) and by the login path (a waitlisted email
+  // gets its waitlist status, not a bare "account not found"), so it
+  // stays HOT by default per the classification rule above.
+  'teacher_waitlist',
   // Previously used by the app but NEVER registered — their data was lost on
   // every restart/cold start. Registered 28 Nov 2026 (premium fix phase).
   'messages',

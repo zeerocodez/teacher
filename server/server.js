@@ -59,6 +59,8 @@ import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
 import { normalizeRequestCurriculum, sanitizeTeacherCurricula, cleanYearGroupLabel, curriculumLabel } from '../src/utils/curricula.js';
+import { ringForCountry, cleanWaitlistCountry } from '../src/utils/teacherCountries.js';
+import { ALL_SUBJECTS } from '../src/utils/subjectCatalogue.js';
 
 dotenv.config();
 
@@ -935,6 +937,24 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     const sanitizedDisplayName = sanitizeText(displayName);
     const sanitizedCountry = country ? sanitizeText(country) : "Nigeria";
 
+    // Teacher-rings gate (3 Dec 2026): teacher registration is open
+    // for Nigeria only — the onboarding behind it (Dojah NIN
+    // verification, Nigerian bank payout setup) is Nigerian by
+    // construction. A non-Nigerian teacher is refused HERE, before any
+    // user or teacher record exists, and routed to the waitlist
+    // (POST /api/teacher-waitlist) instead of half-registering and
+    // failing later against machinery that was never built for them.
+    // The client diverts before this point; this is the guarantee for
+    // every other caller. Parent registration is untouched — parents
+    // abroad are the diaspora market, not a supply-side ring.
+    if (role === 'Teacher' && ringForCountry(sanitizedCountry) !== 1) {
+      return res.status(403).json({
+        error: `Teacher registration hasn't opened for ${sanitizedCountry} yet. Join the teacher waitlist and we'll email you as soon as it does.`,
+        code: 'TEACHER_WAITLIST',
+        waitlist: { country: sanitizedCountry, ring: ringForCountry(sanitizedCountry) },
+      });
+    }
+
     // Duplicate check — guarded (see guardedUsersLookup): a miss from
     // a blind users cache must not green-light inserting a second
     // record for an email that already has an account.
@@ -1175,6 +1195,23 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
     if (!user) {
       if (!usersCacheTrusted) {
         return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
+      }
+      // A waitlisted teacher has NO account by design (see
+      // /api/teacher-waitlist) — tell them their actual status
+      // instead of a bare "account not found", so a returning
+      // waitlistee lands on their waitlist status rather than
+      // wondering whether their registration vanished. Only on
+      // evidence: the waitlist collection must have loaded cleanly,
+      // otherwise the generic message stands rather than a guess.
+      if (getCollectionLoadState()['teacher_waitlist']?.status === 'ok') {
+        const waitlistEntry = db.findOne('teacher_waitlist', e => (e.email || '').toLowerCase() === String(email).trim().toLowerCase());
+        if (waitlistEntry) {
+          return res.status(401).json({
+            error: `This email is on our teacher waitlist for ${waitlistEntry.country} — teacher registration hasn't opened for your country yet, so there's no account to sign in to. We'll email you as soon as it opens.`,
+            code: 'TEACHER_WAITLISTED',
+            waitlist: { country: waitlistEntry.country, ring: waitlistEntry.ring },
+          });
+        }
       }
       return res.status(401).json({ error: "Account not found. Please register." });
     }
@@ -1445,6 +1482,21 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
 
     // 3. Auto-create user with requested role
     let finalRole = requestedRole === 'Teacher' ? 'Teacher' : 'Parent';
+
+    // Teacher-rings gate (3 Dec 2026), the same rule as
+    // /auth/register: a NEW Teacher account is never auto-created for
+    // a non-Nigerian country — the applicant belongs on the waitlist
+    // (POST /api/teacher-waitlist). Only an explicitly supplied
+    // country is judged; an absent one keeps the legacy default
+    // below. The client diverts before calling; this is the backstop.
+    if (finalRole === 'Teacher' && typeof req.body.country === 'string' && req.body.country.trim() && ringForCountry(req.body.country) !== 1) {
+      const waitlistCountry = cleanWaitlistCountry(req.body.country);
+      return res.status(403).json({
+        error: `Teacher registration hasn't opened for ${waitlistCountry} yet. Join the teacher waitlist and we'll email you as soon as it does.`,
+        code: 'TEACHER_WAITLIST',
+        waitlist: { country: waitlistCountry, ring: ringForCountry(waitlistCountry) },
+      });
+    }
 
     const userUid = verifiedUid;
     const newUser = await db.insert('users', {
@@ -2165,6 +2217,143 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     console.error("Failed to save tutor request:", err);
     res.status(500).json({ error: "Failed to submit request. Please try again or reach out on WhatsApp." });
   }
+});
+
+// ── Teacher waitlist (country step in teacher registration) ──────────
+// Emmanuel, 3 Dec 2026: "build the country step in teacher registration
+// that routes non-Nigerians to the waitlist instead of the NIN/bank
+// walls". Teacher registration is open for Nigeria only (Ring 1 of the
+// teacher-rings policy in the international expansion plan): the
+// onboarding machinery behind it — Dojah NIN verification, Nigerian
+// bank payout setup — is Nigerian by construction. A non-Nigerian
+// applicant therefore creates NO user account and NO teacher record;
+// they leave a waitlist entry here instead (the tutor_requests
+// precedent: a lead record, not an account). Entries are the Ring 2
+// demand map for the admin dashboard.
+const WAITLIST_NAME_MAX = 120;
+const WAITLIST_PHONE_MAX = 32;
+const WAITLIST_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function sanitizeWaitlistSubjects(input) {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const value of input) {
+    if (typeof value === 'string' && ALL_SUBJECTS.includes(value) && !seen.has(value)) {
+      seen.add(value);
+      out.push(value);
+    }
+  }
+  return out;
+}
+
+function waitlistEntryView(entry) {
+  return {
+    id: entry.id,
+    name: entry.name,
+    email: entry.email,
+    phone: entry.phone || '',
+    country: entry.country,
+    ring: entry.ring,
+    subjects: entry.subjects || [],
+    curricula: entry.curricula || [],
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt || entry.createdAt,
+  };
+}
+
+// The dedupe read must be trustworthy before it green-lights an
+// insert: a miss from a teacher_waitlist cache that never loaded would
+// mint a duplicate entry for an email already on the list. Mirrors the
+// guarded-users philosophy — a blind cache gets one forced reload,
+// and if it is still unreadable the caller refuses honestly (503)
+// rather than writing on a guess.
+async function findWaitlistEntryByEmail(email) {
+  const lookup = () => db.findOne('teacher_waitlist', e => (e.email || '').toLowerCase() === email.toLowerCase());
+  let entry = lookup();
+  if (entry) return { entry, trusted: true };
+  if (getCollectionLoadState()['teacher_waitlist']?.status === 'ok') return { entry: null, trusted: true };
+  await refreshCollectionNow('teacher_waitlist');
+  entry = lookup();
+  return { entry: entry || null, trusted: getCollectionLoadState()['teacher_waitlist']?.status === 'ok' };
+}
+
+app.post('/api/teacher-waitlist', publicActionRateLimiter, async (req, res) => {
+  try {
+    const { name, email, phone, country, subjects, curricula } = req.body || {};
+
+    const cleanName = typeof name === 'string' ? sanitizeText(name).trim().slice(0, WAITLIST_NAME_MAX) : '';
+    if (!cleanName) {
+      return res.status(400).json({ error: "Your full name is required." });
+    }
+    const cleanEmail = typeof email === 'string' ? sanitizeText(email).trim() : '';
+    if (!WAITLIST_EMAIL_RE.test(cleanEmail)) {
+      return res.status(400).json({ error: "A valid email address is required — it's how we'll tell you when registration opens for your country." });
+    }
+    const cleanCountry = cleanWaitlistCountry(country);
+    if (!cleanCountry) {
+      return res.status(400).json({ error: "Please choose your country of residence." });
+    }
+    // The ring is computed HERE, from the country — a ring sent by the
+    // client is ignored, never trusted.
+    const ring = ringForCountry(cleanCountry);
+    if (ring === 1) {
+      return res.status(400).json({
+        error: "Teacher registration is already open for Nigeria — please complete the standard teacher sign-up instead of the waitlist.",
+        code: 'REGISTRATION_OPEN',
+      });
+    }
+    const cleanPhone = typeof phone === 'string' ? sanitizeText(phone).trim().slice(0, WAITLIST_PHONE_MAX) : '';
+    const cleanSubjects = sanitizeWaitlistSubjects(subjects);
+    const cleanCurricula = sanitizeTeacherCurricula(curricula) ?? [];
+
+    const { entry: existing, trusted } = await findWaitlistEntryByEmail(cleanEmail);
+    if (!trusted) {
+      return res.status(503).json({ error: "We couldn't save your waitlist entry just now. Please try again in a moment." });
+    }
+
+    const nowIso = new Date().toISOString();
+    if (existing) {
+      // Dedupe by email: re-submitting UPDATES the entry — the list
+      // never holds two rows for one teacher.
+      const updated = await db.update('teacher_waitlist', existing.id, {
+        name: cleanName,
+        phone: cleanPhone,
+        country: cleanCountry,
+        ring,
+        subjects: cleanSubjects,
+        curricula: cleanCurricula,
+        updatedAt: nowIso,
+      });
+      return res.status(200).json({ ok: true, status: 'updated', entry: waitlistEntryView(updated || { ...existing, name: cleanName, phone: cleanPhone, country: cleanCountry, ring, subjects: cleanSubjects, curricula: cleanCurricula, updatedAt: nowIso }) });
+    }
+
+    const entry = await db.insert('teacher_waitlist', {
+      id: `twl_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      country: cleanCountry,
+      ring,
+      subjects: cleanSubjects,
+      curricula: cleanCurricula,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return res.status(201).json({ ok: true, status: 'created', entry: waitlistEntryView(entry) });
+  } catch (err) {
+    console.error("Teacher waitlist error:", err);
+    return res.status(500).json({ error: "Failed to join the waitlist. Please try again." });
+  }
+});
+
+// GET the teacher waitlist (Admin only) — the Ring 2 demand map:
+// who is knocking, from which countries, teaching what.
+app.get('/api/teacher-waitlist', authenticateToken, requireRole(['Admin']), (req, res) => {
+  const entries = db.find('teacher_waitlist');
+  res.json(entries
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .map(waitlistEntryView));
 });
 
 // GET a parent's own Concierge Tutor Requests (matched to their account by
