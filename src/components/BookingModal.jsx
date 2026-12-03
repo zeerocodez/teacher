@@ -25,8 +25,11 @@ export default function BookingModal({
   // themselves ("For Myself"): sibling framing does not apply.
   isSelfLearner = false
 }) {
-  const [bookingType, setBookingType] = useState('package'); // 'package' | 'single'
+  const [bookingType, setBookingType] = useState('package'); // 'package' | 'single' | 'series'
   const [selectedPackage, setSelectedPackage] = useState('standard'); // 'starter' | 'standard' | 'intensive'
+  // Phase 4 — weekly term series: same teacher, learner and time every
+  // week for this many lessons (server bounds: 4–16). Wallet-only.
+  const [seriesLessons, setSeriesLessons] = useState(10);
   const [recurringDays, setRecurringDays] = useState(['Monday', 'Wednesday', 'Friday']);
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [selectedSubject, setSelectedSubject] = useState('');
@@ -214,7 +217,11 @@ export default function BookingModal({
     const draft = getFlowDraft('booking');
     const sel = draft && draft.teacherUid === teacherUid ? draft.selections : null;
     if (!sel) return;
-    if (sel.bookingType === 'package' || sel.bookingType === 'single') setBookingType(sel.bookingType);
+    if (sel.bookingType === 'package' || sel.bookingType === 'single' || sel.bookingType === 'series') {
+      setBookingType(sel.bookingType);
+      if (sel.bookingType === 'series') setPaymentMethod('wallet');
+    }
+    if (Number.isInteger(sel.seriesLessons) && sel.seriesLessons >= 4 && sel.seriesLessons <= 16) setSeriesLessons(sel.seriesLessons);
     if (['starter', 'standard', 'intensive'].includes(sel.selectedPackage)) setSelectedPackage(sel.selectedPackage);
     if (Array.isArray(sel.recurringDays) && sel.recurringDays.length > 0) setRecurringDays(sel.recurringDays);
     if (typeof sel.selectedSubject === 'string' && sel.selectedSubject) setSelectedSubject(sel.selectedSubject);
@@ -239,6 +246,7 @@ export default function BookingModal({
       selections: {
         bookingType,
         selectedPackage,
+        seriesLessons,
         recurringDays,
         selectedSubject,
         selectedCurriculum,
@@ -251,7 +259,7 @@ export default function BookingModal({
           .filter(Boolean),
       },
     });
-  }, [isOpen, teacher, confirmedBooking, bookingType, selectedPackage,
+  }, [isOpen, teacher, confirmedBooking, bookingType, selectedPackage, seriesLessons,
       recurringDays, selectedSlots, selectedSubject, selectedCurriculum,
       isSiblingBundle, slots]);
 
@@ -263,13 +271,40 @@ export default function BookingModal({
   const packageSessionsCount = selectedPackage === 'starter' ? 8 : (selectedPackage === 'intensive' ? 16 : 12);
   const packageMultiplier = selectedPackage === 'starter' ? 1.0 : (selectedPackage === 'intensive' ? 0.90 : 0.95);
 
-  const numSelected = bookingType === 'package' 
-    ? packageSessionsCount 
-    : (selectedSlots.length > 0 ? selectedSlots.length : 1);
+  const numSelected = bookingType === 'package'
+    ? packageSessionsCount
+    : bookingType === 'series'
+      ? seriesLessons
+      : (selectedSlots.length > 0 ? selectedSlots.length : 1);
 
+  // A series is priced exactly as the server prices it: the teacher's
+  // full hourly rate × the number of lessons. No package multiplier and
+  // no sibling discount — the money model has neither.
   const totalRateMinor = bookingType === 'package'
     ? Math.round(activeRateMinor * packageSessionsCount * packageMultiplier)
-    : activeRateMinor * (selectedSlots.length > 0 ? selectedSlots.length : 1);
+    : bookingType === 'series'
+      ? baseActiveRateMinor * seriesLessons
+      : activeRateMinor * (selectedSlots.length > 0 ? selectedSlots.length : 1);
+
+  // The series' occurrence list, expanded client-side for PREVIEW only
+  // (the server expands authoritatively from the same pattern): weekly
+  // from the selected first lesson, in the teacher's zone wall-clock.
+  const seriesPreviewSlots = useMemo(() => {
+    if (bookingType !== 'series') return [];
+    const first = slots.find(s => s.id === selectedSlots[0]);
+    if (!first || !first.dateString) return [];
+    const [y, m, d] = first.dateString.split('-').map(Number);
+    const out = [];
+    for (let i = 0; i < seriesLessons; i++) {
+      const date = new Date(y, m - 1, d + i * 7);
+      out.push({
+        day: date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+        dateString: date.toISOString().split('T')[0],
+        time: first.time,
+      });
+    }
+    return out;
+  }, [bookingType, slots, selectedSlots, seriesLessons]);
 
   const formattedTotalRate = safeFormatCurrency(safeConvertMinor(totalRateMinor, activeCurrency), activeCurrency);
 
@@ -361,6 +396,40 @@ export default function BookingModal({
     const activeSlotList = selectedSlots.length > 0 ? selectedSlots : (slots.length > 0 ? [slots[0].id] : []);
     if (activeSlotList.length === 0 && slots.length === 0) { setBookingError('Please select at least one lesson slot.'); return; }
     setBookingError('');
+    if (bookingType === 'series') {
+      // Weekly term series — wallet only. Only the pattern (first
+      // lesson's date + time, lesson count) is sent; the server expands
+      // it and creates every lesson atomically, or none at all.
+      const firstSlot = resolveSlotsData(activeSlotList)[0];
+      if (!firstSlot) { setBookingError('Please select the first lesson of your series.'); return; }
+      setIsProcessing(true);
+      try {
+        const ok = await onBook(totalRateMinor, [firstSlot], 'wallet', {
+          subject: selectedSubject,
+          curriculum: selectedCurriculum,
+          bookingType: 'series',
+          recurrence: { startDate: firstSlot.dateString, time: firstSlot.time, lessons: seriesLessons }
+        });
+        if (ok === false) {
+          setBookingError('This series could not be booked. No payment was taken — please check the message above and try again.');
+          return;
+        }
+        setConfirmedBooking({
+          slotsData: seriesPreviewSlots.length > 0 ? seriesPreviewSlots : [firstSlot],
+          subject: selectedSubject,
+          curriculum: selectedCurriculum,
+          rateMinor: totalRateMinor,
+          bookingType: 'series',
+          seriesLessons
+        });
+        resetStates();
+      } catch (err) {
+        setBookingError(`Booking failed: ${err.message || 'connection error'}. Nothing was booked or charged.`);
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
     if (paymentMethod === 'card') {
       setShowCardForm(true);
     } else {
@@ -763,16 +832,16 @@ export default function BookingModal({
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Secure Check-out</span>
               <h3 className="font-heading font-bold text-2xl text-brand-moss">Book Tutoring with {teacher.name}</h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                Choose a monthly retainer package or a single test class. All fees held safely in escrow.
+                Choose a monthly retainer package, a single test class, or a weekly term series. All fees held safely in escrow.
               </p>
             </div>
 
-            {/* Booking Plan Model Switcher (Monthly Retainer vs Single Lesson) */}
-            <div className="mb-5 p-1.5 bg-brand-moss/5 border border-brand-moss/10 rounded-2xl grid grid-cols-2 gap-1.5 select-none font-sans">
+            {/* Booking Plan Model Switcher (Monthly Retainer vs Single Lesson vs Term Series) */}
+            <div className="mb-5 p-1.5 bg-brand-moss/5 border border-brand-moss/10 rounded-2xl grid grid-cols-3 gap-1.5 select-none font-sans">
               <button
                 type="button"
                 onClick={() => setBookingType('package')}
-                className={`py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   bookingType === 'package'
                     ? 'bg-brand-moss text-white shadow-sm'
                     : 'text-brand-moss hover:bg-brand-moss/5'
@@ -783,13 +852,31 @@ export default function BookingModal({
               <button
                 type="button"
                 onClick={() => setBookingType('single')}
-                className={`py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   bookingType === 'single'
                     ? 'bg-brand-moss text-white shadow-sm'
                     : 'text-brand-moss hover:bg-brand-moss/5'
                 }`}
               >
                 <span>🗓️ Single Lesson</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBookingType('series');
+                  // Series are wallet-only and priced at the teacher's
+                  // full rate — no card flow, no bundle discount.
+                  setPaymentMethod('wallet');
+                  setIsSiblingBundle(false);
+                  setSelectedSlots(prev => prev.slice(0, 1));
+                }}
+                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  bookingType === 'series'
+                    ? 'bg-brand-moss text-white shadow-sm'
+                    : 'text-brand-moss hover:bg-brand-moss/5'
+                }`}
+              >
+                <span>🔁 Term Series</span>
               </button>
             </div>
 
@@ -847,10 +934,10 @@ export default function BookingModal({
                 </div>
                 <div>
                   <span className="font-heading font-bold text-sm text-brand-moss">
-                    {bookingType === 'package' ? `${packageSessionsCount} Classes · ${selectedPackage.toUpperCase()} Monthly Retainer` : `${selectedSubject || '1-on-1'} Single Session`}
+                    {bookingType === 'package' ? `${packageSessionsCount} Classes · ${selectedPackage.toUpperCase()} Monthly Retainer` : bookingType === 'series' ? `${seriesLessons} Weekly Lessons · Term Series` : `${selectedSubject || '1-on-1'} Single Session`}
                   </span>
                   <span className="font-sans text-xs text-brand-charcoal/60 block">
-                    {bookingType === 'package' ? 'Full Monthly Escrow Protection' : `60 minutes · ${selectedCurriculum || 'WAEC/Cambridge'}`}
+                    {bookingType === 'package' ? 'Full Monthly Escrow Protection' : bookingType === 'series' ? `Same time every week · 60 minutes each · ${teacherTzAbbr}` : `60 minutes · ${selectedCurriculum || 'WAEC/Cambridge'}`}
                   </span>
                 </div>
               </div>
@@ -861,8 +948,11 @@ export default function BookingModal({
             </div>
 
             {/* Sibling Bundle Discount Toggle — child bookings only;
-                hidden when the learner is the account holder. */}
+                hidden when the learner is the account holder, and in
+                series mode (a series is priced at the teacher's full
+                rate × lessons — the money model has no bundle rate). */}
             {!isSelfLearner && (
+            bookingType !== 'series' ? (
             <div className="mb-5 bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 flex items-center justify-between cursor-pointer select-none">
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input
@@ -886,6 +976,7 @@ export default function BookingModal({
                 </span>
               )}
             </div>
+            ) : null
             )}
 
             {/* Custom Lesson & Class Type selectors */}
@@ -932,7 +1023,7 @@ export default function BookingModal({
               <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-brand-clay" /> 
-                  {bookingType === 'package' ? '1. Select First Class Date & Start Slot' : '1. Select Availability Slot'}
+                  {bookingType === 'package' ? '1. Select First Class Date & Start Slot' : bookingType === 'series' ? '1. Select the First Lesson — the Series Repeats Weekly' : '1. Select Availability Slot'}
                 </span>
                 <span className="font-mono text-[9px] bg-brand-moss/10 px-2 py-0.5 rounded-full text-brand-moss font-bold">
                   🌍 {timezoneAbbr}
@@ -956,9 +1047,15 @@ export default function BookingModal({
                       key={slot.id}
                       disabled={booked}
                       onClick={() => {
-                        setSelectedSlots(prev => 
-                          prev.includes(slot.id) 
-                            ? prev.filter(id => id !== slot.id) 
+                        if (bookingType === 'series') {
+                          // A series has exactly one anchor: the first
+                          // lesson. Every later lesson is +7 days.
+                          setSelectedSlots([slot.id]);
+                          return;
+                        }
+                        setSelectedSlots(prev =>
+                          prev.includes(slot.id)
+                            ? prev.filter(id => id !== slot.id)
                             : [...prev, slot.id]
                         );
                       }}
@@ -989,6 +1086,61 @@ export default function BookingModal({
               </div>
             </div>
 
+            {/* Phase 4 — Term Series configuration: lesson count +
+                the full occurrence preview, so the parent sees every
+                date (and the exact total) before any escrow is locked. */}
+            {bookingType === 'series' && (
+              <div className="mb-6 bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-sm font-sans">
+                <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">
+                  🔁 Your Weekly Series
+                </span>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <span className="text-xs text-brand-charcoal/70">
+                    Number of weekly lessons<br />
+                    <span className="text-[10px] text-brand-charcoal/50">A school term runs about 10–14 weeks (min 4, max 16).</span>
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Fewer lessons"
+                      disabled={seriesLessons <= 4}
+                      onClick={() => setSeriesLessons(n => Math.max(4, n - 1))}
+                      className="w-11 h-11 rounded-full border border-brand-moss/20 text-brand-moss font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    >−</button>
+                    <span className="font-heading font-extrabold text-lg text-brand-moss w-8 text-center">{seriesLessons}</span>
+                    <button
+                      type="button"
+                      aria-label="More lessons"
+                      disabled={seriesLessons >= 16}
+                      onClick={() => setSeriesLessons(n => Math.min(16, n + 1))}
+                      className="w-11 h-11 rounded-full border border-brand-moss/20 text-brand-moss font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    >+</button>
+                  </div>
+                </div>
+                {seriesPreviewSlots.length > 0 ? (
+                  <>
+                    <div className="max-h-44 overflow-y-auto pr-1 space-y-1.5">
+                      {seriesPreviewSlots.map((s, idx) => {
+                        const timeInfo = convertZoneTime(s.time, s.dateString, teacherTimezone, userTimezone);
+                        return (
+                          <div key={s.dateString} className="flex items-center justify-between bg-brand-cream/40 border border-brand-moss/10 rounded-lg px-3 py-2">
+                            <span className="font-mono text-[10px] font-bold text-brand-clay">Lesson {idx + 1}</span>
+                            <span className="text-[11px] font-bold text-brand-moss">{s.day}</span>
+                            <span className="font-mono text-[10px] text-brand-charcoal/70">{timeInfo.localTime} ({timezoneAbbr})</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] text-brand-charcoal/60 mt-2.5 leading-relaxed">
+                      Every lesson is booked individually and held in its own escrow — if the tutor declines one week, only that lesson is refunded. The full series total is secured from your wallet up front.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-brand-charcoal/60">Select the first lesson above and every weekly date will be listed here.</p>
+                )}
+              </div>
+            )}
+
             {/* 100% Tutor Fit & Peace-of-Mind Guarantee Banner */}
             <div className="bg-emerald-50/90 border border-emerald-300 rounded-2xl p-4 mb-5 space-y-2 text-[11px] font-sans text-emerald-950 shadow-xs">
               <div className="flex items-center gap-2">
@@ -1010,7 +1162,13 @@ export default function BookingModal({
                 <CreditCard className="w-3.5 h-3.5 text-brand-clay" /> 2. Choose Payment Method
               </span>
               <div className="space-y-2">
+                {bookingType === 'series' && (
+                  <p className="text-[11px] text-brand-charcoal/70 bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2.5 leading-relaxed">
+                    Term series are paid from your EduVista wallet: the full series total is held in escrow up front, and each lesson is released to the tutor only after it takes place.
+                  </p>
+                )}
                 {/* Direct Bank Transfer Option (Flutterwave MFB) */}
+                {bookingType !== 'series' && (
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('bank')}
@@ -1030,8 +1188,9 @@ export default function BookingModal({
                     </span>
                   </div>
                 </button>
+                )}
 
-                {paymentMethod === 'bank' && (
+                {bookingType !== 'series' && paymentMethod === 'bank' && (
                   <div className="bg-brand-moss/5 border border-brand-moss/15 rounded-xl p-3.5 space-y-2 animate-fade-in font-sans text-xs">
                     <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
                       Official EduVista Payment Account
@@ -1074,7 +1233,9 @@ export default function BookingModal({
                   </div>
                 )}
 
-                {/* Credit Card Option (Paystack simulation) */}
+                {/* Credit Card Option (Paystack simulation) — not offered
+                    for series in v1 (wallet-only, see report). */}
+                {bookingType !== 'series' && (
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('card')}
@@ -1093,6 +1254,7 @@ export default function BookingModal({
                     </span>
                   </div>
                 </button>
+                )}
 
                 {/* Wallet Payment Option */}
                 <button
@@ -1118,14 +1280,20 @@ export default function BookingModal({
                 </button>
                 {paymentMethod === 'wallet' && isWalletInsufficient && (
                   <div className="text-[11px] text-amber-800 mt-1.5 px-3 py-2 font-sans flex justify-between items-center bg-amber-50/70 border border-amber-200 rounded-xl">
-                    <span>Wallet balance insufficient for this booking.</span>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('bank')}
-                      className="font-heading font-extrabold text-[10px] uppercase tracking-wider text-brand-clay hover:underline cursor-pointer"
-                    >
-                      Use Bank Transfer Instead →
-                    </button>
+                    {bookingType === 'series' ? (
+                      <span>Wallet balance insufficient for the full series. Top up your wallet, or choose fewer lessons — no lessons are booked until the whole series is covered.</span>
+                    ) : (
+                      <>
+                        <span>Wallet balance insufficient for this booking.</span>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMethod('bank')}
+                          className="font-heading font-extrabold text-[10px] uppercase tracking-wider text-brand-clay hover:underline cursor-pointer"
+                        >
+                          Use Bank Transfer Instead →
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -1138,22 +1306,26 @@ export default function BookingModal({
             <div className="space-y-3">
               <button
                 onClick={handlePay}
-                disabled={((selectedSlots.length === 0 && bookingType === 'single') || isWalletInsufficient || isProcessing)}
-                className={`btn-magnetic w-full py-3.5 rounded-full font-sans font-bold text-xs uppercase tracking-wider text-white shadow-lg transition-all cursor-pointer ${
-                  ((selectedSlots.length === 0 && bookingType === 'single') || isWalletInsufficient)
+                disabled={((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient || isProcessing)}
+                className={`btn-magnetic w-full py-3.5 min-h-[48px] rounded-full font-sans font-bold text-xs uppercase tracking-wider text-white shadow-lg transition-all cursor-pointer ${
+                  ((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient)
                     ? 'bg-brand-moss/40 cursor-not-allowed shadow-none'
                     : 'bg-brand-clay hover:bg-brand-clay/90 shadow-brand-clay/20'
                 }`}
               >
-                {isProcessing 
-                  ? "Securing Escrow..." 
-                  : (selectedSlots.length > 0 || bookingType === 'package')
-                    ? paymentMethod === 'card' 
-                      ? `Pay ${formattedTotalRate} with Card`
-                      : paymentMethod === 'bank'
-                      ? `I Have Transferred ${formattedTotalRate} · Confirm`
-                      : `Pay ${formattedTotalRate} & Lock Escrow`
-                    : "Select a Start Slot"
+                {isProcessing
+                  ? "Securing Escrow..."
+                  : bookingType === 'series'
+                    ? selectedSlots.length > 0
+                      ? `Pay ${formattedTotalRate} & Lock Escrow for ${seriesLessons} Lessons`
+                      : "Select the First Lesson"
+                    : (selectedSlots.length > 0 || bookingType === 'package')
+                      ? paymentMethod === 'card'
+                        ? `Pay ${formattedTotalRate} with Card`
+                        : paymentMethod === 'bank'
+                        ? `I Have Transferred ${formattedTotalRate} · Confirm`
+                        : `Pay ${formattedTotalRate} & Lock Escrow`
+                      : "Select a Start Slot"
                 }
               </button>
               

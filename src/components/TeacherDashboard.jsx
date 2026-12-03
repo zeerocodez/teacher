@@ -587,6 +587,29 @@ export default function TeacherDashboard({
     }
   };
 
+  // Phase 4: accept every still-pending lesson of a weekly series in
+  // one action (the server confirms each with the same semantics as an
+  // individual Confirm). Declining stays per-lesson.
+  const handleSeriesRespond = async (seriesId, count) => {
+    try {
+      const response = await fetch(`${API_BASE}/sessions/respond-series`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ seriesId, action: 'Confirm' })
+      });
+      if (response.ok) {
+        fetchData();
+        alert(`All ${count} lessons in this weekly series were approved and scheduled.`);
+      } else {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || 'Could not confirm the series. Please try again.');
+      }
+    } catch (err) {
+      console.error('Error responding to series:', err);
+      alert('⚠️ Network error: Could not process the series response. Please check your network and retry.');
+    }
+  };
+
   const toggleSubject = (subj) => {
     setSelectedSubjects(prev =>
       prev.includes(subj) ? prev.filter(s => s !== subj) : [...prev, subj]
@@ -1385,11 +1408,15 @@ export default function TeacherDashboard({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {bookingRequests.map((request) => (
+                  {bookingRequests.map((request) => {
+                    const seriesPendingCount = request.seriesId
+                      ? bookingRequests.filter(r => r.seriesId === request.seriesId).length
+                      : 0;
+                    return (
                     <div key={request.id} className="bg-brand-cream/30 border border-brand-moss/5 rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover-lift">
                       <div>
                         <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block mb-1">
-                          NEW MANUAL BOOKING REQUEST
+                          {request.seriesId ? 'NEW WEEKLY SERIES REQUEST' : 'NEW MANUAL BOOKING REQUEST'}
                         </span>
                         <h4 className="font-heading font-bold text-brand-moss text-base">
                           Class with {request.studentName} (Parent: Ngozi A.)
@@ -1397,6 +1424,21 @@ export default function TeacherDashboard({
                         <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
                           Proposed Slot: <span className="font-bold">{request.slot.day} at {request.slot.time} ({sessionZoneAbbr(request)})</span> · Value: {formatCurrency(convertMinor(request.cost, selectedCurrency), selectedCurrency)}
                         </p>
+                        {request.seriesId && (
+                          <>
+                            <p className="font-sans text-xs text-brand-clay font-bold mt-1">
+                              🔁 Weekly series · Lesson {request.seriesIndex || '–'} of {request.seriesCount || '–'}
+                            </p>
+                            {seriesPendingCount > 1 && (
+                              <button
+                                onClick={() => handleSeriesRespond(request.seriesId, seriesPendingCount)}
+                                className="mt-2.5 py-2.5 px-5 min-h-[44px] bg-brand-clay hover:bg-brand-moss text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                              >
+                                Accept all {seriesPendingCount} lessons in this series
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 w-full md:w-auto">
                         <button
@@ -1413,7 +1455,8 @@ export default function TeacherDashboard({
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

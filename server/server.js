@@ -33,6 +33,7 @@ import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
+import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
 import {
   ACADEMY_ENROLLMENT_PRICE_MINOR, ACADEMY_PAYMENT_TYPE, ACADEMY_PAYMENT_COLLECTION,
   ACADEMY_PAYMENT_LEDGER_TYPE, ACADEMY_PAYMENT_RESUME_WINDOW_MS, paystackKeyLooksTest,
@@ -4102,7 +4103,7 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
 
 // POST Book a session
 app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum } = req.body;
+  const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum, recurrence } = req.body;
   const idempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
   if (idempotencyKey && !claimIdempotencyKey(`book:${parentId}:${idempotencyKey}`)) {
     return res.status(409).json({ error: "This booking request was already submitted. Please check your bookings before retrying." });
@@ -4119,13 +4120,34 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
   }
 
-  if (!slots || !Array.isArray(slots) || slots.length === 0) {
+  // Phase 4 — recurring term booking: a weekly series is expanded
+  // SERVER-SIDE from its recurrence pattern (first lesson date + time +
+  // lesson count); the client never supplies the occurrence list, so a
+  // "series" cannot smuggle in arbitrary slots. The expanded slots then
+  // flow through the exact same duration / conflict / pricing / escrow
+  // path below as a manual multi-slot booking: a series is ordinary
+  // sessions linked by a seriesId, each with its own escrow hold and
+  // lifecycle. Wallet-funded only in v1 (see report).
+  let bookingSlots = slots;
+  let seriesId = null;
+  let seriesLessons = 0;
+  if (recurrence != null) {
+    const validated = validateRecurrence(recurrence);
+    if (validated.error) {
+      return res.status(400).json({ error: validated.error });
+    }
+    bookingSlots = expandWeeklySeries(validated);
+    seriesLessons = validated.lessons;
+    seriesId = `series_${crypto.randomUUID()}`;
+  }
+
+  if (!bookingSlots || !Array.isArray(bookingSlots) || bookingSlots.length === 0) {
     return res.status(400).json({ error: "No slots selected." });
   }
 
   // Fixed duration: every lesson is exactly one hour. A client-supplied
   // duration that says otherwise is rejected, never honoured.
-  for (const slot of slots) {
+  for (const slot of bookingSlots) {
     const durationError = slotDurationError(slot);
     if (durationError) {
       return res.status(400).json({ error: durationError });
@@ -4169,12 +4191,23 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     // refunded / expired sessions free their slot), plus duplicates inside
     // this very request.
     const existingBookings = db.find('sessions', s => s.teacherId === teacherId);
-    const conflict = findSlotConflict(existingBookings, teacherId, slots);
-    if (conflict) {
-      return { error: { status: 409, message: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` } };
+    if (seriesId) {
+      // A series is refused as a whole — never partially created — and
+      // EVERY clashing occurrence is named so the parent can re-pick in
+      // one pass. Nothing has been debited or created at this point.
+      const conflicts = findAllSlotConflicts(existingBookings, teacherId, bookingSlots);
+      if (conflicts.length > 0) {
+        const named = conflicts.map(c => `${c.slot.day} at ${c.slot.time}`).join('; ');
+        return { error: { status: 409, message: `Some lessons in this weekly series clash with existing bookings: ${named}. No lessons were booked and no payment was taken — please pick a different start date or time.` } };
+      }
+    } else {
+      const conflict = findSlotConflict(existingBookings, teacherId, bookingSlots);
+      if (conflict) {
+        return { error: { status: 409, message: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` } };
+      }
     }
 
-    const pricing = computeBookingTotal(teacherProfile, slots);
+    const pricing = computeBookingTotal(teacherProfile, bookingSlots);
     if (!pricing) {
       return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };
     }
@@ -4191,7 +4224,9 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
       });
     });
     if (!wallet) {
-      return { error: { status: 400, message: "Insufficient wallet balance." } };
+      return { error: { status: 400, message: seriesId
+        ? `Insufficient wallet balance for the full ${seriesLessons}-lesson series (₦${(totalCost / 100).toLocaleString('en-US')} needed). No lessons were booked and nothing was charged — top up your wallet or choose fewer lessons.`
+        : "Insufficient wallet balance." } };
     }
     const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
     const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
@@ -4200,7 +4235,9 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     // 3. Create Session Records with Secure Handshake PIN
     const createdSessions = [];
     let lastSession = null;
-    for (const slot of slots) {
+    let slotIndex = 0;
+    for (const slot of bookingSlots) {
+      slotIndex += 1;
       const arrivalPin = generateArrivalPin();
       const newSession = await db.insert('sessions', {
         teacherId,
@@ -4209,6 +4246,10 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         studentName,
         parentId,
         cost: costPerSession,
+        // Phase 4: series membership — additive fields only, present
+        // solely on series lessons. seriesIndex is 1-based so the
+        // dashboards can label "Lesson 3 of 10".
+        ...(seriesId ? { seriesId, seriesIndex: slotIndex, seriesCount: seriesLessons } : {}),
         slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
         durationMinutes: SESSION_DURATION_MINUTES,
         // The zone the slot's wall-clock times belong to: the teacher's
@@ -4242,6 +4283,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         fromUserId: parentId,
         toUserId: teacherId,
         sessionId: lastSession.id,
+        ...(seriesId ? { seriesId } : {}),
         paymentProcessor: "escrow",
         payoutStatus: "locked"
       });
@@ -4259,7 +4301,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
 
   const cost = costPerSession;
-  const slot = slots[0];
+  const slot = bookingSlots[0];
   const parentDisplayName = (() => { const pu = db.findOne('users', u => u.uid === parentId); return pu?.displayName || 'A parent'; })();
 
   // Dispatch Notifications
@@ -4267,13 +4309,17 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     parentId,
     "booking_secured",
     "Escrow Secured",
-    `₦${cost/100} has been locked in escrow for your session with ${teacherName}.`
+    seriesId
+      ? `₦${(cost * createdSessions.length) / 100} has been locked in escrow for your ${createdSessions.length}-lesson weekly series with ${teacherName}.`
+      : `₦${cost/100} has been locked in escrow for your session with ${teacherName}.`
   );
   await createNotification(
     teacherId,
     "booking_received",
     "New Booking Request",
-`You have a new session request from ${parentDisplayName} for ${studentName || 'their child'} on ${slot.day} at ${slot.time}.`
+    seriesId
+      ? `You have a new ${createdSessions.length}-lesson weekly series request from ${parentDisplayName} for ${studentName || 'their child'}, starting ${slot.day} at ${slot.time}.`
+      : `You have a new session request from ${parentDisplayName} for ${studentName || 'their child'} on ${slot.day} at ${slot.time}.`
   );
 
   // Retrieve parent email to notify
@@ -4287,7 +4333,10 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   // Booking invoice (Emmanuel, 2 Dec 2026): every successful booking
   // emails the parent a numbered, itemised invoice. issueBookingInvoice
   // enforces exactly-once per booking and never throws — an invoice
-  // problem cannot fail or roll back a completed booking.
+  // problem cannot fail or roll back a completed booking. Phase 4: a
+  // series is ONE booking, so it gets ONE invoice whose line items are
+  // the N lessons and whose total is the series total; the number is
+  // stamped on every session of the series, keeping exactly-once.
   try {
     await issueBookingInvoice({ parent: parentUser, sessions: createdSessions, paymentMethod: 'Wallet' });
   } catch (invoiceErr) {
@@ -4336,6 +4385,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   res.json({
     session: lastSession,
     sessions: createdSessions,
+    ...(seriesId ? { seriesId } : {}),
     walletBalance: wallet.balance,
     escrowBalance: wallet.escrow
   });
@@ -4559,6 +4609,72 @@ app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), a
   } else {
     return res.status(400).json({ error: "Invalid action. Must be 'Confirm' or 'Reject'." });
   }
+});
+
+// Phase 4 — accept a whole recurring series in one action. Every
+// still-pending lesson in the series transitions exactly as a
+// /api/sessions/respond 'Confirm' does (Pending Confirmation →
+// Scheduled; confirming moves no money — each lesson's escrow was
+// held at booking). Decline deliberately stays per-session (the
+// endpoint above) so a teacher can refuse one week — refunding just
+// that lesson — without cancelling the term. The parent receives ONE
+// summary notification / email / WhatsApp for the series instead of
+// N identical copies.
+app.post('/api/sessions/respond-series', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const { seriesId, action } = req.body;
+  if (!seriesId) {
+    return res.status(400).json({ error: "Series ID is required." });
+  }
+  if (action !== 'Confirm') {
+    return res.status(400).json({ error: "Only 'Confirm' applies to a whole series — decline individual lessons one at a time instead." });
+  }
+
+  const mine = db.find('sessions', s => s.seriesId === seriesId && s.teacherId === req.user.uid);
+  if (mine.length === 0) {
+    return res.status(404).json({ error: "Series not found." });
+  }
+  const pending = mine
+    .filter(s => s.status === 'Pending Confirmation')
+    .sort((a, b) => (a.seriesIndex || 0) - (b.seriesIndex || 0));
+  if (pending.length === 0) {
+    return res.status(400).json({ error: "Every lesson in this series has already been responded to." });
+  }
+
+  const confirmed = [];
+  for (const s of pending) {
+    confirmed.push(await db.update('sessions', s.id, { status: "Scheduled" }));
+  }
+  const first = confirmed[0];
+
+  await createNotification(
+    first.parentId,
+    "booking_confirmed",
+    "Booking Series Confirmed",
+    `${first.teacherName} confirmed all ${confirmed.length} lessons of your weekly series, starting ${first.slot.day} at ${first.slot.time}.`
+  );
+
+  try {
+    const parentUser = db.findOne('users', u => u.uid === first.parentId);
+    if (parentUser && parentUser.email) {
+      sendTransactionalEmail(parentUser.email, "EduVista: Booking Series Confirmed", "booking_confirmed", {
+        teacherName: first.teacherName,
+        slot: first.slot
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send series confirmation email to parent:", err);
+  }
+
+  // One WhatsApp for the series, deduped on the series id (the
+  // per-session key is used by individual confirms).
+  await notifyWhatsApp({
+    event: 'booking_accepted',
+    dedupeKey: `booking_accepted_series:${seriesId}`,
+    userId: first.parentId,
+    context: { session: first },
+  });
+
+  return res.json({ seriesId, confirmed, count: confirmed.length });
 });
 
 // GET messages for a session

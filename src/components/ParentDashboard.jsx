@@ -1849,6 +1849,14 @@ export default function ParentDashboard({
                           <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-brand-moss/5 border-brand-moss/15 text-brand-charcoal/70 flex items-center gap-1">
                             ⏰ {session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})
                           </span>
+
+                          {/* Phase 4: lessons booked as a weekly term series
+                              carry their place in the series on the card. */}
+                          {session.seriesId && (
+                            <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-brand-clay/10 border-brand-clay/25 text-brand-clay flex items-center gap-1">
+                              🔁 Weekly Series · Lesson {session.seriesIndex || '–'} of {session.seriesCount || '–'}
+                            </span>
+                          )}
                         </div>
 
                         {/* Live lesson clock + end-lesson (shared with the teacher's card) */}

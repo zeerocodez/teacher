@@ -1054,6 +1054,11 @@ export default function App() {
           studentName: activeStudentName,
           parentId: currentUser ? currentUser.uid : 'guest_parent',
           slots,
+          // Phase 4: a weekly term series passes its recurrence pattern
+          // and the server expands it into the series' sessions. Series
+          // are wallet-only in v1 — the modal never routes a series
+          // through the card path above.
+          ...(options.recurrence ? { recurrence: options.recurrence } : {}),
           subject: options.subject || (selectedTeacherForBooking.subjects && selectedTeacherForBooking.subjects[0]) || 'General',
           curriculum: options.curriculum || (selectedTeacherForBooking.curricula && selectedTeacherForBooking.curricula[0]) || 'Standard'
         })
