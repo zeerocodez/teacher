@@ -28,7 +28,9 @@ import {
   HelpCircle,
   Mail,
   User,
-  Play
+  Play,
+  Clock,
+  Languages
 } from 'lucide-react';
 
 import heroImage from './assets/hero.jpg';
@@ -2747,6 +2749,71 @@ export default function App() {
             </button>
             <p className="font-sans text-brand-charcoal/60 text-xs mt-4 max-w-md mx-auto leading-relaxed">
               The form starts by asking who the lessons are for — choose "Myself" and your own learner profile is created on your account.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Learning From Abroad — international parents (3 Dec 2026).
+          The Phase 1 front door from the international expansion plan,
+          adapted onto this homepage (Emmanuel chose to upgrade the
+          existing page rather than launch a separate diaspora page).
+          Every pillar is shipped product truth: curriculum capture on
+          the request form (live 3 Dec 2026), heritage subjects in the
+          catalogue, request/booking timezones carried end-to-end, and
+          the public grade checklist + escrow + per-lesson report.
+          Capability framing only: no teacher has selected a curriculum
+          tag yet, so the copy says "tell us and we match" — it never
+          claims tutors for a curriculum exist today. Copy lives in i18n (en/fr/sw),
+          like the hero strings. The CTA routes into the same Request
+          a Tutor flow, which now asks curriculum + timezone. */}
+      <section className="py-24 px-6 md:px-16 lg:px-24 bg-brand-moss text-brand-cream border-b border-brand-moss/10 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-clay/5 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-white/5 rounded-full blur-[100px] pointer-events-none" />
+
+        <div className="max-w-5xl mx-auto relative">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay-light font-bold block mb-3">{t('intlEyebrow')}</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-5xl text-white tracking-tight">
+              {t('intlTitleFirst')}
+              <span className="font-drama italic text-brand-clay-light font-light text-4xl sm:text-6xl block mt-2">{t('intlTitleSecond')}</span>
+            </h2>
+            <p className="font-sans text-brand-cream/80 mt-6 text-base leading-relaxed">
+              {t('intlIntro')}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-14">
+            {[
+              { icon: BookOpen, title: t('intlCurriculumTitle'), body: t('intlCurriculumBody') },
+              { icon: Languages, title: t('intlHeritageTitle'), body: t('intlHeritageBody') },
+              { icon: Clock, title: t('intlTimezoneTitle'), body: t('intlTimezoneBody') },
+              { icon: ShieldCheck, title: t('intlTrustTitle'), body: t('intlTrustBody') }
+            ].map((pillar) => (
+              <div key={pillar.title} className="bg-white/5 border border-white/10 rounded-[2rem] p-7 shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center text-brand-clay-light mb-4">
+                  <pillar.icon className="w-6 h-6" />
+                </div>
+                <h3 className="font-heading font-bold text-lg text-white mb-2">{pillar.title}</h3>
+                <p className="font-sans text-brand-cream/75 text-sm leading-relaxed">{pillar.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => openRequestTutor()}
+              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 min-h-[52px] rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-brand-clay/25"
+            >
+              <Globe className="w-4 h-4" />
+              <span>{t('intlCta')}</span>
+            </button>
+            <p className="font-sans text-brand-cream/70 text-xs mt-4 max-w-md mx-auto leading-relaxed">
+              {t('intlCtaNote')}
+            </p>
+            <p className="font-sans text-brand-cream/50 text-xs mt-2 max-w-md mx-auto leading-relaxed">
+              {t('intlFxNote')}
             </p>
           </div>
         </div>

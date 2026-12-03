@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
 import TrustShieldModal from './TrustShieldModal';
+import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 
 /**
  * Homepage tutor showcase — replaces the full directory on the landing
@@ -46,6 +47,11 @@ export default function TutorShowcase({
         subjects: t.subjects || [],
         curricula: t.curricula || t.curriculums || [],
         rate: Number(t.rate) > 0 ? Number(t.rate) : 400000,
+        // Indicative £/$ equivalent for parents abroad (3 Dec 2026):
+        // computed from the RAW server rate, before the display
+        // default above — a teacher with no real rate on record gets
+        // NO equivalent, never one derived from the default figure.
+        fxEquivalent: Number(t.rate) > 0 ? formatIndicativeEquivalent(Number(t.rate)) : null,
         // Unrated stays unrated (null) — never defaulted to 5 stars.
         rating: (t.rating != null && Number.isFinite(Number(t.rating))) ? Number(t.rating) : null,
         reviewsCount: t.reviewsCount || 0
@@ -166,6 +172,7 @@ export default function TutorShowcase({
               <TeacherCard
                 key={tutor.id || tutor.uid}
                 tutor={tutor}
+                fxEquivalent={selectedCurrency === 'NGN' ? tutor.fxEquivalent : null}
                 selectedCurrency={selectedCurrency}
                 formatCurrency={formatCurrency}
                 convertMinor={convertMinor}

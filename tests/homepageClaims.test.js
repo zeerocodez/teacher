@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
+import { INDICATIVE_FX_RATES, formatIndicativeEquivalent } from '../src/utils/fxEquivalents.js';
 
 const ROOT = process.cwd();
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -295,4 +296,76 @@ test('parent surfaces: no blanket background-checked / verified-tutor claims (Bu
   assert.ok(surfaces['src/components/PrivacyModal.jsx'].includes('public grade and vetting checklist'), 'PrivacyModal must carry the grade/checklist framing');
   assert.ok(surfaces['src/components/ParentDashboard.jsx'].includes('Browse tutors by grade and vetting checklist'), 'parent guide must carry the grade/checklist framing');
   assert.ok(surfaces['src/components/RequestTutorModal.jsx'].includes('grade and vetting checklist is public'), 'request modal must carry the grade/checklist framing');
+});
+
+test('homepage: international section — diaspora front door, capability framing (3 Dec 2026)', () => {
+  // The Phase 1 front door from the international expansion plan,
+  // adapted onto the homepage (Emmanuel chose to upgrade this page
+  // rather than launch a separate diaspora page): ONE new section
+  // for parents abroad, placed after Learning for Yourself. Its copy
+  // lives in i18n in all three locales, like the hero strings, and
+  // the whole section is bound by the BANNED_PHRASES scan above.
+  assert.ok(appJsx.includes('Learning From Abroad'), 'international section missing from App.jsx');
+  assert.ok(appJsx.includes("t('intlEyebrow')"), 'intl section must render its eyebrow from i18n');
+  assert.ok(i18n.includes('Nigerian teachers you can check'), 'EN intl headline missing from i18n');
+  assert.ok(i18n.includes('for your child, wherever you live.'), 'EN intl headline line 2 missing from i18n');
+  assert.ok(i18n.includes('Des enseignants nigérians que vous pouvez vérifier'), 'FR intl headline missing from i18n');
+  assert.ok(i18n.includes('Walimu wa Nigeria unaoweza kuwakagua'), 'SW intl headline missing from i18n');
+  // The four pillars, in the EN copy: curriculum, heritage, timezone,
+  // trust — each one shipped product truth.
+  for (const pillar of ["Your child's curriculum", 'Heritage, kept alive', 'Lessons in your timezone', 'Check before you commit']) {
+    assert.ok(i18n.includes(pillar), `intl pillar missing from i18n: ${pillar}`);
+  }
+  // Capability framing: curriculum capture shipped today and no
+  // teacher has selected a curriculum tag yet, so the copy offers
+  // the match — it never claims tutors for a curriculum exist today.
+  assert.ok(i18n.includes('match you with a teacher who teaches it'), 'curriculum pillar must use capability framing');
+  assert.ok(!i18n.includes('we have Cambridge tutors'), 'intl copy must not claim Cambridge tutors exist');
+  assert.ok(!appJsx.includes('we have Cambridge tutors'), 'intl copy must not claim Cambridge tutors exist');
+  // The section's CTA routes into the existing Request a Tutor flow
+  // (which now asks curriculum + timezone) — no new funnel.
+  const sectionStart = appJsx.indexOf('Learning From Abroad');
+  const sectionEnd = appJsx.indexOf('Tutor Showcase', sectionStart);
+  const section = appJsx.slice(sectionStart, sectionEnd);
+  assert.ok(section.includes('openRequestTutor()'), 'intl section CTA must open the request flow');
+  assert.ok(section.includes("t('intlCta')"), 'intl CTA label must come from i18n');
+  // International-edition bans (expansion plan §4.3): no borrowed
+  // foreign credentials and no blanket background-check claim
+  // anywhere in the homepage sources.
+  for (const [file, source] of Object.entries(homepageSources)) {
+    assert.ok(!source.includes('DBS'), `${file} borrows a foreign credential (DBS)`);
+    assert.ok(!source.includes('Ofsted'), `${file} borrows a foreign credential (Ofsted)`);
+    assert.ok(!source.includes('background-checked'), `${file} claims blanket background checks`);
+  }
+});
+
+test('homepage: indicative FX equivalents derive only from real rates (3 Dec 2026)', () => {
+  // Display aid only (expansion plan §3.4 Option A): EduVistar
+  // charges in ₦; the equivalent is a rough guide beside the real
+  // ₦ rate on showcase cards. The constants are pinned exactly —
+  // changing them is a deliberate, reviewable act (Emmanuel corrects
+  // them as rates move).
+  assert.equal(INDICATIVE_FX_RATES.GBP, 0.0005, 'GBP indicative rate changed — deliberate? update the pin and the report');
+  assert.equal(INDICATIVE_FX_RATES.USD, 0.00065, 'USD indicative rate changed — deliberate? update the pin and the report');
+  assert.equal(formatIndicativeEquivalent(400000), '≈ £2.00 · $2.60 · charged in ₦');
+  assert.equal(formatIndicativeEquivalent(500000), '≈ £2.50 · $3.25 · charged in ₦');
+  // No real rate → no equivalent. An equivalent is never derived
+  // from an invented figure (e.g. the showcase's display default).
+  for (const bad of [0, -100, null, undefined, NaN, 'abc']) {
+    assert.equal(formatIndicativeEquivalent(bad), null, `equivalent must be null for ${String(bad)}`);
+  }
+  // Wiring: the showcase computes the equivalent from the RAW server
+  // rate (before its display default is applied) and passes it only
+  // in the ₦ view; the card renders it only when one is passed in.
+  const showcase = readSrc('src/components/TutorShowcase.jsx');
+  assert.ok(
+    showcase.includes('Number(t.rate) > 0 ? formatIndicativeEquivalent(Number(t.rate)) : null'),
+    'showcase must derive the equivalent from the raw rate only'
+  );
+  assert.ok(
+    showcase.includes("selectedCurrency === 'NGN' ? tutor.fxEquivalent : null"),
+    'equivalent must render only beside the ₦ rate'
+  );
+  const directory = readSrc('src/components/TutorDirectory.jsx');
+  assert.ok(directory.includes('{fxEquivalent && ('), 'TeacherCard must render the equivalent conditionally');
 });

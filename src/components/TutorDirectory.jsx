@@ -1359,6 +1359,7 @@ export default function TutorDirectory({
 // lives with the directory that owns the design.)
 export function TeacherCard({
   tutor,
+  fxEquivalent = null,
   selectedCurrency = 'NGN',
   formatCurrency,
   convertMinor,
@@ -1432,6 +1433,16 @@ export function TeacherCard({
               {safeFormatCurrency(convertedRate, selectedCurrency)}
             </span>
             <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
+            {/* Indicative £/$ equivalent (homepage showcase only,
+                passed in by TutorShowcase): derived from the teacher's
+                real rate on record — when no real rate exists the
+                prop is null and nothing renders here. Display aid
+                only; the charge is always in ₦. */}
+            {fxEquivalent && (
+              <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
+                {fxEquivalent}
+              </span>
+            )}
           </div>
         </div>
 
