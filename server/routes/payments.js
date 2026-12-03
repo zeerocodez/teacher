@@ -570,6 +570,9 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             teacherName,
             slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
             durationMinutes: SESSION_DURATION_MINUTES,
+            // Same capture as the wallet path: the teacher's stored
+            // timezone is the zone the slot's wall-clock times use.
+            timezone: (teacherRec && teacherRec.timezone) || 'Africa/Lagos',
             fundingSource: 'card',
             subject,
             curriculum,

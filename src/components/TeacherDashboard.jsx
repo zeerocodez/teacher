@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
+import { sessionZoneAbbr } from '../utils/timezone';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { uploadFileHosted } from '../utils/upload';
@@ -1382,7 +1383,7 @@ export default function TeacherDashboard({
                           Class with {request.studentName} (Parent: Ngozi A.)
                         </h4>
                         <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                          Proposed Slot: <span className="font-bold">{request.slot.day} at {request.slot.time}</span> · Value: {formatCurrency(convertMinor(request.cost, selectedCurrency), selectedCurrency)}
+                          Proposed Slot: <span className="font-bold">{request.slot.day} at {request.slot.time} ({sessionZoneAbbr(request)})</span> · Value: {formatCurrency(convertMinor(request.cost, selectedCurrency), selectedCurrency)}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 w-full md:w-auto">
@@ -1423,7 +1424,7 @@ export default function TeacherDashboard({
                             {session.studentName} {session.parentName ? `(Parent: ${session.parentName})` : ''}
                           </h4>
                           <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-0.5 uppercase">
-                            {session.slot.day} · {session.slot.time} · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
+                            {session.slot.day} · {session.slot.time} ({sessionZoneAbbr(session)}) · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
                           </span>
                           <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-1 uppercase">
                             ✓ {session.status}
@@ -3064,7 +3065,7 @@ export default function TeacherDashboard({
             <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 mb-4 font-mono text-[11px] space-y-2">
               <div className="flex justify-between border-b border-brand-moss/5 pb-2">
                 <span>Scheduled Slot:</span>
-                <span className="font-bold">{selectedClockSession.slot.day} at {selectedClockSession.slot.time}</span>
+                <span className="font-bold">{selectedClockSession.slot.day} at {selectedClockSession.slot.time} ({sessionZoneAbbr(selectedClockSession)})</span>
               </div>
               <div className="flex justify-between border-b border-brand-moss/5 pb-2">
                 <span>Total Billed Time:</span>

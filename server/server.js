@@ -1870,7 +1870,7 @@ function findRequesterAccount(request) {
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
-  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType } = req.body;
+  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
@@ -1883,6 +1883,19 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
   const trimmedEmail = typeof email === 'string' ? email.trim() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
     return res.status(400).json({ error: "A valid email address is required — we send your match updates, confirmations and invoices by email." });
+  }
+
+  // Timezone (Emmanuel, 3 Dec 2026): the requester may be in a
+  // different zone from the teacher (diaspora parents) — the request
+  // stores their zone so the schedule preferences are unambiguous.
+  // Anything Intl cannot resolve falls back to Africa/Lagos; a request
+  // is never rejected over a zone string.
+  let requestTimezone = 'Africa/Lagos';
+  if (typeof timezone === 'string' && timezone.trim() && timezone.length <= 64) {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: timezone.trim() });
+      requestTimezone = timezone.trim();
+    } catch { /* unresolvable zone — keep the Lagos default */ }
   }
 
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -1898,6 +1911,7 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     locationCity: locationCity ? sanitizeText(locationCity) : 'Lagos',
     locationArea: locationArea ? sanitizeText(locationArea) : '',
     frequency: frequency ? sanitizeText(frequency) : '3 Days / Week',
+    timezone: requestTimezone,
     budget: budget ? sanitizeText(budget) : 'Standard',
     notes: notes ? sanitizeText(notes) : '',
     // The "Who are the lessons for?" fork, stored on the request so
@@ -2033,6 +2047,7 @@ app.get('/api/tutor-requests/mine', authenticateToken, (req, res) => {
         subjects: r.subjects || [],
         studentClass: r.studentClass || '',
         lessonMode: r.lessonMode || '',
+        timezone: r.timezone || 'Africa/Lagos',
         locationCity: r.locationCity || '',
         status: r.status || 'Pending Match',
         createdAt: r.createdAt,
@@ -4131,6 +4146,11 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         cost: costPerSession,
         slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
         durationMinutes: SESSION_DURATION_MINUTES,
+        // The zone the slot's wall-clock times belong to: the teacher's
+        // stored timezone (Emmanuel, 3 Dec 2026). Captured at booking so
+        // both sides can be shown the same time WITH its zone label;
+        // the timing engine itself stays zone-naive by design.
+        timezone: teacherProfile.timezone || 'Africa/Lagos',
         fundingSource: "wallet",
         status: "Pending Confirmation",
         arrivalPin,

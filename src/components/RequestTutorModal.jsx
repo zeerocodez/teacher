@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { EXPANSION_GROUPS } from '../utils/subjectCatalogue';
+import { GRADE_LEVEL_GROUPS, SIBLING_LEVEL_GROUPS, ADULT_LEVEL_VALUE, normalizeLevelValue } from '../utils/gradeLevels';
+import { getUserTimezone, getTimezoneAbbr, COMMON_TIMEZONES, isValidTimeZone } from '../utils/timezone';
 import { 
   X, 
   Sparkles, 
@@ -21,6 +23,17 @@ import {
   Users
 } from 'lucide-react';
 
+// Preferred-time options: the stored VALUES are the pre-existing
+// strings (requests already stored with them stay meaningful); labels
+// differ only where the old <option> text did.
+const PREFERRED_TIME_OPTIONS = [
+  { value: 'After School (4:00 PM – 6:00 PM)', label: 'After School (4:00 PM – 6:00 PM)' },
+  { value: 'Evenings (6:00 PM – 8:00 PM)', label: 'Evenings (6:00 PM – 8:00 PM)' },
+  { value: 'Mornings / Homeschool (9:00 AM – 1:00 PM)', label: 'Mornings / Homeschooling (9:00 AM – 1:00 PM)' },
+  { value: 'Weekends Only (Saturdays & Sundays)', label: 'Weekends Only (Saturdays & Sundays)' },
+  { value: 'Flexible', label: 'Flexible / Discuss with Tutor' },
+];
+
 export default function RequestTutorModal({ isOpen, onClose, requestSeed = null }) {
   // Session continuity: a request interrupted by a tab reload resumes
   // at the same step with the same answers (utils/continuity.js).
@@ -40,7 +53,10 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
 
   // Sibling Bundle State (10% Discount)
   const [isSiblingBundle, setIsSiblingBundle] = useState(() => draft?.isSiblingBundle ?? false);
-  const [siblingGrade, setSiblingGrade] = useState(() => draft?.siblingGrade ?? 'Primary (Ages 6–11)');
+  // Drafts saved before the 3 Dec taxonomy fix can hold the old sibling
+  // select's divergent strings — normalise them onto the canonical list
+  // so the picker never opens on a value it cannot show.
+  const [siblingGrade, setSiblingGrade] = useState(() => normalizeLevelValue(draft?.siblingGrade ?? 'Primary (Ages 6–11)'));
   const [siblingSubjects, setSiblingSubjects] = useState(() => draft?.siblingSubjects ?? '');
 
   const [lessonMode, setLessonMode] = useState(() => draft?.lessonMode ?? 'home'); // 'home' | 'online' | 'both'
@@ -51,6 +67,15 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
   const [preferredTime, setPreferredTime] = useState(() => draft?.preferredTime ?? 'After School (4:00 PM – 6:00 PM)');
   const [budgetTier, setBudgetTier] = useState(() => draft?.budgetTier ?? 'standard'); // 'starter' | 'standard' | 'intensive'
 
+  // Timezone (Emmanuel, 3 Dec 2026): students and teachers may be in
+  // different zones — the request captures the requester's zone so the
+  // schedule preferences are unambiguous. Defaults to the visitor's
+  // detected zone; the selector lives on the schedule step.
+  const [timezone, setTimezone] = useState(() => {
+    const saved = draft?.timezone;
+    return (typeof saved === 'string' && isValidTimeZone(saved)) ? saved : getUserTimezone();
+  });
+
   // "Who are the lessons for?" fork (Emmanuel, 2 Dec 2026): 'child' is
   // the original parent flow; 'self' is an adult requesting lessons for
   // themselves. The choice is stored on the tutor request server-side.
@@ -59,8 +84,9 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
   const chooseLearnerType = (type) => {
     setLearnerType(type);
     // An adult picking "Myself" should not be left on a school-grade
-    // default: move the level to the adult option (they can change it).
-    if (type === 'self') setStudentClass('Adult Education / Languages');
+    // default: move the level to the general Adults entry (they can
+    // change it).
+    if (type === 'self') setStudentClass(ADULT_LEVEL_VALUE);
   };
 
   const [parentName, setParentName] = useState(() => draft?.parentName ?? '');
@@ -89,13 +115,13 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
         open: true, step, studentClass, selectedSubjects, customSubjectInput,
         isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
         locationCity, locationArea, frequency, preferredTime, budgetTier,
-        parentName, phone, email, notes, learnerType,
+        parentName, phone, email, notes, learnerType, timezone,
       });
     }
   }, [isOpen, step, studentClass, selectedSubjects, customSubjectInput,
       isSiblingBundle, siblingGrade, siblingSubjects, lessonMode,
       locationCity, locationArea, frequency, preferredTime, budgetTier,
-      parentName, phone, email, notes, learnerType]);
+      parentName, phone, email, notes, learnerType, timezone]);
 
   useEffect(() => {
     if (!isOpen && getFlowDraft('requestTutor')) {
@@ -183,6 +209,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
       locationArea,
       frequency,
       preferredTime,
+      timezone,
       budget: budgetTier,
       notes
     };
@@ -211,6 +238,13 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
 
   if (!isOpen) return null;
 
+  // The timezone selector offers the curated diaspora list; the
+  // visitor's own detected zone is prepended when it is not listed, so
+  // the current value is always selectable.
+  const timezoneOptions = COMMON_TIMEZONES.some(z => z.value === timezone)
+    ? COMMON_TIMEZONES
+    : [{ value: timezone, label: `${timezone.replace(/_/g, ' ')} (your timezone)` }, ...COMMON_TIMEZONES];
+
   const whatsappMessage = encodeURIComponent(
     `Hello EduVista Africa! I just submitted a tutor request on eduvistar.com:\n\n` +
     (isSelfRequest ? `• Learner: ${parentName || 'Learner'} (booking for myself)\n` : `• Parent: ${parentName || 'Parent'}\n`) +
@@ -218,7 +252,8 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
     `• Student 1 Subjects: ${selectedSubjects.join(', ')}\n` +
     (isSiblingBundle ? `• Sibling Bundle (10% Off): Yes (${siblingGrade}${siblingSubjects ? ` - ${siblingSubjects}` : ''})\n` : '') +
     `• Delivery: ${lessonMode === 'home' ? `Home Lesson in ${locationCity} (${locationArea || 'Nearby'})` : 'Online Classes'}\n` +
-    `• Schedule: ${frequency}\n\n` +
+    `• Schedule: ${frequency} — ${preferredTime}\n` +
+    `• Timezone: ${timezone}\n\n` +
     `Please help connect me with 2 vetted tutors.`
   );
 
@@ -233,7 +268,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
         {/* Close Button */}
         <button 
           onClick={onClose}
-          className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20 cursor-pointer"
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -287,7 +322,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
               </div>
               <div className="flex justify-between items-center">
                 <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Schedule</span>
-                <span className="font-heading font-bold text-brand-clay">{frequency}</span>
+                <span className="font-heading font-bold text-brand-clay">{frequency} · {getTimezoneAbbr(timezone)}</span>
               </div>
             </div>
 
@@ -304,7 +339,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
               </a>
               <button
                 onClick={onClose}
-                className="w-full py-3 rounded-full text-brand-charcoal/70 hover:text-brand-moss font-sans text-xs font-medium cursor-pointer"
+                className="w-full min-h-[44px] py-3 rounded-full text-brand-charcoal/70 hover:text-brand-moss font-sans text-xs font-medium cursor-pointer"
               >
                 Return to Directory
               </button>
@@ -366,7 +401,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                     <button
                       type="button"
                       onClick={() => chooseLearnerType('child')}
-                      className={`py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
+                      className={`min-h-[48px] py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
                         !isSelfRequest
                           ? 'border-brand-clay bg-brand-clay/5 text-brand-moss shadow-xs'
                           : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
@@ -377,7 +412,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                     <button
                       type="button"
                       onClick={() => chooseLearnerType('self')}
-                      className={`py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
+                      className={`min-h-[48px] py-3 px-3 rounded-xl border text-xs font-heading font-bold transition-all cursor-pointer ${
                         isSelfRequest
                           ? 'border-brand-clay bg-brand-clay/5 text-brand-moss shadow-xs'
                           : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
@@ -389,23 +424,48 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
+                  <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
                     {isSelfRequest ? 'Your Level' : 'Student Grade / Level'}
-                  </label>
-                  <select
-                    value={studentClass}
-                    onChange={(e) => setStudentClass(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  >
-                    <option value="Early Childhood (Ages 3–5)">Early Childhood & Pre-School (Ages 3–5)</option>
-                    <option value="Primary (Ages 6–11)">Primary School (Primary 1–6 / Ages 6–11)</option>
-                    <option value="Common Entrance & Checkpoint">Primary 6 & Common Entrance Preparation</option>
-                    <option value="Junior Secondary (JSS 1–3 / BECE)">Junior Secondary (JSS 1–3 / BECE)</option>
-                    <option value="Senior Secondary (SSS 1–3 / WAEC / JAMB)">Senior Secondary (SSS 1–3 / WAEC / JAMB / NECO)</option>
-                    <option value="British Curriculum (Cambridge IGCSE)">British Curriculum (Cambridge Primary, Checkpoint, IGCSE)</option>
-                    <option value="Coding, AI & Robotics">Coding, AI & Tech Skills (Kids & Teens)</option>
-                    <option value="Adult Education / Languages">Adult Literacy / Yoruba / Igbo / Hausa</option>
-                  </select>
+                  </span>
+                  {/* Level taxonomy (utils/gradeLevels.js): children, teens
+                      and adults are SEPARATE groups (Emmanuel, 3 Dec
+                      2026) — no kids-and-teens lumping, and adults get a
+                      general entry, not a literacy-only catch-all.
+                      Rendered as tappable rows, not a native <select>:
+                      on phones the native picker dumps a cramped
+                      full-screen overlay (Emmanuel's screenshots), while
+                      rows give ≥48px tap targets and stay in context. */}
+                  <div role="radiogroup" aria-label={isSelfRequest ? 'Your Level' : 'Student Grade / Level'} className="space-y-3.5">
+                    {GRADE_LEVEL_GROUPS.map(group => (
+                      <div key={group.id}>
+                        <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-1.5">{group.label}</span>
+                        <div className="space-y-1.5">
+                          {group.levels.map(level => {
+                            const active = studentClass === level.value;
+                            return (
+                              <button
+                                key={level.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                onClick={() => setStudentClass(level.value)}
+                                className={`w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left text-sm transition-all cursor-pointer ${
+                                  active
+                                    ? 'border-brand-clay bg-brand-clay/5 text-brand-moss font-bold shadow-xs'
+                                    : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                                }`}
+                              >
+                                <span className={`w-[18px] h-[18px] rounded-full border-2 shrink-0 flex items-center justify-center ${active ? 'border-brand-clay' : 'border-brand-moss/30'}`}>
+                                  {active && <span className="w-2 h-2 rounded-full bg-brand-clay" />}
+                                </span>
+                                <span className="leading-snug">{level.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -420,7 +480,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                           key={s}
                           type="button"
                           onClick={() => toggleSubject(s)}
-                          className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                          className={`min-h-[44px] py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                             active
                               ? 'border-brand-clay bg-brand-clay text-white shadow-xs font-bold'
                               : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
@@ -448,7 +508,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                               key={s}
                               type="button"
                               onClick={() => toggleSubject(s)}
-                              className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
+                              className={`min-h-[44px] py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
                                 active
                                   ? 'border-brand-clay bg-brand-clay text-white shadow-xs font-bold'
                                   : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
@@ -474,7 +534,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                             key={s}
                             type="button"
                             onClick={() => toggleSubject(s)}
-                            className="py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer border-brand-clay bg-brand-clay text-white shadow-xs font-bold"
+                            className="min-h-[44px] py-2 px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer border-brand-clay bg-brand-clay text-white shadow-xs font-bold"
                           >
                             ✓ {s}
                           </button>
@@ -491,12 +551,12 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                       value={customSubjectInput}
                       onChange={(e) => setCustomSubjectInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomSubject(e); }}
-                      className="flex-1 bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="flex-1 min-h-[44px] bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomSubject}
-                      className="py-2 px-4 rounded-xl bg-brand-moss text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-brand-moss/90 cursor-pointer"
+                      className="min-h-[44px] py-2 px-4 rounded-xl bg-brand-moss text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-brand-moss/90 cursor-pointer"
                     >
                       Add
                     </button>
@@ -508,7 +568,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                 {!isSelfRequest && (
                 <div className="p-3.5 rounded-2xl border border-dashed border-brand-clay/40 bg-brand-clay/5">
                   <div 
-                    className="flex items-center justify-between cursor-pointer"
+                    className="flex items-center justify-between cursor-pointer min-h-[44px]"
                     onClick={() => setIsSiblingBundle(!isSiblingBundle)}
                   >
                     <div className="flex items-center gap-2.5">
@@ -540,14 +600,19 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                         <select
                           value={siblingGrade}
                           onChange={(e) => setSiblingGrade(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-lg px-2.5 py-1.5 text-xs text-brand-charcoal outline-none focus:border-brand-clay"
+                          className="w-full min-h-[44px] bg-white border border-brand-moss/10 rounded-lg px-2.5 py-2.5 text-xs text-brand-charcoal outline-none focus:border-brand-clay"
                         >
-                          <option value="Early Childhood (Ages 3–5)">Early Childhood & Pre-School</option>
-                          <option value="Primary (Ages 6–11)">Primary School (Primary 1–6)</option>
-                          <option value="Common Entrance & Checkpoint">Common Entrance Prep</option>
-                          <option value="Junior Secondary (JSS 1–3)">Junior Secondary (JSS 1–3)</option>
-                          <option value="Senior Secondary (SSS 1–3)">Senior Secondary (SSS 1–3)</option>
-                          <option value="Cambridge IGCSE">British / Cambridge IGCSE</option>
+                          {/* Same canonical taxonomy as the main picker
+                              (children + teens groups) — the sibling
+                              select previously carried its own divergent
+                              value strings. */}
+                          {SIBLING_LEVEL_GROUPS.map(group => (
+                            <optgroup key={group.id} label={group.label}>
+                              {group.levels.map(level => (
+                                <option key={level.value} value={level.value}>{level.label}</option>
+                              ))}
+                            </optgroup>
+                          ))}
                         </select>
                       </div>
                       <div>
@@ -578,7 +643,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                       setErrorMsg('');
                       setStep(2);
                     }}
-                    className="py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
                   >
                     <span>Next: Delivery Mode</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -646,7 +711,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                         <select
                           value={locationCity}
                           onChange={(e) => setLocationCity(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-xs"
+                          className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-xs"
                         >
                           <option value="Lagos">Lagos State</option>
                           <option value="Abuja">Abuja (FCT)</option>
@@ -665,7 +730,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                           placeholder="e.g. Lekki Phase 1, Ikeja GRA, Wuse 2"
                           value={locationArea}
                           onChange={(e) => setLocationArea(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
+                          className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
                         />
                       </div>
                     </div>
@@ -680,7 +745,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Back
                   </button>
@@ -694,7 +759,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                       setErrorMsg('');
                       setStep(3);
                     }}
-                    className="py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
                   >
                     <span>Next: Schedule</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -719,7 +784,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                       <div
                         key={f.label}
                         onClick={() => setFrequency(f.label)}
-                        className={`p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all ${
+                        className={`min-h-[56px] flex flex-col items-center justify-center p-3.5 rounded-2xl border-2 text-center cursor-pointer transition-all ${
                           frequency === f.label
                             ? 'border-brand-clay bg-brand-clay/5 font-bold text-brand-moss'
                             : 'border-brand-moss/10 bg-white text-brand-charcoal/80 hover:border-brand-moss/25'
@@ -733,34 +798,73 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
-                    Preferred Time of Day
+                  <label htmlFor="request-timezone" className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">
+                    Your Timezone
                   </label>
+                  {/* A native select is right here (a long zone list is
+                      what it is for); the level and time-of-day pickers
+                      moved to tappable rows because their short lists
+                      dumped a cramped overlay on phones. */}
                   <select
-                    value={preferredTime}
-                    onChange={(e) => setPreferredTime(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-xs"
+                    id="request-timezone"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal text-sm focus:outline-none focus:border-brand-clay"
                   >
-                    <option value="After School (4:00 PM – 6:00 PM)">After School (4:00 PM – 6:00 PM)</option>
-                    <option value="Evenings (6:00 PM – 8:00 PM)">Evenings (6:00 PM – 8:00 PM)</option>
-                    <option value="Mornings / Homeschool (9:00 AM – 1:00 PM)">Mornings / Homeschooling (9:00 AM – 1:00 PM)</option>
-                    <option value="Weekends Only (Saturdays & Sundays)">Weekends Only (Saturdays & Sundays)</option>
-                    <option value="Flexible">Flexible / Discuss with Tutor</option>
+                    {timezoneOptions.map(z => (
+                      <option key={z.value} value={z.value}>{z.label}</option>
+                    ))}
                   </select>
+                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1.5 leading-relaxed">
+                    Students and teachers can be in different time zones — we match your schedule in yours.
+                  </p>
+                </div>
+
+                <div>
+                  <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1">
+                    Preferred Time of Day
+                  </span>
+                  <span className="font-sans text-[11px] text-brand-charcoal/60 block mb-2">
+                    Times in your timezone ({getTimezoneAbbr(timezone)})
+                  </span>
+                  <div role="radiogroup" aria-label="Preferred Time of Day" className="space-y-1.5">
+                    {PREFERRED_TIME_OPTIONS.map(opt => {
+                      const active = preferredTime === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setPreferredTime(opt.value)}
+                          className={`w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left text-sm transition-all cursor-pointer ${
+                            active
+                              ? 'border-brand-clay bg-brand-clay/5 text-brand-moss font-bold shadow-xs'
+                              : 'border-brand-moss/10 bg-white text-brand-charcoal hover:bg-brand-moss/5'
+                          }`}
+                        >
+                          <span className={`w-[18px] h-[18px] rounded-full border-2 shrink-0 flex items-center justify-center ${active ? 'border-brand-clay' : 'border-brand-moss/30'}`}>
+                            {active && <span className="w-2 h-2 rounded-full bg-brand-clay" />}
+                          </span>
+                          <span className="leading-snug">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="pt-4 flex justify-between">
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Back
                   </button>
                   <button
                     type="button"
                     onClick={() => { setErrorMsg(''); setStep(4); }}
-                    className="py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
                   >
                     <span>Next: Contact Details</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -784,7 +888,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                       placeholder={isSelfRequest ? 'e.g. Ngozi Adeleke' : 'e.g. Mrs. Ngozi Adeleke'}
                       value={parentName}
                       onChange={(e) => setParentName(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
+                      className="w-full min-h-[44px] bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay"
                     />
                   </div>
                 </div>
@@ -802,7 +906,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                         placeholder="e.g. 08012345678"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay font-mono"
+                        className="w-full min-h-[44px] bg-white border border-brand-moss/10 rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay font-mono"
                       />
                     </div>
                   </div>
@@ -819,7 +923,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                         placeholder="e.g. parent@example.com"
                         value={email}
                         onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(''); }}
-                        className={`w-full bg-white border rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay ${emailError ? 'border-rose-300' : 'border-brand-moss/10'}`}
+                        className={`w-full min-h-[44px] bg-white border rounded-xl pl-10 pr-4 py-3 text-brand-charcoal text-xs focus:outline-none focus:border-brand-clay ${emailError ? 'border-rose-300' : 'border-brand-moss/10'}`}
                       />
                     </div>
                     {emailError && (
@@ -850,14 +954,14 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] py-3 px-5 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Back
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="py-3.5 px-8 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center gap-2 cursor-pointer transition-all"
+                    className="min-h-[48px] py-3.5 px-8 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center gap-2 cursor-pointer transition-all"
                   >
                     {submitting ? 'Submitting Request...' : 'Find My Vetted Tutors →'}
                   </button>

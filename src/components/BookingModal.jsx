@@ -2,12 +2,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { X, Calendar, CreditCard, Shield, ShieldCheck, Clock, Lock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
-import { 
-  getUserTimezone, 
-  getTimezoneAbbr, 
-  convertWatTimeToLocal, 
-  generateGoogleCalendarUrl, 
-  downloadIcsCalendarInvite 
+import {
+  getUserTimezone,
+  getTimezoneAbbr,
+  convertZoneTime,
+  generateGoogleCalendarUrl,
+  downloadIcsCalendarInvite
 } from '../utils/timezone';
 
 export default function BookingModal({ 
@@ -36,6 +36,13 @@ export default function BookingModal({
 
   const userTimezone = useMemo(() => getUserTimezone(), []);
   const timezoneAbbr = useMemo(() => getTimezoneAbbr(userTimezone), [userTimezone]);
+  // Slot wall-clock times are expressed in the TEACHER's stored
+  // timezone (default Africa/Lagos — the platform's original
+  // assumption), not hardcoded WAT: a teacher in Nairobi or London
+  // publishes availability in their own zone (Emmanuel, 3 Dec 2026).
+  // Display conversion only — the booking/timing engine is unchanged.
+  const teacherTimezone = teacher?.timezone || 'Africa/Lagos';
+  const teacherTzAbbr = useMemo(() => getTimezoneAbbr(teacherTimezone), [teacherTimezone]);
 
   const [paymentMethod, setPaymentMethod] = useState('bank');
   const [copiedAccount, setCopiedAccount] = useState(false);
@@ -520,7 +527,7 @@ export default function BookingModal({
                   Scheduled Time Slots (Automatically Converted to {timezoneAbbr})
                 </span>
                 {confirmedBooking.slotsData.map((slot, idx) => {
-                  const timeInfo = convertWatTimeToLocal(slot.time, slot.dateString, userTimezone);
+                  const timeInfo = convertZoneTime(slot.time, slot.dateString, teacherTimezone, userTimezone);
                   return (
                     <div key={idx} className="bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center">
                       <div>
@@ -529,9 +536,9 @@ export default function BookingModal({
                           {timeInfo.localTime} ({timezoneAbbr})
                         </span>
                       </div>
-                      {!timeInfo.isWat && (
+                      {!timeInfo.isSourceZone && (
                         <span className="font-mono text-[9px] text-brand-charcoal/50 bg-white px-2 py-1 rounded">
-                          Tutor: {timeInfo.watTime} WAT
+                          Tutor: {timeInfo.sourceTime} {timeInfo.sourceAbbr}
                         </span>
                       )}
                     </div>
@@ -553,7 +560,8 @@ export default function BookingModal({
                     tutorName: teacher.name,
                     subject: confirmedBooking.subject,
                     dateString: confirmedBooking.slotsData[0]?.dateString,
-                    timeWatString: confirmedBooking.slotsData[0]?.time
+                    timeWatString: confirmedBooking.slotsData[0]?.time,
+                    fromTz: teacherTimezone
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -570,7 +578,8 @@ export default function BookingModal({
                     tutorName: teacher.name,
                     subject: confirmedBooking.subject,
                     dateString: confirmedBooking.slotsData[0]?.dateString,
-                    timeWatString: confirmedBooking.slotsData[0]?.time
+                    timeWatString: confirmedBooking.slotsData[0]?.time,
+                    fromTz: teacherTimezone
                   })}
                   className="py-3 px-4 rounded-xl bg-white hover:bg-brand-moss/5 border border-brand-moss/20 text-brand-moss font-sans font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
@@ -933,14 +942,14 @@ export default function BookingModal({
               {/* Timezone conversion info ribbon */}
               <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-1.5 mb-2.5 flex items-center justify-between text-[10px] font-mono text-brand-charcoal/70">
                 <span>Your Time: <b>{userTimezone} ({timezoneAbbr})</b></span>
-                <span className="text-brand-charcoal/50 text-[9px]">Tutor WAT (Lagos UTC+1)</span>
+                <span className="text-brand-charcoal/50 text-[9px]">Tutor: {teacherTimezone.replace(/_/g, ' ')} ({teacherTzAbbr})</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
                 {slots.map(slot => {
                   const isSelected = selectedSlots.includes(slot.id);
                   const booked = isSlotBooked(slot);
-                  const timeInfo = convertWatTimeToLocal(slot.time, slot.dateString, userTimezone);
+                  const timeInfo = convertZoneTime(slot.time, slot.dateString, teacherTimezone, userTimezone);
 
                   return (
                     <button
@@ -953,7 +962,7 @@ export default function BookingModal({
                             : [...prev, slot.id]
                         );
                       }}
-                      className={`py-3 px-3.5 rounded-xl border text-left font-sans transition-all duration-300 ${
+                      className={`min-h-[52px] py-3 px-3.5 rounded-xl border text-left font-sans transition-all duration-300 ${
                         booked
                           ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed opacity-50'
                           : isSelected
@@ -966,12 +975,12 @@ export default function BookingModal({
                         {booked && <span className="text-[8px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-mono uppercase font-bold shrink-0">Booked</span>}
                       </span>
                       
-                      {/* Local Time + Tutor WAT Time */}
+                      {/* Local Time + Tutor's own-zone time */}
                       <span className="text-[10px] text-brand-charcoal/80 mt-1 block flex items-center gap-1 font-mono">
                         <Clock className="w-3 h-3 text-brand-clay shrink-0" />
                         <b className="text-brand-moss">{timeInfo.localTime}</b>
-                        {!timeInfo.isWat && (
-                          <span className="text-brand-charcoal/50 text-[8px]">({timeInfo.watTime} WAT)</span>
+                        {!timeInfo.isSourceZone && (
+                          <span className="text-brand-charcoal/50 text-[8px]">({timeInfo.sourceTime} {timeInfo.sourceAbbr})</span>
                         )}
                       </span>
                     </button>

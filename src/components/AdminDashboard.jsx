@@ -50,6 +50,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
+import { levelLabel } from '../utils/gradeLevels';
 import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
@@ -6540,7 +6541,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-3.5 text-xs font-sans">
                         <div>
                           <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Grade / Stage</span>
-                          <span className="font-bold text-brand-moss">{req.studentClass || 'Primary / Secondary'}</span>
+                          <span className="font-bold text-brand-moss">{levelLabel(req.studentClass) || 'Primary / Secondary'}</span>
                         </div>
                         <div>
                           <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Delivery Mode</span>

@@ -38,6 +38,8 @@ import { translations } from '../locales/i18n';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
+import { sessionZoneAbbr } from '../utils/timezone';
+import { levelLabel } from '../utils/gradeLevels';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -1446,7 +1448,7 @@ export default function ParentDashboard({
                     <p className="font-sans text-xs text-white/80 flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span><strong>Student:</strong> {nextSession.studentName || 'Your Child'}</span>
                       <span>·</span>
-                      <span><strong>Scheduled Time:</strong> {nextSession.slot ? `${nextSession.slot.day || ''} at ${nextSession.slot.time || ''}` : 'Confirmed Slot'}</span>
+                      <span><strong>Scheduled Time:</strong> {nextSession.slot ? `${nextSession.slot.day || ''} at ${nextSession.slot.time || ''} (${sessionZoneAbbr(nextSession)})` : 'Confirmed Slot'}</span>
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -1783,7 +1785,7 @@ export default function ParentDashboard({
                           </span>
                         </div>
                         <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
-                          Slot: <span className="font-bold">{session.slot.day} at {session.slot.time}</span> · Value: <span className="font-bold text-brand-moss">{formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}</span>
+                          Slot: <span className="font-bold">{session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})</span> · Value: <span className="font-bold text-brand-moss">{formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}</span>
                         </p>
                         
                         <div className="flex flex-wrap gap-2 mt-2">
@@ -1804,7 +1806,7 @@ export default function ParentDashboard({
                           </span>
                           
                           <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-brand-moss/5 border-brand-moss/15 text-brand-charcoal/70 flex items-center gap-1">
-                            ⏰ {session.slot.day} at {session.slot.time}
+                            ⏰ {session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})
                           </span>
                         </div>
 
@@ -2526,7 +2528,7 @@ export default function ParentDashboard({
                     <div key={r.id} className="flex flex-wrap items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
                       <div className="min-w-0 flex-1">
                         <span className="font-heading font-bold text-sm text-brand-moss block truncate">
-                          {(r.subjects || []).join(', ') || 'Tutoring'} · {r.studentClass}
+                          {(r.subjects || []).join(', ') || 'Tutoring'} · {levelLabel(r.studentClass)}
                         </span>
                         <span className="font-sans text-[11px] text-brand-charcoal/60 block">
                           {r.lessonMode}{r.locationCity ? ` · ${r.locationCity}` : ''}
