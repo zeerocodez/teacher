@@ -46,7 +46,7 @@ export default function PrivacyModal({ isOpen, onClose }) {
               1. What Data We Collect
             </h3>
             <p>
-              We collect information necessary to connect parents with background-checked tutors and secure payment escrows. This includes:
+              We collect information necessary to connect parents with tutors and to secure payment escrows. Every tutor carries a public grade and vetting checklist, so parents can see exactly what has been checked before they book. This includes:
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li><strong>For Parents & Students:</strong> Parent names, email addresses, phone numbers, children's names, dates of birth, academic subject interests, and curriculum goals (WAEC, JAMB, Cambridge IGCSE, etc.).</li>
@@ -62,7 +62,7 @@ export default function PrivacyModal({ isOpen, onClose }) {
               2. How We Use Your Data
             </h3>
             <p>
-              Your data is processed strictly to coordinate tutoring lessons and guarantee transaction protections:
+              Your data is processed strictly to coordinate tutoring lessons and protect transactions:
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li><strong>Instruction Coordination:</strong> Organizing lessons, assignments, grading cards, and generating student progress digests.</li>

@@ -20,6 +20,7 @@ import TeacherShareCard from './TeacherShareCard';
 import TeacherRateCard from './TeacherRateCard';
 import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
+import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
@@ -157,15 +158,13 @@ export default function TeacherDashboard({
   const [aiReportContent, setAiReportContent] = useState('');
   const [aiReportLoading, setAiReportLoading] = useState(false);
 
-  // Payout settings states
-  const [payoutMethod, setPayoutMethod] = useState('Paystack Bank Account');
+  // Payout states. The destination is no longer typed per request
+  // (Build 4): payouts go to the Paystack-verified bank account on file,
+  // managed by BankAccountForm in the Payout Settings panel below and
+  // surfaced here as the masked teacherProfile.bankAccount view.
   const [payoutRequestAmount, setPayoutRequestAmount] = useState(0);
   const [payoutMessage, setPayoutMessage] = useState('');
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
-  const [accountNumber, setAccountNumber] = useState('');
-  const [accountName, setAccountName] = useState('');
-  const [selectedBankCode, setSelectedBankCode] = useState('058');
-  const [selectedBankName, setSelectedBankName] = useState('Guaranty Trust Bank (GTBank)');
 
   // Starter assignment templates — plain built-in examples a teacher can
   // load and edit. These are NOT AI-generated and are never labelled as such.
@@ -913,23 +912,17 @@ export default function TeacherDashboard({
     e.preventDefault();
     if (payoutRequestAmount <= 0) return setPayoutMessage('Amount must be greater than zero.');
     if (wallet.balance < payoutRequestAmount) return setPayoutMessage('Insufficient settled balance.');
-    
+    if (!teacherProfile?.bankAccount) return setPayoutMessage('Add your bank account first — payouts are sent only to the verified account on file. Use the Payout Bank Account panel on this page.');
+
     setIsRequestingPayout(true);
     setPayoutMessage('');
     try {
       const response = await fetch(`${API_BASE}/payout/request`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ 
-          amount: payoutRequestAmount,
-          payoutMethod: payoutMethod,
-          bankDetails: payoutMethod === 'Paystack Bank Account' ? {
-            accountNumber,
-            accountName,
-            bankCode: selectedBankCode,
-            bankName: selectedBankName
-          } : null
-        })
+        // The server attaches the verified account on file itself;
+        // no bank details are sent from the client anymore.
+        body: JSON.stringify({ amount: payoutRequestAmount })
       });
       const data = await response.json();
       if (response.ok) {
@@ -978,6 +971,25 @@ export default function TeacherDashboard({
           </span>
         )}
       </div>
+
+      {/* Payout bank account prompt (Build 4): shown on every tab until a
+          Paystack-verified account is on file — payouts are blocked
+          without one, so the prompt does not hide in the Earnings tab. */}
+      {teacherProfile && !teacherProfile.bankAccount && (
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3 justify-between rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 shadow-sm">
+          <p className="font-sans text-xs text-amber-900 leading-relaxed">
+            <strong className="font-heading">Add your bank account to receive payouts.</strong>{' '}
+            Lesson earnings can only be paid to a bank account whose name we have verified with your bank. Payouts are paused until one is on file.
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveTab('earnings')}
+            className="min-h-[44px] px-5 rounded-xl bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors shrink-0"
+          >
+            Add Bank Account
+          </button>
+        </div>
+      )}
 
       {/* Dashboard Switcher Header */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6 mb-12 border-b border-brand-moss/10 pb-8">
@@ -2576,13 +2588,22 @@ export default function TeacherDashboard({
                       max={wallet.balance}
                       value={payoutRequestAmount}
                       onChange={(e) => setPayoutRequestAmount(parseInt(e.target.value))}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-3 min-h-[44px] focus:outline-none focus:border-brand-clay"
                     />
                   </div>
+                  {teacherProfile?.bankAccount ? (
+                    <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
+                      Paid to your account on file: <strong className="text-brand-moss">{teacherProfile.bankAccount.bankName || 'Bank'} {teacherProfile.bankAccount.accountNumberMasked}</strong> ({teacherProfile.bankAccount.accountName}).
+                    </p>
+                  ) : (
+                    <p className="font-sans text-[11px] font-bold text-amber-700 leading-relaxed">
+                      No bank account on file yet — add and verify one in the Payout Bank Account panel before requesting a payout.
+                    </p>
+                  )}
                   <button
                     type="submit"
-                    disabled={isRequestingPayout || wallet.balance <= 0}
-                    className="w-full py-2.5 bg-brand-moss hover:bg-brand-clay disabled:bg-brand-charcoal/20 text-white rounded-xl font-heading font-bold uppercase text-[10px] tracking-wider transition-colors"
+                    disabled={isRequestingPayout || wallet.balance <= 0 || !teacherProfile?.bankAccount}
+                    className="w-full py-3 min-h-[44px] bg-brand-moss hover:bg-brand-clay disabled:bg-brand-charcoal/20 text-white rounded-xl font-heading font-bold uppercase text-[10px] tracking-wider transition-colors"
                   >
                     {isRequestingPayout ? 'Processing...' : 'Request Payout'}
                   </button>
@@ -2594,88 +2615,21 @@ export default function TeacherDashboard({
                 </form>
 
                 <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-full px-3 py-1 w-fit mt-4">
-                  <ShieldCheck className="w-3.5 h-3.5 text-brand-clay" /> Payout Active
+                  <ShieldCheck className="w-3.5 h-3.5 text-brand-clay" /> {teacherProfile?.bankAccount ? 'Payout Active' : 'Payout Paused — No Account'}
                 </div>
               </div>
 
-              {/* Payout configuration settings */}
+              {/* Payout bank account settings (Build 4): one verified
+                  account on file replaces the old per-request bank form. */}
               <div className="lg:col-span-8 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4 font-sans text-xs">
-                <h5 className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">Payout Settings & Financials</h5>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Payout Method</label>
-                    <select
-                      value={payoutMethod}
-                      onChange={(e) => setPayoutMethod(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 text-xs focus:outline-none"
-                    >
-                      <option value="Wise Bank Direct">Wise Bank Direct</option>
-                      <option value="Paystack Bank Account">Paystack Bank Account</option>
-                      <option value="Mobile Money Wallet">Mobile Money Wallet</option>
-                    </select>
-                  </div>
-                </div>
+                <h5 className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">Payout Bank Account</h5>
+                <BankAccountForm
+                  mode="manage"
+                  getAuthHeaders={getAuthHeaders}
+                  savedAccount={teacherProfile?.bankAccount || null}
+                  onSaved={() => fetchData()}
+                />
 
-                {payoutMethod === 'Paystack Bank Account' && (
-                  <div className="border border-brand-moss/10 bg-brand-cream/10 p-4 rounded-2xl space-y-3.5 mt-2">
-                    <span className="font-mono text-[9px] text-brand-clay font-bold tracking-widest uppercase block mb-1">Local NGN Bank Details</span>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Account Number</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. 0123456789 (10 digits)"
-                          maxLength="10"
-                          value={accountNumber}
-                          onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 focus:outline-none focus:border-brand-clay text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Account Name</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. John Doe"
-                          value={accountName}
-                          onChange={(e) => setAccountName(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 focus:outline-none focus:border-brand-clay text-xs"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Select Bank</label>
-                      <select
-                        value={selectedBankCode}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setSelectedBankCode(val);
-                          const bName = [
-                            { code: '058', name: 'Guaranty Trust Bank (GTBank)' },
-                            { code: '057', name: 'Zenith Bank' },
-                            { code: '044', name: 'Access Bank' },
-                            { code: '033', name: 'United Bank for Africa (UBA)' },
-                            { code: '011', name: 'First Bank of Nigeria' },
-                            { code: '050', name: 'Sterling Bank' },
-                            { code: '219', name: 'Stanbic IBTC Bank' }
-                          ].find(b => b.code === val)?.name || 'GTBank';
-                          setSelectedBankName(bName);
-                        }}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 focus:outline-none text-xs"
-                      >
-                        <option value="058">Guaranty Trust Bank (GTBank)</option>
-                        <option value="057">Zenith Bank</option>
-                        <option value="044">Access Bank</option>
-                        <option value="033">United Bank for Africa (UBA)</option>
-                        <option value="011">First Bank of Nigeria</option>
-                        <option value="050">Sterling Bank</option>
-                        <option value="219">Stanbic IBTC Bank</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-                
                 {/* payout ledger log */}
                 <div className="pt-4 border-t border-brand-moss/5">
                   <span className="text-[9px] text-brand-charcoal/50 uppercase font-bold block mb-1.5">Payout History Ledger</span>

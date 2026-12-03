@@ -165,5 +165,11 @@ export function buildOnboardPayload(form, persisted) {
     govIdUrl: keepStr(f.govIdUrl, p.govIdUrl),
     degreeUrl: keepStr(f.degreeUrl, p.degreeUrl),
     cvUrl: keepStr(f.cvUrl, p.cvUrl),
+    // Payout bank account (Build 4): passed through ONLY when the wizard
+    // verified an account in this session. It is never taken from the
+    // persisted record — the dashboard payload carries only the masked
+    // view — and an absent field tells the endpoint to keep the account
+    // already on record.
+    ...(f.bankDetails ? { bankDetails: f.bankDetails } : {}),
   };
 }

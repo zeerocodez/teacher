@@ -919,8 +919,8 @@ export default function ParentDashboard({
       line: guideHasBooking
         ? 'You have a booking with us. Browse anytime to book more lessons.'
         : (isSelfAccount
-          ? 'Browse verified tutors, pick a time that suits you, and book in minutes.'
-          : 'Browse verified tutors, pick a time that suits your family, and book in minutes.'),
+          ? 'Browse tutors by grade and vetting checklist, pick a time that suits you, and book in minutes.'
+          : 'Browse tutors by grade and vetting checklist, pick a time that suits your family, and book in minutes.'),
       actionLabel: guideHasBooking ? 'Book another lesson' : 'Browse tutors',
       action: () => setActiveTab('marketplace')
     },
@@ -1226,7 +1226,7 @@ export default function ParentDashboard({
               {
                 id: 'marketplace',
                 label: 'Find & Book Tutors',
-                subtitle: teachers.length > 0 ? `${teachers.length} Vetted Educators` : 'Verified Educators',
+                subtitle: teachers.length > 0 ? `${teachers.length} Tutors · Grades Shown` : 'Browse by Grade & Checklist',
                 icon: Search,
                 badge: '1-on-1 Lessons'
               },
@@ -2327,7 +2327,7 @@ export default function ParentDashboard({
                   <span>Student Communication Book & Homework Diary</span>
                 </h2>
                 <p className="font-sans text-xs text-brand-charcoal/70 mt-1.5 max-w-2xl leading-relaxed">
-                  After every completed lesson, your verified tutor logs how the class went, your child's engagement, and specific extra homework assigned. All notes are saved to this permanent diary and dispatched to your WhatsApp.
+                  After every completed lesson, your tutor logs how the class went, your child's engagement, and specific extra homework assigned. All notes are saved to this permanent diary and dispatched to your WhatsApp.
                 </p>
               </div>
 
@@ -2433,7 +2433,7 @@ export default function ParentDashboard({
                       onClick={() => setActiveTab('marketplace')}
                       className="py-2.5 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
-                      Browse & Book Verified Tutors
+                      Browse & Book Tutors
                     </button>
                   </div>
                 );
@@ -2460,10 +2460,7 @@ export default function ParentDashboard({
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-heading font-bold text-sm text-brand-moss">{entry.teacherName || 'Verified Educator'}</span>
-                            <span className="text-[10px] font-mono font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                              Verified Tutor ✓
-                            </span>
+                            <span className="font-heading font-bold text-sm text-brand-moss">{entry.teacherName || 'Your Tutor'}</span>
                           </div>
                           <span className="font-mono text-2xs text-brand-charcoal/50 block mt-0.5 uppercase">
                             {entry.slot?.day || 'Scheduled'} {entry.slot?.time ? `· ${entry.slot.time}` : ''} · Student: <strong className="text-brand-moss">{entry.studentName}</strong>

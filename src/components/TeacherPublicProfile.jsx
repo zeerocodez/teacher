@@ -647,7 +647,7 @@ export default function TeacherPublicProfile({
             <div className="relative shrink-0">
               <img 
                 src={teacherAvatarSrc} 
-                alt={teacher.name || 'Verified Tutor'} 
+                alt={teacher.name || 'Tutor'} 
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl sm:rounded-[2rem] object-cover border-4 border-white shadow-md mx-auto sm:mx-0"
                 onError={handleAvatarError(teacher.name)}
               />

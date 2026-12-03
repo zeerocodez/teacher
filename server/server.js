@@ -26,6 +26,7 @@ import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
 import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
+import { createBankAccountClient, verifyAndBuildBankDetails, bankAccountView, getStoredBankDetails, payoutBankDetailsSnapshot, bankErrorResponse } from './lib/teacherBankAccount.js';
 import { notifyWhatsApp } from './lib/whatsapp/notify.js';
 import { maybeRunLessonReminders } from './lib/lessonReminders.js';
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
@@ -2146,6 +2147,23 @@ app.post('/api/sessions/notes', authenticateToken, async (req, res) => {
 });
 
 // GET single teacher public profile
+// Teacher payout bank account reads (Build 4) — registered BEFORE
+// /api/teachers/:uid on purpose: the public :uid route below would
+// otherwise capture 'banks' and 'bank-account' as a teacher uid.
+// GET the Nigerian bank list (Paystack's own codes, static fallback).
+app.get('/api/teachers/banks', authenticateToken, async (req, res) => {
+  const client = createBankAccountClient(process.env);
+  const banks = await client.listBanks();
+  res.json({ banks });
+});
+
+// GET the signed-in teacher's own account — masked view only.
+app.get('/api/teachers/bank-account', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const teacher = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+  const view = bankAccountView(teacher);
+  res.json({ hasBankAccount: Boolean(view), bankAccount: view });
+});
+
 app.get('/api/teachers/:uid', (req, res) => {
   const { uid } = req.params;
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
@@ -2321,7 +2339,10 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     }
   }
 
-  res.json(updated);
+  // Same masking rule as the dashboard/onboard payloads: a stored payout
+  // bank account is represented to clients only by its masked view.
+  const { bankDetails: _profileBankDetails, ...updatedForClient } = updated;
+  res.json({ ...updatedForClient, bankAccount: bankAccountView(updated) });
 });
 
 // POST waitlist submission
@@ -2343,7 +2364,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
   }
@@ -2352,6 +2373,23 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // nobody can complete onboarding yet be invisible.
   if (!isBioValid(bio)) {
     return res.status(400).json({ error: `A teacher bio of at least ${MIN_BIO_CHARS} characters is required — parents read it on your profile, and shorter bios are not listed in the marketplace.` });
+  }
+
+  // Payout bank account (Build 4): OPTIONAL at onboarding — a teacher may
+  // skip it and add it later from the dashboard (payouts stay blocked
+  // until one is on file). But when details ARE submitted, the account
+  // name is verified live via Paystack resolution BEFORE anything is
+  // written: a failed resolution fails the submit with an honest error,
+  // and an unverified account is never saved. When the field is absent,
+  // any account already on record is left untouched.
+  let verifiedBankDetails = null;
+  if (bankDetails && (bankDetails.accountNumber || bankDetails.bankCode)) {
+    try {
+      verifiedBankDetails = await verifyAndBuildBankDetails(createBankAccountClient(process.env), bankDetails);
+    } catch (err) {
+      const failure = bankErrorResponse(err);
+      return res.status(failure.status).json({ error: `${failure.error} You can also remove the bank details and add your account later from your dashboard.` });
+    }
   }
 
   let teacher = db.findOne('teachers', t => t.uid === uid);
@@ -2466,6 +2504,9 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     cities: Array.isArray(cities) && cities.length > 0 ? cities : (location ? [location.split(',')[0].trim()] : ['Online']),
     neighborhoods: Array.isArray(neighborhoods) ? neighborhoods : [],
     ...(resolvedYears !== null ? { yearsExperience: resolvedYears } : {}),
+    // Only a Paystack-verified account is written (verified above, before
+    // any write); an absent field keeps the account already on record.
+    ...(verifiedBankDetails ? { bankDetails: verifiedBankDetails } : {}),
     status: "pending_approval", // Submitting onboarding triggers review status
     verified: false
   });
@@ -2486,15 +2527,20 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // place instead of forcing a re-login. A freshly signed authToken rides
   // along: the caller's existing JWT predates the grant, and on the JWT
   // auth path its payload is what capability checks see.
+  // The response carries the masked bank view, never the stored details
+  // (same rule as the dashboard payload: the full number stays server-side).
+  const { bankDetails: _onboardBankDetails, ...updatedForClient } = updated;
+  const updatedWithBankView = { ...updatedForClient, bankAccount: bankAccountView(updated) };
+
   const accountUser = db.findOne('users', u => u.uid === uid);
   if (accountUser && !hasCapability(accountUser, 'Teacher')) {
     const newRoles = [...capabilitiesFor(accountUser), 'Teacher'];
     const grantedUser = await db.update('users', accountUser.id, { roles: newRoles });
     const authToken = jwt.sign({ uid: accountUser.uid, role: accountUser.role, roles: newRoles, email: accountUser.email }, JWT_SECRET, { expiresIn: '7d' });
-    return res.json({ ...updated, user: sanitizeUserRecord(grantedUser || { ...accountUser, roles: newRoles }), authToken });
+    return res.json({ ...updatedWithBankView, user: sanitizeUserRecord(grantedUser || { ...accountUser, roles: newRoles }), authToken });
   }
 
-  res.json(updated);
+  res.json(updatedWithBankView);
 });
 
 // GET dynamic admin platform statistics
@@ -3802,11 +3848,18 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   const paidOutToDate = completedSessions.reduce((sum, s) => sum + (s.cost - Math.round(s.cost * (commissionRate / 100))), 0);
   const commission = completedSessions.reduce((sum, s) => sum + Math.round(s.cost * (commissionRate / 100)), 0);
 
+  // The stored payout bank account (teacher.bankDetails) never travels
+  // to a client in full — not even to the teacher themselves. The
+  // dashboard gets the masked view (bank + last four + resolved name)
+  // as `bankAccount`; the full number stays server-side, where the
+  // payout path reads it directly from the record.
+  const { bankDetails: _storedBankDetails, ...teacherForClient } = teacher;
+
   res.json({
     // The teacher's own editing surfaces read the bio from this payload:
     // decode it here too, so a legacy-encoded bio shows (and re-saves)
     // as the real characters instead of re-storing the entities.
-    teacher: { ...teacher, bio: decodeBioEntities(teacher.bio) },
+    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), bankAccount: bankAccountView(teacher) },
     walletBalance: wallet.balance,
     escrowBalance,
     earnedThisMonth,
@@ -6164,13 +6217,97 @@ async function executePaystackTransfer(amountMinor, recipient) {
   }
 }
 
+// --- TEACHER PAYOUT BANK ACCOUNT (Build 4) ---
+// One verified account on file per teacher (server/lib/teacherBankAccount.js):
+// collected at onboarding or here in the dashboard, name-verified live via
+// Paystack resolution BEFORE saving, displayed masked, and used
+// automatically by payout requests. Clients only ever see the masked view.
+
+// (The GET handlers for this section live above GET /api/teachers/:uid —
+// that public route would otherwise swallow /banks and /bank-account as
+// a uid. The POSTs below have no such collision.)
+
+// POST resolve an account name WITHOUT saving — the teacher confirms the
+// name the bank returns before anything is stored.
+app.post('/api/teachers/bank-account/resolve', authenticateToken, paymentRateLimiter, requireRole(['Teacher', 'Parent']), async (req, res) => {
+  const client = createBankAccountClient(process.env);
+  try {
+    const details = await verifyAndBuildBankDetails(client, req.body || {});
+    // Only the resolved name goes back — never the number that was sent.
+    res.json({ accountName: details.accountName, bankName: details.bankName, simulated: Boolean(client.simulated) });
+  } catch (err) {
+    const failure = bankErrorResponse(err);
+    return res.status(failure.status).json({ error: failure.error });
+  }
+});
+
+// POST save (or replace) the signed-in teacher's payout account. The
+// server RE-resolves the name here — a client-supplied name is never
+// trusted — and a failed resolution saves nothing.
+app.post('/api/teachers/bank-account', authenticateToken, paymentRateLimiter, requireRole(['Teacher']), async (req, res) => {
+  const client = createBankAccountClient(process.env);
+  let details;
+  try {
+    details = await verifyAndBuildBankDetails(client, req.body || {});
+  } catch (err) {
+    const failure = bankErrorResponse(err);
+    return res.status(failure.status).json({ error: failure.error });
+  }
+
+  let teacher = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+  if (!teacher) {
+    // Mirror the dashboard's stub creation for capability holders so a
+    // teacher is never stranded by a missing record; anyone else gets
+    // the honest 404.
+    const user = db.findOne('users', u => u.uid === req.user.uid || u.id === req.user.uid);
+    if (!user || !hasCapability(user, 'Teacher')) {
+      return res.status(404).json({ error: "Teacher profile not found. Complete your teacher profile first, then add your bank account." });
+    }
+    teacher = await db.insert('teachers', {
+      id: req.user.uid,
+      uid: req.user.uid,
+      name: user.displayName || 'Educator',
+      username: user.username || '',
+      location: 'Nigeria',
+      rate: 400000,
+      subjects: [],
+      curricula: [],
+      languages: ['English'],
+      bio: '',
+      avatar: user.avatar || '',
+      status: 'onboarding',
+      verified: false
+    });
+  }
+
+  const updated = await db.update('teachers', teacher.id, { bankDetails: details });
+  const view = bankAccountView(updated);
+  res.json({ success: true, hasBankAccount: Boolean(view), bankAccount: view });
+});
+
 // --- PAYOUT ENDPOINTS ---
 
 // POST Request Payout (Teacher & Admin)
 app.post('/api/payout/request', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
-  const { amount, payoutMethod, bankDetails } = req.body;
+  const { amount } = req.body;
+  let { payoutMethod, bankDetails } = req.body;
   if (!amount || amount <= 0) {
     return res.status(400).json({ error: "Valid amount is required." });
+  }
+
+  // Teachers (Build 4): the payout destination is the Paystack-verified
+  // account on file — never details typed into the request. Client-sent
+  // bankDetails are ignored, and with no account on file the request is
+  // refused BEFORE any wallet deduction. (Admins keep the historical
+  // per-request details for their own commission withdrawals.)
+  if (req.user.role === 'Teacher') {
+    const teacher = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+    const stored = getStoredBankDetails(teacher);
+    if (!stored) {
+      return res.status(400).json({ error: "Add your bank account before requesting a payout. Open Earnings → Payout Bank Account, verify your account name, then request again — payouts can only go to your verified account on file." });
+    }
+    payoutMethod = 'Paystack Bank Account';
+    bankDetails = payoutBankDetailsSnapshot(teacher);
   }
 
   const wallet = db.findOne('wallets', w => w.uid === req.user.uid);

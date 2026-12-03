@@ -840,7 +840,7 @@ export default function BookingModal({
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-brand-moss/10">
                   <img 
                     src={getTeacherAvatar(teacher.avatar, teacher.name)} 
-                    alt={teacher.name || 'Verified Tutor'} 
+                    alt={teacher.name || 'Tutor'} 
                     className="w-full h-full object-cover" 
                     onError={handleAvatarError(teacher.name)}
                   />

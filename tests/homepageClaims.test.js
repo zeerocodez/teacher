@@ -253,3 +253,46 @@ test('homepage: anchors the brief requires still exist', () => {
   assert.ok(appJsx.includes('id="pricing"'), '#pricing anchor missing');
   assert.ok(appJsx.includes('<TutorDirectory'), 'directory integration must stay on the homepage');
 });
+
+test('parent surfaces: no blanket background-checked / verified-tutor claims (Build 4 sweep, 3 Dec 2026)', () => {
+  // The offers build swept the homepage/directory/modal; the same claim
+  // family survived on the remaining parent-facing surfaces. Background
+  // clearance is a per-teacher Grade A criterion and "verified" is a
+  // per-teacher status — blanket versions of either are overclaims.
+  // Fixed in this sweep: the PrivacyModal's "background-checked tutors",
+  // the parent guide's "Browse verified tutors", the Communication Book
+  // "Browse & Book Verified Tutors" button and its unconditional
+  // "Verified Tutor ✓" entry chip, the "your verified tutor" diary
+  // intro, the marketplace tab's "Verified Educators" subtitle, the
+  // request modal's "roster of verified educators", and the
+  // 'Verified Tutor' image-alt fallbacks. Per-teacher CONDITIONAL uses
+  // (Marketplace pills gated on the teacher's own criteria, the grade
+  // module's checklist wording) are the honest framing and stay.
+  const surfaces = {
+    'src/components/PrivacyModal.jsx': readSrc('src/components/PrivacyModal.jsx'),
+    'src/components/ParentDashboard.jsx': readSrc('src/components/ParentDashboard.jsx'),
+    'src/components/RequestTutorModal.jsx': readSrc('src/components/RequestTutorModal.jsx'),
+    'src/components/BookingModal.jsx': readSrc('src/components/BookingModal.jsx'),
+    'src/components/TeacherPublicProfile.jsx': readSrc('src/components/TeacherPublicProfile.jsx'),
+  };
+  const banned = [
+    'background-checked',
+    'Browse verified tutors',
+    'Browse & Book Verified Tutors',
+    'Verified Tutor ✓',
+    'your verified tutor',
+    'Verified Educators',
+    'roster of verified educators',
+    "|| 'Verified Tutor'",
+    "|| 'Verified Educator'",
+  ];
+  for (const [file, source] of Object.entries(surfaces)) {
+    for (const phrase of banned) {
+      assert.ok(!source.includes(phrase), `${file} still contains blanket claim: "${phrase}"`);
+    }
+  }
+  // The honest replacement framing is present where the claims were:
+  assert.ok(surfaces['src/components/PrivacyModal.jsx'].includes('public grade and vetting checklist'), 'PrivacyModal must carry the grade/checklist framing');
+  assert.ok(surfaces['src/components/ParentDashboard.jsx'].includes('Browse tutors by grade and vetting checklist'), 'parent guide must carry the grade/checklist framing');
+  assert.ok(surfaces['src/components/RequestTutorModal.jsx'].includes('grade and vetting checklist is public'), 'request modal must carry the grade/checklist framing');
+});

@@ -288,7 +288,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null 
                 Your Tutor Request Has Been Logged!
               </h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mt-2 max-w-sm mx-auto leading-relaxed">
-                Thank you, <b className="text-brand-moss">{parentName}</b>. Our academic concierge team is auditing our roster of verified educators matching your criteria.
+                Thank you, <b className="text-brand-moss">{parentName}</b>. Our academic concierge team is reviewing tutors against your criteria — every tutor's grade and vetting checklist is public, so you can check anyone we propose.
               </p>
               {matchCount !== null && matchCount > 0 && (
                 <p className="font-sans text-xs text-emerald-700 font-bold mt-2 max-w-sm mx-auto leading-relaxed">

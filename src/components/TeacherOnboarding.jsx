@@ -11,6 +11,7 @@ import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
+import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
@@ -57,6 +58,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [recordingTool, setRecordingTool] = useState(() => draftStr(draft?.recordingTool, ''));
   const [rate, setRate] = useState(() => (Number.isFinite(draft?.rate) ? draft.rate : 4000)); // ₦4,000 hourly default
   const [yearsExperience, setYearsExperience] = useState(() => draft?.yearsExperience ?? '');
+  // Payout bank account (Build 4): verified in-place by BankAccountForm.
+  // Deliberately NOT part of the continuity draft above — an account
+  // number is a sensitive field and is never persisted to local storage;
+  // a resumed wizard simply asks for it again (or shows the account
+  // already on file from the persisted record).
+  const [bankFormState, setBankFormState] = useState({ status: 'empty', details: null });
   const [availability, setAvailability] = useState(() => (draft?.availability && typeof draft.availability === 'object' && !Array.isArray(draft.availability) ? draft.availability : {
     Monday: [],
     Tuesday: [],
@@ -375,6 +382,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    // Bank details typed but not name-verified must not be silently
+    // dropped by the submit — the teacher either verifies them or
+    // clears the bank fields and continues without a payout account.
+    if (bankFormState.status === 'editing') {
+      setError('You started entering bank details — verify the account name, or clear the bank fields to continue without a payout account for now.');
+      return;
+    }
     setLoading(true);
 
     // The payload builder falls back to the persisted record for any
@@ -404,7 +418,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       avatar,
       govIdUrl,
       degreeUrl,
-      cvUrl
+      cvUrl,
+      // Only present when the bank form verified an account in this
+      // session; the server re-verifies before storing. Absent = keep
+      // whatever account is already on record (possibly none).
+      bankDetails: bankFormState.status === 'verified' ? bankFormState.details : undefined
     }, persistedRecord);
 
     try {
@@ -899,6 +917,22 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     placeholder="e.g. Recordly.site, Zoom Cloud"
                   />
                 </div>
+              </div>
+
+              {/* Payout bank account (Build 4): optional here — payouts
+                  stay paused until a verified account is on file, here
+                  or later from the dashboard's Payout Settings. */}
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Payout Bank Account <span className="font-sans normal-case tracking-normal text-brand-charcoal/50">(optional — or add it later from your dashboard)</span></label>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                  The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
+                </p>
+                <BankAccountForm
+                  mode="collect"
+                  getAuthHeaders={getAuthHeaders}
+                  savedAccount={persistedRecord?.bankAccount || null}
+                  onStateChange={setBankFormState}
+                />
               </div>
 
               <div>

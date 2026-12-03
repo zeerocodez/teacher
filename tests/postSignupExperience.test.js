@@ -325,6 +325,16 @@ test('C: dashboard data and actions behave identically for pending and approved 
     assert.equal(save.status, 200, `profile save for ${expectedStatus}: ${save.text}`);
 
     // Earnings & Payouts: request a payout from a funded wallet.
+    // Since Build 4 (3 Dec 2026) a teacher payout requires the
+    // Paystack-verified bank account on file, so it is seeded directly
+    // here as setup — the same treatment the enrolled state gets below;
+    // the verification flow itself is covered end to end in
+    // tests/teacherBankAccount.test.js. The parity point of this test
+    // stands: pending and approved teachers are treated identically.
+    const payoutTeacher = db.findOne('teachers', t => t.uid === uid);
+    await db.update('teachers', payoutTeacher.id, {
+      bankDetails: { accountNumber: '0123456789', accountName: 'Seeded Teacher', bankCode: '058', bankName: 'Guaranty Trust Bank (GTBank)', verifiedAt: new Date().toISOString() },
+    });
     const payout = await cApi('POST', '/api/payout/request', { token, body: { amount: 10000, payoutMethod: 'Paystack Bank Account' } });
     assert.equal(payout.status, 200, `payout request for ${expectedStatus}: ${payout.text}`);
     assert.equal(payout.json.success, true);
