@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
-import { X, Calendar, CreditCard, Shield, Clock, Lock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
+import { X, Calendar, Shield, Clock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import {
   getUserTimezone,
@@ -47,7 +47,13 @@ export default function BookingModal({
   const teacherTimezone = teacher?.timezone || 'Africa/Lagos';
   const teacherTzAbbr = useMemo(() => getTimezoneAbbr(teacherTimezone), [teacherTimezone]);
 
-  const [paymentMethod, setPaymentMethod] = useState('bank');
+  // Wallet-only booking (Emmanuel, 3 Dec 2026): there is no payment
+  // method choice in this modal — every booking is paid from the
+  // parent's EduVista wallet. Card and bank transfer are wallet
+  // TOP-UP routes (dashboard wallet / the transfer details in the
+  // fund-first panel below), never booking payment methods. The old
+  // card form + OTP screens and the bank-transfer booking option were
+  // removed with the policy.
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -55,27 +61,8 @@ export default function BookingModal({
     if (teacher) {
       setSelectedSubject(teacher.subjects?.[0] || 'Private Lesson');
       setSelectedCurriculum(teacher.curricula?.[0] || 'Standard Curriculum');
-      // If wallet does not have enough balance, default to Direct Bank Transfer so checkout is immediately ready
-      const requiredRate = Number(teacher.rate) || 400000;
-      if ((walletBalance || 0) < requiredRate) {
-        setPaymentMethod('bank');
-      } else {
-        setPaymentMethod('wallet');
-      }
     }
   }, [teacher, walletBalance]);
-
-  // Credit Card Gateway States
-  const [showCardForm, setShowCardForm] = useState(false);
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [cardName, setCardName] = useState('');
-  
-  // OTP Verification States
-  const [showOtpForm, setShowOtpForm] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [paymentStatusText, setPaymentStatusText] = useState('');
 
   const activeCurrency = selectedCurrency || localStorage.getItem('eduvista_currency') || 'NGN';
   const safeFormatCurrency = typeof formatCurrency === 'function' ? formatCurrency : ((val, curr = activeCurrency) => {
@@ -93,8 +80,8 @@ export default function BookingModal({
     ? Math.round(baseActiveRateMinor * 0.9)
     : baseActiveRateMinor;
 
-  const convertedRateMinor = safeConvertMinor(activeRateMinor, activeCurrency);
-  const formattedRate = safeFormatCurrency(convertedRateMinor, activeCurrency);
+  // (convertedRateMinor / formattedRate stood here until 3 Dec 2026 —
+  // their only consumer was the removed card form's Pay button.)
 
   // Generate upcoming slots based on teacher availability mapped to actual calendar dates
   const generateUpcomingSlots = (availability) => {
@@ -219,7 +206,6 @@ export default function BookingModal({
     if (!sel) return;
     if (sel.bookingType === 'package' || sel.bookingType === 'single' || sel.bookingType === 'series') {
       setBookingType(sel.bookingType);
-      if (sel.bookingType === 'series') setPaymentMethod('wallet');
     }
     if (Number.isInteger(sel.seriesLessons) && sel.seriesLessons >= 4 && sel.seriesLessons <= 16) setSeriesLessons(sel.seriesLessons);
     if (['starter', 'standard', 'intensive'].includes(sel.selectedPackage)) setSelectedPackage(sel.selectedPackage);
@@ -236,8 +222,10 @@ export default function BookingModal({
   }, [isOpen, teacher, slots]);
 
   // Session continuity: persist the selections (and ONLY the
-  // selections — payment method, card and OTP state are never saved)
-  // into the booking draft App owns the identity fields of.
+  // selections — no payment state is ever saved) into the booking
+  // draft App owns the identity fields of. This is what lets a parent
+  // leave to top up their wallet and find their lessons still
+  // selected when they come back.
   useEffect(() => {
     if (!isOpen || !teacher || confirmedBooking) return;
     const teacherUid = teacher.uid || teacher.id;
@@ -353,32 +341,6 @@ export default function BookingModal({
     });
   };
 
-  // Format Card Number (adds spaces every 4 digits)
-  const handleCardNumberChange = (e) => {
-    let value = e.target.value.replace(/\D/g, '');
-    if (value.length > 16) value = value.slice(0, 16);
-    const matches = value.match(/\d{1,4}/g);
-    const matchString = matches ? matches.join(' ') : '';
-    setCardNumber(matchString);
-  };
-
-  // Format Card Expiry (adds slash after 2 digits)
-  const handleCardExpiryChange = (e) => {
-    let value = e.target.value.replace(/\D/g, '');
-    if (value.length > 4) value = value.slice(0, 4);
-    if (value.length >= 3) {
-      value = `${value.slice(0, 2)}/${value.slice(2)}`;
-    }
-    setCardExpiry(value);
-  };
-
-  // Format CVV (max 3 digits)
-  const handleCardCvvChange = (e) => {
-    let value = e.target.value.replace(/\D/g, '');
-    if (value.length > 3) value = value.slice(0, 3);
-    setCardCvv(value);
-  };
-
   const resolveSlotsData = (activeSlotList) => {
     let resolved = (activeSlotList || []).map(item => {
       if (typeof item === 'object' && item !== null && item.day && item.time) return item;
@@ -422,7 +384,6 @@ export default function BookingModal({
           bookingType: 'series',
           seriesLessons
         });
-        resetStates();
       } catch (err) {
         setBookingError(`Booking failed: ${err.message || 'connection error'}. Nothing was booked or charged.`);
       } finally {
@@ -430,113 +391,44 @@ export default function BookingModal({
       }
       return;
     }
-    if (paymentMethod === 'card') {
-      setShowCardForm(true);
-    } else {
-      // Wallet / bank payment — await the REAL server result. The confirmed
-      // screen is shown ONLY when the booking actually succeeded; a failure
-      // surfaces here as an error and nothing is marked booked.
-      setIsProcessing(true);
-      try {
-        const slotsData = resolveSlotsData(activeSlotList);
-        const ok = await onBook(totalRateMinor, slotsData, paymentMethod, {
-          subject: selectedSubject,
-          curriculum: selectedCurriculum,
-          bookingType,
-          selectedPackage,
-          packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1,
-          isSiblingBundle
-        });
-        if (ok === false) {
-          setBookingError('This booking could not be completed. No payment was taken — please check the message above and try again.');
-          return;
-        }
-        setConfirmedBooking({
-          slotsData,
-          subject: selectedSubject,
-          curriculum: selectedCurriculum,
-          rateMinor: totalRateMinor,
-          bookingType,
-          selectedPackage,
-          packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1
-        });
-        resetStates();
-      } catch (err) {
-        setBookingError(`Booking failed: ${err.message || 'connection error'}. Nothing was booked or charged.`);
-      } finally {
-        setIsProcessing(false);
+    // Wallet payment — await the REAL server result. The confirmed
+    // screen is shown ONLY when the booking actually succeeded; a failure
+    // surfaces here as an error and nothing is marked booked.
+    setIsProcessing(true);
+    try {
+      const slotsData = resolveSlotsData(activeSlotList);
+      const ok = await onBook(totalRateMinor, slotsData, 'wallet', {
+        subject: selectedSubject,
+        curriculum: selectedCurriculum,
+        bookingType,
+        selectedPackage,
+        packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1,
+        isSiblingBundle
+      });
+      if (ok === false) {
+        setBookingError('This booking could not be completed. No payment was taken — please check the message above and try again.');
+        return;
       }
+      setConfirmedBooking({
+        slotsData,
+        subject: selectedSubject,
+        curriculum: selectedCurriculum,
+        rateMinor: totalRateMinor,
+        bookingType,
+        selectedPackage,
+        packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1
+      });
+    } catch (err) {
+      setBookingError(`Booking failed: ${err.message || 'connection error'}. Nothing was booked or charged.`);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
-  // Simulated Card Payment Gateway Checkout Submit
-  const handleCardPaymentSubmit = (e) => {
-    e.preventDefault();
-    setIsProcessing(true);
-    setPaymentStatusText("Contacting Paystack checkout server...");
-    
-    setTimeout(() => {
-      setPaymentStatusText("Authorizing transaction with the bank...");
-      setTimeout(() => {
-        setPaymentStatusText("Verifying 3D Secure verification protocol...");
-        setShowOtpForm(true);
-        setIsProcessing(false);
-      }, 1200);
-    }, 1200);
-  };
-
-  // OTP Verification Submit
-  const handleOtpVerifySubmit = (e) => {
-    e.preventDefault();
-    if (!otpCode || otpCode.length < 4) {
-      alert("Please enter a valid verification code.");
-      return;
-    }
-
-    setIsProcessing(true);
-    setPaymentStatusText("Validating OTP code...");
-
-    setTimeout(() => {
-      setPaymentStatusText("Securing escrow booking deposit...");
-      setTimeout(async () => {
-        const activeSlotList = selectedSlots.length > 0 ? selectedSlots : (slots.length > 0 ? [slots[0].id] : []);
-        const slotsData = resolveSlotsData(activeSlotList);
-        const ok = await onBook(totalRateMinor, slotsData, 'card', {
-          subject: selectedSubject,
-          curriculum: selectedCurriculum,
-          bookingType,
-          selectedPackage,
-          packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1,
-          isSiblingBundle
-        });
-        setIsProcessing(false);
-        if (ok === false) { setShowOtpForm(false); setBookingError('Card booking could not be completed by the server. You have not been charged by this portal — please try again.'); return; }
-        setConfirmedBooking({
-          slotsData,
-          subject: selectedSubject,
-          curriculum: selectedCurriculum,
-          rateMinor: totalRateMinor,
-          bookingType,
-          selectedPackage,
-          packageSessionsCount: bookingType === 'package' ? packageSessionsCount : 1
-        });
-        resetStates();
-      }, 1000);
-    }, 1200);
-  };
-
-  const resetStates = () => {
-    setShowCardForm(false);
-    setShowOtpForm(false);
-    setCardNumber('');
-    setCardExpiry('');
-    setCardCvv('');
-    setCardName('');
-    setOtpCode('');
-    setPaymentStatusText('');
-  };
-
-  const isWalletInsufficient = paymentMethod === 'wallet' && walletBalance < totalRateMinor;
+  const isWalletInsufficient = walletBalance < totalRateMinor;
+  // What the parent still needs in their wallet before this booking
+  // (or the full series) can be confirmed — drives the fund-first panel.
+  const walletShortfallMinor = Math.max(0, totalRateMinor - (walletBalance || 0));
 
   if (!isOpen || !teacher) return null;
 
@@ -666,164 +558,6 @@ export default function BookingModal({
               Done & Return to Dashboard
             </button>
           </div>
-        ) : showOtpForm ? (
-          /* SCREEN: 3D Secure OTP Form Screen */
-          <div className="space-y-6 animate-fade-up">
-            <div className="text-center">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
-                Verified by 3DS Core
-              </span>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss">Bank OTP Verification</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xs mx-auto">
-                Enter the One-Time Password sent to your registered mobile phone or authenticator app.
-              </p>
-            </div>
-
-            {paymentStatusText && (
-              <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-xl p-3 text-center text-xs font-mono text-brand-moss animate-pulse">
-                {paymentStatusText}
-              </div>
-            )}
-
-            <form onSubmit={handleOtpVerifySubmit} className="space-y-4 font-sans text-xs">
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2 text-center">
-                  One-Time Password (OTP)
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 123456"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/20 rounded-xl px-4 py-3 font-mono text-brand-charcoal text-center text-lg tracking-widest focus:outline-none focus:border-brand-clay"
-                  disabled={isProcessing}
-                />
-              </div>
-
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isProcessing || !otpCode}
-                  className="btn-magnetic w-full py-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2"
-                >
-                  {isProcessing ? 'Verifying...' : 'Submit Verification Code'}
-                </button>
-              </div>
-            </form>
-          </div>
-        ) : showCardForm ? (
-          /* SCREEN: Card Credentials Form Screen */
-          <div className="space-y-6">
-            <div className="mb-4">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Paystack Integration</span>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss">Credit / Debit Card Checkout</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                Enter your card credentials below. Payments are held in a secure local timed escrow.
-              </p>
-            </div>
-
-            {/* Virtual Card Preview */}
-            <div className="bg-brand-moss text-brand-cream p-6 rounded-2xl shadow-md space-y-6 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-brand-clay/10 rounded-full blur-xl pointer-events-none" />
-              <div className="flex justify-between items-center">
-                <span className="font-heading font-bold text-xs uppercase tracking-widest opacity-60">EduVista Secure Card</span>
-                <Lock className="w-4 h-4 text-brand-clay" />
-              </div>
-              <div className="space-y-1">
-                <span className="font-mono text-base tracking-widest block min-h-[24px]">
-                  {cardNumber || '•••• •••• •••• ••••'}
-                </span>
-                <div className="flex justify-between text-2xs uppercase tracking-wider opacity-60">
-                  <span>Cardholder Name</span>
-                  <span>Expires</span>
-                </div>
-                <div className="flex justify-between font-sans font-bold text-xs">
-                  <span className="truncate max-w-[70%]">{cardName || 'YOUR FULL NAME'}</span>
-                  <span>{cardExpiry || 'MM/YY'}</span>
-                </div>
-              </div>
-            </div>
-
-            {paymentStatusText && (
-              <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-xl p-3.5 text-center text-xs font-mono text-brand-moss animate-pulse">
-                {paymentStatusText}
-              </div>
-            )}
-
-            <form onSubmit={handleCardPaymentSubmit} className="space-y-4 font-sans text-xs">
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Cardholder Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Ngozi Adeleke"
-                  value={cardName}
-                  onChange={(e) => setCardName(e.target.value.toUpperCase())}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  disabled={isProcessing}
-                />
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Card Number</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 4000 1234 5678 9010"
-                  value={cardNumber}
-                  onChange={handleCardNumberChange}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 font-mono text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  disabled={isProcessing}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Expiration Date</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="MM/YY"
-                    value={cardExpiry}
-                    onChange={handleCardExpiryChange}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 font-mono text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm text-center"
-                    disabled={isProcessing}
-                  />
-                </div>
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">CVV / Security Code</label>
-                  <input
-                    type="password"
-                    required
-                    placeholder="e.g. 123"
-                    value={cardCvv}
-                    onChange={handleCardCvvChange}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 font-mono text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm text-center"
-                    disabled={isProcessing}
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowCardForm(false)}
-                  className="w-1/3 py-4 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider transition-colors"
-                  disabled={isProcessing}
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  disabled={isProcessing}
-                  className="w-2/3 py-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2"
-                >
-                  {isProcessing ? 'Authorizing...' : `Pay ${formattedRate}`}
-                </button>
-              </div>
-            </form>
-          </div>
         ) : (
           /* SCREEN: Standard Lesson Booking & Method Selection Screen */
           <>
@@ -864,9 +598,9 @@ export default function BookingModal({
                 type="button"
                 onClick={() => {
                   setBookingType('series');
-                  // Series are wallet-only and priced at the teacher's
-                  // full rate — no card flow, no bundle discount.
-                  setPaymentMethod('wallet');
+                  // Series are priced at the teacher's full rate — no
+                  // bundle discount. (Payment is wallet-only, like every
+                  // booking.)
                   setIsSiblingBundle(false);
                   setSelectedSlots(prev => prev.slice(0, 1));
                 }}
@@ -1149,10 +883,13 @@ export default function BookingModal({
                 platform can claim today. Escrow itself is explained
                 plainly in the payment copy below. */}
 
-            {/* Payment Processor */}
+            {/* Payment — wallet only (Emmanuel, 3 Dec 2026). A booking
+                is paid from the EduVista wallet balance; card and bank
+                transfer appear here only as ways to TOP UP the wallet,
+                never as booking payment methods. */}
             <div className="mb-6">
               <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3 flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-brand-clay" /> 2. Choose Payment Method
+                <Shield className="w-3.5 h-3.5 text-brand-clay" /> 2. Pay From Your Wallet
               </span>
               <div className="space-y-2">
                 {bookingType === 'series' && (
@@ -1160,105 +897,8 @@ export default function BookingModal({
                     Term series are paid from your EduVista wallet: the full series total is held in escrow up front, and each lesson is released to the tutor only after it takes place.
                   </p>
                 )}
-                {/* Direct Bank Transfer Option (Flutterwave MFB) */}
-                {bookingType !== 'series' && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('bank')}
-                  className={`w-full py-3 px-4 rounded-xl border text-left font-sans transition-all duration-300 flex items-center justify-between ${
-                    paymentMethod === 'bank'
-                      ? 'border-brand-moss bg-brand-moss/5 ring-1 ring-brand-moss'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/30'
-                  }`}
-                >
-                  <div>
-                    <span className="text-xs font-bold block text-brand-charcoal flex items-center gap-1.5">
-                      🏦 Direct Bank Transfer
-                      <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono text-[8px] font-bold py-0.5 px-1.5 rounded">Fast Escrow</span>
-                    </span>
-                    <span className="text-[10px] text-brand-charcoal/60 mt-0.5 block">
-                      Transfer directly to Flutterwave MFB · Morichcare Educational Services
-                    </span>
-                  </div>
-                </button>
-                )}
-
-                {bookingType !== 'series' && paymentMethod === 'bank' && (
-                  <div className="bg-brand-moss/5 border border-brand-moss/15 rounded-xl p-3.5 space-y-2 animate-fade-in font-sans text-xs">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
-                      Official EduVista Payment Account
-                    </span>
-                    <div className="bg-white border border-brand-moss/10 p-2.5 rounded-lg space-y-1 font-mono text-[10px]">
-                      <div className="flex justify-between items-center">
-                        <span className="text-brand-charcoal/50">BANK NAME:</span>
-                        <span className="font-bold text-brand-moss">Flutterwave MFB</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-brand-charcoal/50">ACCOUNT NAME:</span>
-                        <span className="font-bold text-brand-moss">Morichcare Educational Services</span>
-                      </div>
-                      <div className="flex justify-between items-center pt-1 border-t border-brand-moss/5">
-                        <span className="text-brand-charcoal/50">ACCOUNT NUMBER:</span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-brand-clay text-xs tracking-wider">9811117173</span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigator.clipboard?.writeText('9811117173');
-                              setCopiedAccount(true);
-                              setTimeout(() => setCopiedAccount(false), 2500);
-                            }}
-                            className={`px-2 py-0.5 text-[8px] rounded font-bold transition-colors ${
-                              copiedAccount 
-                                ? 'bg-emerald-600 text-white' 
-                                : 'bg-brand-clay/10 text-brand-clay hover:bg-brand-clay hover:text-white'
-                            }`}
-                          >
-                            {copiedAccount ? 'Copied ✓' : 'Copy'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-brand-charcoal/60 italic">
-                      After transfer, click below to confirm your booking. Your educator will be notified immediately.
-                    </p>
-                  </div>
-                )}
-
-                {/* Credit Card Option (Paystack simulation) — not offered
-                    for series in v1 (wallet-only, see report). */}
-                {bookingType !== 'series' && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('card')}
-                  className={`w-full py-3 px-4 rounded-xl border text-left font-sans transition-all duration-300 flex items-center justify-between ${
-                    paymentMethod === 'card'
-                      ? 'border-brand-moss bg-brand-moss/5 ring-1 ring-brand-moss'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/30'
-                  }`}
-                >
-                  <div>
-                    <span className="text-xs font-bold block text-brand-charcoal">
-                      💳 Credit / Debit Card (Instant Gateway)
-                    </span>
-                    <span className="text-[10px] text-brand-charcoal/60 mt-0.5 block">
-                      Local Nigerian & International Cards, Apple Pay, Mobile Money
-                    </span>
-                  </div>
-                </button>
-                )}
-
-                {/* Wallet Payment Option */}
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('wallet')}
-                  className={`w-full py-3 px-4 rounded-xl border text-left font-sans transition-all duration-300 flex items-center justify-between ${
-                    paymentMethod === 'wallet'
-                      ? 'border-brand-moss bg-brand-moss/5 ring-1 ring-brand-moss'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/30'
-                  }`}
-                >
+                {/* The wallet — the one booking payment method */}
+                <div className="w-full py-3 px-4 rounded-xl border border-brand-moss bg-brand-moss/5 ring-1 ring-brand-moss text-left font-sans flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold block text-brand-charcoal">EduVista Balance Wallet</span>
                     <span className="text-[10px] text-brand-charcoal/60 mt-0.5 block">
@@ -1270,23 +910,58 @@ export default function BookingModal({
                       Low Balance
                     </span>
                   )}
-                </button>
-                {paymentMethod === 'wallet' && isWalletInsufficient && (
-                  <div className="text-[11px] text-amber-800 mt-1.5 px-3 py-2 font-sans flex justify-between items-center bg-amber-50/70 border border-amber-200 rounded-xl">
-                    {bookingType === 'series' ? (
-                      <span>Wallet balance insufficient for the full series. Top up your wallet, or choose fewer lessons — no lessons are booked until the whole series is covered.</span>
-                    ) : (
-                      <>
-                        <span>Wallet balance insufficient for this booking.</span>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('bank')}
-                          className="font-heading font-extrabold text-[10px] uppercase tracking-wider text-brand-clay hover:underline cursor-pointer"
-                        >
-                          Use Bank Transfer Instead →
-                        </button>
-                      </>
-                    )}
+                </div>
+                {isWalletInsufficient && (
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-3 animate-fade-in font-sans text-xs">
+                    <p className="text-[11px] text-amber-800 leading-relaxed">
+                      {bookingType === 'series'
+                        ? <>Wallet balance insufficient for the full series — you need <b>{safeFormatCurrency(safeConvertMinor(walletShortfallMinor, activeCurrency), activeCurrency)}</b> more. Top up your wallet, or choose fewer lessons — no lessons are booked until the whole series is covered.</>
+                        : <>Your wallet can&apos;t cover this booking yet — you need <b>{safeFormatCurrency(safeConvertMinor(walletShortfallMinor, activeCurrency), activeCurrency)}</b> more. Top up your wallet, then confirm your booking — your selected lessons are kept.</>
+                      }
+                    </p>
+                    <div className="space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
+                        Top Up by Bank Transfer — Official EduVista Account
+                      </span>
+                      <div className="bg-white border border-brand-moss/10 p-2.5 rounded-lg space-y-1 font-mono text-[10px]">
+                        <div className="flex justify-between items-center">
+                          <span className="text-brand-charcoal/50">BANK NAME:</span>
+                          <span className="font-bold text-brand-moss">Flutterwave MFB</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-brand-charcoal/50">ACCOUNT NAME:</span>
+                          <span className="font-bold text-brand-moss">Morichcare Educational Services</span>
+                        </div>
+                        <div className="flex justify-between items-center pt-1 border-t border-brand-moss/5">
+                          <span className="text-brand-charcoal/50">ACCOUNT NUMBER:</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-brand-clay text-xs tracking-wider">9811117173</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigator.clipboard?.writeText('9811117173');
+                                setCopiedAccount(true);
+                                setTimeout(() => setCopiedAccount(false), 2500);
+                              }}
+                              className={`px-2 py-0.5 text-[8px] rounded font-bold transition-colors ${
+                                copiedAccount
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-brand-clay/10 text-brand-clay hover:bg-brand-clay hover:text-white'
+                              }`}
+                            >
+                              {copiedAccount ? 'Copied ✓' : 'Copy'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-brand-charcoal/60 italic">
+                        Your dashboard wallet also shows your personal transfer account number — transfers to it are added to your balance automatically. Transfers to the account above are added once our team confirms receipt.
+                      </p>
+                      <p className="text-[10px] text-brand-charcoal/60">
+                        Prefer card? Top up by card from your wallet on your dashboard, then return here — your selected lessons are saved.
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1313,11 +988,7 @@ export default function BookingModal({
                       ? `Pay ${formattedTotalRate} & Lock Escrow for ${seriesLessons} Lessons`
                       : "Select the First Lesson"
                     : (selectedSlots.length > 0 || bookingType === 'package')
-                      ? paymentMethod === 'card'
-                        ? `Pay ${formattedTotalRate} with Card`
-                        : paymentMethod === 'bank'
-                        ? `I Have Transferred ${formattedTotalRate} · Confirm`
-                        : `Pay ${formattedTotalRate} & Lock Escrow`
+                      ? `Pay ${formattedTotalRate} & Lock Escrow`
                       : "Select a Start Slot"
                 }
               </button>

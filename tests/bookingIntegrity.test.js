@@ -247,7 +247,12 @@ test('accept: confirms the booking, and a second response is refused', async () 
 });
 
 // ---------- Paystack paths ----------
-test('checkout: a filled slot is refused before any charge', async () => {
+// Wallet-only booking (Emmanuel, 3 Dec 2026): checkout refuses EVERY
+// session_booking before any charge — the filled-slot 409 this test
+// used to pin is subsumed (no booking charge can be initialized at
+// all). Slot integrity for actual bookings is pinned on the wallet
+// path and at webhook fulfilment in this file and hardening2.
+test('checkout: session_booking is refused wallet-only before any charge', async () => {
   const res = await api('POST', '/api/payments/checkout', {
     token: tokenFor(PARENT, 'Parent'),
     body: {
@@ -255,8 +260,8 @@ test('checkout: a filled slot is refused before any charge', async () => {
       slots: [slot('2026-03-02', '10:00 AM')], amount: RATE, currency: 'NGN', provider: 'paystack',
     },
   });
-  assert.equal(res.status, 409, res.text);
-  assert.match(res.json.error, /just booked/);
+  assert.equal(res.status, 403, res.text);
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
 });
 
 let cardSessionId;

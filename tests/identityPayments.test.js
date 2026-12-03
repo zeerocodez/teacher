@@ -167,7 +167,7 @@ test('checkout resolves the payer record when the token carries a secondary iden
   assert.equal(initializeCalls[0].email, PAYER.email);
 });
 
-test('checkout protections survive: self-booking is still refused before any charge', async () => {
+test('checkout protections survive: a booking charge is refused before any initialize call', async () => {
   await db.insert('teachers', { uid: PAYER.uid, name: 'Dual Role', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'] });
   initializeCalls.length = 0;
   const res = await api('POST', '/api/payments/checkout', {
@@ -178,9 +178,15 @@ test('checkout protections survive: self-booking is still refused before any cha
       amount: 500000, currency: 'NGN', provider: 'paystack',
     },
   });
-  assert.equal(res.status, 400, res.text);
-  assert.match(res.json.error, /cannot book a session with yourself/i);
-  assert.equal(initializeCalls.length, 0, 'no charge may be initialized for a self-booking');
+  // Wallet-only booking (Emmanuel, 3 Dec 2026): this payload used to be
+  // refused by the self-booking guard specifically; the uniform
+  // WALLET_ONLY_BOOKING gate now refuses every session_booking first —
+  // the property this test exists to pin (refused BEFORE any charge is
+  // initialized) holds, strengthened. The self-booking guard itself
+  // remains pinned on /sessions/book (sameAccount) and at the webhook.
+  assert.equal(res.status, 403, res.text);
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
+  assert.equal(initializeCalls.length, 0, 'no charge may be initialized for a booking');
 });
 
 // ---------- (b): webhook resolution by any identifier ----------

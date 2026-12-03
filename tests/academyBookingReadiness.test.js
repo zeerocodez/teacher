@@ -233,12 +233,18 @@ test('active: a booking created now can be confirmed by the teacher (respond flo
   assert.equal(db.findOne('sessions', s => s.id === session.id).status, 'Scheduled');
 });
 
-// ---------- Paystack path: bookable, and the webhook never flags readiness ----------
-test('active + zero progress: Paystack checkout proceeds', async () => {
+// ---------- Paystack path: the webhook never flags readiness ----------
+// Wallet-only booking (Emmanuel, 3 Dec 2026): /payments/checkout no
+// longer initializes session_booking charges for ANY teacher, so the
+// old "checkout proceeds" assertion is replaced by the refusal. The
+// readiness-is-not-a-condition property this section pins is proven
+// where bookings actually happen now: the wallet path above and the
+// webhook fulfilment test below.
+test('active + zero progress: booking checkout is refused wallet-only (no charge initialized)', async () => {
   setAcademyActive();
   const res = await checkout(T_NO_PROGRESS, '2026-05-05');
-  assert.equal(res.status, 200, res.text);
-  assert.ok(res.json.checkoutUrl);
+  assert.equal(res.status, 403, res.text);
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
 });
 
 test('active + zero progress: Paystack webhook creates the session, splits escrow, flags nothing', async () => {

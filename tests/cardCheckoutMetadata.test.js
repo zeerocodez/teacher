@@ -21,6 +21,16 @@
 //      (flagged_slot_conflict) — the fulfilment re-check stays armed;
 //   6. wallet top-ups carry no booking fields.
 //
+// WALLET-ONLY BOOKING (Emmanuel, 3 Dec 2026, later the same day):
+// /payments/checkout no longer initializes session_booking charges at
+// all — bookings are paid from the wallet only. Test 1 therefore now
+// pins the WALLET_ONLY_BOOKING refusal (and that no initialize call is
+// made), and the metadata tests 2–3 exercise is the exact shape the
+// pre-gate checkout wrote, constructed literally: a charge initialized
+// from a checkout page opened before the gate deployed must STILL
+// fulfil through the webhook branch, which is unchanged. Tests 4–6
+// are untouched.
+//
 // Boots the real Express app against a throwaway data dir, same harness
 // as tests/bookingInvoice.test.js.
 import { test, before, after } from 'node:test';
@@ -137,9 +147,9 @@ after(async () => {
   if (server) await new Promise((r) => server.close(r));
 });
 
-// ---------- 1. checkout forwards the booking fields ----------
-test('checkout initialize metadata carries the validated booking fields', async () => {
-  // The exact body shape src/App.jsx's card branch sends.
+// ---------- 1. checkout refuses session_booking (wallet-only) ----------
+test('checkout refuses a session_booking initialization and makes no Paystack call', async () => {
+  // The exact body shape the pre-gate client card branch sent.
   const res = await api('POST', '/api/payments/checkout', {
     token: parentToken,
     body: {
@@ -165,25 +175,28 @@ test('checkout initialize metadata carries the validated booking fields', async 
       },
     },
   });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.checkoutUrl, 'https://checkout.paystack.test/stub');
-  forwardedReference = res.json.reference;
+  assert.equal(res.status, 403, res.text);
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
+  assert.match(res.json.error, /wallet/i);
+  assert.equal(initializeCalls.length, 0, 'no Paystack initialize call may be made for a booking');
 
-  assert.equal(initializeCalls.length, 1);
-  const sent = initializeCalls[0];
-  assert.equal(sent.amount, TOTAL, 'server-recomputed total is what gets charged');
-  const md = sent.metadata;
-  assert.equal(md.parentId, PARENT);
-  assert.equal(md.paymentType, 'session_booking');
-  assert.equal(md.teacherId, TEACHER, 'canonical teacher uid forwarded');
-  assert.equal(md.teacherName, 'Ada Teacher');
-  assert.equal(md.studentId, STUDENT);
-  assert.equal(md.studentName, 'Tunde');
-  assert.equal(md.subject, 'Mathematics');
-  assert.equal(md.curriculum, 'British (Cambridge)');
-  assert.equal(typeof md.slots, 'string', 'slots travel as a JSON string (Paystack metadata scalars)');
-  assert.deepEqual(JSON.parse(md.slots), SLOTS);
-  forwardedMetadata = md;
+  // The metadata a charge initialized BEFORE the gate carries — the
+  // exact shape the forwarding checkout wrote (server-validated
+  // fields, slots as a JSON string). Tests 2–3 prove the webhook
+  // still fulfils such a charge identically to the wallet path.
+  forwardedReference = `${RUN}_pre_gate_ref`;
+  forwardedMetadata = {
+    parentId: PARENT,
+    paymentType: 'session_booking',
+    amountNgnMinor: TOTAL,
+    teacherId: TEACHER,
+    teacherName: 'Ada Teacher',
+    studentId: STUDENT,
+    studentName: 'Tunde',
+    subject: 'Mathematics',
+    curriculum: 'British (Cambridge)',
+    slots: JSON.stringify(SLOTS),
+  };
 });
 
 // ---------- 2. the webhook books from exactly that metadata ----------

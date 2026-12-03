@@ -253,8 +253,12 @@ test('self-booking: Paystack checkout path rejects before any charge', async () 
       amount: 500000, currency: 'NGN', provider: 'paystack',
     },
   });
-  assert.equal(res.status, 400, res.text);
-  assert.match(res.json.error, /yourself/);
+  // Wallet-only booking (Emmanuel, 3 Dec 2026): checkout refuses every
+  // session_booking with the uniform gate — a self-booking charge is
+  // refused before any charge, as this test pins; the self-booking
+  // guard itself is pinned on the wallet path directly above.
+  assert.equal(res.status, 403, res.text);
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
 });
 
 // ---------- tutor-request self-match ----------

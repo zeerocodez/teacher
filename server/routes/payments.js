@@ -58,6 +58,24 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     return res.status(400).json({ error: "Missing required payment fields." });
   }
 
+  // Wallet-only booking (Emmanuel, 3 Dec 2026): a lesson booking —
+  // single or term series — is paid from the parent's wallet balance
+  // only, so this endpoint never initializes a session_booking charge.
+  // Card remains a way to FUND the wallet (paymentType 'wallet_topup'
+  // below) and to pay for Academy certification (its own routes); it
+  // is not a booking payment rail. The refusal fires before any
+  // Paystack call, so no charge can be created for a booking here.
+  // The webhook's session_booking fulfilment branch further down this
+  // file is deliberately KEPT: a charge initialized from a checkout
+  // page opened before this gate deployed must still fulfil — a
+  // parent's paid money is never stranded by a policy change.
+  if (req.body.paymentType === 'session_booking') {
+    return res.status(403).json({
+      error: "Lessons are booked from your EduVista wallet. Top up your wallet by card or bank transfer, then confirm your booking.",
+      code: 'WALLET_ONLY_BOOKING',
+    });
+  }
+
   // Canonical payer identity comes from the authenticated token, NEVER
   // from a client-supplied id. The old flow trusted body.parentId and
   // 403'd when it differed from req.user.uid — but the client, the token
@@ -73,78 +91,13 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   if (req.body.parentId && req.body.parentId !== parentId) {
     console.log(`[PAYMENTS] Checkout ignoring client-supplied parentId ${req.body.parentId}; payer is the token user ${parentId}.`);
   }
-  // Booking fields destined for the Paystack metadata of a session_booking
-  // charge (built inside the validation block below, from server-side
-  // values). The webhook's session_booking branch fulfils the booking
-  // FROM the charge metadata — teacherId, slots, studentId and friends —
-  // so a charge initialised without them can only be flagged, never
-  // booked. Until this forwarding existed, every card-paid booking was
-  // flagged at the webhook for exactly that reason.
-  let bookingMetadata = null;
-  // For session bookings the amount is recomputed from the teacher's server
-  // record — a client-supplied amount is never trusted for what was bought.
-  if (req.body.paymentType === 'session_booking' && req.body.teacherId && Array.isArray(req.body.slots) && req.body.slots.length > 0) {
-    const teacher = db.findOne('teachers', t => t.uid === req.body.teacherId || t.id === req.body.teacherId);
-    // Self-booking guard: a dual-capability account (tutor + parent) may
-    // pay for lessons with OTHER teachers — never with itself. Mirrors
-    // /api/sessions/book; checked before any money moves. Compared
-    // against every identifier form of the payer (canonical record uid
-    // and the raw token uid) so the guard cannot be sidestepped by an
-    // identifier-form mismatch.
-    if (teacher && (teacher.uid === parentId || teacher.uid === req.user.uid)) {
-      return res.status(400).json({ error: "You cannot book a session with yourself. Please choose another tutor for your child." });
-    }
-    // Approval gate (F-15): never take money for a booking with a
-    // teacher who is not admin-approved — mirrors /api/sessions/book.
-    if (teacher && !isApprovedTeacherRecord(teacher)) {
-      return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
-    }
-    // Academy readiness is NOT a booking condition (Emmanuel, 2 Dec
-    // 2026): every approved teacher is bookable whatever their Academy
-    // progress — readiness only feeds certification and Grade A.
-    // Slot integrity, before any money moves — mirrors /api/sessions/book:
-    // every lesson is exactly one hour, and a filled slot cannot be sold
-    // twice. (The webhook re-checks at fulfilment time; this check keeps
-    // the parent from paying for a slot that is already gone.)
-    for (const slot of req.body.slots) {
-      const durationError = slotDurationError(slot);
-      if (durationError) return res.status(400).json({ error: durationError });
-    }
-    if (teacher) {
-      const existingSessions = db.find('sessions', s => s.teacherId === teacher.uid || s.teacherId === teacher.id);
-      const conflict = findSlotConflict(existingSessions, teacher.uid, req.body.slots)
-        || (teacher.id && teacher.id !== teacher.uid ? findSlotConflict(existingSessions, teacher.id, req.body.slots) : null);
-      if (conflict) {
-        return res.status(409).json({ error: `That time was just booked — please pick another slot. (${conflict.slot.day} at ${conflict.slot.time})` });
-      }
-    }
-    const pricing = teacher ? computeBookingTotal(teacher, req.body.slots) : null;
-    if (!pricing) return res.status(400).json({ error: "Teacher or slots are invalid for pricing." });
-    amount = pricing.totalCost;
-    // Every gate above passed: capture the booking fields the webhook
-    // will need, from values THIS server validated — the canonical
-    // teacher uid from the teacher record (never the raw client id),
-    // the exact slots just priced and conflict-checked, and the learner
-    // fields the client supplied (top-level, or its nested metadata
-    // object where the client groups them). Strings only, length-capped:
-    // Paystack metadata values are scalars, and slots travel as a JSON
-    // string (the webhook branch parses both forms).
-    const nestedMeta = (req.body.metadata && typeof req.body.metadata === 'object' && !Array.isArray(req.body.metadata)) ? req.body.metadata : {};
-    const metaStr = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
-    bookingMetadata = {};
-    bookingMetadata.teacherId = teacher.uid || teacher.id;
-    const fwdTeacherName = metaStr(req.body.teacherName) || metaStr(nestedMeta.teacherName) || metaStr(teacher.name);
-    if (fwdTeacherName) bookingMetadata.teacherName = fwdTeacherName;
-    const fwdStudentId = metaStr(req.body.studentId, 120) || metaStr(nestedMeta.studentId, 120);
-    if (fwdStudentId) bookingMetadata.studentId = fwdStudentId;
-    const fwdStudentName = metaStr(req.body.studentName) || metaStr(nestedMeta.studentName);
-    if (fwdStudentName) bookingMetadata.studentName = fwdStudentName;
-    const fwdSubject = metaStr(nestedMeta.subject) || metaStr(req.body.subject);
-    if (fwdSubject) bookingMetadata.subject = fwdSubject;
-    const fwdCurriculum = metaStr(nestedMeta.curriculum) || metaStr(req.body.curriculum);
-    if (fwdCurriculum) bookingMetadata.curriculum = fwdCurriculum;
-    bookingMetadata.slots = JSON.stringify(req.body.slots);
-  }
+  // The session_booking validation/pricing block that stood here is
+  // gone with the wallet-only gate above: it existed solely to
+  // initialize booking charges, which this endpoint no longer does.
+  // The booking defences it mirrored (approval gate, self-booking
+  // guard, slot integrity) live on the wallet booking path
+  // (/api/sessions/book) and remain armed at webhook fulfilment for
+  // charges initialized before the gate.
   amount = Math.round(Number(amount));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) {
     return res.status(400).json({ error: "Invalid payment amount." });
@@ -192,14 +145,13 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
             // Server-computed charge amount only — a client-supplied
             // amountNgnMinor is never echoed into metadata (F-02b), and
             // the webhook ignores metadata amounts regardless.
-            amountNgnMinor: currency === 'NGN' ? paystackAmount : null,
-            // Session bookings only (null for top-ups): the booking
-            // fields validated above, forwarded so the webhook can
-            // fulfil the booking from the charge metadata exactly as
-            // the wallet path books it. Without these, the webhook's
-            // defences correctly flag the charge — the booking fields
-            // are its only source for what was bought.
-            ...(bookingMetadata || {})
+            amountNgnMinor: currency === 'NGN' ? paystackAmount : null
+            // No booking fields are written here: session_booking is
+            // refused at the top of this handler (wallet-only booking),
+            // so the charges initialized here are wallet top-ups and
+            // other non-booking payments. Charges initialized before
+            // the gate carry their booking fields already; the webhook
+            // below still fulfils those.
           }
         })
       });

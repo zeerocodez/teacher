@@ -187,6 +187,12 @@ test('F-15: Paystack checkout refuses an unapproved teacher before charging', as
     body: { parentId: PARENT, paymentType: 'session_booking', teacherId: PENDING_TEACHER, slots: [{ day: 'Monday', time: '4:00 PM', dateString: '2026-01-05' }], amount: 500000, currency: 'NGN', provider: 'paystack' },
   });
   assert.equal(res.status, 403, res.text);
+  // Wallet-only booking (Emmanuel, 3 Dec 2026): the refusal is now the
+  // uniform WALLET_ONLY_BOOKING gate — no session_booking charge is
+  // initialized for any teacher, approved or not. The F-15 approval
+  // gate itself remains armed at webhook fulfilment (next test) and
+  // on the wallet booking path.
+  assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
 });
 
 test('F-15: webhook flags a session booking for an unapproved teacher and creates nothing', async () => {

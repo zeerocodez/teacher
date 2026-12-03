@@ -1023,52 +1023,13 @@ export default function App() {
     const activeStudentId = bookingStudent ? (bookingStudent.uid || bookingStudent.id) : (currentUser ? `std_${currentUser.uid}` : 'guest_student');
     const activeStudentName = bookingStudent ? bookingStudent.name : (currentUser?.displayName ? `${currentUser.displayName.split(' ')[0]}'s Learner` : 'Student');
     try {
-      if (paymentMethod === 'card') {
-        const provider = 'paystack';
-        const checkoutRes = await fetch(`${API_BASE}/payments/checkout`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            parentId: currentUser ? currentUser.uid : 'guest_parent',
-            amount: convertMinor(costNgnMinor, selectedCurrency),
-            currency: selectedCurrency,
-            provider,
-            paymentType: 'session_booking',
-            amountNgnMinor: costNgnMinor,
-            studentId: activeStudentId,
-            studentName: activeStudentName,
-            teacherId: selectedTeacherForBooking.id || selectedTeacherForBooking.uid,
-            teacherName: selectedTeacherForBooking.name,
-            slots,
-            metadata: {
-              subject: options.subject,
-              curriculum: options.curriculum,
-              teacherId: selectedTeacherForBooking.id || selectedTeacherForBooking.uid,
-              teacherName: selectedTeacherForBooking.name,
-              slots: JSON.stringify(slots),
-              studentId: activeStudentId,
-              studentName: activeStudentName
-            }
-          })
-        });
-        if (checkoutRes.ok) {
-          const data = await checkoutRes.json();
-          appendTelemetryLog(`Initiating ${provider} checkout for ${formatCurrency(data.amount, data.currency)}`);
-          window.location.href = data.checkoutUrl;
-          return true;
-        } else {
-          const errData = await checkoutRes.json().catch(() => ({}));
-          console.error("Booking checkout initiation failed:", errData);
-          alert(`Booking payment failed: ${errData.error || "Payment gateway error"}`);
-          if (checkoutRes.status === 401 || checkoutRes.status === 403 || (errData.error && errData.error.toLowerCase().includes("token"))) {
-            localStorage.removeItem('eduvista_user');
-            localStorage.removeItem('eduvista_token');
-            setCurrentUser(null);
-            setCurrentView('home');
-          }
-          return false;
-        }
-      }
+      // Wallet-only booking (Emmanuel, 3 Dec 2026): every booking —
+      // single lesson, package or term series — is confirmed against
+      // the wallet via /sessions/book below. There is no card branch:
+      // the old pay-by-card route initialized a session_booking charge
+      // at /payments/checkout, which the server now refuses
+      // (WALLET_ONLY_BOOKING). Card remains a way to FUND the wallet
+      // (handleTopupWallet) and to pay for Academy certification.
 
       // NOTE: no costPerSession is sent — the server prices the booking from
       // the teacher's record. Sending a client price was P0-2.
@@ -1084,8 +1045,7 @@ export default function App() {
           slots,
           // Phase 4: a weekly term series passes its recurrence pattern
           // and the server expands it into the series' sessions. Series
-          // are wallet-only in v1 — the modal never routes a series
-          // through the card path above.
+          // are wallet-only — as is every booking since 3 Dec 2026.
           ...(options.recurrence ? { recurrence: options.recurrence } : {}),
           subject: options.subject || (selectedTeacherForBooking.subjects && selectedTeacherForBooking.subjects[0]) || 'General',
           curriculum: options.curriculum || (selectedTeacherForBooking.curricula && selectedTeacherForBooking.curricula[0]) || 'Standard'
