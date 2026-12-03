@@ -375,16 +375,19 @@ test('F-08: legacy document files referenced by vetting fields are protected too
   assert.equal(owner.status, 200);
 });
 
-// ---------- F-08b: report XSS ----------
-test('F-08b: downloadable report HTML-escapes stored markup', async () => {
-  const evilName = `${RUN} <script>alert(1)</script>`;
-  const studentId = `${RUN}_xss_student`;
-  await db.insert('students', { uid: studentId, name: evilName, parentUid: PARENT, xp: 7 });
-  await db.insert('assignments', { studentName: evilName, status: 'Graded', title: '<img src=x onerror=alert(2)>', grade: { score: 91, feedback: '<script>alert(3)</script>' } });
+// ---------- F-08b: legacy report download retired ----------
+// The legacy /api/reports/download/:studentId generator invented an
+// "80" average and "100%" attendance when a learner had no data (and a
+// hard-coded parent name when the record was missing). Retired on
+// Emmanuel's word (3 Dec 2026); the P5 Progress Passport download
+// replaces it honestly. The XSS surface this test used to guard is
+// gone with the endpoint — the route must now answer 404, even for a
+// real learner owned by the caller. Full retirement coverage lives in
+// tests/retireOldReportDownload.test.js.
+test('F-08b: retired legacy report download answers 404', async () => {
+  const studentId = `${RUN}_retired_student`;
+  await db.insert('students', { uid: studentId, name: `${RUN} Retired`, parentUid: PARENT, xp: 7 });
   const res = await api('GET', `/api/reports/download/${studentId}`, { token: tokenFor(PARENT, 'Parent'), raw: true });
-  assert.equal(res.status, 200);
-  assert.ok(!res.text.includes('<script>alert(1)</script>'), 'student name markup must be escaped');
-  assert.ok(!res.text.includes('<script>alert(3)</script>'), 'feedback markup must be escaped');
-  assert.ok(!res.text.includes('<img src=x onerror=alert(2)>'), 'title markup must be escaped');
-  assert.ok(res.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.equal(res.status, 404, 'retired route must not serve a report');
+  assert.ok(!res.text.includes('Official Progress Report'), 'retired generator output must never be served');
 });
