@@ -33,6 +33,7 @@ import {
 import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
 import LessonTimer from './LessonTimer';
+import LessonHome from './LessonHome';
 import { translations } from '../locales/i18n';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
@@ -346,6 +347,9 @@ export default function ParentDashboard({
   // Clock Log Modal States
   const [isClockLogOpen, setIsClockLogOpen] = useState(false);
   const [selectedClockSession, setSelectedClockSession] = useState(null);
+
+  // Lesson Home (Phase 2): the per-session home opened from a session card.
+  const [lessonHomeSessionId, setLessonHomeSessionId] = useState(null);
 
   // Wallet Top-up States
   const [topupAmount, setTopupAmount] = useState('10000'); // in raw base units (e.g. 10000 NGN)
@@ -1939,6 +1943,15 @@ export default function ParentDashboard({
                           </>
                         )}
   
+                        <button
+                          type="button"
+                          onClick={() => setLessonHomeSessionId(session.id)}
+                          className="py-2 px-3.5 min-h-[44px] bg-brand-clay hover:bg-brand-moss text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                          title="Open this lesson's home — link, arrival PIN, clock, sign-off and report in one place"
+                        >
+                          🏠 Lesson Home
+                        </button>
+
                         {(session.status === 'Scheduled' || session.status === 'Pending Confirmation' || session.status === 'Reschedule_Pending') && (
                           <div className="flex items-center gap-2 flex-wrap">
                             {session.classLink ? (
@@ -3157,6 +3170,28 @@ export default function ParentDashboard({
           </div>
         </div>
       )}
+
+      {/* LESSON HOME MODAL (Phase 2) */}
+      {lessonHomeSessionId && (() => {
+        const allSessions = dashboardData?.sessions || parentBookedSessions || [];
+        const homeSession = allSessions.find(s => s && s.id === lessonHomeSessionId);
+        if (!homeSession) return null;
+        return (
+          <LessonHome
+            session={homeSession}
+            sessions={allSessions}
+            viewerUid={parentUid}
+            formatCurrency={formatCurrency}
+            convertMinor={convertMinor}
+            selectedCurrency={selectedCurrency}
+            onClose={() => setLessonHomeSessionId(null)}
+            onRefresh={fetchDashboard}
+            onEndLesson={handleEndLesson}
+            onSignoff={handleDepartureSignoff}
+            onViewCommBook={() => { setLessonHomeSessionId(null); setActiveTab('communication_book'); }}
+          />
+        );
+      })()}
 
       {/* SESSION CLOCK LOG MODAL */}
       {isClockLogOpen && selectedClockSession && (

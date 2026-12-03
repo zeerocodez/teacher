@@ -18,6 +18,7 @@ import TeacherVideoPlayer from './TeacherVideoPlayer';
 import TeacherShareCard from './TeacherShareCard';
 import TeacherRateCard from './TeacherRateCard';
 import LessonTimer from './LessonTimer';
+import LessonHome from './LessonHome';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 
@@ -47,6 +48,9 @@ export default function TeacherDashboard({
 
   // In-Person Home Lesson Arrival PIN Handshake state
   const [handshakeInputSessionId, setHandshakeInputSessionId] = useState(null);
+
+  // Lesson Home (Phase 2): the per-session home opened from a classroom card.
+  const [lessonHomeSessionId, setLessonHomeSessionId] = useState(null);
   const [handshakePin, setHandshakePin] = useState('');
   const [isVerifyingHandshake, setIsVerifyingHandshake] = useState(false);
 
@@ -1473,6 +1477,14 @@ export default function TeacherDashboard({
                           )}
                         </div>
                         <div className="flex gap-2 self-start md:self-center flex-wrap items-center">
+                          <button
+                            onClick={() => setLessonHomeSessionId(session.id)}
+                            className="py-2 px-3.5 min-h-[44px] bg-brand-clay hover:bg-brand-moss text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                            title="Open this lesson's home — link, arrival check-in, clock and report in one place"
+                          >
+                            🏠 Lesson Home
+                          </button>
+
                           {/* In-Person Home Lesson Arrival Handshake PIN */}
                           {session.status !== 'Completed' && session.status !== 'Disputed' && (
                             session.handshakeVerified ? (
@@ -3010,6 +3022,27 @@ export default function TeacherDashboard({
           </div>
         </div>
       )}
+
+      {/* LESSON HOME MODAL (Phase 2) */}
+      {lessonHomeSessionId && (() => {
+        const allSessions = [...(bookingRequests || []), ...(activeSessions || [])];
+        const homeSession = allSessions.find(s => s && s.id === lessonHomeSessionId);
+        if (!homeSession) return null;
+        return (
+          <LessonHome
+            session={homeSession}
+            sessions={allSessions}
+            viewerUid={currentUser?.uid || currentUser?.id}
+            formatCurrency={formatCurrency}
+            convertMinor={convertMinor}
+            selectedCurrency={selectedCurrency}
+            onClose={() => setLessonHomeSessionId(null)}
+            onRefresh={fetchData}
+            onEndLesson={handleEndLesson}
+            onOpenCommBook={(s) => { setLessonHomeSessionId(null); handleOpenCommBook(s); }}
+          />
+        );
+      })()}
 
       {/* SESSION CLOCK LOG TIMELINE MODAL */}
       {isClockLogOpen && selectedClockSession && (
