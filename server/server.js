@@ -849,6 +849,78 @@ async function guardedUsersLookup(lookupFn) {
   return { record: null, trusted: getCollectionLoadState()['users']?.status === 'ok' };
 }
 
+// ── Deterministic email resolution for the credential paths ──────────
+// POST /api/auth/login and POST /api/auth/forgot-password resolve an
+// account by EMAIL, and an email is not unique in the users collection:
+// the 1–3 Dec support@eduvistar.com incident had TWO records carrying
+// one email (the real teacher "manny" and a disposable test record).
+// A bare db.findOne returns whichever of them this instance's cache
+// happens to order first, so different instances resolved the same
+// login to different accounts — and a cache that still held the test
+// record after it was deleted in the store kept resurrecting it.
+// guardedUserByEmail therefore resolves an email to THE canonical
+// record, under the same trust rule as guardedUsersLookup (a miss is
+// only trusted from an 'ok' load state; an unreadable collection
+// yields trusted:false and the caller answers 503, never a conclusion
+// the cache cannot support), plus one extra step for duplicates:
+//
+//   When more than one record matches, ONE forced reload re-reads the
+//   persisted store first — a record deleted there stays deleted and
+//   is never picked from a stale cache — and the pick from the
+//   surviving set follows this fixed order (the same set always
+//   produces the same pick, on every instance):
+//     1. A record WITH a password credential (passwordHash + salt)
+//        outranks one without — only it can ever complete a password
+//        login or a password reset, so a Google-only duplicate must
+//        not shadow it on these paths.
+//     2. For teacher records, one whose linked teacher profile is
+//        approved (isApprovedTeacher) outranks one that is not —
+//        the live account outranks a pending/disposable duplicate.
+//     3. The earliest createdAt outranks a later one — the original
+//        registration outranks a duplicate created after it.
+//     4. The lowest uid breaks any remaining tie (total order).
+//   If the reload leaves the collection unreadable, the resolution is
+//   untrusted rather than a guess among possibly-phantom records.
+function pickCanonicalUserRecord(matches) {
+  const credentialRank = (u) => (u.passwordHash && u.salt) ? 0 : 1;
+  const approvedRank = (u) => {
+    if (!u || u.role !== 'Teacher') return 1;
+    const teacher = db.findOne('teachers', t => t.uid === u.uid || (u.id && t.id === u.id));
+    return isApprovedTeacher(teacher) ? 0 : 1;
+  };
+  const createdKey = (u) => (typeof u.createdAt === 'string' && u.createdAt) ? u.createdAt : '9999';
+  const uidKey = (u) => String(u.uid || u.id || '');
+  return [...matches].sort((a, b) =>
+    (credentialRank(a) - credentialRank(b)) ||
+    (approvedRank(a) - approvedRank(b)) ||
+    (createdKey(a) < createdKey(b) ? -1 : createdKey(a) > createdKey(b) ? 1 : 0) ||
+    (uidKey(a) < uidKey(b) ? -1 : uidKey(a) > uidKey(b) ? 1 : 0)
+  )[0];
+}
+
+async function guardedUserByEmail(email) {
+  const needle = String(email || '').trim().toLowerCase();
+  const collect = () => db.find('users', u => String(u.email || '').toLowerCase() === needle);
+  const loadOk = () => getCollectionLoadState()['users']?.status === 'ok';
+
+  let matches = collect();
+  if (matches.length === 0) {
+    if (loadOk()) return { record: null, trusted: true };
+    await refreshCollectionNow('users');
+    matches = collect();
+    if (matches.length === 0) return { record: null, trusted: loadOk() };
+  }
+  if (matches.length === 1) return { record: matches[0], trusted: true };
+
+  // Duplicate emails: reload once so the pick reflects persisted
+  // state, then pick deterministically from the surviving set.
+  await refreshCollectionNow('users');
+  const fresh = collect();
+  if (fresh.length === 0) return { record: null, trusted: loadOk() };
+  if (!loadOk()) return { record: null, trusted: false };
+  return { record: pickCanonicalUserRecord(fresh), trusted: true };
+}
+
 // Register a new user (Parent or Teacher)
 app.post('/api/auth/register', ...authLimiters, async (req, res) => {
   try {
@@ -1091,12 +1163,13 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
       return res.status(400).json({ error: "Email and password are required." });
     }
 
-    // Guarded lookup (see guardedUsersLookup): "Account not found" is
-    // only concluded from a users cache that actually loaded — a blind
-    // cache gets one forced reload, then a 503 retry response instead.
-    const { record: user, trusted: usersCacheTrusted } = await guardedUsersLookup(
-      () => db.findOne('users', u => u.email.toLowerCase() === email.toLowerCase())
-    );
+    // Guarded email resolution (see guardedUserByEmail): "Account not
+    // found" is only concluded from a users cache that actually
+    // loaded — a blind cache gets one forced reload, then a 503 retry
+    // response instead — and when duplicate records share the email,
+    // the canonical record is picked deterministically after a reload
+    // so a deleted duplicate is never resurrected from a stale cache.
+    const { record: user, trusted: usersCacheTrusted } = await guardedUserByEmail(email);
     if (!user) {
       if (!usersCacheTrusted) {
         return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
@@ -1153,7 +1226,23 @@ app.post('/api/auth/forgot-password', ...authLimiters, async (req, res) => {
     // account — this endpoint must not reveal which emails are
     // registered.
     const generic = { ok: true, message: "If an account exists for that email, a password reset link is on its way." };
-    const user = db.findOne('users', u => (u.email || '').toLowerCase() === email.trim().toLowerCase());
+    // Guarded email resolution (see guardedUserByEmail): this lookup
+    // previously read the raw cache, so on an instance whose users
+    // cache was blind or stale the findOne silently missed a real
+    // account and the endpoint answered the generic 200 while sending
+    // NOTHING — the 3 Dec incident, where a reset request for an
+    // existing teacher produced no email at all. Now a miss is only
+    // trusted from a loaded cache (one forced reload first); if the
+    // collection still cannot be read, the endpoint refuses with the
+    // same 503 retry contract as login — a state that depends only on
+    // cache health, never on whether the email is registered, so it
+    // leaks nothing — instead of claiming a link is on its way when
+    // none was sent. Duplicate emails resolve to the canonical record,
+    // so the token and the email go to the live account.
+    const { record: user, trusted: usersCacheTrusted } = await guardedUserByEmail(email);
+    if (!usersCacheTrusted) {
+      return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
+    }
     // Only accounts with a password credential can reset one. Google-only
     // accounts carry no passwordHash/salt (see the F-01 guard in
     // /api/auth/login) and keep signing in with Google.
@@ -1192,8 +1281,19 @@ app.post('/api/auth/reset-password', ...authLimiters, async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 8 characters." });
     }
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const user = db.findOne('users', u => u.passwordResetTokenHash && timingSafeEqualStr(String(u.passwordResetTokenHash), tokenHash));
+    // Guarded lookup (see guardedUsersLookup): a token miss from a
+    // blind users cache must not be reported as "invalid or expired" —
+    // the token may be perfectly live in the store this instance
+    // cannot currently see. One forced reload, then the honest 503
+    // retry response if the collection is still unreadable; the 400
+    // below is reserved for tokens that genuinely match no account.
+    const { record: user, trusted: usersCacheTrusted } = await guardedUsersLookup(
+      () => db.findOne('users', u => u.passwordResetTokenHash && timingSafeEqualStr(String(u.passwordResetTokenHash), tokenHash))
+    );
     if (!user) {
+      if (!usersCacheTrusted) {
+        return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
+      }
       return res.status(400).json({ error: "This reset link is invalid or has expired. Please request a new one." });
     }
     if (!user.passwordResetExpiresAt || Date.now() > Number(user.passwordResetExpiresAt)) {
