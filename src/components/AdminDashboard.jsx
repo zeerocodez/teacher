@@ -271,11 +271,30 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   // Active sub-section view
   // Session continuity: resume on the section the admin last used.
-  const [activeSubSection, setActiveSubSection] = useState(() => getDashboardTab('Admin') || 'financials'); // 'financials' | 'vetting' | 'disputes' | 'groups' | 'compliance' | 'b2b' | 'config' | 'moderation'
+  // Admin simplification (3 Dec 2026, Emmanuel-approved structure): five
+  // destinations replace the eleven legacy tabs. A tab saved by session
+  // continuity from the old layout maps onto its new home so a resumed
+  // session lands somewhere sensible.
+  const ADMIN_DESTINATIONS = ['overview', 'money', 'people', 'requests', 'tools'];
+  const LEGACY_TAB_DESTINATIONS = {
+    financials: 'money', disputes: 'money',
+    vetting: 'people', users: 'people', 'teacher-waitlist': 'people',
+    concierge: 'requests',
+    emails: 'tools', b2b: 'tools', config: 'tools', compliance: 'tools', moderation: 'tools',
+    groups: 'overview'
+  };
+  const [activeSubSection, setActiveSubSection] = useState(() => {
+    const saved = getDashboardTab('Admin');
+    if (ADMIN_DESTINATIONS.includes(saved)) return saved;
+    return LEGACY_TAB_DESTINATIONS[saved] || 'overview';
+  }); // 'overview' | 'money' | 'people' | 'requests' | 'tools'
+  const [moneyTab, setMoneyTab] = useState('finance'); // 'finance' | 'disputes'
+  const [peopleTab, setPeopleTab] = useState('teachers'); // 'teachers' | 'parents' | 'teacher-waitlist'
+  const [toolsTab, setToolsTab] = useState('email'); // 'email' | 'b2b' | 'compliance' | 'config' | 'groups'
   useEffect(() => { saveDashboardTab('Admin', activeSubSection); }, [activeSubSection]);
 
   useEffect(() => {
-    if (activeSubSection === 'vetting') fetchPracticalQueue();
+    if (activeSubSection === 'people') fetchPracticalQueue();
     // eslint-disable-next-line
   }, [activeSubSection]);
   const [b2bSubTab, setB2bSubTab] = useState('accounts'); // 'accounts' | 'api_manager'
@@ -703,7 +722,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   }, []);
 
   useEffect(() => {
-    if (activeSubSection === 'concierge') {
+    if (activeSubSection === 'requests') {
       fetchTutorRequests();
     }
   }, [activeSubSection]);
@@ -737,11 +756,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   }, []);
 
   useEffect(() => {
-    if (activeSubSection === 'teacher-waitlist') {
+    if (peopleTab === 'teacher-waitlist') {
       fetchTeacherWaitlist();
     }
     // eslint-disable-next-line
-  }, [activeSubSection]);
+  }, [peopleTab]);
 
   const handleUpdateRequestStatus = async (requestId, status, matchedIds = null) => {
     try {
@@ -801,10 +820,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   useEffect(() => {
-    if (activeSubSection === 'emails') {
+    if (toolsTab === 'email') {
       fetchEmailData();
     }
-  }, [activeSubSection]);
+  }, [toolsTab]);
 
   const handleSendWelcomeEmail = async (e) => {
     e.preventDefault();
@@ -875,7 +894,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   // Announcement composer: live recipient count for the chosen audience.
   useEffect(() => {
-    if (activeSubSection !== 'emails') return;
+    if (toolsTab !== 'email') return;
     let cancelled = false;
     (async () => {
       try {
@@ -889,7 +908,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
     })();
     return () => { cancelled = true; };
-  }, [activeSubSection, annAudience]);
+  }, [toolsTab, annAudience]);
 
   const handleSendAnnouncement = async (e) => {
     e.preventDefault();
@@ -1128,11 +1147,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
-  // Auto-load on entering Financials and on preset-period changes
+  // Auto-load on entering Money and on preset-period changes
   // (same inline-fetch shape as the announcement-count effect above;
   // the custom range loads only through its Apply button).
   useEffect(() => {
-    if (activeSubSection !== 'financials' || moneyPeriod === 'custom') return;
+    if (activeSubSection !== 'money' || moneyPeriod === 'custom') return;
     let cancelled = false;
     (async () => {
       try {
@@ -1385,6 +1404,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
     useEffect(() => {
       fetchAdminData();
+      fetchPracticalQueue();
     }, [currentUser]);
 
   // Opening an application must show the record AS IT IS NOW, not the
@@ -2015,6 +2035,28 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const pendingApps = applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding');
   const infoRequestedApps = applications.filter(a => a.status === 'info_requested' || a.status === 'needs_revision');
 
+  // Admin simplification: the action queues behind the status strip and
+  // the Overview landing. Every count derives from the same feeds the
+  // queues themselves render — no second source of truth, no constants.
+  const idExceptionApps = applications.filter(a => hasVerificationException(a));
+  const pendingPayouts = payouts.filter(p => p.status === 'Pending');
+  const failedPayouts = payouts.filter(p => p.status === 'Failed');
+  const openDisputes = disputes.filter(d => d.status === 'Pending' || d.status === 'Open');
+  const unassignedRequests = tutorRequests.filter(r => !r.assignedTeacherId && r.status !== 'Closed' && r.status !== 'Matched');
+  const overdueRequests = unassignedRequests.filter(r => requestAge(r).overdue);
+  const oldestWaitLabel = (timestamps) => {
+    const valid = timestamps.map(t => new Date(t).getTime()).filter(Number.isFinite);
+    if (valid.length === 0) return null;
+    const ms = Date.now() - Math.min(...valid);
+    if (ms < 3600000) return `oldest ${Math.max(1, Math.floor(ms / 60000))}m`;
+    if (ms < 86400000) return `oldest ${Math.floor(ms / 3600000)}h ${Math.floor((ms % 3600000) / 60000)}m`;
+    return `oldest ${Math.floor(ms / 86400000)}d ${Math.floor((ms % 86400000) / 3600000)}h`;
+  };
+  const goToQueue = (destination, apply) => {
+    if (apply) apply();
+    setActiveSubSection(destination);
+  };
+
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
 
@@ -2055,29 +2097,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-1">SYSTEM MONITORING SYSTEM</span>
           <h2 className="font-heading font-bold text-3xl text-brand-moss">Admin Control Room</h2>
           <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-            Resolve dispute escalations, configure escrow payout settings, process vetting records, and audit NDPR regulatory logs.
+            What needs you first — then the money, the people, the requests, and the tools.
           </p>
         </div>
 
         {/* Global Tab Switcher */}
         <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-3xl p-1.5 gap-1 max-w-full scrollbar-none">
           {[
-            { id: 'financials', label: 'Financials & Payouts' },
-            { id: 'users', label: `👥 Parents & Teachers (${parentsList.length})` },
-            { id: 'concierge', label: `📋 Concierge CRM (${tutorRequests.filter(r => r.status !== 'Closed').length})` },
-            { id: 'vetting', label: `Teachers & Vetting (${pendingApps.length} pending)` },
-            { id: 'teacher-waitlist', label: `🌍 Teacher Waitlist (${teacherWaitlist.length})` },
-            { id: 'disputes', label: 'Disputes & Policy' },
-            { id: 'groups', label: 'Groups & Bundles' },
-            { id: 'compliance', label: 'Compliance & Safety' },
-            { id: 'b2b', label: 'B2B Partners' },
-            { id: 'config', label: 'Config & Moderation' },
-            { id: 'emails', label: 'Emails & Notifications' }
+            { id: 'overview', label: 'Overview' },
+            { id: 'money', label: 'Money' },
+            { id: 'people', label: 'People' },
+            { id: 'requests', label: `Requests${unassignedRequests.length ? ` (${unassignedRequests.length} unassigned)` : ''}` },
+            { id: 'tools', label: 'Tools' }
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveSubSection(tab.id)}
-              className={`py-2 px-4 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider shrink-0 transition-all duration-300 ${
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider shrink-0 transition-all duration-300 ${
                 activeSubSection === tab.id
                   ? 'bg-brand-moss text-white shadow-md'
                   : 'text-brand-moss hover:bg-brand-moss/5'
@@ -2095,7 +2131,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <div className="flex items-center gap-2">
             <span className={`inline-block w-2.5 h-2.5 rounded-full animate-pulse ${telemetryDegraded ? 'bg-amber-500' : 'bg-emerald-500'}`} />
             <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/70 font-bold">
-              PLATFORM HEALTH & COMPLIANCE TELEMETRY
+              PLATFORM STATUS — ACTION QUEUES
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -2118,144 +2154,188 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3.5">
-          {/* Card 1: Approved Teachers */}
-          <div 
-            onClick={() => { setActiveSubSection('vetting'); setTeacherViewMode('directory'); setDirectoryFilter('verified'); }}
-            className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/40 hover:shadow-md transition-all cursor-pointer group"
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
+          {/* Status strip (admin simplification, 3 Dec 2026): the five
+              action queues, each one tap from its queue. Every count is
+              derived above from the same feeds the queues render. */}
+          <button
+            type="button"
+            onClick={() => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('all'); })}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block group-hover:text-brand-clay transition-colors">
-              Approved Teachers
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats?.approvedTeachers ?? '—'}
-            </span>
-            {adminStats?.unavailableCollections?.includes('teachers') ? (
-              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
-                Temporarily unavailable — retrying
-              </span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Vetting Waiting</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{pendingApps.length}</span>
+            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(pendingApps.map(a => a.createdAt)) || 'Queue cleared'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => goToQueue('people', () => setPeopleTab('teachers'))}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+          >
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Practicals to Mark</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{practicalQueue.length}</span>
+            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(practicalQueue.map(i => i.submittedAt)) || 'Queue cleared'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => goToQueue('money', () => setMoneyTab('finance'))}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+          >
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Payouts Waiting</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{pendingPayouts.length}</span>
+            {failedPayouts.length > 0 ? (
+              <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{failedPayouts.length} failed — action required</span>
             ) : (
-              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-                ✓ Active on Platform
-              </span>
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(pendingPayouts.map(p => p.date)) || 'Queue cleared'}</span>
             )}
-          </div>
-
-          {/* Card 2: Registered Parents */}
-          <div 
-            onClick={() => { setActiveSubSection('users'); setUserDirectoryTab('parents'); }}
-            className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/40 hover:shadow-md transition-all cursor-pointer group"
+          </button>
+          <button
+            type="button"
+            onClick={() => goToQueue('money', () => setMoneyTab('disputes'))}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block group-hover:text-brand-clay transition-colors">
-              Registered Parents
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats?.registeredParents ?? '—'}
-            </span>
-            {adminStats?.unavailableCollections?.includes('users') ? (
-              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
-                Temporarily unavailable — retrying
-              </span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disputes Open</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{openDisputes.length}</span>
+            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)) || 'Queue cleared'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => goToQueue('requests')}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+          >
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Requests Unassigned</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{unassignedRequests.length}</span>
+            {overdueRequests.length > 0 ? (
+              <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{overdueRequests.length} overdue &gt;4h</span>
             ) : (
-              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-                ✓ Verified Client Accounts
-              </span>
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(unassignedRequests.map(r => r.submittedAt || r.createdAt)) || 'Queue cleared'}</span>
             )}
-          </div>
-
-          {/* Card 3: Active Students */}
-          <div 
-            onClick={() => setActiveSubSection('groups')}
-            className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/40 hover:shadow-md transition-all cursor-pointer group"
-          >
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block group-hover:text-brand-clay transition-colors">
-              Active Students
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats?.activeStudents ?? '—'}
-            </span>
-            {adminStats?.unavailableCollections?.includes('students') ? (
-              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
-                Temporarily unavailable — retrying
-              </span>
-            ) : (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">
-                Enrolled Learners
-              </span>
-            )}
-          </div>
-
-          {/* Card 4: Registered Users */}
-          <div 
-            onClick={() => { setActiveSubSection('users'); setUserDirectoryTab('parents'); }}
-            className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/40 hover:shadow-md transition-all cursor-pointer group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block group-hover:text-brand-clay transition-colors">
-                User Registry
-              </span>
-              <Users className="w-3.5 h-3.5 text-brand-moss/40" />
-            </div>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {parentsList.length + applications.length}
-            </span>
-            <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-              ✓ Exportable CSV
-            </span>
-          </div>
-
-          {/* Card 5: Pending Vetting */}
-          <div 
-            onClick={() => { setActiveSubSection('vetting'); setTeacherViewMode('pipeline'); setPipelineFilter('all'); }}
-            className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/40 hover:shadow-md transition-all cursor-pointer group"
-          >
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block group-hover:text-brand-clay transition-colors">
-              Pending Vetting
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-clay block mt-1">
-              {pendingApps.length}
-            </span>
-            <span className="font-mono text-[8px] text-amber-700 font-bold block mt-1">
-              Ready for Audit
-            </span>
-          </div>
-
-          {/* Card 6: Approval Rate */}
-          <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/30 transition-all">
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block">
-              Approval Rate
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats?.approvalRate != null ? `${adminStats.approvalRate}%` : '—'}
-            </span>
-            {adminStats?.unavailableCollections?.includes('teachers') ? (
-              <span className="font-mono text-[8px] text-amber-600 font-bold block mt-1">
-                Temporarily unavailable — retrying
-              </span>
-            ) : (
-              <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-                ✓ Benchmark &gt;75%
-              </span>
-            )}
-          </div>
-
-          {/* Card 7: Avg Decision Time */}
-          <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-xs hover:border-brand-clay/30 transition-all">
-            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block">
-              Avg Decision Time
-            </span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">
-              {adminStats?.avgDecisionTime != null ? `${adminStats.avgDecisionTime}h` : '—'}
-            </span>
-            <span className="font-mono text-[8px] text-emerald-600 font-bold block mt-1">
-              ✓ Target &lt;24h
-            </span>
-          </div>
+          </button>
         </div>
       </div>
 
+      {/* Sub-view switchers (admin simplification): each destination
+          with more than one view gets one standard pill row. */}
+      {activeSubSection === 'money' && (
+        <div className="flex flex-wrap gap-2 mb-8">
+          {[
+            { id: 'finance', label: 'Finance' },
+            { id: 'disputes', label: `Disputes${openDisputes.length ? ` (${openDisputes.length} open)` : ''}` }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMoneyTab(tab.id)}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${moneyTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {activeSubSection === 'people' && (
+        <div className="flex flex-wrap gap-2 mb-8">
+          {[
+            { id: 'teachers', label: 'Teachers' },
+            { id: 'parents', label: 'Parents' },
+            { id: 'teacher-waitlist', label: `Teacher Waitlist (${teacherWaitlist.length})` }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setPeopleTab(tab.id)}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${peopleTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {activeSubSection === 'tools' && (
+        <div className="flex flex-wrap gap-2 mb-8">
+          {[
+            { id: 'email', label: 'Email & Announcements' },
+            { id: 'b2b', label: 'B2B Partners' },
+            { id: 'compliance', label: 'Compliance & Safety' },
+            { id: 'config', label: 'Config & Moderation' },
+            { id: 'groups', label: 'Groups & Bundles' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setToolsTab(tab.id)}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${toolsTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* OVERVIEW (admin simplification): action queues first, then one
+          compact money snapshot. Nothing else lives on the landing. */}
+      {activeSubSection === 'overview' && (
+        <div className="space-y-8 animate-fade-up">
+          <div>
+            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">OVERVIEW</span>
+            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">What needs you</h3>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/50 mt-2">
+              {adminStats?.approvedTeachers ?? '—'} approved teachers · {adminStats?.registeredParents ?? '—'} registered parents · {adminStats?.activeStudents ?? '—'} active students
+            </p>
+          </div>
+
+          <div className="bg-white border border-brand-moss/10 rounded-3xl shadow-sm overflow-hidden">
+            {[
+              { title: 'Teacher vetting', count: pendingApps.length, sub: oldestWaitLabel(pendingApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('all'); }) },
+              { title: 'Academy practicals to mark', count: practicalQueue.length, sub: oldestWaitLabel(practicalQueue.map(i => i.submittedAt)), go: () => goToQueue('people', () => setPeopleTab('teachers')) },
+              { title: 'Payout requests', count: pendingPayouts.length, sub: failedPayouts.length > 0 ? `${failedPayouts.length} failed — action required` : oldestWaitLabel(pendingPayouts.map(p => p.date)), go: () => goToQueue('money', () => setMoneyTab('finance')) },
+              { title: 'Disputes open', count: openDisputes.length, sub: oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)), go: () => goToQueue('money', () => setMoneyTab('disputes')) },
+              { title: 'Concierge requests unassigned', count: unassignedRequests.length, sub: overdueRequests.length > 0 ? `${overdueRequests.length} overdue >4h` : oldestWaitLabel(unassignedRequests.map(r => r.submittedAt || r.createdAt)), go: () => goToQueue('requests') },
+              { title: 'ID check exceptions', count: idExceptionApps.length, sub: oldestWaitLabel(idExceptionApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('id_exceptions'); }) }
+            ].map((row, i) => (
+              <button
+                key={row.title}
+                type="button"
+                onClick={row.go}
+                className={`w-full min-h-[44px] flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-brand-cream/40 transition-colors ${i > 0 ? 'border-t border-brand-moss/5' : ''}`}
+              >
+                <span>
+                  <span className="font-heading font-bold text-sm text-brand-moss block">{row.title}</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mt-0.5">{row.count > 0 ? (row.sub || 'Waiting') : 'Queue cleared'}</span>
+                </span>
+                <span className="flex items-center gap-3 shrink-0">
+                  <span className="font-heading font-extrabold text-2xl text-brand-moss">{row.count}</span>
+                  <span className="text-brand-clay font-bold">→</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Money snapshot: the same stats figures the Money view
+              totals are built from — one compact row, honest degraded
+              rendering, no second set of numbers. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disbursed to date</span>
+              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{adminStats?.disbursedToDate != null ? formatCurrency(convertMinor(adminStats.disbursedToDate, selectedCurrency), selectedCurrency) : '—'}</span>
+              {adminStats?.unavailableCollections?.includes('payout_requests') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">To verified teacher accounts</span>}
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Held in Live Escrow</span>
+              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">{adminStats?.heldInEscrow != null ? formatCurrency(convertMinor(adminStats.heldInEscrow, selectedCurrency), selectedCurrency) : '—'}</span>
+              {adminStats?.unavailableCollections?.includes('wallets') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Locked for booked lessons</span>}
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Commission Balance</span>
+              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{formatCurrency(convertMinor(adminWalletBalance, selectedCurrency), selectedCurrency)}</span>
+              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Admin wallet — full detail under Money</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* SECTION 1: FINANCIALS & PAYOUTS */}
-      {activeSubSection === 'financials' && (
+      {activeSubSection === 'money' && moneyTab === 'finance' && (
         <div className="space-y-8 animate-fade-up">
           {/* MONEY VIEW (GET /api/admin/money): current totals, period
               flows and the revenue block. Periods are Africa/Lagos
@@ -2947,7 +3027,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 2: TEACHERS & VETTING QUEUE */}
-      {activeSubSection === 'vetting' && (
+      {activeSubSection === 'people' && peopleTab === 'teachers' && (
         <div className="space-y-6 animate-fade-up">
           {/* Vetting Header & Controls */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -4280,7 +4360,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 3: DISPUTES, POLICIES & REFUNDS */}
-      {activeSubSection === 'disputes' && (
+      {activeSubSection === 'money' && moneyTab === 'disputes' && (
         <div className="space-y-8 animate-fade-up">
           {/* Open Disputes Status bar */}
           <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -4600,7 +4680,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 4: GROUPS & BUNDLES */}
-      {activeSubSection === 'groups' && (
+      {activeSubSection === 'tools' && toolsTab === 'groups' && (
         <div className="space-y-8 animate-fade-up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
@@ -4783,7 +4863,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 5: COMPLIANCE & SAFETY */}
-      {activeSubSection === 'compliance' && (
+      {activeSubSection === 'tools' && toolsTab === 'compliance' && (
         <div className="space-y-8 animate-fade-up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
@@ -5005,7 +5085,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 6: B2B PARTNERS */}
-      {activeSubSection === 'b2b' && (
+      {activeSubSection === 'tools' && toolsTab === 'b2b' && (
         <div className="space-y-8 animate-fade-up">
           
           {/* Sub-tab selection */}
@@ -5477,7 +5557,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 7: CONFIG & MODERATION */}
-      {activeSubSection === 'config' && (
+      {activeSubSection === 'tools' && toolsTab === 'config' && (
         <div className="space-y-8 animate-fade-up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
@@ -5791,7 +5871,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION: TEACHER WAITLIST (Ring 2 demand map) */}
-      {activeSubSection === 'teacher-waitlist' && (
+      {activeSubSection === 'people' && peopleTab === 'teacher-waitlist' && (
         <div className="space-y-6 animate-fade-up">
           <div>
             <h3 className="font-heading font-bold text-lg text-brand-moss">Teacher Waitlist — Teachers Outside Nigeria</h3>
@@ -5853,7 +5933,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* SECTION 8: EMAILS & NOTIFICATIONS CLIENT */}
-      {activeSubSection === 'emails' && (
+      {activeSubSection === 'tools' && toolsTab === 'email' && (
         <div className="space-y-8 animate-fade-up">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
@@ -6425,7 +6505,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* REGISTERED PARENTS & TEACHERS DIRECTORY (EXPORTABLE CSV) */}
-      {activeSubSection === 'users' && (
+      {activeSubSection === 'people' && peopleTab === 'parents' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -6666,7 +6746,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         type="button"
                         onClick={() => {
                           handleSelectApp(teacher);
-                          setActiveSubSection('vetting');
+                          setActiveSubSection('people');
+                          setPeopleTab('teachers');
                           setTeacherViewMode('pipeline');
                         }}
                         className="py-1.5 px-3 rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer"
@@ -6703,7 +6784,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* CONCIERGE TUTOR MATCHING CRM */}
-      {activeSubSection === 'concierge' && (
+      {activeSubSection === 'requests' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
