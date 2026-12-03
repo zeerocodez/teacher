@@ -471,6 +471,30 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       </div>
       <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'review_nudge') {
+    // Review nudge (Phase 3 — server/lib/reviewNudge.js). The template
+    // data contract is SNAKE_CASE, defined by buildReviewNudgeData() —
+    // the renderer below reads exactly those keys and nothing else.
+    // One gentle ask per completed, unreviewed lesson; the sweep's
+    // stamp + fresh reviewed-set guarantee it never repeats.
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const firstName = String(templateData.parent_name || 'Parent').split(' ')[0];
+    const whenLine = templateData.slot_label ? ` (${templateData.slot_label})` : '';
+    body = `Hello ${firstName},\n\nYour ${templateData.subject} lesson with ${templateData.teacher_name}${whenLine} is complete — we hope it went well.\n\nWould you take a moment to review the lesson? Your star rating and a few words appear on ${templateData.teacher_name}'s public profile, help other parents choose with confidence, and help your tutor improve.\n\nIt takes less than a minute: open your dashboard, find the completed lesson, and tap "Leave a Review".\n\nOpen your dashboard: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Your Lesson</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">How was your lesson?</h2>
+      <p>Hello <strong>${esc(firstName)}</strong>,</p>
+      <p>Your ${esc(templateData.subject)} lesson with <strong>${esc(templateData.teacher_name)}</strong>${esc(whenLine)} is complete — we hope it went well.</p>
+      <p>Would you take a moment to review the lesson? Your star rating and a few words appear on ${esc(templateData.teacher_name)}'s public profile, help other parents choose with confidence, and help your tutor improve.</p>
+      <p>It takes less than a minute: open your dashboard, find the completed lesson, and tap <strong>Leave a Review</strong>.</p>
+      <div style="text-align: center;">
+        <a class="button" href="${APP_URL}/dashboard">Review Your Lesson</a>
+      </div>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
   } else if (templateName === 'academy_enrollment') {
     // Academy enrolment confirmation (server/lib/academyPayment.js).
     // The template data contract is SNAKE_CASE, defined by

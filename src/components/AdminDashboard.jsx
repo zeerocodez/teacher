@@ -6730,7 +6730,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <div className="min-w-0 flex-1 text-left">
                                     <h5 className="font-heading font-bold text-xs text-brand-moss truncate">{t.name}</h5>
                                     <span className="text-[10px] text-brand-clay font-bold block">
-                                      ₦{(Number(t.rate) / 100).toLocaleString()}/hr · {t.rating || 5.0}★
+                                      ₦{(Number(t.rate) / 100).toLocaleString()}/hr · {(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ (${t.reviewsCount} review${t.reviewsCount === 1 ? '' : 's'})` : 'No reviews yet'}
                                     </span>
                                     <span className="text-[9px] text-brand-charcoal/50 truncate block">
                                       {Array.isArray(t.subjects) ? t.subjects.slice(0, 2).join(', ') : t.subjects}
@@ -6749,7 +6749,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           {/* 1-Click WhatsApp Proposal Dispatch */}
                           {selectedTutorsForProposal.length > 0 && (() => {
                             const pickedTutorObjects = applications.filter(t => selectedTutorsForProposal.includes(t.id || t.uid));
-                            const proposalMsg = `Hello ${req.parentName}! This is EduVista Africa Academic Advisors following up on your request for private tutoring in ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.lessonMode} - ${req.studentClass}).\n\nWe have audited and matched these verified educators for your child:\n\n${pickedTutorObjects.map((t, i) => `${i + 1}. *${t.name}* (${t.rating || 5.0}★ verified)\n   Specializes in: ${Array.isArray(t.subjects) ? t.subjects.slice(0, 3).join(', ') : t.subjects}\n   Rate: ₦${(Number(t.rate) / 100).toLocaleString()}/hr (100% Escrow Protected)\n   Profile: https://eduvistar.com/teacher/${t.username || t.uid}\n`).join('\n')}\nWould you like us to schedule your child's 1st lesson test-drive with our Good Match Guarantee?`;
+                            const proposalMsg = `Hello ${req.parentName}! This is EduVista Africa Academic Advisors following up on your request for private tutoring in ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.lessonMode} - ${req.studentClass}).\n\nWe have audited and matched these verified educators for your child:\n\n${pickedTutorObjects.map((t, i) => `${i + 1}. *${t.name}* (${(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ from ${t.reviewsCount} parent review${t.reviewsCount === 1 ? '' : 's'} · ` : ''}verified educator)\n   Specializes in: ${Array.isArray(t.subjects) ? t.subjects.slice(0, 3).join(', ') : t.subjects}\n   Rate: ₦${(Number(t.rate) / 100).toLocaleString()}/hr (100% Escrow Protected)\n   Profile: https://eduvistar.com/teacher/${t.username || t.uid}\n`).join('\n')}\nWould you like us to schedule your child's 1st lesson test-drive with our Good Match Guarantee?`;
 
                             return (
                               <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-moss/10">

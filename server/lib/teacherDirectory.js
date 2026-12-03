@@ -307,7 +307,7 @@ export const SLIM_TEACHER_FIELDS = [
   'id', 'uid', 'username', 'name',
   'subjects', 'curricula',
   'cities', 'location',
-  'rate', 'rating', 'reviewsCount',
+  'rate', 'rating', 'reviewsCount', 'completedSessionsCount',
   'avatar', 'photoURL', 'photo', 'photoStandardMet',
   'videoUrl', 'videoStandardMet', 'videoMeetsStandard',
   'lessonModes', 'online',

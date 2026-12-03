@@ -2723,16 +2723,20 @@ export default function TeacherDashboard({
                   </div>
                 </div>
 
-                {/* Ratings Breakdown */}
+                {/* Parent Ratings — the ONE overall rating parents actually
+                    give. The old panel copied that single number into five
+                    invented "dimension" scores (Phase 3 removed them):
+                    parents have never rated dimensions separately, so the
+                    dashboard must not present any. */}
                 <div className="space-y-2 border-t border-brand-moss/5 pt-4">
-                  <h5 className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">Ratings Breakdown (5 dimensions)</h5>
+                  <h5 className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">Parent Ratings</h5>
                   {(teacherProfile?.reviewsCount || 0) > 0 ? (
                     <div className="space-y-1 text-[11px] font-sans text-brand-charcoal/80">
-                      <div className="flex justify-between"><span>Punctuality</span><span className="font-bold text-brand-moss">{(teacherProfile.rating || 5.0).toFixed(1)}★</span></div>
-                      <div className="flex justify-between"><span>Teaching Quality</span><span className="font-bold text-brand-moss">{(teacherProfile.rating || 5.0).toFixed(1)}★</span></div>
-                      <div className="flex justify-between"><span>Communication</span><span className="font-bold text-brand-moss">{(teacherProfile.rating || 5.0).toFixed(1)}★</span></div>
-                      <div className="flex justify-between"><span>Preparedness</span><span className="font-bold text-brand-moss">{(teacherProfile.rating || 5.0).toFixed(1)}★</span></div>
-                      <div className="flex justify-between"><span>Student Progress</span><span className="font-bold text-brand-moss">{(teacherProfile.rating || 5.0).toFixed(1)}★</span></div>
+                      {teacherProfile.rating != null && (
+                        <div className="flex justify-between"><span>Overall rating</span><span className="font-bold text-brand-moss">{Number(teacherProfile.rating).toFixed(1)}★</span></div>
+                      )}
+                      <div className="flex justify-between"><span>Parent reviews</span><span className="font-bold text-brand-moss">{teacherProfile.reviewsCount}</span></div>
+                      <p className="text-brand-charcoal/50 italic pt-1">Parents rate each lesson overall when they sign it off — that single real rating is what shows here and on your public profile.</p>
                     </div>
                   ) : (
                     <p className="text-[11px] font-sans text-brand-charcoal/50 italic py-1">

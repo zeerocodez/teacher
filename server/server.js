@@ -28,6 +28,8 @@ import { maybeRunParentActivation } from './lib/parentActivation.js';
 import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
 import { notifyWhatsApp } from './lib/whatsapp/notify.js';
 import { maybeRunLessonReminders } from './lib/lessonReminders.js';
+import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
+import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import {
@@ -572,7 +574,7 @@ async function guaranteeInitialProfiles() {
       subjects: [],
       curricula: [],
       rate: 0,
-      rating: 5.0,
+      rating: null,
       reviewsCount: 0,
       badges: [],
       bio: "",
@@ -980,7 +982,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         subjects: [],
         curricula: [],
         rate: rate ? Math.round(Number(rate) * 100) : 0,
-        rating: 5.0,
+        rating: null,
         reviewsCount: 0,
         // Certification badges are NEVER granted from client-supplied
         // claims (F-07): a client-provided `eliteCertificate` flag used to
@@ -1373,7 +1375,7 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
         subjects: [],
         curricula: [],
         rate: 500000,
-        rating: 5.0,
+        rating: null,
         reviewsCount: 0,
         badges: [],
         bio: "Verified educator on EduVista.",
@@ -1675,10 +1677,11 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
   const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
 
   const teacherReviews = [...(reviewsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (reviewsByTeacher.get(t.id) || []) : [])];
-  const reviewsCount = teacherReviews.length > 0 ? teacherReviews.length : (t.reviewsCount || 0);
-  const rating = teacherReviews.length > 0
-    ? Number((teacherReviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / teacherReviews.length).toFixed(1))
-    : (t.rating || 5.0);
+  // Phase 3 honesty rule: the public rating is the true average of the
+  // teacher's real reviews, or null when there are none — never the
+  // stored creation-time default (formerly 5.0) dressed as parent
+  // opinion. See server/lib/reviews.js.
+  const { rating, reviewsCount } = honestTeacherRating(t, teacherReviews);
 
   const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
 
@@ -2379,7 +2382,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
       subjects: [],
       curricula: [],
       rate: 0,
-      rating: 5.0,
+      rating: null,
       reviewsCount: 0,
       badges: [],
       bio: "",
@@ -3810,7 +3813,16 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
     paidOutToDate,
     commission,
     sessionsCount: completedSessions.length + activeEscrowSessions.length,
-    sessions: teacherSessions,
+    // The arrival PIN is the PARENT's proof of presence: the handshake
+    // only proves the teacher arrived if the teacher must ask the parent
+    // for the code. The teacher's own payload therefore never carries it
+    // (Phase 3, flagged by the Phase 2 lesson-home build). Nothing on
+    // the teacher side reads it — the lesson home renders the PIN only
+    // in its parent view, which is served by the parent payload.
+    sessions: teacherSessions.map((s) => {
+      const { arrivalPin, ...rest } = s;
+      return rest;
+    }),
     assignments: teacherAssignments,
     transactions: teacherTransactions
   });
@@ -4651,14 +4663,21 @@ app.post('/api/sessions/:id/departure/signoff', authenticateToken, requireRole([
   const clockLog = session.clockLog || [];
   clockLog.push({ event: "parent_departure_signoff", timestamp: new Date().toISOString() });
 
-  const updated = await db.update('sessions', id, {
+  // Sign-off records ONLY what the parent actually supplied. The old
+  // code defaulted a missing rating to 5 and the dashboard client sent a
+  // hard-coded "Excellent lesson delivery" — together they wrote a
+  // fabricated 5-star opinion onto every signed-off lesson (Phase 3).
+  // The real review now lives in the reviews collection via
+  // POST /api/reviews; this endpoint just stops inventing one.
+  const signoffUpdates = {
     status: 'Completed',
     parentSignedOff: true,
     completedAt: new Date().toISOString(),
-    rating: rating || 5,
-    parentFeedback: feedback || '',
     clockLog
-  });
+  };
+  if (rating !== undefined && rating !== null && rating !== '') signoffUpdates.rating = rating;
+  if (feedback) signoffUpdates.parentFeedback = feedback;
+  const updated = await db.update('sessions', id, signoffUpdates);
 
   // Release escrow ONLY through the guarded helper. The previous inline
   // release never checked or set `escrowReleased`, so every repeat sign-off
@@ -4979,27 +4998,29 @@ app.post('/api/sessions/end', authenticateToken, requireRole(['Parent']), async 
     disputeStatus: null
   });
 
-  // Submit review if rating is supplied
+  // Submit review if rating is supplied. Phase 3 honesty rules apply to
+  // this legacy writer too: the score is stored under BOTH field names
+  // the readers use; NO dimension scores are written (the old code
+  // copied the single overall rating into five invented "dimensions");
+  // and no comment is fabricated when the parent wrote none.
   if (rating) {
-    await db.insert('reviews', {
+    const numRating = Math.min(5, Math.max(1, Number(rating)));
+    const insertedReview = await db.insert('reviews', {
       sessionId,
       parentId: session.parentId,
       teacherId: session.teacherId,
-      overallRating: rating,
-      dimensions: { Punctuality: rating, Quality: rating, Communication: rating, Preparedness: rating, Impact: rating },
-      comment: comment ? sanitizeText(comment) : "Session completed successfully.",
+      rating: numRating,
+      overallRating: numRating,
+      comment: comment ? sanitizeText(comment) : "",
       createdAt: now.toISOString()
     });
-
-    const teacher = db.findOne('teachers', t => t.uid === session.teacherId);
-    if (teacher) {
-      const allReviews = db.find('reviews', r => r.teacherId === session.teacherId);
-      const avg = allReviews.reduce((sum, r) => sum + r.overallRating, 0) / allReviews.length;
-      await db.update('teachers', teacher.id, {
-        reviewsCount: allReviews.length,
-        rating: parseFloat(avg.toFixed(1))
+    if (insertedReview && insertedReview.id) {
+      await db.update('sessions', sessionId, {
+        reviewId: insertedReview.id,
+        reviewedAt: now.toISOString()
       });
     }
+    await recomputeTeacherRating(db, session.teacherId);
   }
 
   // If parent opted for immediate escrow release on satisfaction
@@ -5804,7 +5825,19 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Lesson reminder sweep failed (escrow result unaffected):", reminderErr);
       lessonReminders = { ran: false, error: 'lesson_reminders_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders });
+    // Review nudge (Phase 3): one gentle email per completed lesson
+    // whose parent never left a review. Exactly-once via the session's
+    // reviewNudgeSentAt stamp plus a fresh reviewed-set check on every
+    // run. Email only — WhatsApp stays dark for review nudges. Fully
+    // isolated like the sweeps above.
+    let reviewNudge = { ran: false };
+    try {
+      reviewNudge = await maybeRunReviewNudge({ db });
+    } catch (nudgeErr) {
+      console.error("Review nudge sweep failed (escrow result unaffected):", nudgeErr);
+      reviewNudge = { ran: false, error: 'review_nudge_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     res.status(500).json({ error: "Escrow release failed." });
@@ -6309,17 +6342,24 @@ app.get('/api/leaderboard', (req, res) => {
     t.status !== 'needs_revision'
   );
   
-  // Dynamic Score logic: Higher rating, higher reviewsCount, and platform achievements/badges
+  // Dynamic Score logic: Higher rating, higher reviewsCount, and platform achievements/badges.
+  // The rating fed into the score — and returned on the record — is the
+  // honest one (Phase 3): the true average of real reviews, or null for
+  // an unrated teacher. An unrated teacher contributes 0 rating points;
+  // the old code scored (and published) a missing rating as 5.0.
+  const { reviewsByTeacher } = computeTeacherAggregates();
   teachers = teachers.map(t => {
-    const rating = typeof t.rating === 'number' ? t.rating : 5.0;
-    const reviews = typeof t.reviewsCount === 'number' ? t.reviewsCount : 0;
+    const teacherReviews = [...(reviewsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (reviewsByTeacher.get(t.id) || []) : [])];
+    const { rating, reviewsCount } = honestTeacherRating(t, teacherReviews);
     const badgesCount = (t.badges || []).length;
     const isElite = t.tier === 'Grade A' || t.isEliteVip || (t.badges || []).includes('badge-ai-cert');
-    const score = Math.round((rating * 20) + (reviews * 5) + (badgesCount * 15) + (isElite ? 25 : 0));
-    return sanitizePublicTeacher(t, { 
+    const score = Math.round(((rating || 0) * 20) + (reviewsCount * 5) + (badgesCount * 15) + (isElite ? 25 : 0));
+    return sanitizePublicTeacher(t, {
       lessonModes: Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'],
       avatar: getTeacherAvatar(t.avatar, t.name),
-      leaderboardScore: score 
+      rating,
+      reviewsCount,
+      leaderboardScore: score
     });
   });
   teachers.sort((a, b) => b.leaderboardScore - a.leaderboardScore);
@@ -7792,6 +7832,22 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
   const numRating = Math.min(5, Math.max(1, Number(rating)));
   const safeComment = comment ? sanitizeText(comment) : "";
 
+  // One review per parent per lesson (Phase 3): when the review is tied
+  // to a session, the session must be the caller's own, and a second
+  // review for the same lesson is refused — the public average must
+  // never be moveable by reviewing one lesson twice.
+  let reviewedSession = null;
+  if (sessionId) {
+    reviewedSession = db.findOne('sessions', s => s.id === sessionId);
+    if (reviewedSession && reviewedSession.parentId !== req.user.uid) {
+      return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+    }
+    const existing = db.findOne('reviews', r => r.sessionId === sessionId && r.parentId === req.user.uid);
+    if (existing) {
+      return res.status(409).json({ error: "You have already reviewed this lesson." });
+    }
+  }
+
   const parentUser = db.findOne('users', u => u.uid === req.user.uid);
   const parentName = parentUser ? (parentUser.displayName || parentUser.email.split('@')[0]) : "Verified Parent";
 
@@ -7805,15 +7861,17 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
     date: new Date().toISOString()
   });
 
-  // Recalculate Teacher Profile Avg Rating
-  const allReviews = db.find('reviews', r => r.teacherId === teacherId);
-  const avgRating = (allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length).toFixed(1);
+  // Recalculate the teacher's stored rating from ALL their real reviews
+  // (either score field — see server/lib/reviews.js; the old inline math
+  // read only `rating` and turned legacy reviews into NaN averages).
+  const recomputed = await recomputeTeacherRating(db, teacherId);
 
-  const teacherProfile = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-  if (teacherProfile) {
-    await db.update('teachers', teacherProfile.id, {
-      rating: parseFloat(avgRating),
-      reviewsCount: allReviews.length
+  // Stamp the session so the parent's surfaces can show "Reviewed" and
+  // stop offering the review step for this lesson.
+  if (reviewedSession) {
+    await db.update('sessions', reviewedSession.id, {
+      reviewId: newReview.id,
+      reviewedAt: new Date().toISOString()
     });
   }
 
@@ -7824,7 +7882,12 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
     `${parentName} left you a ${numRating}-star rating!`
   );
 
-  res.json({ success: true, review: newReview, avgRating: parseFloat(avgRating), totalReviews: allReviews.length });
+  res.json({
+    success: true,
+    review: newReview,
+    avgRating: recomputed ? recomputed.rating : numRating,
+    totalReviews: recomputed ? recomputed.reviewsCount : 1
+  });
 });
 
 // GET Fetch Reviews for Teacher (authentic reviews only, no fabricated data)

@@ -288,7 +288,9 @@ export default function Marketplace({
                     {teacher.reviews && teacher.reviews.length > 0 ? (
                       <div className="flex items-center text-brand-clay mt-1">
                         <Star className="w-3.5 h-3.5 fill-current shrink-0" />
-                        <span className="font-heading font-bold text-xs ml-1 text-white">{teacher.rating ? Number(teacher.rating).toFixed(1) : 'New'}</span>
+                        {teacher.rating != null && (
+                          <span className="font-heading font-bold text-xs ml-1 text-white">{Number(teacher.rating).toFixed(1)}</span>
+                        )}
                         <span className="text-xs text-brand-cream/60 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                       </div>
                     ) : (
@@ -604,7 +606,9 @@ export default function Marketplace({
                       {teacher.reviews && teacher.reviews.length > 0 ? (
                         <div className="flex items-center text-brand-clay">
                           <Star className="w-3.5 h-3.5 fill-current" />
-                          <span className="font-heading font-bold text-xs ml-1 text-brand-moss">{teacher.rating || '5.0'}</span>
+                          {teacher.rating != null && (
+                            <span className="font-heading font-bold text-xs ml-1 text-brand-moss">{Number(teacher.rating).toFixed(1)}</span>
+                          )}
                           <span className="text-xs text-brand-charcoal/50 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                         </div>
                       ) : (

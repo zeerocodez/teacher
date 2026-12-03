@@ -37,6 +37,7 @@ export default function LessonHome({
   onRefresh,
   onEndLesson,
   onSignoff,
+  onLeaveReview,
   onOpenCommBook,
   onViewCommBook
 }) {
@@ -357,6 +358,37 @@ export default function LessonHome({
             {role === 'Teacher' && state.key === 'ended_awaiting_signoff' && (
               <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 text-xs font-sans text-brand-charcoal/75 leading-relaxed shadow-2xs">
                 Waiting for the parent to confirm this lesson. Payment releases on their sign-off — or automatically 24 hours after the lesson if they do not respond.
+              </div>
+            )}
+
+            {/* Review (parent only, completed lessons — Phase 3). A parent
+                who skipped the review step at sign-off can still review
+                from here; a reviewed lesson says so. The dashboard owns
+                the review modal — this is only the doorway. */}
+            {role === 'Parent' && state.key === 'completed' && (
+              <div>
+                <span className={sectionTitle}>Your Review</span>
+                {live.reviewId ? (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex items-center gap-2.5 text-emerald-900">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span className="font-sans text-xs leading-snug">
+                      <b>Thanks — you reviewed this lesson.</b> Your rating is on {live.teacherName || 'your tutor'}'s public profile.
+                    </span>
+                  </div>
+                ) : onLeaveReview ? (
+                  <button
+                    type="button"
+                    onClick={() => onLeaveReview(live)}
+                    className={`${bigButton} bg-brand-clay hover:bg-brand-moss text-white shadow-md`}
+                  >
+                    ⭐ Leave a Review
+                  </button>
+                ) : null}
+                {!live.reviewId && onLeaveReview && (
+                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-snug">
+                    Your star rating and a few words appear on the tutor's public profile and help other parents choose.
+                  </p>
+                )}
               </div>
             )}
 

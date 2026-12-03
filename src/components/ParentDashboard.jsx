@@ -40,6 +40,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { levelLabel } from '../utils/gradeLevels';
+import { hasUsableClassLink } from '../utils/lessonHome';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -211,7 +212,7 @@ export default function ParentDashboard({
   // Review Modal States
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [reviewSession, setReviewSession] = useState(null);
-  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewStatus, setReviewStatus] = useState('');
 
@@ -298,9 +299,26 @@ export default function ParentDashboard({
     }
   };
 
+  // Open the review step for a completed lesson (Phase 3). Before this
+  // build the review modal existed but NOTHING ever opened it — which is
+  // why the platform had zero reviews. It is now opened by sign-off,
+  // by the completed-lesson card, and by the lesson home.
+  const openReviewForSession = (session) => {
+    if (!session) return;
+    setReviewSession(session);
+    setReviewRating(0);
+    setReviewComment('');
+    setReviewStatus('');
+    setIsReviewOpen(true);
+  };
+
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!reviewSession) return;
+    if (!reviewRating || reviewRating < 1) {
+      setReviewStatus('Please tap a star rating first — 1 to 5 stars.');
+      return;
+    }
     setReviewStatus('Submitting review...');
     try {
       const res = await fetch(`${API_BASE}/reviews`, {
@@ -315,6 +333,7 @@ export default function ParentDashboard({
       });
       if (res.ok) {
         setReviewStatus('✓ Review submitted successfully!');
+        fetchDashboard();
         setTimeout(() => {
           setIsReviewOpen(false);
           setReviewSession(null);
@@ -339,8 +358,15 @@ export default function ParentDashboard({
     const subject = session.subject || 'Lesson';
     const slotInfo = session.slot ? `${session.slot.day || ''} ${session.slot.time || ''}` : 'Scheduled Time';
     const title = encodeURIComponent(`EduVistar Tutoring: ${subject} with ${teacherName}`);
-    const details = encodeURIComponent(`1-on-1 Lesson for ${studentName} with ${teacherName}.\nSubject: ${subject}\nTime: ${slotInfo}\nClassroom Link: ${session.classLink || 'https://eduvistar.com/classroom'}\nProtected by EduVistar Escrow.`);
-    const location = encodeURIComponent(session.classLink || 'https://eduvistar.com/classroom');
+    // Honest link rule (Phase 3, same as the lesson home): the booking
+    // placeholder is not a classroom — it never goes into the calendar
+    // event as a link or location.
+    const usableLink = hasUsableClassLink(session);
+    const linkLine = usableLink
+      ? `\nClassroom Link: ${session.classLink}`
+      : `\nClassroom link: your tutor will add it in your EduVistar lesson home before the lesson.`;
+    const details = encodeURIComponent(`1-on-1 Lesson for ${studentName} with ${teacherName}.\nSubject: ${subject}\nTime: ${slotInfo}${linkLine}\nProtected by EduVistar Escrow.`);
+    const location = encodeURIComponent(usableLink ? session.classLink : '');
 
     const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}`;
     window.open(calendarUrl, '_blank', 'noopener,noreferrer');
@@ -617,22 +643,28 @@ export default function ParentDashboard({
       return;
     }
     try {
+      // Sign-off sends NO rating or feedback (Phase 3): the old body
+      // hard-coded a 5-star "Excellent lesson delivery" the parent never
+      // wrote. The parent's real review is the step that opens right
+      // after a successful sign-off, below.
       const res = await fetch(`${API_BASE}/sessions/${session.id}/departure/signoff`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ rating: 5, feedback: "Excellent lesson delivery" })
+        body: JSON.stringify({})
       });
       if (res.ok) {
         alert("✓ Lesson successfully signed off! Escrow released to educator.");
         fetchDashboard();
+        // The review step: prominent and unmissable, but skippable —
+        // and still available later from the lesson card / lesson home.
+        openReviewForSession(session);
       } else {
         const err = await res.json();
         alert(err.error || "Failed to sign off session");
       }
     } catch (e) {
       console.error(e);
-      alert("✓ Lesson signed off (Local Simulation).");
-      fetchDashboard();
+      alert("Connection failed — the lesson was NOT signed off and no funds were released. Please check your network and retry.");
     }
   };
 
@@ -1452,14 +1484,23 @@ export default function ParentDashboard({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <a
-                      href={nextSession.classLink || 'https://eduvistar.com/classroom'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-magnetic px-5 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-brand-moss font-heading font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all"
-                    >
-                      Join Classroom Now →
-                    </a>
+                    {/* Honest link rule (Phase 3, same as the lesson home):
+                        no real lesson link → NO join action. The booking
+                        placeholder is never presented as a classroom. */}
+                    {hasUsableClassLink(nextSession) ? (
+                      <a
+                        href={nextSession.classLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-magnetic px-5 py-3 min-h-[44px] inline-flex items-center rounded-full bg-emerald-500 hover:bg-emerald-400 text-brand-moss font-heading font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all"
+                      >
+                        Join Classroom Now →
+                      </a>
+                    ) : (
+                      <span className="px-5 py-3 min-h-[44px] inline-flex items-center rounded-full bg-white/10 border border-white/15 text-white/75 font-heading font-bold text-xs uppercase tracking-wider">
+                        Lesson link coming from your tutor
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleAddToGoogleCalendar(nextSession)}
@@ -1942,6 +1983,24 @@ export default function ParentDashboard({
                                 <BookOpen className="w-3 h-3" /> 📖 Class Note
                               </button>
                             )}
+                            {/* Review step for completed lessons (Phase 3):
+                                a parent who skipped the post-sign-off review
+                                can still review from here; a reviewed lesson
+                                says so instead of offering the step again. */}
+                            {session.reviewId ? (
+                              <span className="font-heading font-bold text-2xs uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full flex items-center gap-1">
+                                <Star className="w-3 h-3" /> Reviewed
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openReviewForSession(session)}
+                                className="font-heading font-bold text-2xs uppercase tracking-wider text-white bg-brand-clay hover:bg-brand-moss px-3.5 py-2 min-h-[36px] rounded-full transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Rate this lesson — your review appears on the tutor's public profile"
+                              >
+                                <Star className="w-3 h-3" /> Leave a Review
+                              </button>
+                            )}
                           </>
                         )}
   
@@ -1956,7 +2015,7 @@ export default function ParentDashboard({
 
                         {(session.status === 'Scheduled' || session.status === 'Pending Confirmation' || session.status === 'Reschedule_Pending') && (
                           <div className="flex items-center gap-2 flex-wrap">
-                            {session.classLink ? (
+                            {hasUsableClassLink(session) ? (
                               <a
                                 href={session.classLink}
                                 target="_blank"
@@ -3112,10 +3171,10 @@ export default function ParentDashboard({
             >
               ✕
             </button>
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Feedback</span>
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Leave Teacher Review</h3>
+            <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Lesson Complete — One Last Step</span>
+            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">How was the lesson?</h3>
             <p className="font-sans text-xs text-brand-charcoal/70 mb-4">
-              Rate your completed session with <span className="font-bold">{reviewSession.teacherName}</span>.
+              Rate your completed session with <span className="font-bold">{reviewSession.teacherName}</span>. Your review appears on their public profile and helps other parents choose. You can skip this and review later from the lesson card.
             </p>
 
             {reviewStatus && (
@@ -3127,13 +3186,14 @@ export default function ParentDashboard({
             <form onSubmit={handleSubmitReview} className="space-y-4 font-sans text-xs">
               <div>
                 <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5 text-center">Rating (1 to 5 Stars)</label>
-                <div className="flex gap-3 justify-center py-2">
+                <div className="flex gap-2 justify-center py-2">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
+                      aria-label={`${star} star${star === 1 ? '' : 's'}`}
                       onClick={() => setReviewRating(star)}
-                      className={`text-2xl transition-transform ${star <= reviewRating ? 'scale-110' : 'opacity-30'}`}
+                      className={`w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-2xl transition-transform ${star <= reviewRating ? 'scale-110' : 'opacity-30'}`}
                     >
                       ⭐
                     </button>
@@ -3142,9 +3202,8 @@ export default function ParentDashboard({
               </div>
 
               <div>
-                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5">Written Feedback / Review</label>
+                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5">Written Feedback / Review (optional)</label>
                 <textarea
-                  required
                   rows={4}
                   placeholder="Share details about lesson punctuality, engagement, and subject clarity..."
                   value={reviewComment}
@@ -3157,13 +3216,14 @@ export default function ParentDashboard({
                 <button
                   type="button"
                   onClick={() => setIsReviewOpen(false)}
-                  className="flex-1 border border-brand-moss/10 hover:border-brand-moss hover:bg-white rounded-xl py-3 font-heading font-bold text-brand-charcoal"
+                  className="flex-1 min-h-[44px] border border-brand-moss/10 hover:border-brand-moss hover:bg-white rounded-xl py-3 font-heading font-bold text-brand-charcoal"
                 >
-                  Cancel
+                  Skip for Now
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-brand-moss hover:bg-brand-clay text-white rounded-xl py-3 font-heading font-bold uppercase tracking-wider transition-colors"
+                  disabled={!reviewRating || reviewRating < 1}
+                  className="flex-1 min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl py-3 font-heading font-bold uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Submit Review
                 </button>
@@ -3189,7 +3249,8 @@ export default function ParentDashboard({
             onClose={() => setLessonHomeSessionId(null)}
             onRefresh={fetchDashboard}
             onEndLesson={handleEndLesson}
-            onSignoff={handleDepartureSignoff}
+            onSignoff={(s) => { setLessonHomeSessionId(null); handleDepartureSignoff(s); }}
+            onLeaveReview={(s) => { setLessonHomeSessionId(null); openReviewForSession(s); }}
             onViewCommBook={() => { setLessonHomeSessionId(null); setActiveTab('communication_book'); }}
           />
         );

@@ -1023,12 +1023,31 @@ export default function TutorDirectory({
 
                     {/* Metadata line */}
                     <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans flex-wrap">
-                      <span className="flex items-center gap-1 text-amber-700 font-bold">
-                        <Star className="w-3.5 h-3.5 fill-current" />
-                        {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
-                      </span>
-                      <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                      <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
+                      {/* Honest rating (Phase 3): a numeric rating renders ONLY
+                          when real reviews back it. An unrated teacher shows
+                          "New Educator · No reviews yet" — never a default 5.0. */}
+                      {(tutor.reviewsCount || 0) > 0 && tutor.rating != null ? (
+                        <>
+                          <span className="flex items-center gap-1 text-amber-700 font-bold">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            {Number(tutor.rating).toFixed(1)}
+                          </span>
+                          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                          <span>{tutor.reviewsCount} review{tutor.reviewsCount === 1 ? '' : 's'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-medium text-brand-moss">New Educator</span>
+                          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                          <span>No reviews yet</span>
+                        </>
+                      )}
+                      {(tutor.completedSessionsCount || 0) > 0 && (
+                        <>
+                          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                          <span>{tutor.completedSessionsCount} lesson{tutor.completedSessionsCount === 1 ? '' : 's'} taught</span>
+                        </>
+                      )}
                       {exp && (
                         <>
                           <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
@@ -1286,12 +1305,31 @@ export function TeacherCard({
 
         {/* Clean Metadata Line (Anti-Pill Discipline) */}
         <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans">
-          <span className="flex items-center gap-1 text-amber-700 font-bold">
-            <Star className="w-3.5 h-3.5 fill-current" />
-            {tutor.rating ? Number(tutor.rating).toFixed(1) : 'New'}
-          </span>
-          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-          <span>{tutor.reviewsCount ? `${tutor.reviewsCount} reviews` : 'New Educator'}</span>
+          {/* Honest rating (Phase 3): a numeric rating renders ONLY when
+              real reviews back it. An unrated teacher shows "New Educator ·
+              No reviews yet" — never a default 5.0. */}
+          {(tutor.reviewsCount || 0) > 0 && tutor.rating != null ? (
+            <>
+              <span className="flex items-center gap-1 text-amber-700 font-bold">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                {Number(tutor.rating).toFixed(1)}
+              </span>
+              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+              <span>{tutor.reviewsCount} review{tutor.reviewsCount === 1 ? '' : 's'}</span>
+            </>
+          ) : (
+            <>
+              <span className="font-medium text-brand-moss">New Educator</span>
+              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+              <span>No reviews yet</span>
+            </>
+          )}
+          {(tutor.completedSessionsCount || 0) > 0 && (
+            <>
+              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+              <span>{tutor.completedSessionsCount} lesson{tutor.completedSessionsCount === 1 ? '' : 's'} taught</span>
+            </>
+          )}
           {exp && (
             <>
               <span aria-hidden="true" className="text-brand-charcoal/30">·</span>

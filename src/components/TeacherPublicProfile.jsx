@@ -324,6 +324,19 @@ export default function TeacherPublicProfile({
   // Grade A/B may be called verified; Freemium is provisional, never verified.
   const trust = getTrustDisplay(teacher);
 
+  // The rating shown in the header (Phase 3): the server's honest
+  // average when it sent one; otherwise the average of the real review
+  // scores fetched above; otherwise null — an unrated teacher shows NO
+  // number here, never a default 5.0.
+  const reviewScoreValues = (Array.isArray(reviews) ? reviews : [])
+    .map(r => Number(r?.overallRating ?? r?.score))
+    .filter(n => Number.isFinite(n) && n > 0);
+  const displayRating = (teacher.rating != null && Number.isFinite(Number(teacher.rating)))
+    ? Number(teacher.rating)
+    : (reviewScoreValues.length > 0
+      ? Number((reviewScoreValues.reduce((a, b) => a + b, 0) / reviewScoreValues.length).toFixed(1))
+      : null);
+
   // Badge pills derive from the grade too, never from the raw badges array
   // alone: a record can carry a stale 'badge-verified' while the teacher is
   // still Provisional, and that pill must never render as VERIFIED for them.
@@ -661,7 +674,7 @@ export default function TeacherPublicProfile({
                 {(reviews.length > 0 || (teacher.reviewsCount || 0) > 0) ? (
                   <div className="flex items-center gap-1">
                     <Star className="w-3.5 h-3.5 fill-current text-brand-clay" />
-                    <span className="font-bold text-brand-moss">{teacher.rating ? Number(teacher.rating).toFixed(1) : 'New'}</span>
+                    <span className="font-bold text-brand-moss">{displayRating != null ? displayRating.toFixed(1) : 'Not yet rated'}</span>
                     <span className="text-brand-charcoal/50">({reviews.length || teacher.reviewsCount} reviews)</span>
                   </div>
                 ) : (
@@ -669,6 +682,15 @@ export default function TeacherPublicProfile({
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>{trust.educatorLabel}</span>
                   </div>
+                )}
+                {(teacher.completedSessionsCount || 0) > 0 && (
+                  <>
+                    <span className="text-brand-charcoal/20">|</span>
+                    <div className="flex items-center gap-1">
+                      <BookOpen className="w-3.5 h-3.5 text-brand-charcoal/40" />
+                      <span>{teacher.completedSessionsCount} lesson{teacher.completedSessionsCount === 1 ? '' : 's'} taught</span>
+                    </div>
+                  </>
                 )}
                 <span className="text-brand-charcoal/20">|</span>
                 <div className={`flex items-center gap-1 font-bold ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
