@@ -1806,7 +1806,7 @@ export default function TeacherDashboard({
                       <div className="mt-3 bg-brand-cream/60 border border-brand-moss/10 rounded-2xl p-4 space-y-2.5">
                         <div className="flex items-center justify-between text-xs font-heading font-bold text-brand-moss">
                           <span>15% Commission & Net Take-Home</span>
-                          <span className="text-[10px] bg-emerald-100 text-emerald-800 font-mono px-2 py-0.5 rounded-full font-bold">100% Transparent</span>
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 font-mono px-2 py-0.5 rounded-full font-bold">Transparent</span>
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-brand-moss/10">
                           <div className="bg-white rounded-xl p-2 border border-brand-moss/5 shadow-xs">

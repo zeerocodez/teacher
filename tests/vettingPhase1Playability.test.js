@@ -226,3 +226,14 @@ test('the unverified 40% conversion claim is gone from the teacher dashboard', (
   assert.ok(!dashboard.includes('increase their profile request booking conversion rates by 40%'));
   assert.ok(!dashboard.includes('conversion rates by 40%'));
 });
+
+// ── Transparent badge softening (Emmanuel, 3 Dec 17:19) ─────────────────
+// The neighbour-claim scan flagged the commission card's "100% Transparent"
+// badge; Emmanuel decided it reads just "Transparent" — the 15%/85% fee
+// display itself is unchanged.
+
+test('the commission card badge reads "Transparent", not "100% Transparent"', () => {
+  const dashboard = readSrc('src/components/TeacherDashboard.jsx');
+  assert.ok(!dashboard.includes('100% Transparent'));
+  assert.ok(dashboard.includes('>Transparent</span>'));
+});
