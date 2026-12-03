@@ -39,7 +39,6 @@ import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import BrandLogo from './components/BrandLogo';
 import { getTeacherAvatar } from './utils/avatar';
-import { GRADE_EXPLAINER } from './utils/teacherGrade';
 import { detectDefaultCurrency } from './utils/timezone';
 import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
@@ -755,14 +754,9 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [currentView]);
 
-  // Smooth scroll helper for homepage sections
-  const scrollToSection = (id) => (e) => {
-    e.preventDefault();
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  // NOTE (3 Dec 2026): the scrollToSection helper was removed with the
+  // Trust Manifesto section — its "See How It Works" link was the
+  // helper's last caller (Emmanuel's homepage-removals directive).
 
   const handleOpenTeacherSignup = () => {
     // Signed-in parent without the teacher capability: go straight into
@@ -1322,30 +1316,9 @@ export default function App() {
     return () => ctx.revert();
   }, [currentView, currentUser]);
 
-  // GSAP trust section scroll entrances
-  useLayoutEffect(() => {
-    if (currentView !== 'home') return;
-    let ctx = gsap.context(() => {
-      if (document.querySelector('.trust-section')) {
-        gsap.fromTo('.trust-fade',
-          { y: 35, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 1.2,
-            stagger: 0.1,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: '.trust-section',
-              start: "top 80%",
-              toggleActions: "play none none none"
-            }
-          }
-        );
-      }
-    });
-    return () => ctx.revert();
-  }, [currentView, currentUser]);
+  // NOTE (3 Dec 2026): the GSAP scroll entrances for the trust
+  // manifesto were removed together with the Vetting Trust Manifesto
+  // section itself (Emmanuel's homepage-removals directive, 3 Dec 2026).
 
   // Protocol pin ScrollTrigger stacks (Desktop only: disabled on mobile to prevent scroll hijacking)
   useLayoutEffect(() => {
@@ -1431,7 +1404,6 @@ export default function App() {
           </div>
           
           <div className="hidden lg:flex items-center gap-6 font-sans font-semibold text-xs uppercase tracking-wider text-white/80">
-            <a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors hover-lift">Find Verified Tutors</a>
             {currentUser && hasCapability(currentUser, 'Teacher') && (
               <a href="#academy" className="hover:text-brand-clay transition-colors hover-lift">{t('navAcademy')}</a>
             )}
@@ -1809,13 +1781,6 @@ export default function App() {
           <div className="lg:hidden mt-4 pt-5 border-t border-white/10 flex flex-col gap-5 animate-slide-down">
             {/* Mobile Nav Links */}
             <div className="flex flex-col gap-1 font-sans font-semibold text-sm text-white/85">
-                <a
-                  href="#directory"
-                  onClick={handleViewAllTutors}
-                  className="hover:text-brand-clay transition-colors py-2.5"
-                >
-                  Find Verified Tutors
-                </a>
                 {currentUser && hasCapability(currentUser, 'Teacher') && (
                   <a
                     href="#academy"
@@ -2131,20 +2096,21 @@ export default function App() {
         <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/55 via-black/20 to-transparent pointer-events-none" />
 
         <div className="relative z-10 max-w-4xl text-left md:text-right flex flex-col items-start md:items-end w-full">
-          <h1 className="font-heading font-bold text-white text-3xl sm:text-5xl md:text-7xl tracking-tight mb-5 flex flex-col gap-2 md:gap-4 w-full">
+          <h1 className="font-heading font-bold text-white text-3xl sm:text-5xl md:text-7xl tracking-tight mb-10 flex flex-col gap-2 md:gap-4 w-full">
             <span className="hero-fade block leading-normal">{t('heroTitleFirst')}</span>
             <span className="hero-fade font-drama italic font-light text-brand-clay-light text-4xl sm:text-6xl md:text-8xl tracking-normal block leading-normal mt-2">
               {t('heroTitleSecond')}
             </span>
           </h1>
 
-          <p className="hero-fade font-sans font-light text-brand-cream/90 text-base sm:text-lg md:text-xl max-w-xl md:ml-auto mb-10 leading-relaxed">
-            {t('heroSubText')}
-          </p>
+          {/* Hero subhead removed (Emmanuel, 3 Dec 2026): the headline
+              stands alone above the two CTAs. Headline spacing to the
+              buttons is carried by the h1's own margin. */}
 
           {/* Exactly two hero actions (Emmanuel, 2 Dec): Request a Tutor +
-              Become a Tutor. "Find Verified Tutors" lives on as a text link
-              in the nav/menu; Log in / Sign up live in the header. */}
+              Become a Tutor. Log in / Sign up live in the header. (The
+              verified-tutors nav/menu text link was removed on 3 Dec 2026
+              under the same removals directive.) */}
           <div className="hero-fade flex flex-col sm:flex-row gap-4 sm:gap-5 justify-start md:justify-end w-full">
             <button
               type="button"
@@ -2166,66 +2132,7 @@ export default function App() {
         </div>
       </section>
 
-      {/* Vetting Trust Manifesto Section */}
-      <section className="bg-brand-moss text-brand-cream py-24 px-6 md:px-16 lg:px-24 border-y border-brand-cream/10 relative overflow-hidden trust-section">
-        {/* Subtle decorative glowing background elements */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-clay/5 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-white/5 rounded-full blur-[100px] pointer-events-none" />
-
-        <div className="max-w-4xl mx-auto flex flex-col items-center text-center">
-          <h2 className="trust-fade font-heading font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.15] tracking-tight max-w-3xl">
-            You can check the tutor. You control the money. <br />
-            <span className="font-drama italic text-brand-clay-light font-light text-5xl sm:text-6xl md:text-7xl block mt-3">
-              And you read the report after every lesson.
-            </span>
-          </h2>
-
-          <p className="trust-fade font-sans font-light text-brand-cream/80 text-base sm:text-lg md:text-xl max-w-3xl mt-8 leading-relaxed">
-            Other platforms hand you a list of names and leave you to hope. EduVistar is different in three ways. Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the full vetting checklist behind it on their profile, so you see exactly what has been checked and what has not. You pay into escrow, and your money is released only when the lesson actually happens. And after every lesson, your tutor writes up what was covered in your Communication Book. You never have to guess about your child's lessons again.
-          </p>
-
-          <div className="trust-fade flex flex-col sm:flex-row gap-4 justify-center items-center w-full mt-10">
-            <a 
-              href="#marketplace"
-              onClick={handleViewAllTutors}
-              className="btn-magnetic group font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white px-8 py-4 rounded-full shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 hover:bg-brand-clay/90"
-            >
-              <span>Browse Tutors &amp; Their Grades →</span>
-            </a>
-            <a 
-              href="#protocol" 
-              onClick={scrollToSection('protocol')}
-              className="btn-magnetic font-sans font-bold text-xs uppercase tracking-wider bg-white text-brand-moss hover:bg-brand-cream/90 px-8 py-4 rounded-full transition-colors"
-            >
-              See How It Works
-            </a>
-          </div>
-
-          <div className="trust-fade my-8 flex justify-center">
-            <a href="#marketplace" onClick={handleViewAllTutors} className="w-12 h-12 rounded-full border border-white/20 hover:border-brand-clay hover:text-brand-clay transition-all duration-300 flex items-center justify-center text-white/60 animate-bounce">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
-            </a>
-          </div>
-
-          <div className="trust-fade flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-6 select-none font-sans text-xs sm:text-sm text-brand-cream/80">
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="font-medium text-white">Public Tutor Grades — Criteria in the Open</span>
-            </div>
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-brand-clay"></span>
-              <span className="font-medium text-white">Escrow Payment Protection</span>
-            </div>
-            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xs py-2 px-4 rounded-full border border-white/10">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="font-medium text-white">1-on-1 Online & Home Lessons</span>
-            </div>
-          </div>
-
-        </div>
-      </section>
+      {/* Vetting Trust Manifesto section removed (Emmanuel, 3 Dec 2026). */}
 
       {/* Fears & Solutions Grid Section */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream/40 border-b border-brand-moss/10">
@@ -2420,57 +2327,16 @@ export default function App() {
         </div>
       </section>
 
-      {/* Teacher Quality Standards Section */}
+      {/* Educator Recruitment Section — the Teacher Grade explainer that
+          headed this section was removed on 3 Dec 2026 (Emmanuel's
+          homepage-removals directive); the recruitment banner below was
+          explicitly KEPT on his correction the same day, so it now stands
+          alone here. Its mt-14 (spacing against the removed explainer)
+          went with the explainer; the section padding governs. */}
       <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">THE EDUVISTAR TEACHER GRADE</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight leading-tight">
-              Every tutor has a grade. <br className="hidden sm:inline" />
-              <span className="font-drama italic text-brand-clay font-light text-4xl sm:text-6xl block mt-2">And you can see exactly why.</span>
-            </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-6 max-w-2xl mx-auto text-base leading-relaxed">
-              Most platforms call every tutor "verified" and leave it at that. We publish the grade — and the checklist behind it — on every profile. Before you book, open the profile and see, item by item, what our admin team has checked and what is still outstanding. This is the same wording you will see on every tutor profile:
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {GRADE_EXPLAINER.map((g) => (
-              <div
-                key={g.grade}
-                className={`border rounded-[2.5rem] p-8 shadow-sm hover-lift ${
-                  g.grade === 'Grade A'
-                    ? 'bg-amber-50/70 border-amber-300/60'
-                    : g.grade === 'Grade B'
-                      ? 'bg-emerald-50/60 border-emerald-300/50'
-                      : 'bg-brand-cream/30 border-brand-moss/10'
-                }`}
-              >
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                    g.grade === 'Grade A'
-                      ? 'bg-amber-400/20 text-amber-600'
-                      : g.grade === 'Grade B'
-                        ? 'bg-emerald-500/15 text-emerald-600'
-                        : 'bg-brand-moss/5 text-brand-charcoal/60'
-                  }`}>
-                    <ShieldCheck className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss leading-snug">{g.label}</h3>
-                </div>
-                <p className="font-sans text-brand-charcoal/75 text-sm leading-relaxed">
-                  {g.text}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <p className="font-sans text-center text-brand-charcoal/70 text-sm max-w-2xl mx-auto mt-10 leading-relaxed">
-            A tutor whose vetting is incomplete is labelled <strong className="text-brand-moss">Provisional</strong> — never "verified" — and the items still missing are listed on their profile, in the open. That honesty is the point: you decide what you're comfortable with, with the full picture in front of you.
-          </p>
-
           {/* Educator Recruitment Banner (Register as a Tutor) */}
-          <div className="mt-14 bg-gradient-to-br from-brand-moss via-brand-moss/95 to-brand-charcoal text-white rounded-[2.5rem] p-8 sm:p-10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl border border-brand-cream/10">
+          <div className="bg-gradient-to-br from-brand-moss via-brand-moss/95 to-brand-charcoal text-white rounded-[2.5rem] p-8 sm:p-10 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl border border-brand-cream/10">
             <div className="space-y-2 text-center sm:text-left">
               <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold block">
                 JOIN OUR TEACHER NETWORK

@@ -6,8 +6,10 @@
 //     src/utils/teacherGrade.js (the same module the grader lives in);
 //   - no hand-written criteria text (invented rating thresholds, invented
 //     review counts, "exam experience") may reappear anywhere else in src;
-//   - the homepage shows the explainer once (App.jsx's Teacher Grade
-//     section), not again inside the embedded TutorDirectory.
+//   - every explainer surface renders from the one canonical source.
+//     (Updated 3 Dec 2026: the homepage's own Teacher Grade section was
+//     removed under Emmanuel's homepage-removals directive; the
+//     directory and profile badge remain the explainer surfaces.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -77,19 +79,26 @@ test('HowGradesWork (TeacherGradeBadge) renders GRADE_EXPLAINER, not hand-writte
   assert.ok(badge.includes('GRADE_EXPLAINER.map'), 'HowGradesWork must map over GRADE_EXPLAINER');
 });
 
-test('homepage grade section (App.jsx) renders GRADE_EXPLAINER', () => {
+test('homepage grade section removed (3 Dec 2026): App.jsx no longer renders GRADE_EXPLAINER', () => {
+  // UPDATED 3 Dec 2026 (Emmanuel's homepage-removals directive): the
+  // homepage Teacher Grade explainer section was removed entirely, so
+  // App.jsx neither imports nor renders GRADE_EXPLAINER anymore. The
+  // canonical explainer still renders on the directory and profile
+  // surfaces (pinned by the tests above and below); this pin replaces
+  // the previous one, which asserted the homepage section rendered it.
   const app = readSrc('src/App.jsx');
-  assert.ok(app.includes("import { GRADE_EXPLAINER } from './utils/teacherGrade'"));
-  assert.ok(app.includes('GRADE_EXPLAINER.map'), 'the L5 Teacher Grade section must render GRADE_EXPLAINER');
+  assert.ok(!app.includes('GRADE_EXPLAINER'), 'App.jsx must not render the removed homepage grade explainer');
+  assert.ok(!app.includes('Every tutor has a grade'), 'removed homepage grade explainer headline is back');
 });
 
 // ---------- homepage shows the explainer once, not twice ----------
 test('homepage suppresses the directory copy of the explainer; dashboard keeps it', () => {
   // Homepage scale redesign (owner directive): the homepage no longer
   // embeds TutorDirectory — it renders TutorShowcase, which carries no
-  // grades explainer at all, so the homepage's own grade section remains
-  // the single copy. The standalone directory view and the parent
-  // dashboard keep the directory's explainer at its default ON.
+  // grades explainer at all. (Updated 3 Dec 2026: the homepage's own
+  // grade section was also removed, so the homepage now carries no
+  // explainer copy at all.) The standalone directory view and the
+  // parent dashboard keep the directory's explainer at its default ON.
   const app = readSrc('src/App.jsx');
   assert.ok(app.includes('<TutorShowcase'), 'homepage must render the tutor showcase');
   const showcase = readSrc('src/components/TutorShowcase.jsx');

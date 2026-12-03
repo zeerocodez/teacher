@@ -12,8 +12,10 @@
 //      (banner in Teacher Quality Standards + pre-footer callout in the
 //      Pricing section). Only the banner remains.
 //   3. A standalone "Manifesto" statement section restated the Vetting
-//      Trust Manifesto's three claims in the same words. It is gone;
-//      the Trust Manifesto remains.
+//      Trust Manifesto's three claims in the same words. It is gone.
+//      (Updated 3 Dec 2026: the Trust Manifesto itself was then removed
+//      entirely under Emmanuel's homepage-removals directive — both
+//      manifesto sections are now gone.)
 //   4. An "Escrow Promise" card restated the adjacent Escrow feature
 //      card ("no lesson → no release") in the same column. It is gone;
 //      the feature card remains, and the dispute detail it carried
@@ -45,18 +47,22 @@ test('dedup: Register as a Tutor recruitment block appears once', () => {
   assert.ok(!appJsx.includes('TEACH WITH EDUVISTA AFRICA'), 'pre-footer educator callout is back');
 });
 
-test('dedup: standalone Manifesto statement section is gone, Trust Manifesto stays', () => {
+test('dedup: standalone Manifesto statement section is gone; Trust Manifesto also removed (3 Dec 2026)', () => {
   assert.ok(!appJsx.includes('id="manifesto"'), 'duplicate manifesto section is back');
   assert.ok(!appJsx.includes('Most tutoring sites hand you a list of strangers'), 'duplicate manifesto copy is back');
   // NOTE (updated 2 Dec 2026, offers restore): the offers build had
   // set the headline to its positioning line — "Check the tutor.
   // Control the money. Read the report." Emmanuel reversed the offers
   // placement the same evening ("remove these, and restore our old
-  // contents"), so the headline carries the pre-offers wording again.
+  // contents"), so the headline carried the pre-offers wording again.
+  // UPDATED 3 Dec 2026: under Emmanuel's homepage-removals directive
+  // the Vetting Trust Manifesto section itself was removed entirely,
+  // so the presence pin that stood here flipped to an absence pin.
   assert.ok(
-    appJsx.includes('You can check the tutor. You control the money.'),
-    'the kept Vetting Trust Manifesto headline is missing'
+    !appJsx.includes('You can check the tutor. You control the money.'),
+    'the removed Vetting Trust Manifesto headline is back'
   );
+  assert.ok(!appJsx.includes('trust-section'), 'removed Trust Manifesto section markup is back');
 });
 
 test('dedup: Escrow Promise card is gone, Escrow feature card stays', () => {

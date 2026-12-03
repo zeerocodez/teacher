@@ -80,56 +80,72 @@ test('homepage: no invented fixed-price lesson packages remain', () => {
   }
 });
 
-test('homepage: grade explainer renders the canonical wording from teacherGrade.js', () => {
-  assert.ok(appJsx.includes('GRADE_EXPLAINER'), 'grade section must render GRADE_EXPLAINER, not hand-written grade copy');
-  assert.ok(appJsx.includes("from './utils/teacherGrade'"), 'App.jsx must import the shared grade module');
+test('homepage: grade explainer section removed; canonical wording lives on in directory/badge (3 Dec 2026)', () => {
+  // UPDATED 3 Dec 2026 (Emmanuel's homepage-removals directive): the
+  // homepage Teacher Grade explainer section was removed outright, so
+  // App.jsx no longer renders GRADE_EXPLAINER at all. The canonical
+  // wording itself is NOT gone — GRADE_EXPLAINER in teacherGrade.js
+  // remains the single source for the directory and profile surfaces
+  // (pinned in tests/gradeExplainerSync.test.js). This pin replaces the
+  // previous one, which asserted the homepage section rendered it.
+  assert.ok(!appJsx.includes('GRADE_EXPLAINER'), 'homepage must not render the removed grade explainer');
+  assert.ok(!appJsx.includes('Every tutor has a grade'), 'removed grade explainer headline is back');
+  assert.ok(!appJsx.includes('THE EDUVISTAR TEACHER GRADE'), 'removed grade explainer eyebrow is back');
 });
 
-test('homepage: hero keeps the two-CTAs layout and the dual-audience headline (Emmanuel, 2 Dec 2026)', () => {
-  // Headline + subhead come from i18n. Line 1 is the pre-L5 string,
-  // unchanged. Line 2 and the subhead were RE-PINNED on 2 Dec 2026
-  // under Emmanuel's dual-audience directive ("some users are not
-  // parents. they want private home lessons / online coaching for
-  // themselves... redo the copy of the home page to address this"):
-  // the hero now names both audiences — parents booking for a child
-  // (still the primary audience) and adults booking for themselves.
-  // The previous pins ('for online and home lessons'; 'Secure
-  // payments, lesson tracking, and real-time progress updates for
-  // parents.') asserted the parent-only wording this directive
-  // replaced, so they were updated here rather than deleted.
+test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead, no verified-tutors nav link (3 Dec 2026)', () => {
+  // UPDATED 3 Dec 2026 (Emmanuel's homepage-removals directive, given
+  // with annotated screenshots). History: line 2 and the subhead were
+  // re-pinned on 2 Dec 2026 under his dual-audience directive (hero
+  // naming parents AND adults booking for themselves). On 3 Dec he
+  // circled the additions and ordered them removed: the "— or for you"
+  // tail is gone from line 2 in all three locales (child-only again),
+  // the hero subhead is removed entirely (the heroSubText key is
+  // deleted from every locale and nothing renders it), and the
+  // "Find Verified Tutors" header nav / mobile-menu link is removed.
+  // The two-CTA pin below is unchanged and still stands.
   assert.ok(i18n.includes('Find trusted private tutors'), 'hero headline line 1 missing from i18n');
-  assert.ok(i18n.includes('for your child — or for you'), 'dual-audience hero headline line 2 missing from i18n');
-  assert.ok(
-    i18n.includes("for your child's tutoring, or your own."),
-    'dual-audience hero subhead missing from i18n'
-  );
+  assert.ok(i18n.includes('heroTitleSecond: "for your child"'), 'child-only hero headline line 2 (EN) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "pour votre enfant"'), 'child-only hero headline line 2 (FR) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "kwa mtoto wako"'), 'child-only hero headline line 2 (SW) missing from i18n');
+  assert.ok(!i18n.includes('— or for you'), 'dual-audience hero headline tail (EN) is back in i18n');
+  assert.ok(!i18n.includes('— ou pour vous'), 'dual-audience hero headline tail (FR) is back in i18n');
+  assert.ok(!i18n.includes('au kwa ajili yako mwenyewe'), 'dual-audience hero headline tail (SW) is back in i18n');
+  assert.ok(!i18n.includes('heroSubText'), 'removed hero subhead key is back in i18n');
+  assert.ok(!appJsx.includes('heroSubText'), 'App.jsx renders the removed hero subhead again');
   assert.ok(!i18n.includes('real-time progress updates for parents'), 'parent-only hero subhead is back in i18n');
   // The hero carries exactly two action buttons — "Request a Tutor" and
   // "Become a Tutor" (Emmanuel, 2 Dec 2026: the homepage had ~10 buttons;
-  // Log in / Sign up live in the header). "Find Verified Tutors" left the
-  // hero and survives as a text nav/menu link, so the string stays in
-  // App.jsx. The "(Matched in 4h)" promise is gone entirely.
-  assert.ok(appJsx.includes('Find Verified Tutors'), '"Find Verified Tutors" nav/menu link missing');
+  // Log in / Sign up live in the header). The "(Matched in 4h)" promise
+  // is gone entirely.
+  assert.ok(!appJsx.includes('Find Verified Tutors'), '"Find Verified Tutors" nav/menu link is back');
   assert.ok(appJsx.includes('Request a Tutor'), 'hero CTA "Request a Tutor" missing');
   assert.ok(!appJsx.includes('(Matched in 4h)'), 'hero CTA must not carry the removed "(Matched in 4h)" promise');
   assert.ok(appJsx.includes('Become a Tutor'), 'old hero CTA "Become a Tutor" missing');
-  // The L5 replacement hero headline must not come back. (Its CTA wording
-  // legitimately survives in the kept manifesto section, so only the
-  // headline/subhead strings are pinned negatively.)
+  // The L5 replacement hero headline must not come back. (Only the
+  // headline/subhead strings are pinned negatively here.)
   assert.ok(!i18n.includes('Know who is teaching your child.'), 'L5 hero headline is back in i18n');
   assert.ok(!i18n.includes('And get proof of every lesson.'), 'L5 hero headline line 2 is back in i18n');
 });
 
-test('homepage: offers sections removed, pre-offers content restored (Emmanuel, 2 Dec 2026)', () => {
+test('homepage: offers sections removed, pre-offers content restored (2 Dec 2026); manifesto + grade sections removed entirely (3 Dec 2026)', () => {
   // Emmanuel viewed the offers build's homepage sections live on his
   // phone and reversed the placement the same evening: "remove these,
-  // and restore our old contents." The homepage is back to its
-  // pre-offers-build state — the A1 Protected First Lesson band is
+  // and restore our old contents." The homepage went back to its
+  // pre-offers-build state — the A1 Protected First Lesson band was
   // deleted outright, and the Trust Manifesto headline, the Teacher
   // Grade intro, the How It Works Communication Book card and the
-  // Educator Recruitment Banner carry their pre-offers copy again.
-  // This test REPLACES the offers presence pins that stood here (they
+  // Educator Recruitment Banner carried their pre-offers copy again.
+  // This test REPLACED the offers presence pins that stood here (they
   // asserted the removed content was live); the bans below are kept.
+  // — UPDATED 3 Dec 2026 (Emmanuel's homepage-removals directive): the
+  // restored Trust Manifesto section and Teacher Grade explainer were
+  // then removed ENTIRELY, so their presence pins below flipped to
+  // absence pins. The Educator Recruitment Banner was in the same
+  // screenshots but Emmanuel corrected himself the same day ("keep the
+  // are you an experienced educator") — the banner STAYS, and its pins
+  // remain positive. The How It Works Communication Book card is
+  // untouched and stays pinned present.
   // — Removed offers content must stay gone:
   assert.ok(!appJsx.includes('Check the tutor. Control the money.'), 'offers positioning line is back in the manifesto headline');
   assert.ok(!appJsx.includes('THE PROTECTED FIRST LESSON'), 'A1 offer band is back');
@@ -137,13 +153,14 @@ test('homepage: offers sections removed, pre-offers content restored (Emmanuel, 
   assert.ok(!appJsx.includes('Teachers Keep 85'), 'A3 Keep 85 banner is back');
   assert.ok(!appJsx.includes('You keep 85%'), 'A3 headline is back');
   assert.ok(!appJsx.includes('A Report After Every Lesson'), 'A4 offer heading is back');
-  // — Restored pre-offers copy is live again:
-  assert.ok(appJsx.includes('You can check the tutor. You control the money.'), 'restored manifesto headline missing');
-  assert.ok(appJsx.includes('And you read the report after every lesson.'), 'restored manifesto headline second line missing');
+  // — Sections removed entirely on 3 Dec 2026 must stay gone:
+  assert.ok(!appJsx.includes('You can check the tutor. You control the money.'), 'removed Trust Manifesto headline is back');
+  assert.ok(!appJsx.includes('And you read the report after every lesson.'), 'removed Trust Manifesto headline second line is back');
+  assert.ok(!appJsx.includes('Most platforms call every tutor "verified"'), 'removed grade-section intro is back');
+  // — Kept content stays live:
   assert.ok(appJsx.includes('Your Communication Book &amp; Dashboard'), 'restored Communication Book card title missing');
-  assert.ok(appJsx.includes('Most platforms call every tutor "verified"'), 'restored grade-section intro missing');
-  assert.ok(appJsx.includes('JOIN OUR TEACHER NETWORK'), 'restored recruitment banner eyebrow missing');
-  assert.ok(appJsx.includes('Are you an experienced educator?'), 'restored recruitment banner headline missing');
+  assert.ok(appJsx.includes('JOIN OUR TEACHER NETWORK'), 'kept recruitment banner eyebrow missing');
+  assert.ok(appJsx.includes('Are you an experienced educator?'), 'kept recruitment banner headline missing');
   // — Bans kept from the pins this test replaces: the Academy is a
   // PAID ₦50,000 certification (Emmanuel's 2 Dec reversal of offers
   // decision 6.8) and the bundled-free claim must never come back;
