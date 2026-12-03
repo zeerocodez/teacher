@@ -290,7 +290,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   }); // 'overview' | 'money' | 'people' | 'requests' | 'tools'
   const [moneyTab, setMoneyTab] = useState('finance'); // 'finance' | 'disputes'
   const [peopleTab, setPeopleTab] = useState('teachers'); // 'teachers' | 'parents' | 'teacher-waitlist'
-  const [toolsTab, setToolsTab] = useState('email'); // 'email' | 'b2b' | 'compliance' | 'config' | 'groups'
+  const [teacherStatusFilter, setTeacherStatusFilter] = useState('pending'); // 'pending' | 'revision' | 'id_exceptions' | 'approved' | 'all'
+  const [toolsTab, setToolsTab] = useState('email'); // 'maintenance' | 'email' | 'b2b' | 'compliance' | 'config' | 'groups'
   useEffect(() => { saveDashboardTab('Admin', activeSubSection); }, [activeSubSection]);
 
   useEffect(() => {
@@ -493,9 +494,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [reconcileRunning, setReconcileRunning] = useState(false);
   const [reconcileResult, setReconcileResult] = useState(null);
 
-  // Registered Parents & Teachers Registry state
+  // Registered Parents Registry state (Phase 2: parents only — the
+  // teachers registry view of the same records was removed; teachers
+  // live in the one People › Teachers list)
   const [parentsList, setParentsList] = useState([]);
-  const [userDirectoryTab, setUserDirectoryTab] = useState('parents'); // 'parents' | 'teachers'
   const [userSearchQuery, setUserSearchQuery] = useState('');
 
   const downloadParentsCsv = () => {
@@ -653,18 +655,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     const labels = { verified: 'ID: Verified', pending: 'ID: Processing', review: 'ID: Review', failed: 'ID: Failed' };
     return { style: styles[v.status] || 'bg-brand-moss/5 border-brand-moss/10 text-brand-moss/70', label: labels[v.status] || `ID: ${v.status}` };
   };
-
-  const filteredTeachersForUserTab = useMemo(() => {
-    if (!applications) return [];
-    if (!userSearchQuery.trim()) return applications;
-    const q = userSearchQuery.toLowerCase().trim();
-    return applications.filter(t => 
-      (t.name || '').toLowerCase().includes(q) ||
-      (t.username || '').toLowerCase().includes(q) ||
-      (t.email || '').toLowerCase().includes(q) ||
-      (Array.isArray(t.subjects) && t.subjects.some(s => s.toLowerCase().includes(q)))
-    );
-  }, [applications, userSearchQuery]);
 
   const fetchEmailData = async () => {
     try {
@@ -2056,6 +2046,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     if (apply) apply();
     setActiveSubSection(destination);
   };
+  // Admin simplification Phase 2: ONE teachers list with a status
+  // filter. The working queues (pending / revision / ID exceptions)
+  // render the pipeline list + dossier; Approved and All render the
+  // directory grid. The status filter is the single source of truth —
+  // the old pipeline/directory switch and the third registry view of
+  // the same records are gone.
+  const showTeacherQueue = (filter) => {
+    setTeacherStatusFilter(filter);
+    if (filter === 'approved' || filter === 'all') {
+      setTeacherViewMode('directory');
+      setDirectoryFilter('all');
+    } else {
+      setTeacherViewMode('pipeline');
+      setPipelineFilter(filter === 'pending' ? 'all' : filter);
+    }
+  };
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
@@ -2160,7 +2166,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               derived above from the same feeds the queues render. */}
           <button
             type="button"
-            onClick={() => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('all'); })}
+            onClick={() => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); })}
             className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
           >
             <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Vetting Waiting</span>
@@ -2254,6 +2260,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {activeSubSection === 'tools' && (
         <div className="flex flex-wrap gap-2 mb-8">
           {[
+            { id: 'maintenance', label: 'Data Maintenance' },
             { id: 'email', label: 'Email & Announcements' },
             { id: 'b2b', label: 'B2B Partners' },
             { id: 'compliance', label: 'Compliance & Safety' },
@@ -2286,12 +2293,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
           <div className="bg-white border border-brand-moss/10 rounded-3xl shadow-sm overflow-hidden">
             {[
-              { title: 'Teacher vetting', count: pendingApps.length, sub: oldestWaitLabel(pendingApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('all'); }) },
+              { title: 'Teacher vetting', count: pendingApps.length, sub: oldestWaitLabel(pendingApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); }) },
               { title: 'Academy practicals to mark', count: practicalQueue.length, sub: oldestWaitLabel(practicalQueue.map(i => i.submittedAt)), go: () => goToQueue('people', () => setPeopleTab('teachers')) },
               { title: 'Payout requests', count: pendingPayouts.length, sub: failedPayouts.length > 0 ? `${failedPayouts.length} failed — action required` : oldestWaitLabel(pendingPayouts.map(p => p.date)), go: () => goToQueue('money', () => setMoneyTab('finance')) },
               { title: 'Disputes open', count: openDisputes.length, sub: oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)), go: () => goToQueue('money', () => setMoneyTab('disputes')) },
               { title: 'Concierge requests unassigned', count: unassignedRequests.length, sub: overdueRequests.length > 0 ? `${overdueRequests.length} overdue >4h` : oldestWaitLabel(unassignedRequests.map(r => r.submittedAt || r.createdAt)), go: () => goToQueue('requests') },
-              { title: 'ID check exceptions', count: idExceptionApps.length, sub: oldestWaitLabel(idExceptionApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); setTeacherViewMode('pipeline'); setPipelineFilter('id_exceptions'); }) }
+              { title: 'ID check exceptions', count: idExceptionApps.length, sub: oldestWaitLabel(idExceptionApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('id_exceptions'); }) }
             ].map((row, i) => (
               <button
                 key={row.title}
@@ -2457,51 +2464,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </>
               );
             })()}
-          </div>
-
-          {/* Financial Stats strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Platform Net Commission</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">
-                {formatCurrency(convertMinor(adminWalletBalance, selectedCurrency), selectedCurrency)}
-              </span>
-              <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-1">✓ This Month (Escrow cut)</span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disbursed to date</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">
-                {adminStats?.disbursedToDate != null ? formatCurrency(convertMinor(adminStats.disbursedToDate, selectedCurrency), selectedCurrency) : '—'}
-              </span>
-              {adminStats?.unavailableCollections?.includes('payout_requests') ? (
-                <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
-              ) : (
-                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">To verified teacher accounts</span>
-              )}
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Held in Live Escrow</span>
-              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">
-                {adminStats?.heldInEscrow != null ? formatCurrency(convertMinor(adminStats.heldInEscrow, selectedCurrency), selectedCurrency) : '—'}
-              </span>
-              {adminStats?.unavailableCollections?.includes('wallets') ? (
-                <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
-              ) : (
-                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Pending student clock verification</span>
-              )}
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Commission Rates</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{configCommission}%</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Tier 2: {configCommissionTier2}% · Tier 3: {configCommissionTier3}%</span>
-            </div>
-            <div className="bg-white border border-rose-200 bg-rose-50/10 rounded-3xl p-5 shadow-sm animate-pulse">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Failed Payouts</span>
-              <span className="font-heading font-bold text-2xl text-rose-600 block mt-1">
-                {payouts.filter(p => p.status === 'Failed').length}
-              </span>
-              <span className="font-mono text-[9px] text-rose-600 font-bold block mt-1">⚠️ Action Required</span>
-            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -3139,55 +3101,44 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             )}
           </div>
 
-          {/* DUAL-VIEW SUB-SECTION SWITCHER */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setTeacherViewMode('pipeline')}
-                className={`py-2 px-5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 ${
-                  teacherViewMode === 'pipeline'
-                    ? 'bg-brand-moss text-white shadow-sm'
-                    : 'text-brand-moss hover:bg-brand-moss/5'
-                }`}
-              >
-                <Clipboard className="w-4 h-4" />
-                <span>Educator Vetting Pipeline</span>
-                <span className={`py-0.5 px-2 rounded-full text-[9px] font-mono font-bold ${
-                  teacherViewMode === 'pipeline' ? 'bg-white/20 text-white' : 'bg-brand-clay/10 text-brand-clay'
-                }`}>
-                  {applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setTeacherViewMode('directory')}
-                className={`py-2 px-5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 ${
-                  teacherViewMode === 'directory'
-                    ? 'bg-brand-moss text-white shadow-sm'
-                    : 'text-brand-moss hover:bg-brand-moss/5'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>All Registered Teachers Directory</span>
-                <span className={`py-0.5 px-2 rounded-full text-[9px] font-mono font-bold ${
-                  teacherViewMode === 'directory' ? 'bg-white/20 text-white' : 'bg-brand-moss/10 text-brand-moss'
-                }`}>
-                  {applications.length}
-                </span>
-              </button>
+          {/* ONE TEACHERS LIST — status filter (Phase 2 merge: the old
+              pipeline/directory switch and the Users-tab registry view
+              of the same records are gone; this filter is the only
+              switch, and the dossier still opens from the queue list) */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'pending', label: `Pending (${applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length})` },
+                { id: 'revision', label: `Needs Revision (${applications.filter(a => a.status === 'needs_revision' || a.status === 'info_requested').length})` },
+                { id: 'id_exceptions', label: `ID Exceptions (${idExceptionApps.length})` },
+                { id: 'approved', label: `Approved (${applications.filter(a => a.verified || a.status === 'verified').length})` },
+                { id: 'all', label: `All (${applications.length})` }
+              ].map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => showTeacherQueue(f.id)}
+                  className={`min-h-[44px] py-2 px-4 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                    teacherStatusFilter === f.id
+                      ? 'bg-brand-moss text-white shadow-sm'
+                      : 'text-brand-moss hover:bg-brand-moss/5'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex items-center gap-2">
-              <button 
-                onClick={downloadTeachersCsv} 
+              <button
+                onClick={downloadTeachersCsv}
                 className="py-1.5 px-3 rounded-lg border border-brand-moss/20 hover:bg-brand-moss hover:text-white text-brand-moss text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Download Teachers CSV"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export Teachers (CSV)</span>
               </button>
-              <button 
-                onClick={fetchAdminData} 
+              <button
+                onClick={fetchAdminData}
                 className="p-1.5 rounded-lg border border-brand-moss/10 hover:bg-brand-moss/5 text-brand-moss transition-colors cursor-pointer"
                 title="Refresh from server"
               >
@@ -3199,28 +3150,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {/* VIEW 1: EDUCATOR VETTING PIPELINE */}
           {teacherViewMode === 'pipeline' && (
             <div className="space-y-6">
-              {/* Pipeline Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { id: 'all', label: `All Pending (${applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length})` },
-                  { id: 'revision', label: `Needs Revision (${applications.filter(a => a.status === 'needs_revision' || a.status === 'info_requested').length})` },
-                  { id: 'id_exceptions', label: `ID Check Exceptions (${applications.filter(a => hasVerificationException(a)).length})` },
-                  { id: 'all_apps', label: `All Candidates (${applications.length})` }
-                ].map(filter => (
-                  <button
-                    key={filter.id}
-                    onClick={() => setPipelineFilter(filter.id)}
-                    className={`py-1.5 px-3.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all border cursor-pointer ${
-                      pipelineFilter === filter.id
-                        ? 'bg-brand-clay text-white border-brand-clay shadow-sm'
-                        : 'bg-white text-brand-moss/70 border-brand-moss/10 hover:border-brand-moss/30'
-                    }`}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
-
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 {/* Left column application cards */}
@@ -3252,10 +3181,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto" />
                         <h4 className="font-heading font-bold text-base text-brand-moss">Queue Cleared</h4>
                         <p className="text-xs text-brand-charcoal/60 max-w-sm mx-auto">
-                          All onboarding candidate dossiers have been processed. Switch to the <b>All Registered Teachers Directory</b> to view approved profiles, promote to Grade A, or adjust settings.
+                          All onboarding candidate dossiers have been processed. Use the <b>All</b> filter above to view approved profiles, promote to Grade A, or adjust settings.
                         </p>
                         <button
-                          onClick={() => setTeacherViewMode('directory')}
+                          onClick={() => showTeacherQueue('all')}
                           className="mt-3 py-2 px-5 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase tracking-wider font-bold hover:bg-brand-moss/90 transition-all"
                         >
                           View All {applications.length} Registered Teachers →
@@ -4063,10 +3992,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 {/* Filter Pills */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-brand-moss/5">
                   {[
-                    { id: 'all', label: `All Teachers (${applications.length})` },
+                    { id: 'all', label: `All Grades (${applications.length})` },
                     { id: 'grade_a', label: `👑 Grade A Elite (${applications.filter(a => a.tier === 'Grade A' || a.isEliteVip || (a.badges || []).includes('badge-grade-a')).length})` },
                     { id: 'grade_b', label: `🛡️ Grade B Verified (${applications.filter(a => (a.tier === 'Grade B' || a.verified) && !a.isEliteVip && !(a.badges || []).includes('badge-grade-a')).length})` },
-                    { id: 'pending', label: `⏳ Pending Approval (${applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length})` },
                     { id: 'freemium', label: `🆓 Standard (${applications.filter(a => a.tier === 'Freemium').length})` }
                   ].map(tab => (
                     <button
@@ -4100,6 +4028,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     }
                   }
 
+                  if (teacherStatusFilter === 'approved' && !(t.verified || t.status === 'verified')) {
+                    return false;
+                  }
+
                   if (directoryFilter === 'grade_a') {
                     return t.tier === 'Grade A' || t.isEliteVip || (t.badges || []).includes('badge-grade-a');
                   }
@@ -4124,7 +4056,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         No teachers matched your search query or filter. Try clearing the search or switching filters.
                       </p>
                       <button
-                        onClick={() => { setDirectorySearch(''); setDirectoryFilter('all'); }}
+                        onClick={() => { setDirectorySearch(''); setDirectoryFilter('all'); setTeacherStatusFilter('all'); }}
                         className="mt-2 py-2 px-4 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase font-bold"
                       >
                         Reset All Filters
@@ -6220,6 +6152,26 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </form>
               </div>
 
+
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOOLS: DATA MAINTENANCE — the reconcile tool, wallet reset,
+          years backfill and clear-test-parents moved out of the old
+          Emails tab (Phase 2): rare, deliberate, confirm-guarded
+          operations get one demoted home, away from daily queues */}
+      {activeSubSection === 'tools' && toolsTab === 'maintenance' && (
+        <div className="space-y-8 animate-fade-up">
+          <div>
+            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block">TOOLS — DATA MAINTENANCE</span>
+            <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Data Maintenance</h3>
+            <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xl">
+              Rare, deliberate operations on live data. Each one is confirm-guarded and reports exactly what it did — nothing here runs on a schedule.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
               {/* Years of Experience Backfill */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
@@ -6445,6 +6397,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 )}
               </div>
 
+            {/* Clear Test Parents — moved from the Parents registry
+                header (Phase 2 demotion): a rare maintenance action,
+                not a registry action */}
+            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div>
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
+                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Clear Test Parents</h3>
+                <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  Removes legacy mock/test parent accounts. The server only deletes test-pattern records and requires an explicit confirmation first — real parent accounts are never touched by this tool.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleClearParents}
+                className="py-2.5 px-4 rounded-full border border-rose-300 text-rose-600 hover:bg-rose-50 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Clear Test Parents
+              </button>
             </div>
           </div>
         </div>
@@ -6504,7 +6474,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         </div>
       )}
 
-      {/* REGISTERED PARENTS & TEACHERS DIRECTORY (EXPORTABLE CSV) */}
+      {/* PEOPLE: REGISTERED PARENTS REGISTRY (EXPORTABLE CSV) */}
       {activeSubSection === 'people' && peopleTab === 'parents' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}
@@ -6518,42 +6488,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   NDPR & GDPR Compliant
                 </span>
               </div>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Registered Parents & Teachers</h3>
+              <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Registered Parents</h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xl">
-                Audit verified accounts, inspect parent profiles, monitor teacher onboarding dossiers, and export full records to CSV spreadsheets.
+                Inspect parent accounts and export the registry to CSV. Teachers live in the Teachers list above — one list, one place.
               </p>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {userDirectoryTab === 'parents' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={downloadParentsCsv}
-                    className="py-2.5 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-brand-clay/20 transition-all cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download Parents (CSV)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClearParents}
-                    className="py-2.5 px-3.5 rounded-full border border-rose-300 text-rose-600 hover:bg-rose-50 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
-                    title="Clear legacy mock parent accounts"
-                  >
-                    Clear Test Parents
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={downloadTeachersCsv}
-                  className="py-2.5 px-4 rounded-full bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Teachers (CSV)</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={downloadParentsCsv}
+                className="py-2.5 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-brand-clay/20 transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Parents (CSV)</span>
+              </button>
               <button
                 type="button"
                 onClick={fetchAdminData}
@@ -6565,47 +6514,25 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
           </div>
 
-          {/* Directory Tab Switcher & Search Bar */}
+          {/* Search Bar */}
           <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center bg-brand-moss/5 p-1 rounded-xl w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setUserDirectoryTab('parents')}
-                className={`flex-1 sm:flex-none py-2 px-5 rounded-lg font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
-                  userDirectoryTab === 'parents'
-                    ? 'bg-white text-brand-moss shadow-xs'
-                    : 'text-brand-charcoal/60 hover:text-brand-moss'
-                }`}
-              >
-                👨‍👩‍👧 Registered Parents ({parentsList.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setUserDirectoryTab('teachers')}
-                className={`flex-1 sm:flex-none py-2 px-5 rounded-lg font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
-                  userDirectoryTab === 'teachers'
-                    ? 'bg-white text-brand-moss shadow-xs'
-                    : 'text-brand-charcoal/60 hover:text-brand-moss'
-                }`}
-              >
-                🎓 Registered Teachers ({applications.length})
-              </button>
-            </div>
-
+            <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold">
+              {parentsList.length} registered parents
+            </span>
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 text-brand-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
-                placeholder={userDirectoryTab === 'parents' ? "Search parents by name, email, phone..." : "Search teachers by name, subject..."}
+                placeholder="Search parents by name, email, phone..."
                 className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-brand-clay"
               />
             </div>
           </div>
 
           {/* PARENTS DIRECTORY VIEW */}
-          {userDirectoryTab === 'parents' && (
+          {(
             <div className="space-y-4">
               {filteredParents.length === 0 ? (
                 <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-12 text-center space-y-3 font-sans">
@@ -6686,100 +6613,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
           )}
 
-          {/* TEACHERS DIRECTORY VIEW */}
-          {userDirectoryTab === 'teachers' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredTeachersForUserTab.map((teacher) => (
-                  <div
-                    key={teacher.uid || teacher.id}
-                    className="bg-white border border-brand-moss/10 rounded-2xl p-5 shadow-xs hover:border-brand-clay/30 hover:shadow-md transition-all flex flex-col justify-between"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <img
-                          src={getTeacherAvatar(teacher.avatar, teacher.name)}
-                          alt={teacher.name}
-                          className="w-10 h-10 rounded-full object-cover border border-brand-moss/10"
-                        />
-                        <span className={`font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold border ${
-                          teacher.verified || teacher.status === 'verified'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : (teacher.status === 'pending_approval' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-brand-moss/5 text-brand-moss/70 border-brand-moss/10')
-                        }`}>
-                          {teacher.verified || teacher.status === 'verified' ? 'Verified ✓' : (teacher.status === 'pending_approval' ? 'Pending Audit' : teacher.status)}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h4 className="font-heading font-bold text-base text-brand-moss truncate">{teacher.name}</h4>
-                        <span className="font-mono text-[10px] text-brand-charcoal/50 block">@{teacher.username || 'tutor'}</span>
-                        <span className="font-sans text-xs text-brand-charcoal/70 block mt-1 truncate">
-                          {Array.isArray(teacher.subjects) ? teacher.subjects.slice(0, 3).join(', ') : teacher.subjects}
-                        </span>
-                      </div>
-
-                      <div className="pt-2 border-t border-brand-moss/5 space-y-1.5 font-sans text-xs">
-                        <div className="flex justify-between items-center text-brand-charcoal/70">
-                          <span className="text-[11px]">Standard Rate:</span>
-                          <span className="font-mono font-bold text-brand-moss">
-                            ₦{(Number(teacher.rate) ? Math.round(Number(teacher.rate) / 100) : 4000).toLocaleString()}/hr
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center text-brand-charcoal/70">
-                          <span className="text-[11px]">Lesson Delivery:</span>
-                          <span className="font-bold text-brand-moss">
-                            {Array.isArray(teacher.lessonModes) && teacher.lessonModes.includes('home') ? '🏡 Home + 💻 Online' : '💻 Online Only'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center text-brand-charcoal/70">
-                          <span className="text-[11px]">Trust Shield:</span>
-                          <span className="font-bold text-emerald-700">
-                            {(teacher.verified || teacher.status === 'verified') ? '4/4 Verified' : 'In Review'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-brand-moss/5 mt-4 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleSelectApp(teacher);
-                          setActiveSubSection('people');
-                          setPeopleTab('teachers');
-                          setTeacherViewMode('pipeline');
-                        }}
-                        className="py-1.5 px-3 rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer"
-                      >
-                        Audit Dossier
-                      </button>
-                      <a
-                        href={`https://eduvistar.com/teacher/${teacher.username || teacher.uid}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-1.5 px-3 rounded-lg border border-brand-moss/15 hover:border-brand-clay text-brand-clay font-mono text-[9px] uppercase font-bold tracking-wider transition-colors"
-                      >
-                        Public Card ↗
-                      </a>
-                      {(teacher.uid || teacher.id) !== currentUser?.uid && (
-                        <button
-                          type="button"
-                          disabled={deletingUserUid === (teacher.uid || teacher.id)}
-                          onClick={() => handleDeleteUser({ uid: teacher.uid || teacher.id, name: teacher.name, email: teacher.email, role: 'Teacher' })}
-                          className="py-1.5 px-3 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-mono text-[9px] uppercase font-bold tracking-wider transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                          title="Permanently delete this account"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>{deletingUserUid === (teacher.uid || teacher.id) ? 'Deleting…' : 'Delete'}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
