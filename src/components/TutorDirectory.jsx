@@ -25,6 +25,8 @@ import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
+import { requestLevelForStage } from '../utils/goals';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
 
@@ -39,6 +41,11 @@ export default function TutorDirectory({
   onRequestTutor,
   isNested = false,
   showGradesExplainer = true,
+  // Goal-first entry (Phase 6): a homepage goal card hands the
+  // directory a one-shot seed — { subject } or { stage }, an optional
+  // requestLevel for the empty state's request-a-tutor routing, and a
+  // fresh `at` identity per click so each click applies exactly once.
+  directorySeed = null,
   // Server-paginated mode (the standalone directory view): pages of SLIM
   // records are fetched from GET /api/teachers?page=… with the filters
   // applied server-side, instead of loading every teacher at once. The
@@ -72,12 +79,50 @@ export default function TutorDirectory({
   const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
   const [selectedExperience, setSelectedExperience] = useState(() => savedFilters?.selectedExperience ?? 'All');
   const [selectedGrade, setSelectedGrade] = useState(() => savedFilters?.selectedGrade ?? 'All'); // 'All' | 'Grade A' | 'Grade B' | 'Freemium' — via the ONE shared grade module
+  const [selectedAvailability, setSelectedAvailability] = useState(() => savedFilters?.selectedAvailability ?? []); // subset of ['evenings','weekends'] — declared-grid facets only (utils/availability)
   const [rateFilterTier, setRateFilterTier] = useState(() => savedFilters?.rateFilterTier ?? 'All'); // 'All' | 'under_3500' | '3500_5000' | 'above_5000' | 'custom'
   const [maxHourlyRate, setMaxHourlyRate] = useState(() => savedFilters?.maxHourlyRate ?? 15000); // in standard NGN units
   const [sortBy, setSortBy] = useState(() => savedFilters?.sortBy ?? 'recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
   const [viewMode, setViewMode] = useState(() => savedFilters?.viewMode ?? 'grid'); // 'grid' | 'list'
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [trustModalTutor, setTrustModalTutor] = useState(null);
+
+  // Goal seed application: each seed identity applies exactly once —
+  // the filter set resets to defaults, then the goal's subject or
+  // stage lands, so the visitor sees the goal's own result set (and
+  // its honest empty state), not a leftover-filter intersection. The
+  // seed's request level is kept for the empty state's request
+  // routing; the continuity save below then persists the applied
+  // filters like any other filter change.
+  const lastDirectorySeedAtRef = useRef(null);
+  const seedRequestLevelRef = useRef(null);
+  useEffect(() => {
+    if (!directorySeed || directorySeed.at === lastDirectorySeedAtRef.current) return;
+    lastDirectorySeedAtRef.current = directorySeed.at;
+    seedRequestLevelRef.current = typeof directorySeed.requestLevel === 'string' ? directorySeed.requestLevel : null;
+    setSearchQuery('');
+    setSelectedMode('all');
+    setSelectedCity('All');
+    setSelectedStage('All');
+    setSelectedSubject('All');
+    setSelectedExperience('All');
+    setSelectedGrade('All');
+    setSelectedAvailability([]);
+    setRateFilterTier('All');
+    setMaxHourlyRate(15000);
+    setSortBy('recommended');
+    if (typeof directorySeed.subject === 'string' && directorySeed.subject) {
+      setSelectedSubject(directorySeed.subject);
+    } else if (typeof directorySeed.stage === 'string' && directorySeed.stage) {
+      setSelectedStage(directorySeed.stage);
+    }
+  }, [directorySeed]);
+
+  const toggleAvailabilityFacet = (facetId) => {
+    setSelectedAvailability(prev =>
+      prev.includes(facetId) ? prev.filter(f => f !== facetId) : [...prev, facetId]
+    );
+  };
 
   // Fallback currency formatters if not passed via props
   const safeConvertMinor = (ngnMinor, curr) => {
@@ -165,10 +210,11 @@ export default function TutorDirectory({
     saveDirectoryFilters({
       searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, viewMode,
+      selectedAvailability,
     }, directoryPage);
   }, [searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy,
-      viewMode, directoryPage]);
+      viewMode, directoryPage, selectedAvailability]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchQuery), 350);
@@ -182,7 +228,8 @@ export default function TutorDirectory({
 
   const directoryFilterKey = JSON.stringify([
     debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject,
-    selectedExperience, selectedGrade, rateFilterTier, debouncedMaxRate, sortBy
+    selectedExperience, selectedGrade, rateFilterTier, debouncedMaxRate, sortBy,
+    selectedAvailability.join(',')
   ]);
 
   useEffect(() => {
@@ -211,6 +258,7 @@ export default function TutorDirectory({
         if (selectedStage !== 'All') params.set('stage', selectedStage);
         if (selectedExperience !== 'All') params.set('experience', selectedExperience);
         if (selectedGrade !== 'All') params.set('grade', selectedGrade);
+        if (selectedAvailability.length > 0) params.set('availability', selectedAvailability.join(','));
         // Rate tiers map onto the endpoint's minor-unit range params.
         if (rateFilterTier === 'under_3500') params.set('rateMax', '350000');
         else if (rateFilterTier === '3500_5000') { params.set('rateMin', '350001'); params.set('rateMax', '500000'); }
@@ -352,6 +400,14 @@ export default function TutorDirectory({
       list = list.filter(t => t.online !== false || (Array.isArray(t.lessonModes) && t.lessonModes.includes('online')));
     }
 
+    // 0.25. Filter by declared availability facets (Phase 6): evenings /
+    // weekends read from the teacher's OWN stored weekly grid via the
+    // shared matcher — a record whose public mapping carries the
+    // display-default grid is flagged undeclared and never matches.
+    if (selectedAvailability.length > 0) {
+      list = list.filter(t => matchesAvailability(t, selectedAvailability));
+    }
+
     // 0.5. Filter by City / Hub
     if (selectedCity !== 'All') {
       const cLower = selectedCity.toLowerCase();
@@ -486,7 +542,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, serverPaginated]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, serverPaginated, selectedAvailability]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -496,12 +552,14 @@ export default function TutorDirectory({
     setSelectedStage('All');
     setSelectedSubject('All');
     setSelectedExperience('All');
+    setSelectedGrade('All');
+    setSelectedAvailability([]);
     setRateFilterTier('All');
     setMaxHourlyRate(15000);
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || rateFilterTier !== 'All' || maxHourlyRate < 15000;
+  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || rateFilterTier !== 'All' || maxHourlyRate < 15000 || selectedAvailability.length > 0;
 
   return (
     <section id="directory" className={`${isNested ? 'pt-4 pb-16' : 'py-20'} px-4 sm:px-8 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto scroll-mt-24`}>
@@ -799,6 +857,41 @@ export default function TutorDirectory({
           </div>
         </div>
 
+        {/* Availability facets (Phase 6): evenings / weekends, read from
+            each tutor's own published weekly schedule — the grid they
+            set in onboarding and their dashboard. A tutor who has not
+            published times for a facet never appears under it. */}
+        <div className={`pt-2 border-t border-brand-moss/5 ${showFiltersMobile ? 'block' : 'hidden sm:block'}`}>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5 shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-brand-clay" /> Availability
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {AVAILABILITY_FACETS.map(facet => {
+                const active = selectedAvailability.includes(facet.id);
+                return (
+                  <button
+                    key={facet.id}
+                    type="button"
+                    onClick={() => toggleAvailabilityFacet(facet.id)}
+                    aria-pressed={active}
+                    className={`min-h-[44px] py-2 px-4 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                      active
+                        ? 'bg-brand-moss text-white shadow-xs'
+                        : 'bg-brand-cream/50 text-brand-moss hover:bg-brand-moss/5 border border-brand-moss/10'
+                    }`}
+                  >
+                    {facet.id === 'evenings' ? '🌙' : '📅'} {facet.label} <span className="normal-case font-sans font-medium opacity-80">({facet.detail})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="font-sans text-[11px] text-brand-charcoal/55 mt-2 leading-relaxed">
+            Availability filters only show tutors who published these times in their weekly schedule — a tutor who has not published a schedule is never listed as available.
+          </p>
+        </div>
+
         {/* Custom Rate Slider Drawer when "custom" is picked */}
         {rateFilterTier === 'custom' && (
           <div className="p-4 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl animate-fade-in flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -880,6 +973,12 @@ export default function TutorDirectory({
                     <button type="button" onClick={() => setRateFilterTier('All')} className="hover:text-brand-clay">×</button>
                   </span>
                 )}
+                {selectedAvailability.map(facetId => (
+                  <span key={facetId} className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                    Available: {facetId === 'evenings' ? 'Evenings' : 'Weekends'}
+                    <button type="button" onClick={() => toggleAvailabilityFacet(facetId)} className="hover:text-brand-clay">×</button>
+                  </span>
+                ))}
               </>
             )}
           </div>
@@ -931,12 +1030,45 @@ export default function TutorDirectory({
                 {onRequestTutor && (
                   <button
                     type="button"
-                    onClick={() => onRequestTutor(selectedSubject)}
+                    onClick={() => {
+                      // Arriving via a goal (Phase 6): the seed's
+                      // request level travels with the subject so the
+                      // form opens pre-selected on both.
+                      const level = seedRequestLevelRef.current;
+                      if (level) onRequestTutor({ subjects: [selectedSubject], level });
+                      else onRequestTutor(selectedSubject);
+                    }}
                     className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                   >
                     Request a {selectedSubject} Tutor
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="btn-magnetic py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              </div>
+            </>
+          ) : selectedStage !== 'All' && requestLevelForStage(selectedStage) && onRequestTutor ? (
+            <>
+              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No {selectedStage === 'WAEC_JAMB' ? 'WAEC & JAMB' : selectedStage.replace('_', ' ')} Tutors Match Yet</h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
+                No tutors currently match your filters in this category. Tell us exactly what you need — we will match you as soon as a suitable tutor is available, and requests like yours tell us who to recruit next.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onRequestTutor({
+                    subjects: [],
+                    level: seedRequestLevelRef.current || requestLevelForStage(selectedStage),
+                  })}
+                  className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                >
+                  Request a Tutor
+                </button>
                 <button
                   type="button"
                   onClick={handleResetFilters}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
 import { EXPANSION_GROUPS } from '../utils/subjectCatalogue';
-import { GRADE_LEVEL_GROUPS, SIBLING_LEVEL_GROUPS, ADULT_LEVEL_VALUE, normalizeLevelValue } from '../utils/gradeLevels';
+import { GRADE_LEVEL_GROUPS, SIBLING_LEVEL_GROUPS, ADULT_LEVEL_VALUE, normalizeLevelValue, isKnownLevel } from '../utils/gradeLevels';
 import { getUserTimezone, getTimezoneAbbr, COMMON_TIMEZONES, isValidTimeZone } from '../utils/timezone';
 import { 
   X, 
@@ -138,9 +138,17 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
   // subjects with no tutor yet. The seed carries a fresh identity per
   // open, so this applies exactly once per seeded open, and the
   // continuity draft persistence below then keeps it like any answer.
+  // A goal-first arrival (Phase 6) may also carry the learner LEVEL —
+  // applied the same way, and only when it is a canonical taxonomy
+  // value, so a seed can never write an orphaned level into a request.
   useEffect(() => {
-    if (isOpen && requestSeed && Array.isArray(requestSeed.subjects) && requestSeed.subjects.length > 0) {
-      setSelectedSubjects(requestSeed.subjects);
+    if (isOpen && requestSeed) {
+      if (Array.isArray(requestSeed.subjects) && requestSeed.subjects.length > 0) {
+        setSelectedSubjects(requestSeed.subjects);
+      }
+      if (typeof requestSeed.level === 'string' && isKnownLevel(requestSeed.level)) {
+        setStudentClass(normalizeLevelValue(requestSeed.level));
+      }
     }
   }, [isOpen, requestSeed]);
 

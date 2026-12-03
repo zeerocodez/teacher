@@ -56,6 +56,7 @@ import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
 import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
+import { hasDeclaredAvailability } from '../src/utils/availability.js';
 
 dotenv.config();
 
@@ -1702,6 +1703,14 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
       homeLessonCleared: !!t.verified && safeLessonModes.includes('home'),
       interviewPassed: !!t.verified && t.tier === 'Grade A'
     },
+    // Phase 6 honesty flag: the availability grid below is the stored
+    // grid when the teacher declared one, and a display default when
+    // they did not. Directory availability filters must never read the
+    // default as a declaration, so the mapped record says which it is
+    // (src/utils/availability.js refuses facets from undeclared
+    // records). The server-side directory filter reads the RAW pool
+    // records and never needs this flag.
+    availabilityDeclared: hasDeclaredAvailability(t),
     availability: (t.availability && Object.keys(t.availability).length > 0) ? t.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
       "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -1747,7 +1756,7 @@ app.get('/api/teachers', async (req, res) => {
   // Engaged by the directory's own params (page/pageSize, or a
   // server-only filter such as q/experience/grade/stage/rateMin/sort);
   // subject/city/mode on their own keep the legacy behaviour below.
-  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort']
+  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability']
     .some(k => req.query[k] !== undefined);
   if (wantsDirectoryPage) {
     const { page, pageSize } = parseDirectoryPagination(req.query);

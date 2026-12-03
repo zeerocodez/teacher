@@ -254,6 +254,12 @@ export function getDirectoryFilters() {
     if (key === 'selectedExperience') continue; // free-form values — handled below
     if (allowed.includes(saved[key])) out[key] = saved[key];
   }
+  // Availability facets (Phase 6): only the two known facet ids can
+  // restore, in canonical order — anything else is dropped.
+  if (Array.isArray(saved.selectedAvailability)) {
+    const facets = ['evenings', 'weekends'].filter((id) => saved.selectedAvailability.includes(id));
+    if (facets.length > 0) out.selectedAvailability = facets;
+  }
   if (typeof saved.selectedExperience === 'string') out.selectedExperience = cleanString(saved.selectedExperience, 60);
   if (typeof saved.selectedSubject === 'string') out.selectedSubject = cleanString(saved.selectedSubject, 80);
   if (typeof saved.searchQuery === 'string') out.searchQuery = cleanString(saved.searchQuery, 120);
@@ -281,6 +287,7 @@ export function saveDirectoryFilters(filters, page) {
       maxHourlyRate: filters.maxHourlyRate,
       sortBy: filters.sortBy,
       viewMode: filters.viewMode,
+      selectedAvailability: Array.isArray(filters.selectedAvailability) ? filters.selectedAvailability : [],
     },
     page: Number.isFinite(page) ? Math.floor(page) : 1,
   });

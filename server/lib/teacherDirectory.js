@@ -18,6 +18,7 @@
 // (src/utils/tutorExperience.js).
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
+import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -249,6 +250,13 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
   if (query.stage) list = list.filter((t) => matchesStageFilter(t, query.stage));
   if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
   if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);
+  // Availability facets (Phase 6): derived ONLY from the raw stored
+  // weekly grid on the pool record — this filter runs before
+  // buildPublicTeacherRecord maps records, so the display-default grid
+  // that mapping substitutes for undeclared teachers never reaches the
+  // matcher. A param naming no known facet parses to [] = no filter.
+  const availabilitySelection = parseAvailabilityParam(query.availability);
+  if (availabilitySelection.length > 0) list = list.filter((t) => matchesAvailability(t, availabilitySelection));
   const rateMin = parseInt(query.rateMin, 10);
   if (Number.isFinite(rateMin)) list = list.filter((t) => Number(t.rate) >= rateMin);
   const rateMax = parseInt(query.rateMax, 10);

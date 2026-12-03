@@ -44,6 +44,7 @@ import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { EXPANSION_GROUPS } from './utils/subjectCatalogue';
+import { GOAL_GROUPS } from './utils/goals';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -290,10 +291,41 @@ export default function App() {
   // a directory empty state ("Request a {subject} Tutor"), the subject
   // travels with the open so the form starts with it selected. A fresh
   // object identity per call makes the modal apply it exactly once.
+  // The seed may also be an object — { subjects, level } — when the
+  // arrival carried a learner level too (goal-first entry, Phase 6:
+  // a WAEC goal's empty state pre-selects the senior-secondary level).
   const [requestSeed, setRequestSeed] = useState(null);
-  const openRequestTutor = (subject) => {
-    setRequestSeed(typeof subject === 'string' && subject ? { subjects: [subject], at: Date.now() } : null);
+  const openRequestTutor = (seed) => {
+    if (typeof seed === 'string' && seed) {
+      setRequestSeed({ subjects: [seed], at: Date.now() });
+    } else if (seed && typeof seed === 'object' && (Array.isArray(seed.subjects) || seed.level)) {
+      setRequestSeed({
+        subjects: Array.isArray(seed.subjects) ? seed.subjects : [],
+        level: typeof seed.level === 'string' ? seed.level : null,
+        at: Date.now(),
+      });
+    } else {
+      setRequestSeed(null);
+    }
     setIsRequestTutorOpen(true);
+  };
+
+  // Goal-first entry (Phase 6): a homepage goal card hands the
+  // directory a one-shot seed — the goal's subject or stage filter,
+  // plus the request level its empty state should pre-select if no
+  // tutor teaches it yet — then opens the directory view. A goal is a
+  // way IN, never a claim that a tutor exists for it: the directory
+  // shows its own truth (real tutors, or the honest empty state).
+  const [directorySeed, setDirectorySeed] = useState(null);
+  const openGoalDirectory = (goal) => {
+    if (!goal || !goal.directory) return;
+    setDirectorySeed({
+      subject: goal.directory.subject || null,
+      stage: goal.directory.stage || null,
+      requestLevel: goal.requestLevel || null,
+      at: Date.now(),
+    });
+    handleViewAllTutors();
   };
   const [watchingTeacherVideo, setWatchingTeacherVideo] = useState(null);
 
@@ -2072,13 +2104,14 @@ export default function App() {
             <Suspense fallback={<LoadingFallback />}>
               <TutorDirectory
                 serverPaginated
+                directorySeed={directorySeed}
                 selectedCurrency={selectedCurrency}
                 onBookClick={handleBookClick}
                 formatCurrency={formatCurrency}
                 convertMinor={convertMinor}
                 onTeacherSelect={handleTutorProfileSelect}
                 onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-                onRequestTutor={(subject) => openRequestTutor(subject)}
+                onRequestTutor={(seed) => openRequestTutor(seed)}
               />
             </Suspense>
           </div>
@@ -2573,6 +2606,57 @@ export default function App() {
               <span>Browse Tutors by Subject</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Start From Your Goal — goal-first entry (Phase 6). Adults think
+          in goals ("prepare for IELTS", "learn the piano"), not in
+          catalogue subjects, and parents think in exams. Each card is a
+          way IN, mapped onto the canonical catalogue in utils/goals.js:
+          it opens the directory filtered to the goal's subjects, where
+          the directory's own truth shows — real tutors if any teach it,
+          the honest empty state (routing into the request form,
+          pre-selected) if none do yet. A goal card never implies a
+          tutor exists for it. */}
+      <section className="py-24 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">START FROM YOUR GOAL</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-5xl text-brand-moss tracking-tight">
+              What are you working towards?
+            </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 text-base leading-relaxed">
+              Most people do not think in subjects — they think in goals. Pick yours and we will show you the tutors who teach towards it. If the right tutor is not here yet, requesting one tells us exactly who to recruit next.
+            </p>
+          </div>
+
+          <div className="space-y-10">
+            {GOAL_GROUPS.map((group) => (
+              <div key={group.id}>
+                <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold flex items-center gap-2 mb-4">
+                  {group.id === 'exams' ? <BookOpen className="w-4 h-4" /> : group.id === 'skills' ? <Sparkles className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+                  {group.label}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {group.goals.map((goal) => (
+                    <button
+                      key={goal.id}
+                      type="button"
+                      data-goal-id={goal.id}
+                      onClick={() => openGoalDirectory(goal)}
+                      className="group text-left bg-brand-cream/30 hover:bg-brand-cream/60 border border-brand-moss/10 hover:border-brand-clay/40 rounded-[1.5rem] p-5 sm:p-6 shadow-sm transition-all cursor-pointer min-h-[44px]"
+                    >
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="font-heading font-bold text-lg text-brand-moss leading-snug">{goal.label}</span>
+                        <ArrowRight className="w-5 h-5 text-brand-clay shrink-0 mt-0.5 transition-transform group-hover:translate-x-1" />
+                      </span>
+                      <span className="font-sans text-brand-charcoal/65 text-sm block mt-1.5 leading-relaxed">{goal.detail}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
