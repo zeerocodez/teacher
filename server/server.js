@@ -929,6 +929,11 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       passwordHash: hash
     });
 
+    // The "For Myself" fork value for a Parent account, computed in the
+    // Parent block below and carried into the welcome email so a
+    // self-learner is addressed as a learner, not as a child's parent.
+    let parentLearnerType = 'child';
+
     if (finalRole === "Teacher") {
       const { 
         whatsapp, nin, linkedin, socialLinks, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl, 
@@ -1029,7 +1034,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       // respect — only the learner differs. 'self' is stored on the
       // record and the holder's own learner profile is created now, so
       // their first dashboard visit already has a learner to book for.
-      const parentLearnerType = normalizeLearnerType(learnerType);
+      parentLearnerType = normalizeLearnerType(learnerType);
       await db.insert('parents', {
         uid,
         children: [],
@@ -1058,7 +1063,8 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     try {
       sendTransactionalEmail(sanitizedEmail, "Welcome to EduVista Africa!", "welcome", {
         displayName: sanitizedDisplayName,
-        role: finalRole
+        role: finalRole,
+        learnerType: parentLearnerType
       });
     } catch (e) {
       console.warn("Welcome email trigger notice:", e.message);
@@ -1346,6 +1352,9 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
       provider: "google"
     });
 
+    // Carried into the welcome email (see /api/auth/register).
+    let parentLearnerType = 'child';
+
     if (finalRole === 'Teacher') {
       const sanitizedUsername = req.body.username ? sanitizeText(req.body.username).toLowerCase().replace(/[^a-z0-9-]+/g, '').replace(/(^-|-$)/g, '') : '';
       let baseUsername = sanitizedUsername || verifiedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tutor';
@@ -1385,7 +1394,7 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     } else if (finalRole === 'Parent') {
       // Same "For Myself" fork as /api/auth/register: the Google
       // completion flow carries the same learnerType choice.
-      const parentLearnerType = normalizeLearnerType(req.body.learnerType);
+      parentLearnerType = normalizeLearnerType(req.body.learnerType);
       await db.insert('parents', {
         uid: userUid,
         children: [],
@@ -1411,7 +1420,8 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     try {
       sendTransactionalEmail(verifiedEmail, "Welcome to EduVista Africa!", "welcome", {
         displayName: verifiedName,
-        role: finalRole
+        role: finalRole,
+        learnerType: parentLearnerType
       });
     } catch (e) {
       console.warn("Welcome email trigger notice (google):", e.message);
@@ -7341,7 +7351,11 @@ app.post('/api/admin/emails/send-welcome', authenticateToken, requireRole(['Admi
   try {
     const record = sendTransactionalEmail(email, "Welcome to EduVista Africa!", "welcome", {
       displayName,
-      role
+      role,
+      // Optional: an admin resending to a self-learner account may pass
+      // learnerType 'self' for the learner-addressed variant; anything
+      // else renders the original parent copy.
+      learnerType: req.body.learnerType
     });
     res.json({ success: true, email: record });
   } catch (err) {

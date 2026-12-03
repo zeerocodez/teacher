@@ -18,6 +18,10 @@
 //   - Copy makes no invented claims: no teacher counts, no results, no
 //     discounts. It describes only mechanics that exist (verified
 //     teachers, escrow-held payment, arrival PIN, Communication Book).
+//   - Self-learner accounts (learnerType 'self' on the parents record —
+//     the "For Myself" fork) receive the same touches with copy that
+//     addresses the learner themselves; every other account receives
+//     the original child copy, unchanged.
 //   - Idempotency: each sent touch is stamped on the user record
 //     (parentActivation.sent.touch<N>At) — the same stamp-on-record
 //     pattern doc reminders use (lastDocReminderAt) — so no parent ever
@@ -43,6 +47,22 @@ export const PARENT_ACTIVATION_SUBJECTS = [
   'Finding the right teacher for your child',
   'Your first EduVistar lesson is a few minutes away',
 ];
+// Self-learner variant ("For Myself" fork — learnerType 'self' on the
+// parents record): the lessons are for the account holder, so touch 2
+// addresses them directly. Touches 1 and 3 are audience-neutral and are
+// shared with the child list verbatim.
+export const PARENT_ACTIVATION_SUBJECTS_SELF = [
+  'Welcome to EduVistar — here is how it works',
+  'Finding the right teacher for you',
+  'Your first EduVistar lesson is a few minutes away',
+];
+
+// The subject line for a touch, branched on the account's learner
+// type. Anything other than 'self' renders the original subjects.
+export function parentActivationSubject(touch, learnerType) {
+  const list = learnerType === 'self' ? PARENT_ACTIVATION_SUBJECTS_SELF : PARENT_ACTIVATION_SUBJECTS;
+  return list[touch - 1];
+}
 
 // Accounts in these states are out of the funnel entirely (mirrors the
 // doc-reminder sweep's inactive set).
@@ -95,10 +115,11 @@ export function isActivationCandidate(user) {
 // Default sender: the real transactional mailer. "Sent" means the mailer
 // accepted the email while a provider is configured (the caller checks
 // configuration first); the mailer's own log records the outcome.
-function defaultSendActivation({ to, displayName, touch }) {
-  const record = sendTransactionalEmail(to, PARENT_ACTIVATION_SUBJECTS[touch - 1], PARENT_ACTIVATION_TEMPLATE, {
+function defaultSendActivation({ to, displayName, touch, learnerType }) {
+  const record = sendTransactionalEmail(to, parentActivationSubject(touch, learnerType), PARENT_ACTIVATION_TEMPLATE, {
     displayName,
     touch,
+    learnerType: learnerType === 'self' ? 'self' : 'child',
   });
   return Boolean(record) && record.status !== 'not_sent_no_provider';
 }
@@ -127,6 +148,17 @@ export async function runParentActivation({ db, now = new Date(), sendEmail, mai
     db.find('sessions', () => true).map((s) => s && s.parentId).filter(Boolean)
   );
 
+  // The "For Myself" fork value lives on the parents record (the users
+  // record does not carry it). Only the exact value 'self' selects the
+  // self-learner copy; a missing parents record or any other value
+  // keeps the original child copy.
+  const learnerTypeByUid = new Map(
+    db.find('parents', () => true).map((p) => [
+      p && p.uid,
+      p && p.learnerType === 'self' ? 'self' : 'child',
+    ])
+  );
+
   const users = db.find('users', () => true);
   summary.considered = users.length;
 
@@ -151,7 +183,8 @@ export async function runParentActivation({ db, now = new Date(), sendEmail, mai
       }
 
       const displayName = str(user.displayName) || 'Parent';
-      const sent = await doSend({ to: email, displayName, touch, user });
+      const learnerType = learnerTypeByUid.get(user.uid) || 'child';
+      const sent = await doSend({ to: email, displayName, touch, user, learnerType });
       if (sent) {
         summary.sent += 1;
         const prior = (user.parentActivation && typeof user.parentActivation === 'object')

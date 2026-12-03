@@ -66,6 +66,11 @@ export function buildTutorRequestEmailData(request, matches, teachersById = {}) 
   const subjects = Array.isArray(req.subjects) ? req.subjects.filter(Boolean) : [];
   return {
     parentName: str(req.parentName) || 'Parent',
+    // The request record stores the "For Myself" fork value; the
+    // template branches its one child-assuming line on it. Anything
+    // other than 'self' (including legacy requests with no value)
+    // renders the original child copy.
+    learnerType: req.learnerType === 'self' ? 'self' : 'child',
     subjectsLabel: subjects.join(', ') || 'tutoring',
     studentClass: str(req.studentClass),
     lessonMode: str(req.lessonMode),
