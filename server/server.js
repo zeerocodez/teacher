@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow } from './db.js';
+import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow, getActiveBackend } from './db.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
@@ -45,6 +45,7 @@ import {
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
+import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
@@ -3627,9 +3628,17 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
       }
     }
 
-    // Sync to Firestore if available
+    // Sync to Firestore if available — ONLY while Firestore is the
+    // active persistence backend. db.update() above already persisted
+    // this change to the active store; this direct write is a legacy
+    // belt-and-braces duplicate of it. Once the backend is MongoDB the
+    // Firebase Admin app still exists (Auth rides on it), so the old
+    // getApps() check alone would keep stamping partial updates into
+    // the retired Firestore store under the raw route id — forking the
+    // data the migration just moved. Gated on the backend, the
+    // Firestore-path behaviour is unchanged.
     try {
-      if (getApps().length > 0) {
+      if (getApps().length > 0 && getActiveBackend() === 'firestore') {
         const { getFirestore } = await import('firebase-admin/firestore');
         const firestore = getFirestore();
         await firestore.collection('teachers').doc(teacherId).set(updates, { merge: true });
@@ -6243,6 +6252,60 @@ app.post('/api/admin/years-backfill', authenticateToken, requireRole(['Admin']),
   } catch (err) {
     console.error("Years backfill error:", err);
     res.status(500).json({ error: "Failed to run years-of-experience backfill." });
+  }
+});
+
+// POST Firestore → MongoDB migration (Admin) — Stage 2 of the database
+// migration off Firestore. The logic lives in
+// server/lib/firestoreToMongoMigration.js; this route is the thin shell.
+//   - { apply: false } (or an absent flag) is a DRY-RUN: per-collection
+//     source/target counts and content checksums, ZERO writes.
+//   - { apply: true } copies every collection's raw stored documents
+//     into MongoDB (upserts keyed by document id — re-runs converge,
+//     never duplicate), then re-reads the target and verifies counts +
+//     checksums before calling a collection migrated.
+// Safety posture: the tool only runs while THIS instance's active
+// backend is Firestore (the source of truth being copied); a collection
+// whose load state is not 'ok' is REFUSED rather than copied blind (see
+// the lib). Firestore itself is never written to — the copy is one-way
+// and the source remains the rollback target.
+app.post('/api/admin/migrate-firestore-to-mongo', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  let target = null;
+  try {
+    const apply = req.body?.apply === true;
+    if (getActiveBackend() !== 'firestore') {
+      return res.status(409).json({
+        error: `Migration source must be the active Firestore backend — this instance is running on '${getActiveBackend()}'.`,
+        activeBackend: getActiveBackend(),
+      });
+    }
+    if (!process.env.MONGODB_URI) {
+      return res.status(503).json({ error: "MONGODB_URI is not configured — the migration target is unavailable." });
+    }
+    try {
+      target = await createMongoTarget(process.env.MONGODB_URI);
+    } catch (connErr) {
+      console.error("Firestore→Mongo migration: could not connect to the MongoDB target:", connErr);
+      return res.status(503).json({ error: "Could not connect to the MongoDB target." });
+    }
+    const result = await runFirestoreToMongoMigration({ ...buildMigrationDeps({ apply }), target });
+    res.json({
+      success: result.success,
+      apply: result.apply,
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+      refused: result.refused,
+      failed: result.failed,
+      sourceDocuments: result.sourceDocuments,
+      collections: result.collections,
+    });
+  } catch (err) {
+    console.error("Firestore→Mongo migration error:", err);
+    res.status(500).json({ error: "Failed to run the Firestore → MongoDB migration." });
+  } finally {
+    if (target) {
+      try { await target.close(); } catch { /* connection already closed */ }
+    }
   }
 });
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import { initializeApp, cert } from 'firebase-admin/app';
+import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
 
@@ -52,6 +52,34 @@ const CACHE = {};
 let isMongo = false;
 let isFirestore = false;
 let firestoreDb = null;
+
+// ── Persistence backend selection ─────────────────────────────────────────
+// Exactly one backend is ACTIVE per instance: 'firestore', 'mongodb' or
+// 'json' (the local encrypted-file store). DB_BACKEND pins the choice:
+//   DB_BACKEND=mongodb   → MongoDB is the persistence backend. Requires
+//                          MONGODB_URI. The Firebase Admin app is still
+//                          initialized (when credentials exist) so
+//                          Firebase Auth token verification keeps working
+//                          — Auth is NOT Firestore and does not migrate.
+//   DB_BACKEND=firestore → Firestore, exactly as before.
+//   (unset)              → legacy auto-selection, byte-for-byte the old
+//                          behaviour: Firestore when configured, else
+//                          MongoDB when MONGODB_URI is set, else JSON.
+// Migrating to Mongo is therefore an env change (set DB_BACKEND=mongodb
+// + MONGODB_URI) and rollback is the reverse env change — no deploy.
+let activeBackend = 'json';
+export function getActiveBackend() {
+  return activeBackend;
+}
+
+function selectDbBackend() {
+  if (mongoInjectedForTests) return 'mongodb';
+  if (firestoreInjectedForTests) return 'firestore';
+  const pinned = String(process.env.DB_BACKEND || '').trim().toLowerCase();
+  if (pinned === 'mongodb' || pinned === 'mongo') return 'mongodb';
+  if (pinned === 'firestore') return 'firestore';
+  return 'auto';
+}
 
 // ── Cross-instance consistency bookkeeping (Firestore mode) ────────────────
 // Each serverless instance serves reads from its own CACHE snapshot. Before
@@ -211,12 +239,82 @@ export function assertCollectionRegistered(collection) {
   return true;
 }
 
-// Schema-free dynamic collection models
-const collectionSchema = new mongoose.Schema({}, { strict: false, timestamps: true });
-const getModel = (collectionName) => {
-  const modelName = collectionName.charAt(0).toUpperCase() + collectionName.slice(1);
-  return mongoose.models[modelName] || mongoose.model(modelName, collectionSchema, collectionName);
-};
+// ── MongoDB store ─────────────────────────────────────────────────────────
+// The Mongo backend talks to the native driver collections behind the
+// shared mongoose connection — NOT mongoose models. The legacy fallback
+// went through a strict:false + timestamps:true schema, which silently
+// rewrote the app's ISO-string createdAt/updatedAt values into Date
+// objects on every write, and its Model.create inserts were not
+// idempotent by app id (Firestore's doc set() upserts by id). The native
+// store keeps documents exactly as the app wrote them and keys every
+// document by the app's own identity (_id mirrors doc.id || doc.uid), so
+// insert / update / delete have Firestore's upsert-by-id semantics.
+// Set only by connectMongoBackend() or __setMongoForTests — the persist
+// and load paths below dispatch through this one interface.
+let mongoStore = null;
+let mongoInjectedForTests = false;
+
+function canonicalDocId(doc) {
+  return (doc && (doc.id || doc.uid)) || null;
+}
+
+// Strip Mongo bookkeeping fields and guarantee the app-level id, exactly
+// as the legacy model-based load did.
+function normalizeMongoDoc(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  const doc = { ...raw };
+  const mongoId = doc._id;
+  delete doc._id;
+  delete doc.__v;
+  if (doc.id === undefined || doc.id === null) {
+    doc.id = (doc.uid !== undefined && doc.uid !== null) ? doc.uid : String(mongoId);
+  }
+  return doc;
+}
+
+function createMongooseMongoStore() {
+  const nativeCol = (collection) => {
+    if (!mongoose.connection || !mongoose.connection.db) {
+      throw new Error('MongoDB connection is not ready');
+    }
+    return mongoose.connection.db.collection(collection);
+  };
+  return {
+    kind: 'mongodb',
+    async fetchAll(collection) {
+      const docs = await nativeCol(collection).find({}).toArray();
+      return docs.map(normalizeMongoDoc);
+    },
+    async insertDoc(collection, doc) {
+      const id = canonicalDocId(doc) || crypto.randomUUID();
+      // Upsert by identity: re-inserting an existing id replaces, never
+      // duplicates — the same contract as Firestore's doc(id).set().
+      await nativeCol(collection).replaceOne({ _id: id }, { ...doc, id, _id: id }, { upsert: true });
+    },
+    async replaceDoc(collection, id, doc) {
+      const key = canonicalDocId(doc) || id;
+      await nativeCol(collection).replaceOne({ _id: key }, { ...doc, _id: key }, { upsert: true });
+    },
+    async deleteDoc(collection, id) {
+      const res = await nativeCol(collection).deleteOne({ _id: id });
+      if (res.deletedCount === 0) {
+        // Legacy documents written by the old model-based fallback carry
+        // an ObjectId _id; sweep by the app-level identity fields too.
+        await nativeCol(collection).deleteOne({ $or: [{ id }, { uid: id }] });
+      }
+    },
+    async overwrite(collection, docs) {
+      const colRef = nativeCol(collection);
+      await colRef.deleteMany({});
+      if (docs.length > 0) {
+        await colRef.insertMany(docs.map((doc) => {
+          const id = canonicalDocId(doc) || crypto.randomUUID();
+          return { ...doc, id, _id: id };
+        }));
+      }
+    },
+  };
+}
 
 // Encryption parameters
 const algorithm = 'aes-256-cbc';
@@ -333,10 +431,9 @@ async function persistDocumentInsert(collection, doc) {
     } catch (err) {
       console.error(`Database Migration: Error inserting into Firestore [${collection}]:`, err);
     }
-  } else if (isMongo) {
+  } else if (isMongo && mongoStore) {
     try {
-      const Model = getModel(collection);
-      await Model.create(doc);
+      await mongoStore.insertDoc(collection, doc);
     } catch (err) {
       console.error(`Database Migration: Error inserting into MongoDB [${collection}]:`, err);
     }
@@ -352,11 +449,9 @@ async function persistDocumentUpdate(collection, id, doc) {
     } catch (err) {
       console.error(`Database Migration: Error updating Firestore [${collection}]:`, err);
     }
-  } else if (isMongo) {
+  } else if (isMongo && mongoStore) {
     try {
-      const Model = getModel(collection);
-      const selector = { $or: [{ id }, { uid: id }] };
-      await Model.replaceOne(selector, doc, { upsert: true });
+      await mongoStore.replaceDoc(collection, id, doc);
     } catch (err) {
       console.error(`Database Migration: Error updating MongoDB [${collection}]:`, err);
     }
@@ -372,11 +467,9 @@ async function persistDocumentDelete(collection, id) {
     } catch (err) {
       console.error(`Database Migration: Error deleting from Firestore [${collection}]:`, err);
     }
-  } else if (isMongo) {
+  } else if (isMongo && mongoStore) {
     try {
-      const Model = getModel(collection);
-      const selector = { $or: [{ id }, { uid: id }] };
-      await Model.deleteOne(selector);
+      await mongoStore.deleteDoc(collection, id);
     } catch (err) {
       console.error(`Database Migration: Error deleting from MongoDB [${collection}]:`, err);
     }
@@ -385,7 +478,16 @@ async function persistDocumentDelete(collection, id) {
   }
 }
 
-function initFirestore() {
+// Initialize ONLY the Firebase Admin app (credentials discovery). This
+// is deliberately separate from choosing Firestore as the persistence
+// backend: Firebase Auth — verifyIdToken in server/lib/auth.js and the
+// route files — works off this app via getAuth(), and Auth does NOT
+// migrate with the database. MongoDB mode therefore still initializes
+// the app, so token verification behaves exactly as it does today.
+// Returns true when an Admin app exists after the call.
+function initFirebaseAdminApp() {
+  if (getApps().length > 0) return true;
+
   // Dynamically find any Firebase service account JSON file in the project root
   let serviceAccountPath = null;
   try {
@@ -402,17 +504,15 @@ function initFirestore() {
   if (!serviceAccountPath) {
     serviceAccountPath = path.join(process.cwd(), 'edubridgez-firebase-adminsdk-fbsvc-d56360976c.json');
   }
-  
+
   if (fs.existsSync(serviceAccountPath)) {
     try {
       const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
       initializeApp({
         credential: cert(serviceAccount)
       });
-      firestoreDb = getFirestore();
-      isFirestore = true;
-      console.log("Database Migration: Connected to Cloud Firestore successfully using local service account JSON.");
-      return;
+      console.log("Database Migration: Firebase Admin app initialized using local service account JSON.");
+      return true;
     } catch (err) {
       console.error("Database Migration: Failed to initialize using local service account JSON:", err);
     }
@@ -420,8 +520,8 @@ function initFirestore() {
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY 
-    ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n') 
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY
+    ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
     : null;
 
   if (projectId && clientEmail && privateKey) {
@@ -433,21 +533,31 @@ function initFirestore() {
           privateKey,
         })
       });
-      firestoreDb = getFirestore();
-      isFirestore = true;
-      console.log("Database Migration: Connected to Cloud Firestore successfully.");
+      console.log("Database Migration: Firebase Admin app initialized.");
+      return true;
     } catch (err) {
       console.error("Database Migration: Failed to initialize Firebase Admin cert:", err);
     }
   } else if (projectId) {
     try {
       initializeApp();
-      firestoreDb = getFirestore();
-      isFirestore = true;
-      console.log("Database Migration: Connected to Firestore using default credentials.");
+      console.log("Database Migration: Firebase Admin app initialized using default credentials.");
+      return true;
     } catch (err) {
       console.error("Database Migration: Failed to initialize default Firebase Admin:", err);
     }
+  }
+  return false;
+}
+
+function initFirestore() {
+  if (!initFirebaseAdminApp()) return;
+  try {
+    firestoreDb = getFirestore();
+    isFirestore = true;
+    console.log("Database Migration: Connected to Cloud Firestore successfully.");
+  } catch (err) {
+    console.error("Database Migration: Failed to obtain Firestore client:", err);
   }
 }
 
@@ -470,7 +580,7 @@ function initFirestore() {
 // WRITE_QUIET_MS + REFRESH_INTERVAL_MS (~40s with defaults).
 const inFlightLoads = new Set();
 
-async function fetchCollectionDocs(col) {
+async function fetchFirestoreDocs(col) {
   const snapshot = await firestoreDb.collection(col).get();
   const docs = [];
   snapshot.forEach(doc => {
@@ -479,8 +589,40 @@ async function fetchCollectionDocs(col) {
   return docs;
 }
 
+// One load path for BOTH cloud backends: Firestore and MongoDB loads
+// feed the same cache, the same LOAD_STATE bookkeeping and the same
+// merge-safety guards in fetchAndApplyCollection below, so the
+// integrity guard and the guarded auth lookups cannot tell (and do not
+// need to tell) which store served a collection.
+async function fetchCollectionDocs(col) {
+  if (isFirestore && firestoreDb) {
+    return fetchFirestoreDocs(col);
+  }
+  if (isMongo && mongoStore) {
+    return mongoStore.fetchAll(col);
+  }
+  throw new Error(`No cloud persistence backend available to load collection '${col}'.`);
+}
+
+// Raw stored-document read for the Firestore → MongoDB migration tool
+// (server/lib/firestoreToMongoMigration.js). Bypasses the cache on
+// purpose: the migration copies the persisted documents exactly as
+// stored, and the tool's own load-state gate decides whether the source
+// is trustworthy before a single document is copied.
+export async function fetchFirestoreCollectionDocs(collection) {
+  assertCollectionRegistered(collection);
+  if (!firestoreDb) {
+    throw new Error('Firestore is not initialized on this instance — the migration source is unavailable.');
+  }
+  return fetchFirestoreDocs(collection);
+}
+
+function cloudBackendReady() {
+  return Boolean((isFirestore && firestoreDb) || (isMongo && mongoStore));
+}
+
 async function fetchAndApplyCollection(col, reason) {
-  if (!isFirestore || !firestoreDb) return 'unavailable';
+  if (!cloudBackendReady()) return 'unavailable';
   if (inFlightLoads.has(col)) return 'in-flight';
   const fetchStartedAt = Date.now();
   if (fetchStartedAt - (LAST_WRITE_AT[col] || 0) < WRITE_QUIET_MS) return 'skipped-write-quiet';
@@ -503,7 +645,7 @@ async function fetchAndApplyCollection(col, reason) {
     noteLoadFailure(col);
     // Keep any previously loaded data; only a true first boot starts empty.
     if (!Array.isArray(CACHE[col])) CACHE[col] = [];
-    console.warn(`Database Migration: Firestore collection '${col}' fetch failed (${reason}):`, err.message);
+    console.warn(`Database Migration: Cloud collection '${col}' fetch failed (${reason}):`, err.message);
     return 'failed';
   } finally {
     inFlightLoads.delete(col);
@@ -512,18 +654,22 @@ async function fetchAndApplyCollection(col, reason) {
 
 // Background timers: heal failed collections every HEAL_INTERVAL_MS
 // (subject to the per-collection backoff above) and refresh all
-// Firestore-backed collections every REFRESH_INTERVAL_MS so instances
-// converge on Firestore truth. Unref'd (never keeps a process — or a
+// cloud-backed collections every REFRESH_INTERVAL_MS so instances
+// converge on the store's truth. Unref'd (never keeps a process — or a
 // test run — alive) and started at most once per process. The timers
-// start unconditionally in Firestore mode: with the boot-load trim on,
-// deferred collections sit in the 'failed' state, so the heal loop has
-// pending work even when every hot collection loaded cleanly at boot.
+// start unconditionally in cloud mode (Firestore OR MongoDB): with the
+// boot-load trim on, deferred collections sit in the 'failed' state, so
+// the heal loop has pending work even when every hot collection loaded
+// cleanly at boot. (The legacy Mongo fallback never started these
+// timers — a Mongo instance served its boot snapshot forever and
+// refreshCollectionNow answered 'unavailable'. That divergence is
+// exactly what the unified backend removes.)
 let bgSyncStarted = false;
 let healTimer = null;
 let refreshTimer = null;
 
 function startDbBackgroundSync() {
-  if (bgSyncStarted || !isFirestore || !firestoreDb) return;
+  if (bgSyncStarted || !cloudBackendReady()) return;
   bgSyncStarted = true;
   healTimer = setInterval(() => {
     for (const col of collections) {
@@ -561,76 +707,114 @@ function markAllCollectionsLoadedOk() {
   }
 }
 
+// Load the HOT collections of the ACTIVE cloud backend into cache in
+// parallel. A per-collection failure no longer poisons the instance for
+// life: the collection is marked 'failed' and the background heal timer
+// retries it until it loads. With the boot-load trim on (default),
+// DEFERRED collections are put straight into that same 'failed' state
+// without a fetch — the heal timer is their loader, so a short-lived
+// instance that dies before the first heal tick never pays for the
+// tail at all. Shared verbatim by the Firestore and MongoDB backends.
+async function bootLoadCloudCollections() {
+  const bootCols = BOOT_TRIM ? collections.filter((col) => !DEFERRED_BOOT_COLLECTIONS.has(col)) : collections;
+  const deferredCols = BOOT_TRIM ? collections.filter((col) => DEFERRED_BOOT_COLLECTIONS.has(col)) : [];
+  for (const col of deferredCols) {
+    if (!Array.isArray(CACHE[col])) CACHE[col] = [];
+    LOAD_STATE[col] = { status: 'failed', loadedAt: 0 };
+  }
+  await Promise.all(bootCols.map((col) => fetchAndApplyCollection(col, 'initial load')));
+  const failed = bootCols.filter((col) => LOAD_STATE[col]?.status === 'failed');
+  if (failed.length > 0) {
+    console.warn(`Database Migration: Initial cloud load incomplete — ${failed.length} collection(s) failed (${failed.join(', ')}); background healing will retry them.`);
+  }
+  if (deferredCols.length > 0) {
+    console.log(`Database Migration: Boot-load trim on — loaded ${bootCols.length - failed.length}/${bootCols.length} hot collections at boot; ${deferredCols.length} deferred to background healing (${deferredCols.join(', ')}).`);
+  } else if (failed.length === 0) {
+    console.log("Database Migration: Loaded all collections from the cloud store in parallel.");
+  }
+}
+
+// Connect the MongoDB backend and boot-load from it. Returns false when
+// Mongo is unreachable/unconfigured so the caller can apply the same
+// local-JSON fallback the legacy code used for a failed Mongo connect.
+async function connectMongoBackend() {
+  if (mongoInjectedForTests) {
+    isMongo = true;
+    activeBackend = 'mongodb';
+    await bootLoadCloudCollections();
+    return true;
+  }
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.error("Database Migration: MongoDB backend selected but MONGODB_URI is not set.");
+    return false;
+  }
+  // Firebase Auth rides on the Admin app, not on Firestore — keep the
+  // app initialized so verifyIdToken behaves exactly as it does today.
+  initFirebaseAdminApp();
+  console.log("Database Migration: Connecting to production MongoDB...");
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 2000 });
+    mongoStore = createMongooseMongoStore();
+    isMongo = true;
+    activeBackend = 'mongodb';
+    console.log("Database Migration: Connected to MongoDB successfully.");
+    await bootLoadCloudCollections();
+    return true;
+  } catch (err) {
+    console.error("Database Migration: MongoDB connection failed, falling back to local JSON database:", err);
+    isMongo = false;
+    mongoStore = null;
+    try { await mongoose.disconnect(); } catch { /* already disconnected */ }
+    return false;
+  }
+}
+
 // Initialize and connect database
 export async function connectDb() {
-  // Try to connect to Firestore first if variables are configured
-  if (!firestoreInjectedForTests) initFirestore();
+  const selection = selectDbBackend();
 
-  if (isFirestore && firestoreDb) {
-    // Load the HOT collections into cache in parallel. A per-collection
-    // failure no longer poisons the instance for life: the collection is
-    // marked 'failed' and the background heal timer retries it until it
-    // loads. With the boot-load trim on (default), DEFERRED collections
-    // are put straight into that same 'failed' state without a fetch —
-    // the heal timer is their loader, so a short-lived instance that
-    // dies before the first heal tick never pays for the tail at all.
-    const bootCols = BOOT_TRIM ? collections.filter((col) => !DEFERRED_BOOT_COLLECTIONS.has(col)) : collections;
-    const deferredCols = BOOT_TRIM ? collections.filter((col) => DEFERRED_BOOT_COLLECTIONS.has(col)) : [];
-    for (const col of deferredCols) {
-      if (!Array.isArray(CACHE[col])) CACHE[col] = [];
-      LOAD_STATE[col] = { status: 'failed', loadedAt: 0 };
+  if (selection === 'mongodb') {
+    const ok = await connectMongoBackend();
+    if (!ok) {
+      loadFromJsonFiles();
+      markAllCollectionsLoadedOk();
     }
-    await Promise.all(bootCols.map((col) => fetchAndApplyCollection(col, 'initial load')));
-    const failed = bootCols.filter((col) => LOAD_STATE[col]?.status === 'failed');
-    if (failed.length > 0) {
-      console.warn(`Database Migration: Initial Firestore load incomplete — ${failed.length} collection(s) failed (${failed.join(', ')}); background healing will retry them.`);
-    }
-    if (deferredCols.length > 0) {
-      console.log(`Database Migration: Boot-load trim on — loaded ${bootCols.length - failed.length}/${bootCols.length} hot collections at boot; ${deferredCols.length} deferred to background healing (${deferredCols.join(', ')}).`);
-    } else if (failed.length === 0) {
-      console.log("Database Migration: Loaded all collections from Firestore in parallel.");
-    }
-  } else if (isFirestore) {
-    // Firestore was flagged on but no client materialised — fall back to
-    // the local JSON database rather than serving a phantom empty store.
-    console.error("Database Migration: Firestore client unavailable, falling back to local JSON database.");
-    isFirestore = false;
-    loadFromJsonFiles();
-    markAllCollectionsLoadedOk();
+  } else if (firestoreInjectedForTests) {
+    activeBackend = 'firestore';
+    await bootLoadCloudCollections();
   } else {
-    const uri = process.env.MONGODB_URI;
-    if (uri) {
-      console.log("Database Migration: Connecting to production MongoDB...");
-      try {
-        await mongoose.connect(uri, { serverSelectionTimeoutMS: 2000 });
-        isMongo = true;
-        console.log("Database Migration: Connected to MongoDB successfully.");
-        
-        // Load all collections into cache
-        for (const col of collections) {
-          const Model = getModel(col);
-          const docs = await Model.find({}).lean();
-          CACHE[col] = docs.map(d => {
-            const { _id, __v, ...cleanDoc } = d;
-            if (!cleanDoc.id) {
-              cleanDoc.id = cleanDoc.uid || String(_id);
-            }
-            return cleanDoc;
-          });
-          LOAD_STATE[col] = { status: 'ok', loadedAt: Date.now() };
-          console.log(`Database Migration: Loaded ${CACHE[col].length} documents for collection '${col}' from MongoDB.`);
+    // Try to connect to Firestore first if variables are configured
+    initFirestore();
+
+    if (isFirestore && firestoreDb) {
+      activeBackend = 'firestore';
+      await bootLoadCloudCollections();
+    } else if (isFirestore) {
+      // Firestore was flagged on but no client materialised — fall back to
+      // the local JSON database rather than serving a phantom empty store.
+      console.error("Database Migration: Firestore client unavailable, falling back to local JSON database.");
+      isFirestore = false;
+      loadFromJsonFiles();
+      markAllCollectionsLoadedOk();
+    } else if (selection === 'firestore') {
+      // Firestore was explicitly pinned but nothing is configured for
+      // it. Do NOT silently substitute a different cloud store under an
+      // explicit pin — fall back to the local JSON database, loudly.
+      console.error("Database Migration: DB_BACKEND=firestore but no Firestore configuration was found, falling back to local JSON database.");
+      loadFromJsonFiles();
+      markAllCollectionsLoadedOk();
+    } else {
+      // Legacy auto-selection: MongoDB when MONGODB_URI is set, else the
+      // local JSON database — the pre-DB_BACKEND behaviour, unchanged.
+      const ok = await connectMongoBackend();
+      if (!ok) {
+        if (!process.env.MONGODB_URI) {
+          console.log("Database Migration: No Firestore or MongoDB configured, running local JSON database fallback.");
         }
-      } catch (err) {
-        console.error("Database Migration: MongoDB connection failed, falling back to local JSON database:", err);
-        isMongo = false;
         loadFromJsonFiles();
         markAllCollectionsLoadedOk();
       }
-    } else {
-      console.log("Database Migration: No Firestore or MongoDB configured, running local JSON database fallback.");
-      isMongo = false;
-      loadFromJsonFiles();
-      markAllCollectionsLoadedOk();
     }
   }
 
@@ -646,8 +830,9 @@ export async function connectDb() {
     for (const col of collections) noteLocalWrite(col);
   }
 
-  // Firestore instances converge via background heal + refresh; Mongo/JSON
-  // modes keep their previous single-process behaviour (no timers).
+  // Cloud-backed instances (Firestore or MongoDB) converge via the
+  // background heal + refresh timers; JSON mode has no timers (the
+  // starter self-guards on cloudBackendReady()).
   startDbBackgroundSync();
 }
 
@@ -686,14 +871,8 @@ export function writeCollection(collection, data) {
       }
       console.log(`Database Migration: Overwrote Firestore collection ${collection} in chunked batches.`);
     })().catch(err => console.error(`Database Migration: Error overwriting Firestore collection ${collection}:`, err));
-  } else if (isMongo) {
-    const Model = getModel(collection);
-    Model.deleteMany({})
-      .then(() => {
-        if (data.length > 0) {
-          return Model.insertMany(data);
-        }
-      })
+  } else if (isMongo && mongoStore) {
+    mongoStore.overwrite(collection, data)
       .catch(err => {
         console.error(`Database Migration: Error overwriting MongoDB collection ${collection}:`, err);
       });
@@ -772,7 +951,23 @@ export function __setFirestoreForTests(client) {
   firestoreDb = client;
   isFirestore = true;
   isMongo = false;
+  mongoStore = null;
   firestoreInjectedForTests = true;
+  mongoInjectedForTests = false;
+}
+
+// Mongo twin of __setFirestoreForTests: injects a store object with the
+// createMongooseMongoStore() interface (fetchAll / insertDoc /
+// replaceDoc / deleteDoc / overwrite) so the Mongo code paths — boot
+// load, heal, refresh, persist dispatch — can be exercised without a
+// live MongoDB. Never called by application code.
+export function __setMongoForTests(store) {
+  mongoStore = store;
+  isMongo = true;
+  isFirestore = false;
+  firestoreDb = null;
+  mongoInjectedForTests = true;
+  firestoreInjectedForTests = false;
 }
 
 export function __getCollectionLoadState() {
