@@ -135,16 +135,19 @@ test('Firebase Storage video URLs are accepted (extension lives in the encoded p
   assert.equal(validateIntroVideoUrl(url).ok, true);
 });
 
-test('the standard stated at capture is the demo-teaching standard (Emmanuel, 3 Dec 16:34)', async () => {
+test('the standard stated at capture is introduce-then-teach (Emmanuel, 3 Dec 16:47; demo standard 16:34)', async () => {
   const { VIDEO_STANDARD } = await import('../src/utils/mediaStandards.js');
   const text = VIDEO_STANDARD.checklist.join(' ');
   // 1 minute is the standard; the 45–75s window remains the tolerance.
   assert.match(text, /1 minute long \(45–75 seconds is accepted\)/);
   assert.equal(VIDEO_STANDARD.minSeconds, 45);
   assert.equal(VIDEO_STANDARD.maxSeconds, 75);
-  // A teaching demo, not a talking-head introduction.
-  assert.match(text, /actually teaching/);
+  // Introduce yourself first (name, subjects, who you teach), THEN teach.
+  assert.match(text, /Introduce yourself first/);
+  assert.match(text, /then teach one real concept/);
   assert.match(text, /as if to a student/);
+  // The earlier demo-rather-than-introduction framing is gone.
+  assert.doesNotMatch(text, /not a talking-head/);
   // Camera stability is stated explicitly.
   assert.match(text, /stable surface/);
   assert.match(text, /no shake/);
@@ -204,4 +207,22 @@ test('admin teacher editor still has no videoUrl field (no admin capture path ex
   const form = src.match(/const \[editForm, setEditForm\] = useState\(\{([\s\S]*?)\}\)/);
   assert.ok(form, 'editForm state found');
   assert.ok(!form[1].includes('videoUrl'));
+});
+
+// ── Phase 1 follow-on (Emmanuel, 3 Dec 16:47) ─────────────────────────────
+// The video structure is INTRODUCE YOURSELF FIRST, THEN TEACH — the
+// declaration checkboxes at both capture points say so — and the
+// unverified "40% conversion" line in the teacher dashboard is removed.
+
+test('both declaration checkboxes state introduce-then-teach', () => {
+  const onboarding = readSrc('src/components/TeacherOnboarding.jsx');
+  assert.match(onboarding, /I confirm my intro video follows the standard above: 1 minute — I introduce myself, then teach — camera steady with no shake/);
+  const dashboard = readSrc('src/components/TeacherDashboard.jsx');
+  assert.match(dashboard, /My intro video follows the standard above \(1 minute — I introduce myself, then teach — camera steady with no shake/);
+});
+
+test('the unverified 40% conversion claim is gone from the teacher dashboard', () => {
+  const dashboard = readSrc('src/components/TeacherDashboard.jsx');
+  assert.ok(!dashboard.includes('increase their profile request booking conversion rates by 40%'));
+  assert.ok(!dashboard.includes('conversion rates by 40%'));
 });

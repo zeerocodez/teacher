@@ -4,7 +4,7 @@ export const VIDEO_STANDARD = {
   maxSeconds: 75,
   checklist: [
     '1 minute long (45–75 seconds is accepted).',
-    'You, actually teaching — teach one real concept to the camera, as if to a student. This is a teaching demo, not a talking-head introduction — and no real child needs to be on camera.',
+    'Introduce yourself first — your name, the subjects you teach, and who you teach — then teach one real concept to the camera, as if to a student. No real child needs to be on camera.',
     'A clean, beautiful background (tidy room or plain wall, nothing distracting).',
     'Good light on your face and clear audio (quiet space, speak up).',
     'Landscape (sideways) framing, camera at eye level — prop your phone or camera on a stable surface, so there is no shake. Parents watch this video before they book, so give it your best quality.',

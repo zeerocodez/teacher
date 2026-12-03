@@ -1969,7 +1969,7 @@ export default function TeacherDashboard({
                   <p className="text-[11px] font-sans text-brand-charcoal/70">File uploads are length-checked automatically (45–75 seconds). Paste a YouTube, Vimeo or MP4 link, or select a video file.</p>
                   <label className="flex items-start gap-2 text-[11px] font-sans text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                    <span>My intro video follows the standard above (1 minute of me actually teaching, camera steady with no shake, clean background, good light, clear audio).</span>
+                    <span>My intro video follows the standard above (1 minute — I introduce myself, then teach — camera steady with no shake, clean background, good light and clear audio).</span>
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2823,7 +2823,7 @@ export default function TeacherDashboard({
                   <Sparkles className="w-5 h-5 text-brand-clay shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold block text-brand-clay uppercase tracking-wider font-mono text-[9px]">AI BIO TIP SUGGESTION</span>
-                    Tutors who upload a short 60-second video introduction increase their profile request booking conversion rates by 40%. Upload an intro file now.
+                    Upload an intro file now.
                   </div>
                 </div>
               </div>

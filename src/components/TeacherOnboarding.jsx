@@ -1085,7 +1085,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
                   <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer">
                     <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                    <span>I confirm my intro video follows the standard above: 1 minute of me actually teaching, camera steady with no shake, clean background, good light and clear audio.</span>
+                    <span>I confirm my intro video follows the standard above: 1 minute — I introduce myself, then teach — camera steady with no shake, clean background, good light and clear audio.</span>
                   </label>
 
                   {/* Manual URL input fallback */}
