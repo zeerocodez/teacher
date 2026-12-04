@@ -119,13 +119,14 @@ test('A: non-chunk errors never reload and never consume the guard', () => {
 test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   const app = readSrc('src/App.jsx');
   const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
-  // 15: the homepage scale redesign added the TutorShowcase lazy site —
-  // the homepage renders the rotating showcase, while TutorDirectory's
-  // existing lazy site now serves the standalone directory view.
-  // (Was 14 after homepage de-duplication removed the Marketplace lazy
+  // 14: the italki-pattern homepage redesign (4 Dec 2026) removed the
+  // TutorShowcase and Academy lazy sites with their homepage sections
+  // and added the HomeTutorGrid lazy site for the homepage tutor grid.
+  // (Was 15 after the homepage scale redesign added TutorShowcase;
+  // 14 before that, when de-duplication removed the Marketplace lazy
   // site from App.jsx; Marketplace is still imported directly by
   // ParentDashboard.)
-  assert.equal(wrapped.length, 15);
+  assert.equal(wrapped.length, 14);
   assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
 });
 

@@ -11,6 +11,9 @@
 //   2. The "Register as a Tutor" recruitment block appeared twice
 //      (banner in Teacher Quality Standards + pre-footer callout in the
 //      Pricing section). Only the banner remains.
+//      (Updated 4 Dec 2026: the banner itself was then removed under
+//      the italki-pattern redesign — recruitment lives in the header
+//      now; the pin below asserts the banner stays gone entirely.)
 //   3. A standalone "Manifesto" statement section restated the Vetting
 //      Trust Manifesto's three claims in the same words. It is gone.
 //      (Updated 3 Dec 2026: the Trust Manifesto itself was then removed
@@ -41,8 +44,17 @@ test('dedup: tutor catalogue renders exactly once on the homepage', () => {
 });
 
 test('dedup: Register as a Tutor recruitment block appears once', () => {
+  // UPDATED 4 Dec 2026 (Emmanuel's italki-pattern homepage
+  // redesign): the recruitment banner block itself was removed —
+  // tutor recruitment now lives in the slim header ("Become a
+  // Tutor" nav item) and the signed-in account paths. The dedup
+  // guarantee survives in its new shape: the banner markup is gone
+  // entirely (zero blocks, not two), and the pre-footer callout
+  // bans below still hold.
   const buttonCount = appJsx.split('<span>Register as a Tutor</span>').length - 1;
-  assert.equal(buttonCount, 1, `expected exactly one "Register as a Tutor" block, found ${buttonCount}`);
+  assert.equal(buttonCount, 0, `expected the removed recruitment banner to stay gone, found ${buttonCount} block(s)`);
+  assert.ok(!appJsx.includes('Are you an experienced educator?'), 'removed recruitment banner headline is back');
+  assert.ok(appJsx.includes('Become a Tutor'), 'header tutor-recruitment nav item missing');
   assert.ok(!appJsx.includes("Join EduVistar's Educators"), 'pre-footer educator callout is back');
   assert.ok(!appJsx.includes('TEACH WITH EDUVISTA AFRICA'), 'pre-footer educator callout is back');
 });

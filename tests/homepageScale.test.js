@@ -317,11 +317,18 @@ test('api: showcase returns at most 8 slim records, deterministically', async ()
 const readSrc = (rel) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
 test('client: homepage renders the showcase; the directory is its own view', () => {
+  // UPDATED 4 Dec 2026 (Emmanuel's italki-pattern redesign): the
+  // homepage no longer renders the rotating 8-tutor showcase — it
+  // renders the full live tutor grid (HomeTutorGrid, fed by
+  // GET /api/teachers) because "the marketplace IS the homepage".
+  // The directory remains its own server-paginated view, and the
+  // grid wires View All Tutors into it exactly as the showcase did.
   const app = readSrc('src/App.jsx');
-  assert.ok(app.includes('<TutorShowcase'), 'homepage must render TutorShowcase');
+  assert.ok(app.includes('<HomeTutorGrid'), 'homepage must render the live tutor grid');
+  assert.ok(!app.includes('<TutorShowcase'), 'the rotating showcase must not return to the homepage');
   assert.ok(app.includes("currentView === 'tutors'"), 'the directory must be a currentView');
   assert.ok(app.includes('serverPaginated'), 'the directory view must use server pagination');
-  assert.ok(app.includes('onViewAll={handleViewAllTutors}'), 'the showcase must wire View All Tutors');
+  assert.ok(app.includes('onViewAll={handleViewAllTutors}'), 'the grid must wire View All Tutors');
 });
 
 test('client: booking hydrates slim records before the modal sees them', () => {

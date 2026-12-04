@@ -113,25 +113,29 @@ test('goals: no outcome guarantees anywhere in goal copy or the homepage section
       assert.ok(!goal.detail.includes(phrase), `goal ${goal.id} detail carries banned claim: ${phrase}`);
     }
   }
+  // UPDATED 4 Dec 2026 (Emmanuel's italki-pattern homepage
+  // redesign): the homepage goal-cards section was removed — goal
+  // entry now happens through the hero search (subject + level) and
+  // the directory's own stage/subject filters, whose honest empty
+  // states route into the request form. The goal copy bans above
+  // (over utils/goals.js) are unchanged; the homepage-side pins flip
+  // to absence so the section cannot creep back with its claims.
   const appJsx = readSrc('src/App.jsx');
-  const start = appJsx.indexOf('START FROM YOUR GOAL');
-  const end = appJsx.indexOf('Learning for Yourself', start);
-  assert.ok(start > -1 && end > start, 'homepage goal section not found');
-  const section = appJsx.slice(start, end);
-  for (const phrase of banned) {
-    assert.ok(!section.includes(phrase), `homepage goal section carries banned claim: ${phrase}`);
-  }
-  // The section is honest that a goal is a way in, not a staffed claim.
-  assert.ok(section.includes('recruit next'), 'goal section must say requests drive recruitment');
-  assert.ok(section.includes('GOAL_GROUPS.map'), 'goal section must render the shared goal map');
-  assert.ok(section.includes('data-goal-id'), 'goal cards must carry their goal id');
+  assert.ok(!appJsx.includes('START FROM YOUR GOAL'), 'removed homepage goal section is back');
+  assert.ok(!appJsx.includes('data-goal-id'), 'removed homepage goal cards are back');
 });
 
 test('goals: wiring — App seeds the directory, the directory applies the seed, the modal takes a level', () => {
+  // UPDATED 4 Dec 2026 (italki-pattern redesign): the homepage goal
+  // cards that produced the seed were removed, so App no longer
+  // imports the goal map or hands a seed to the directory (the
+  // directory opens unseeded, on its own filters). The directory's
+  // seed machinery and the modal's level handling stay in place and
+  // stay pinned below — they are shared infrastructure, and the
+  // directory's own goal/stage entry points still use them.
   const appJsx = readSrc('src/App.jsx');
-  assert.ok(appJsx.includes("from './utils/goals'"), 'App must import the goal map');
-  assert.ok(appJsx.includes('openGoalDirectory'), 'App must define the goal landing handler');
-  assert.ok(appJsx.includes('directorySeed={directorySeed}'), 'App must hand the seed to the directory');
+  assert.ok(!appJsx.includes('openGoalDirectory'), 'removed goal landing handler is back in App');
+  assert.ok(!appJsx.includes('directorySeed={directorySeed}'), 'App must not seed the directory without goal cards');
 
   const dir = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(dir.includes('directorySeed'), 'directory must accept the goal seed');

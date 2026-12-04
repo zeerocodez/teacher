@@ -17,14 +17,20 @@
 // sectionEl no longer a child of the wrapper and the browser throws
 // NotFoundError inside React DOM's commitPlacement.
 //
-// FIX: the section's parent is a React-rendered wrapper div passed to
-// ScrollTrigger as a native pinSpacer (the integration GSAP's own source
-// supports "for React & Angular"). _swapPinIn then skips the reparenting
-// entirely (pin.parentNode === spacer), so React's sibling model stays
-// true for every later commit. The pin effect itself is unchanged.
+// FIX (1 Dec 2026): the section's parent was a React-rendered wrapper div
+// passed to ScrollTrigger as a native pinSpacer, so _swapPinIn skipped
+// the reparenting entirely and React's sibling model stayed true.
 //
-// These pins follow the repo's source-pin convention for UI-structure
-// regressions (see homepageDedup.test.js, productionPolish.test.js).
+// ── UPDATE 4 Dec 2026 (Emmanuel's italki-pattern homepage redesign):
+// the #protocol stacking-cards section itself was removed from the
+// homepage under the redesign directive — section, pin effect and React
+// spacer are all gone, so the crash instance is eliminated together
+// with the feature. This is an owner-directed feature removal, NOT a
+// fix-by-deletion of the crash: the pins below therefore assert the
+// ABSENCE of the whole pinning mechanism, and the crash-class scan +
+// the GSAP contract test stay live — if a ScrollTrigger pin ever
+// returns to src/, it must arrive with a React-owned pinSpacer or the
+// scan fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,59 +41,16 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const app = readSrc('src/App.jsx');
 
-// The scrollTrigger config block for the protocol pin.
-function protocolScrollTriggerBlock(src) {
-  const start = src.indexOf("trigger: '#protocol'");
-  assert.notEqual(start, -1, 'protocol ScrollTrigger config must exist');
-  const end = src.indexOf('});', start);
-  return src.slice(start, end);
-}
-
-test('protocol pin: React renders the pin spacer around #protocol', () => {
-  const wrapperIdx = app.indexOf('<div ref={protocolSpacerRef} className="protocol-pin-spacer">');
-  const sectionIdx = app.indexOf('<section id="protocol"');
-  assert.notEqual(wrapperIdx, -1, 'the React-rendered pin-spacer wrapper must exist');
-  assert.notEqual(sectionIdx, -1, 'the #protocol section must exist');
-  assert.ok(wrapperIdx < sectionIdx, 'the spacer wrapper must open before the section it pins');
-  // The wrapper closes after the section closes (FAQ section follows it).
-  const sectionClose = app.indexOf('</section>', sectionIdx);
-  const wrapperClose = app.indexOf('</div>', sectionClose);
-  const faqIdx = app.indexOf('{/* FAQ Section */}');
-  assert.ok(sectionClose < wrapperClose && wrapperClose < faqIdx,
-    'the spacer wrapper must close after #protocol and before the FAQ section');
+test('protocol pin: section, pin effect and spacer were removed with the redesign (4 Dec 2026)', () => {
+  assert.ok(!app.includes('id="protocol"'), 'the removed #protocol section is back');
+  assert.ok(!app.includes('protocol-stack'), 'the removed protocol stacking cards are back');
+  assert.ok(!app.includes('protocolSpacerRef'), 'the protocol pin spacer ref is back');
+  assert.ok(!app.includes('protocol-pin-spacer'), 'the protocol pin-spacer wrapper is back');
+  assert.ok(!app.includes('pinSpacer'), 'a pinSpacer config is back — a ScrollTrigger pin has returned');
+  assert.ok(!app.includes("trigger: '#protocol'"), 'the protocol ScrollTrigger config is back');
 });
 
-test('protocol pin: ScrollTrigger receives the React spacer via pinSpacer', () => {
-  const block = protocolScrollTriggerBlock(app);
-  assert.match(block, /pin:\s*true/, 'the pin itself must stay enabled');
-  assert.match(block, /pinSpacer:\s*protocolSpacerRef\.current/,
-    'pinSpacer must be the React-rendered wrapper element, never a GSAP-created div');
-});
-
-test('protocol pin: effect refuses to pin when the spacer ref is missing', () => {
-  const guardIdx = app.indexOf('if (!protocolSpacerRef.current) return;');
-  const timelineIdx = app.indexOf('gsap.timeline({', app.indexOf('// Protocol pin ScrollTrigger'));
-  assert.notEqual(guardIdx, -1, 'the missing-spacer guard must exist');
-  assert.ok(guardIdx < timelineIdx, 'the guard must run before the timeline is created');
-});
-
-test('protocol pin: the pin effect itself is preserved (no fix-by-deletion)', () => {
-  const block = protocolScrollTriggerBlock(app);
-  assert.match(block, /start:\s*'top top'/);
-  assert.match(block, /end:\s*\(\) => `\+=\$\{window\.innerHeight \* 2\}`/);
-  assert.match(block, /scrub:\s*true/);
-  assert.match(block, /anticipatePin:\s*1/);
-  // The stacking animation still targets the three protocol cards.
-  assert.match(app, /tl\.to\(cards\[1\]/);
-  assert.match(app, /tl\.to\(cards\[2\]/);
-});
-
-test('protocol pin: the section markup is byte-identical (visual behaviour unchanged)', () => {
-  assert.ok(app.includes('<section id="protocol" className="relative bg-brand-moss text-brand-cream py-16 sm:py-20 lg:min-h-screen flex flex-col justify-between overflow-hidden">'),
-    'the #protocol section element and its classes must not change');
-});
-
-test('no unspaced ScrollTrigger pin anywhere in src (the crash class, not just the instance)', () => {
+test('no ScrollTrigger pin anywhere in src (the crash class, not just the instance)', () => {
   const srcDir = path.join(ROOT, 'src');
   const files = [];
   const walk = (dir) => {
@@ -114,14 +77,14 @@ test('no unspaced ScrollTrigger pin anywhere in src (the crash class, not just t
       idx = src.indexOf('pin:', idx + 1);
     }
   }
-  assert.equal(pinCount, 1, 'exactly one ScrollTrigger pin exists today (the protocol stack)');
+  assert.equal(pinCount, 0, 'no ScrollTrigger pin exists after the protocol section was removed (4 Dec 2026)');
 });
 
 // Contract test against the installed GSAP: with a native (supplied)
 // spacer whose element is already the pin's parent, _swapPinIn performs
 // no reparenting, and _swapPinOut restores styles only — it never moves
-// or removes DOM nodes. If a future GSAP upgrade changed that contract,
-// this pin fails loudly instead of the crash returning silently.
+// or removes DOM nodes. Kept live after the redesign: if a pin ever
+// returns, this contract is what its pinSpacer integration relies on.
 const gsapTriggerPath = path.join(ROOT, 'node_modules', 'gsap', 'ScrollTrigger.js');
 test('gsap contract: a native pinSpacer that is already the pin parent is never reparented', { skip: !fs.existsSync(gsapTriggerPath) && 'gsap not installed in this checkout' }, () => {
   const gsapSrc = fs.readFileSync(gsapTriggerPath, 'utf8');

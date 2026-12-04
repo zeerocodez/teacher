@@ -104,6 +104,12 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // deleted from every locale and nothing renders it), and the
   // "Find Verified Tutors" header nav / mobile-menu link is removed.
   // The two-CTA pin below is unchanged and still stands.
+  // — UPDATED 4 Dec 2026 (italki-pattern redesign): the hero gained
+  // ONE subline under the new design, carried by a NEW i18n key,
+  // heroStrapline (the banned heroSubText key stays deleted, and
+  // the pins below still hold). The hero's actions are now the
+  // search bar; "Request a Tutor" and "Become a Tutor" remain on
+  // the page (grid concierge strip / slim header) as pinned below.
   assert.ok(i18n.includes('Find trusted private tutors'), 'hero headline line 1 missing from i18n');
   assert.ok(i18n.includes('heroTitleSecond: "for your child"'), 'child-only hero headline line 2 (EN) missing from i18n');
   assert.ok(i18n.includes('heroTitleSecond: "pour votre enfant"'), 'child-only hero headline line 2 (FR) missing from i18n');
@@ -128,7 +134,7 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   assert.ok(!i18n.includes('And get proof of every lesson.'), 'L5 hero headline line 2 is back in i18n');
 });
 
-test('homepage: offers sections removed, pre-offers content restored (2 Dec 2026); manifesto + grade sections removed entirely (3 Dec 2026)', () => {
+test('homepage: offers sections removed, pre-offers content restored (2 Dec 2026); manifesto + grade sections removed entirely (3 Dec 2026); pipeline cards + recruitment banner removed (4 Dec 2026)', () => {
   // Emmanuel viewed the offers build's homepage sections live on his
   // phone and reversed the placement the same evening: "remove these,
   // and restore our old contents." The homepage went back to its
@@ -157,10 +163,16 @@ test('homepage: offers sections removed, pre-offers content restored (2 Dec 2026
   assert.ok(!appJsx.includes('You can check the tutor. You control the money.'), 'removed Trust Manifesto headline is back');
   assert.ok(!appJsx.includes('And you read the report after every lesson.'), 'removed Trust Manifesto headline second line is back');
   assert.ok(!appJsx.includes('Most platforms call every tutor "verified"'), 'removed grade-section intro is back');
-  // — Kept content stays live:
-  assert.ok(appJsx.includes('Your Communication Book &amp; Dashboard'), 'restored Communication Book card title missing');
-  assert.ok(appJsx.includes('JOIN OUR TEACHER NETWORK'), 'kept recruitment banner eyebrow missing');
-  assert.ok(appJsx.includes('Are you an experienced educator?'), 'kept recruitment banner headline missing');
+  // — UPDATED 4 Dec 2026 (Emmanuel's italki-pattern homepage
+  // redesign): the Onboarding Pipeline section that carried the
+  // Communication Book card, and the Educator Recruitment Banner,
+  // were removed with the rest of the layered homepage sections —
+  // the pins below flip to absence. Tutor recruitment now lives in
+  // the slim header ("Become a Tutor"); the Communication Book
+  // itself is untouched product (it lives in the dashboards).
+  assert.ok(!appJsx.includes('Your Communication Book &amp; Dashboard'), 'removed pipeline Communication Book card is back');
+  assert.ok(!appJsx.includes('JOIN OUR TEACHER NETWORK'), 'removed recruitment banner eyebrow is back');
+  assert.ok(!appJsx.includes('Are you an experienced educator?'), 'removed recruitment banner headline is back');
   // — Bans kept from the pins this test replaces: the Academy is a
   // PAID ₦50,000 certification (Emmanuel's 2 Dec reversal of offers
   // decision 6.8) and the bundled-free claim must never come back;
@@ -227,48 +239,62 @@ test('request modal: no money-back overclaim; approved escrow framing instead (2
   );
 });
 
-test('homepage: FAQ answers the real parent objections', () => {
+test('homepage: FAQ answers the real parent objections (trimmed to six, 4 Dec 2026)', () => {
+  // UPDATED 4 Dec 2026 (italki-pattern redesign): the FAQ was
+  // trimmed from ten entries to six. The four parent objections
+  // below stay verbatim. The two dropped ones are not lost: "isn't
+  // improving" is answered by How It Works step 3 (a written report
+  // after every lesson) and the dashboard progress surfaces, and
+  // home safety is answered inside the kept home-or-online entry
+  // (the arrival PIN) and the trust strip.
   for (const q of [
     "What happens if the tutor doesn't show up?",
-    "What if my child isn't improving?",
     "Can I change my child's tutor?",
     'How do I pay?',
     'How do I know the tutor is really qualified?',
-    'Is it safe for a tutor to come to my home?',
   ]) {
     assert.ok(appJsx.includes(q), `FAQ is missing the parent objection: ${q}`);
   }
 });
 
-test('homepage: dual-audience copy — adults learning for themselves (Emmanuel, 2 Dec 2026)', () => {
+test('homepage: dual-audience copy — adults learning for themselves (Emmanuel, 2 Dec 2026; section removed 4 Dec 2026)', () => {
   // The homepage addresses adult self-learners as a first-class
   // audience, on top of the For Myself mechanics (learnerType fork +
-  // auto-created self profile). Pins: the dedicated section exists,
-  // its pursuit categories stay at category level (they list things
-  // an adult can learn — never a claim that a tutor is available for
-  // each today), the adult progress angle is stated, and the adult
-  // FAQ entries are present. The section's CTA routes through the
-  // same Request a Tutor flow; the hero keeps exactly its two
-  // standing CTAs (asserted in the hero test above).
-  assert.ok(appJsx.includes('LEARNING FOR YOURSELF'), 'adult-learners section eyebrow missing');
-  assert.ok(appJsx.includes('Not every learner is a child.'), 'adult-learners section heading missing');
-  assert.ok(appJsx.includes('Things you can learn for yourself'), 'adult pursuits label missing');
-  assert.ok(appJsx.includes('IELTS Preparation'), 'adult pursuit categories missing');
-  assert.ok(appJsx.includes('Proof of your own progress'), 'adult report angle missing');
+  // auto-created self profile).
+  // — UPDATED 4 Dec 2026 (italki-pattern redesign): the dedicated
+  // Learning for Yourself section was removed with the other layered
+  // sections. Adults are now addressed where the design puts them:
+  // the hero's self-learner line (routing into the same Request a
+  // Tutor flow, whose first question is who the lessons are for) and
+  // two kept FAQ entries. The pursuit categories themselves live in
+  // the canonical subject catalogue (requestable via the homepage's
+  // "New subjects you can request" chips), still at category level —
+  // never a claim that a tutor is available for each today.
+  assert.ok(!appJsx.includes('LEARNING FOR YOURSELF'), 'removed adult-learners section eyebrow is back');
+  assert.ok(!appJsx.includes('Not every learner is a child.'), 'removed adult-learners section heading is back');
+  assert.ok(!appJsx.includes('Things you can learn for yourself'), 'removed adult pursuits label is back');
+  assert.ok(!appJsx.includes('Proof of your own progress'), 'removed adult report card is back');
+  assert.ok(appJsx.includes('request a tutor for yourself'), 'hero self-learner line missing');
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
+  assert.ok(catalogue.includes('IELTS Preparation'), 'adult pursuit categories missing from the canonical catalogue');
   for (const q of [
     'Can I book lessons for myself, as an adult?',
     'Can the tutor come to my home, or is it online only?',
-    'How do I pay for my own lessons?',
-    "Will I see how I'm progressing?",
   ]) {
     assert.ok(appJsx.includes(q), `FAQ is missing the adult-learner question: ${q}`);
   }
 });
 
-test('homepage: anchors the brief requires still exist', () => {
+test('homepage: anchors the brief requires still exist (redesign, 4 Dec 2026)', () => {
+  // UPDATED 4 Dec 2026 (italki-pattern redesign): #marketplace still
+  // wraps the tutor grid (now the homepage grid itself); the header's
+  // How It Works link lands on #how-it-works. The #protocol and
+  // #pricing anchors went with their removed sections. The full
+  // directory remains integrated as its own view.
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace directory anchor missing');
-  assert.ok(appJsx.includes('id="protocol"'), '#protocol anchor missing');
-  assert.ok(appJsx.includes('id="pricing"'), '#pricing anchor missing');
+  assert.ok(appJsx.includes('id="how-it-works"'), '#how-it-works anchor missing');
+  assert.ok(!appJsx.includes('id="protocol"'), 'removed #protocol anchor is back');
+  assert.ok(!appJsx.includes('id="pricing"'), 'removed #pricing anchor is back');
   assert.ok(appJsx.includes('<TutorDirectory'), 'directory integration must stay on the homepage');
 });
 
@@ -322,6 +348,10 @@ test('homepage: international section — diaspora front door, capability framin
   // for parents abroad, placed after Learning for Yourself. Its copy
   // lives in i18n in all three locales, like the hero strings, and
   // the whole section is bound by the BANNED_PHRASES scan above.
+  // — UPDATED 4 Dec 2026 (italki-pattern redesign): the section is
+  // now a slim banner strip (eyebrow + headline line + CTA); the
+  // pillar copy remains in i18n (pinned below) and the banner still
+  // routes into the same Request a Tutor flow with the i18n CTA.
   assert.ok(appJsx.includes('Learning From Abroad'), 'international section missing from App.jsx');
   assert.ok(appJsx.includes("t('intlEyebrow')"), 'intl section must render its eyebrow from i18n');
   assert.ok(i18n.includes('Nigerian teachers you can check'), 'EN intl headline missing from i18n');

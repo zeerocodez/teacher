@@ -99,8 +99,18 @@ test('homepage suppresses the directory copy of the explainer; dashboard keeps i
   // grade section was also removed, so the homepage now carries no
   // explainer copy at all.) The standalone directory view and the
   // parent dashboard keep the directory's explainer at its default ON.
+  // — UPDATED 4 Dec 2026 (italki-pattern redesign): the homepage now
+  // renders HomeTutorGrid instead of the showcase; the grid likewise
+  // carries no grades explainer (its cards carry the grade badge and
+  // the profile carries the checklist), so the suppression guarantee
+  // is unchanged in substance.
   const app = readSrc('src/App.jsx');
-  assert.ok(app.includes('<TutorShowcase'), 'homepage must render the tutor showcase');
+  assert.ok(app.includes('<HomeTutorGrid'), 'homepage must render the live tutor grid');
+  const homeGrid = readSrc('src/components/HomeTutorGrid.jsx');
+  assert.ok(
+    !homeGrid.includes('HowGradesWork'),
+    'the homepage grid must not render a second grades explainer'
+  );
   const showcase = readSrc('src/components/TutorShowcase.jsx');
   assert.ok(
     !showcase.includes('HowGradesWork'),
