@@ -19,6 +19,7 @@
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
 import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
+import { matchesHomeLevel } from '../../src/utils/homeLevels.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -248,6 +249,16 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
   if (query.city) list = list.filter((t) => matchesCityFilter(t, query.city));
   if (query.q) list = list.filter((t) => matchesSearchQuery(t, query.q));
   if (query.stage) list = list.filter((t) => matchesStageFilter(t, query.stage));
+  // Homepage level buckets (4 Dec 2026 pagination follow-up): the hero
+  // search and the homepage grid filter by the shared HOME_LEVELS
+  // buckets (src/utils/homeLevels.js). Matching runs over curricula +
+  // subjects with the same curriculums fallback the stage filter uses,
+  // so a level means exactly the same thing server-side as it did when
+  // the grid filtered in the browser.
+  if (query.level) list = list.filter((t) => matchesHomeLevel({
+    curricula: Array.isArray(t.curricula) ? t.curricula : (Array.isArray(t.curriculums) ? t.curriculums : []),
+    subjects: Array.isArray(t.subjects) ? t.subjects : [],
+  }, query.level));
   if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
   if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);
   // Availability facets (Phase 6): derived ONLY from the raw stored

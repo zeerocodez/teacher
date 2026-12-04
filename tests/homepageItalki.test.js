@@ -123,7 +123,19 @@ test('italki homepage: removed sections stay removed', () => {
 });
 
 test('italki grid: live data only, shared card, subject · level · price chips', () => {
-  assert.ok(grid.includes("fetch('/api/teachers')"), 'grid must fetch the live teacher pool');
+  // RE-PINNED 4 Dec 2026 (pagination follow-up, Emmanuel: "What if we
+  // have 1000 tutors?"): the grid no longer fetches the whole pool from
+  // the legacy no-params mode — it pages through the server-paginated
+  // directory mode (page/pageSize + subject/level/price params), 12
+  // records at a time, appending on "Show more tutors". The guarantee
+  // this pin protects is unchanged: live teacher data only, from
+  // GET /api/teachers.
+  assert.ok(grid.includes('fetch(`/api/teachers?${params.toString()}`)'), 'grid must fetch live teacher pages');
+  assert.ok(grid.includes("params.set('pageSize', String(PAGE_SIZE))"), 'grid must request bounded pages');
+  assert.ok(grid.includes('const PAGE_SIZE = 12'), 'homepage pages are 12 tutors');
+  assert.ok(grid.includes('Show more tutors'), 'grid must offer the next page until the set is exhausted');
+  assert.ok(grid.includes("params.set('level', levelFilter)"), 'level filter must run server-side');
+  assert.ok(grid.includes("params.set('subject', subjectFilter)"), 'subject filter must run server-side');
   assert.ok(!grid.includes('SEED'), 'grid must never fall back to seed teachers');
   assert.ok(grid.includes('TeacherCard'), 'grid must render the shared TeacherCard');
   assert.ok(grid.includes('Number(t.rate) > 0'), 'grid gate must require a real rate on record');

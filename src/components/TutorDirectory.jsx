@@ -1129,6 +1129,7 @@ export default function TutorDirectory({
                     <img
                       src={getTeacherAvatar(tutor.avatar, tutor.name)}
                       alt={tutor.name || 'Tutor'}
+                      loading="lazy"
                       className="w-16 h-16 rounded-full object-cover border-2 border-brand-cream/80 group-hover:scale-105 transition-transform"
                       onError={handleAvatarError(tutor.name)}
                     />
@@ -1401,6 +1402,7 @@ export function TeacherCard({
               <img
                 src={getTeacherAvatar(tutor.avatar, tutor.name)}
                 alt={tutor.name || 'Tutor'}
+                loading="lazy"
                 className="w-14 h-14 rounded-full object-cover border-2 border-brand-cream/80 shadow-xs group-hover:scale-105 transition-transform"
                 onError={handleAvatarError(tutor.name)}
               />
