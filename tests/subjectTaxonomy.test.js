@@ -26,6 +26,10 @@
 //     (the chips must not fall into the "Others" bucket)
 //   - RequestTutorModal commonSubjects (parent request suggestions)
 //   - App.jsx homepage "Subjects our tutors teach" chips
+//     (RE-PINNED 4 Dec 2026: the chip wall was removed in the
+//     homepage prune — the pin now scans the catalogue plus the
+//     homepage's catalogue-driven surfaces, the same pattern as
+//     the picker pins above)
 //   - AdminDashboard revenue "Filter by Subject" select options
 // Stored teacher subjects are free-form and untouched — this only extends
 // the OFFERED options; no existing option is renamed or removed (pinned).
@@ -97,10 +101,23 @@ test('taxonomy: request-a-tutor suggestions include the new subjects', () => {
   }
 });
 
-test('taxonomy: homepage "Subjects our tutors teach" chips include the new subjects', () => {
-  const src = readSrc('src/App.jsx');
+test('taxonomy: homepage offers the new subjects via the canonical catalogue (hero select + grid dropdown)', () => {
+  // RE-PINNED 4 Dec 2026 (homepage prune, Emmanuel: "repeats makes
+  // the place crowded"): the homepage "Subjects our tutors teach"
+  // chip wall was removed — it was the subject list's third
+  // rendering. The homepage now offers subjects from the ONE
+  // canonical catalogue: the hero select renders ALL_SUBJECTS and
+  // the tutor grid's Subject dropdown renders SUBJECT_GROUPS, so
+  // the guarantee is pinned where the names live (the catalogue)
+  // plus the two surfaces' catalogue wiring — the same pattern as
+  // the onboarding/dashboard/directory pins above.
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
+  const app = readSrc('src/App.jsx');
+  const grid = readSrc('src/components/HomeTutorGrid.jsx');
+  assert.ok(app.includes('ALL_SUBJECTS.map'), 'hero subject select must render the canonical subjects');
+  assert.ok(grid.includes('SUBJECT_GROUPS'), 'grid subject dropdown must render the canonical groups');
   for (const s of NEW_SUBJECTS) {
-    assert.ok(src.includes(`'${s}'`), `App.jsx homepage subject chips are missing '${s}'`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (offered on the homepage)`);
   }
 });
 

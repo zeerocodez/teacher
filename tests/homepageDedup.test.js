@@ -23,6 +23,16 @@
 //      card ("no lesson → no release") in the same column. It is gone;
 //      the feature card remains, and the dispute detail it carried
 //      still appears in the Fears & Solutions grid and the FAQ.
+//      (Updated 4 Dec 2026, homepage prune: the feature card itself —
+//      the trust strip's "Escrow Protection for Lessons" — was then
+//      removed too, because the italki redesign's How It Works steps
+//      2–3 now state the same mechanism in full. See the re-pinned
+//      escrow test and the prune test below.)
+//   5. The 4 Dec 2026 prune (Emmanuel: "We still have plenty repeats
+//      on the homepage... repeats makes the place crowded") removed
+//      the trust strip, the Browse by Subject section (two subject
+//      chip walls), the grid's own chip walls, and the footer's
+//      slogan pill + duplicate directory link. Pinned below.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -77,8 +87,55 @@ test('dedup: standalone Manifesto statement section is gone; Trust Manifesto als
   assert.ok(!appJsx.includes('trust-section'), 'removed Trust Manifesto section markup is back');
 });
 
-test('dedup: Escrow Promise card is gone, Escrow feature card stays', () => {
+test('dedup: Escrow Promise card is gone; escrow lives in How It Works — trust-strip restatement removed (prune, 4 Dec 2026)', () => {
   assert.ok(!appJsx.includes('Escrow Promise'), 'duplicate Escrow Promise card is back');
   assert.ok(!appJsx.includes('No Lesson? No Release.'), 'duplicate Escrow Promise headline is back');
-  assert.ok(appJsx.includes('Escrow Protection for Lessons'), 'the kept escrow feature card is missing');
+  // UPDATED 4 Dec 2026 (homepage prune, Emmanuel: "We still have
+  // plenty repeats on the homepage... repeats makes the place
+  // crowded"): the trust strip's "Escrow Protection for Lessons"
+  // card — the feature card this pin used to protect — restated
+  // How It Works steps 2–3 nearly word for word (fee held in
+  // escrow, released on sign-off or automatically 24 hours later,
+  // never released if the lesson never happens), so the strip was
+  // removed and this pin flips: the escrow mechanism's single
+  // explanatory home on the homepage is the steps.
+  assert.ok(!appJsx.includes('Escrow Protection for Lessons'), 'removed trust-strip escrow restatement is back');
+  assert.ok(appJsx.includes('Pay into escrow'), 'How It Works escrow step missing');
+  assert.ok(appJsx.includes('held in escrow'), 'escrow mechanism wording missing from the steps');
+});
+
+test('dedup: homepage prune (4 Dec 2026) — repeated sections stay gone, one subject system remains', () => {
+  // Emmanuel, 4 Dec 2026: "We still have plenty repeats on the
+  // homepage. I personally think repeats makes the place crowded."
+  // Removed in this prune (each idea, list and ask now appears
+  // once, in its strongest position):
+  //   - the trust strip: its grades/vetting block restated step 1
+  //     and the FAQ's qualification answer (its escrow block is
+  //     pinned in the test above);
+  //   - the Browse by Subject section: the taught-subject chip wall
+  //     (the subject list's THIRD rendering, after the hero select
+  //     and the grid filters) and the "New subjects you can request"
+  //     chip wall (26 grouped pills). Subjects now live in the hero
+  //     search and the grid's grouped Subject select only, and
+  //     anything unlisted is covered by the grid's one request
+  //     line — never a second wall;
+  //   - the grid's own chip walls (47 subject pills + level and
+  //     price rows), replaced by the one-row select toolbar;
+  //   - the footer's slogan pill, which restated the footer
+  //     tagline's three beats verbatim, and the footer's duplicate
+  //     "Find Teachers" link (the same click target as the kept
+  //     "Tutor Directory" link beside it).
+  assert.ok(!appJsx.includes('Grades & vetting in the open'), 'removed trust-strip vetting restatement is back');
+  assert.ok(!appJsx.includes('BROWSE BY SUBJECT'), 'removed Browse by Subject section is back');
+  assert.ok(!appJsx.includes('Subjects our tutors teach'), 'removed taught-subject chip wall is back');
+  assert.ok(!appJsx.includes('Start with the subject'), 'removed Browse by Subject heading is back');
+  assert.ok(!appJsx.includes('New subjects you can request'), 'removed request chip wall is back');
+  assert.ok(!appJsx.includes('ESCROW PROTECTED //'), 'removed footer slogan pill is back');
+  assert.ok(!appJsx.includes('Find Teachers'), 'removed duplicate footer link is back');
+  assert.ok(appJsx.includes('Tutor Directory'), 'kept footer directory link missing');
+  const grid = readSrc('src/components/HomeTutorGrid.jsx');
+  assert.ok(!grid.includes('SUBJECT_OPTIONS'), 'grid subject chip wall is back');
+  assert.ok(grid.includes('SUBJECT_GROUPS'), 'grid grouped subject select missing');
+  assert.ok(grid.includes('<optgroup'), 'grid subject select must render the catalogue groups');
+  assert.ok(grid.includes("Don't see your subject?"), 'grid single request line missing');
 });

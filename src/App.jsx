@@ -43,7 +43,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
-import { EXPANSION_GROUPS, ALL_SUBJECTS } from './utils/subjectCatalogue';
+import { ALL_SUBJECTS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
@@ -942,11 +942,6 @@ export default function App() {
     setHomeGridSeed({ subject: heroSubject, level: heroLevel, at: Date.now() });
     scrollToHomeSection('marketplace');
   };
-  const handleSubjectBrowse = (subject) => {
-    setHomeGridSeed({ subject, level: 'All', at: Date.now() });
-    scrollToHomeSection('marketplace');
-  };
-
   const handleTutorProfileSelect = (username) => {
     const basePath = window.location.pathname.startsWith('/EduVista') ? '/EduVista' : '';
     window.history.pushState({}, '', `${basePath}/teacher/${username}`);
@@ -2198,130 +2193,6 @@ export default function App() {
         </div>
       </section>
 
-      {/* Trust strip — the two protections that are live in production:
-          escrow on every lesson, and grades/vetting in the open. */}
-      <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-12">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
-          <Reveal>
-            <div className="flex gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-white">Escrow Protection for Lessons</h3>
-                <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
-                  Your lesson fee waits in escrow and is released to the tutor only after the lesson happens — on your sign-off, or automatically 24 hours later. If the lesson never happens, the money is never released.
-                </p>
-                <p className="font-sans text-[11px] text-brand-cream/55 mt-2">Charged in naira or USD — your bank converts</p>
-              </div>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <div className="flex gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-lg text-white">Grades &amp; vetting in the open</h3>
-                <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
-                  Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the checklist behind it on their profile: government ID, degree and CV checked by our admin team. A tutor still being vetted is labelled Provisional, never dressed up as verified.
-                </p>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Browse by Subject — chips filter the grid above; the newer
-          subjects are requestable (demand capture, unchanged). */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-brand-cream/40 border-b border-brand-moss/10">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">BROWSE BY SUBJECT</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
-              Start with the subject
-            </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-3 text-sm sm:text-base leading-relaxed">
-              Tap a subject to see the tutors who teach it in the grid above — at home in Lagos or online from anywhere.
-            </p>
-          </div>
-
-          <Reveal className="mb-6">
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm">
-            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-5">Subjects our tutors teach</h3>
-            <div className="flex flex-wrap gap-2.5">
-              {[
-                'Mathematics',
-                'Further Mathematics',
-                'Physics',
-                'Chemistry',
-                'Biology',
-                'English Language',
-                'English Phonics',
-                'Literature-in-English',
-                'Coding & Robotics',
-                'Economics',
-                'Commerce',
-                'Government',
-                'Basic Science',
-                'Quantitative Reasoning',
-                'Yoruba Language',
-                'Igbo Language',
-                'Hausa Language',
-                'Efik Language',
-                'Ibibio Language',
-                'Christian Religious Studies',
-                'Nigerian Culture & Heritage'
-              ].map((subject) => (
-                <button
-                  key={subject}
-                  type="button"
-                  onClick={() => handleSubjectBrowse(subject)}
-                  className="min-h-[44px] flex items-center font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
-                >
-                  {subject}
-                </button>
-              ))}
-            </div>
-          </div>
-          </Reveal>
-
-          {/* New subjects (2 Dec 2026 expansion): languages, music, tech
-              skills, exam prep and digital/AI/sales skills. These are
-              REQUESTABLE subjects, not a claim that tutors already teach
-              every one — each chip opens the request form with the
-              subject selected so the demand is captured and matched as
-              tutors join. */}
-          <Reveal>
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm">
-            <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-2">New subjects you can request</h3>
-            <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed mb-6">
-              We are growing beyond school subjects — for your child, and for you. Tap a subject to request a tutor: if we do not have the right tutor yet, your request tells us exactly who to recruit next.
-            </p>
-            <div className="space-y-5">
-              {EXPANSION_GROUPS.map(group => (
-                <div key={group.id}>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
-                  <div className="flex flex-wrap gap-2.5">
-                    {group.subjects.map((subject) => (
-                      <button
-                        key={subject}
-                        type="button"
-                        onClick={() => openRequestTutor(subject)}
-                        className="min-h-[44px] flex items-center font-sans text-sm font-medium text-brand-moss bg-brand-cream/60 hover:bg-brand-clay hover:text-white border border-brand-moss/10 rounded-full px-4 py-2 transition-colors cursor-pointer"
-                      >
-                        {subject}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          </Reveal>
-        </div>
-      </section>
-
       {/* Parent reviews — real reviews only, rendered by HomeReviews
           from the live teacher records; the section renders nothing
           at all until a parent has actually written one. */}
@@ -2480,7 +2351,6 @@ export default function App() {
             <h4 className="font-heading font-semibold text-xs text-brand-clay-light mb-4 uppercase tracking-widest">Products</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
               <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block">Tutor Directory</a></li>
-              <li><a href="#marketplace" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block">Find Teachers</a></li>
             </ul>
           </div>
           
@@ -2513,16 +2383,6 @@ export default function App() {
         <div className="h-px bg-brand-cream/10 max-w-7xl mx-auto my-8 px-6" />
 
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-3 bg-brand-moss/20 border border-brand-moss/30 rounded-full px-5 py-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-[ping_2s_linear_infinite]"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-cream/80">
-              ESCROW PROTECTED // TUTOR GRADES PUBLISHED // A REPORT AFTER EVERY LESSON
-            </span>
-          </div>
-          
           <div className="flex flex-col md:flex-row items-center gap-2 md:gap-6 font-sans text-[11px] text-brand-cream/60 text-center md:text-left">
             <span>© 2026 EduVista Africa · Morichcare Educational Enterprise (RC 2819279). All rights reserved.</span>
             <span className="hidden md:inline">•</span>

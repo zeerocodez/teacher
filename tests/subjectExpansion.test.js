@@ -116,12 +116,25 @@ test('surfaces: request form renders the expansion groups and honours the seed',
   assert.ok(src.includes('setSelectedSubjects(requestSeed.subjects)'), 'request form must apply the demand-capture seed');
 });
 
-test('surfaces: homepage renders every expansion subject as requestable', () => {
+test('surfaces: homepage offers expansion subjects in the grid dropdown; the request chip wall is gone', () => {
+  // RE-PINNED 4 Dec 2026 (homepage prune, Emmanuel: "repeats makes
+  // the place crowded"): the homepage "New subjects you can
+  // request" card — a second wall of grouped chips — was removed.
+  // The expansion subjects are now offered as FILTERS in the tutor
+  // grid's grouped Subject dropdown (the canonical catalogue's
+  // groups, so a subject with live tutors is found by filtering,
+  // never also presented as request-only on the same page), and
+  // anything unlisted is covered by the grid's single request line
+  // into the same request form, which still renders
+  // EXPANSION_GROUPS (pinned above).
   const src = readSrc('src/App.jsx');
   assert.ok(src.includes("from './utils/subjectCatalogue'"), 'App must import the canonical catalogue');
-  assert.ok(src.includes('EXPANSION_GROUPS.map'), 'homepage request card must render the expansion groups');
-  assert.ok(src.includes('openRequestTutor(subject)'), 'homepage request chips must open the form seeded with the subject');
+  assert.ok(!src.includes('EXPANSION_GROUPS.map'), 'removed homepage request chip wall is back');
+  assert.ok(!src.includes('New subjects you can request'), 'removed homepage request card is back');
   assert.ok(src.includes('requestSeed={requestSeed}'), 'App must pass the seed to the request modal');
+  const grid = readSrc('src/components/HomeTutorGrid.jsx');
+  assert.ok(grid.includes('SUBJECT_GROUPS'), 'grid subject dropdown must render the canonical groups');
+  assert.ok(grid.includes("Don't see your subject?"), 'grid must carry the single request line');
 });
 
 test('surfaces: marketplace chips AND standardSubjects include every expansion subject', () => {
@@ -226,7 +239,12 @@ test('demand capture: directory empty state offers a subject-seeded request', ()
   assert.ok(src.includes('onRequestTutor(selectedSubject)'), 'empty state must open the request form with the filtered subject');
   assert.ok(src.includes('Request a {selectedSubject} Tutor'), 'empty state CTA must name the subject');
   const app = readSrc('src/App.jsx');
-  assert.ok(app.includes('openRequestTutor(subject)'), 'App must forward the subject into the request seed');
+  // RE-PINNED 4 Dec 2026 (homepage prune): the literal
+  // openRequestTutor(subject) call lived on the removed Browse by
+  // Subject chips. The forwarding guarantee is unchanged — both
+  // the directory view and the homepage grid pass their seed
+  // through the same wiring into the request seed.
+  assert.ok(app.includes('openRequestTutor(seed)'), 'App must forward the subject seed into the request flow');
 });
 
 // ── Server: a request for an unstaffed new subject is stored, not rejected ──

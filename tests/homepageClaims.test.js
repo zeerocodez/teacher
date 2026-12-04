@@ -246,7 +246,9 @@ test('homepage: FAQ answers the real parent objections (trimmed to six, 4 Dec 20
   // improving" is answered by How It Works step 3 (a written report
   // after every lesson) and the dashboard progress surfaces, and
   // home safety is answered inside the kept home-or-online entry
-  // (the arrival PIN) and the trust strip.
+  // (the arrival PIN). (The trust strip this note also cited was
+  // removed in the 4 Dec 2026 homepage prune — it restated the
+  // steps; the FAQ entry carries the point alone now.)
   for (const q of [
     "What happens if the tutor doesn't show up?",
     "Can I change my child's tutor?",
@@ -480,7 +482,13 @@ test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed fro
   assert.ok(shield.includes('Escrow: tutors are only paid after a lesson takes place'), 'Trust Shield modal must state the escrow mechanism');
   assert.ok(shield.includes('Home-Lesson Documents Review'), 'Trust Shield modal must use the renamed criterion');
   assert.ok(appJsx.includes('Lessons are charged in naira (or USD)'), 'payment FAQ must state the true charge currencies');
-  assert.ok(appJsx.includes('Charged in naira or USD — your bank converts'), 'wallet card must state the true charge currencies');
+  // RE-PINNED 4 Dec 2026 (homepage prune): the "Charged in naira or
+  // USD — your bank converts" line lived only on the trust strip,
+  // which was removed as a restatement of the How It Works steps.
+  // The true-charge-currency statement survives in the payment FAQ
+  // ("Lessons are charged in naira (or USD)", pinned directly
+  // above); the strip's wording stays gone.
+  assert.ok(!appJsx.includes('Charged in naira or USD — your bank converts'), 'removed trust-strip currency line is back');
   assert.ok(
     surfaces['src/utils/teacherGrade.js'].includes("label: 'Home-lesson documents reviewed by our admin team'"),
     'grade checklist criterion must carry the honest label'

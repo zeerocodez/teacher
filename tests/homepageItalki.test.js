@@ -12,6 +12,15 @@
 // homepageClaims/homepageDedup/homepageScale/p6GoalsAvailability/
 // insertBeforeCrash/postSignupExperience — see the dated notes there.
 //
+// — UPDATED 4 Dec 2026 (homepage prune, Emmanuel: "We still have
+// plenty repeats on the homepage... repeats makes the place
+// crowded"): the trust strip and the Browse by Subject section were
+// removed (the strip restated the steps; the section was the subject
+// list's third rendering, as two chip walls), and the grid's chip
+// rows became grouped selects. The flow is now slim header → hero →
+// live grid → How It Works → real reviews only → diaspora banner →
+// FAQ → footer. See the dated note in the structure test below.
+//
 // Mobile header acceptance item (Emmanuel, 4 Dec 2026): on his phone
 // the old header showed NO visible hamburger and NO logout for a
 // logged-in user. The pins below lock the fix in source: below lg,
@@ -78,18 +87,26 @@ test('italki header: slim public nav — Find a Tutor / How It Works / Become a 
   assert.ok(!appJsx.includes('isTutorMenuOpen'), 'removed Tutors dropdown state is back');
 });
 
-test('italki homepage: structure order — hero, grid, how it works, subjects, reviews, banner, FAQ', () => {
+test('italki homepage: structure order — hero, grid, how it works, reviews, banner, FAQ', () => {
+  // UPDATED 4 Dec 2026 (homepage prune): the Browse by Subject
+  // section that anchored "subjects" in this chain was removed at
+  // Emmanuel's direction — the subject list rendered there a third
+  // time (hero select + grid filters + the section's two chip
+  // walls). Subjects now live in the hero search and the grid's
+  // grouped Subject select only; the section's absence is pinned
+  // in homepageDedup. The trust strip that sat between the steps
+  // and the subjects section went in the same prune (it restated
+  // the steps nearly word for word).
   const hero = appJsx.indexOf("t('heroStrapline')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
   const how = appJsx.indexOf('id="how-it-works"');
-  const subjects = appJsx.indexOf('BROWSE BY SUBJECT');
   const rev = appJsx.indexOf('<HomeReviews');
   const banner = appJsx.indexOf('Learning From Abroad');
   const faq = appJsx.indexOf('Questions, answered plainly');
-  for (const [name, idx] of Object.entries({ hero, grid: gridIdx, how, subjects, reviews: rev, banner, faq })) {
+  for (const [name, idx] of Object.entries({ hero, grid: gridIdx, how, reviews: rev, banner, faq })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
-  assert.ok(hero < gridIdx && gridIdx < how && how < subjects && subjects < rev && rev < banner && banner < faq,
+  assert.ok(hero < gridIdx && gridIdx < how && how < rev && rev < banner && banner < faq,
     'homepage sections out of order');
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });
@@ -122,7 +139,12 @@ test('italki homepage: removed sections stay removed', () => {
   }
 });
 
-test('italki grid: live data only, shared card, subject · level · price chips', () => {
+test('italki grid: live data only, shared card, subject · level · price selects', () => {
+  // UPDATED 4 Dec 2026 (homepage prune): the filters are selects
+  // now, not chip rows — the subject wall of pills was the repeat
+  // Emmanuel called out. The guarantees below are unchanged (live
+  // data, server-side filtering, pagination); the Subject select
+  // renders the canonical catalogue grouped, pinned after them.
   // RE-PINNED 4 Dec 2026 (pagination follow-up, Emmanuel: "What if we
   // have 1000 tutors?"): the grid no longer fetches the whole pool from
   // the legacy no-params mode — it pages through the server-paginated
@@ -139,8 +161,10 @@ test('italki grid: live data only, shared card, subject · level · price chips'
   assert.ok(!grid.includes('SEED'), 'grid must never fall back to seed teachers');
   assert.ok(grid.includes('TeacherCard'), 'grid must render the shared TeacherCard');
   assert.ok(grid.includes('Number(t.rate) > 0'), 'grid gate must require a real rate on record');
-  assert.ok(grid.includes('HOME_LEVELS'), 'grid level chips must use the shared level buckets');
-  assert.ok(grid.includes('Under ₦3,500/hr'), 'grid price chips missing');
+  assert.ok(grid.includes('HOME_LEVELS'), 'grid level select must use the shared level buckets');
+  assert.ok(grid.includes('Under ₦3,500/hr'), 'grid price options missing');
+  assert.ok(grid.includes('SUBJECT_GROUPS'), 'grid subject select must render the canonical catalogue');
+  assert.ok(grid.includes('<optgroup'), 'grid subject select must group its options by catalogue group');
   assert.ok(grid.includes('Showing'), 'grid must show the honest filtered count');
   // Booking flows through the existing App handler (hydration included).
   assert.ok(appJsx.includes('onBookClick={handleBookClick}'), 'grid booking must use the existing booking path');
