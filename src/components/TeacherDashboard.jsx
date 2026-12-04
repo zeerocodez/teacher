@@ -335,7 +335,7 @@ export default function TeacherDashboard({
         setBookingRequests(teacherSessions.filter(s => s.status === 'Pending Confirmation'));
         setActiveSessions(teacherSessions.filter(s => s.status !== 'Pending Confirmation'));
 
-        setWallet({ balance: data.walletBalance || 0, escrow: data.escrowBalance || 0 });
+        setWallet({ balance: data.walletBalance || 0, escrow: data.escrowBalance || 0, escrowCount: data.escrowCount || 0 });
         setEarnedThisMonth(data.earnedThisMonth || 0);
         setPaidOutToDate(data.paidOutToDate || 0);
         setCommission(data.commission || 0);
@@ -1544,7 +1544,7 @@ export default function TeacherDashboard({
                 </span>
                 <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">In escrow (pending)</span>
                 <span className="font-mono text-[9px] text-brand-clay font-bold block mt-2">
-                  {wallet.escrow > 0 ? 'Escrow secured' : '0 in escrow'}
+                  {wallet.escrow > 0 ? (wallet.escrowCount ? `${wallet.escrowCount} in escrow` : 'Escrow secured') : '0 in escrow'}
                 </span>
               </div>
               <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">

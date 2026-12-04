@@ -18,7 +18,11 @@
 //   • counts the booking in the teacher band's "Needs your response"
 //     card and in the teacher dashboard's escrow/session tallies —
 //     both used to drop a Reschedule_Pending session entirely, so a
-//     paid ₦10 booking read ₦0 in escrow while its proposal waited.
+//     paid ₦10 booking read ₦0 in escrow while its proposal waited;
+//   • and the escrow figure itself is the GROSS amount locked (18:07
+//     escalation): the same ₦ the parent's wallet.escrow and the
+//     admin Money total carry — upcoming paid bookings plus delivered
+//     lessons awaiting release, with a count of holds alongside.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -256,10 +260,12 @@ test('endpoint: while a proposal waits, the booking still counts in the teacher�
 
   const dash = await api('GET', `/api/teachers/dashboard/${TEACHER_UID}`, { token: tokenFor(TEACHER_UID, 'Teacher') });
   assert.equal(dash.status, 200);
-  // A: ₦10 cost → ₦8.50 net of the 15% commission; B (Pending
-  // Confirmation, ₦20) → ₦17. Both count; A must not vanish for
-  // having an open reschedule.
-  assert.equal(dash.json.escrowBalance, 850 + 1700);
+  // Escrow is the GROSS amount locked — A ₦10 + B ₦20 (Pending
+  // Confirmation) = ₦30 held, 2 holds. (Net-of-commission understated
+  // every hold: the 85/15 split happens at release, not while the
+  // money waits.) A must not vanish for having an open reschedule.
+  assert.equal(dash.json.escrowBalance, 1000 + 2000);
+  assert.equal(dash.json.escrowCount, 2);
   assert.equal(dash.json.sessionsCount, 2);
 });
 
@@ -313,4 +319,75 @@ test('endpoint: withdrawing a proposal made before confirmation does not confirm
 test('endpoint: cancel requires auth', async () => {
   const res = await api('POST', `/api/sessions/${sessionA}/reschedule/cancel`, { body: {} });
   assert.equal(res.status, 401);
+});
+
+/* ------------- escrow: gross holds, count, and release ------------- */
+
+test('escrow: confirmed + awaiting-release holds count gross; sign-off release moves the money out', async () => {
+  // Ledger truth for the seeds below: the parent's wallet escrow holds
+  // C (₦30, taught, awaiting sign-off) + D (₦5, completed, awaiting
+  // release). E was already released, so nothing of it is held.
+  await db.insert('wallets', { uid: PARENT, balance: 0, escrow: 3500 });
+  await db.insert('wallets', { uid: TEACHER_UID, balance: 0, escrow: 0 });
+
+  const start = new Date(Date.now() - 35 * 60000);
+  let h = start.getUTCHours();
+  const meridiem = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  const pastSlot = {
+    day: 'Test Day', dateString: start.toISOString().slice(0, 10),
+    time: `${h}:${String(start.getUTCMinutes()).padStart(2, '0')} ${meridiem}`, durationMinutes: 60,
+  };
+  const baseSeed = {
+    teacherId: TEACHER_UID, teacherName: 'Tess Teacher', parentId: PARENT, studentName: 'Tunde',
+    studentId: `${RUN}_student`, slot: SLOT_A, durationMinutes: 60, timezone: 'Africa/Lagos',
+    fundingSource: 'wallet', arrivalPin: '1234', handshakeVerified: false, clockedIn: false, clockLog: [],
+  };
+  const c = await db.insert('sessions', {
+    ...baseSeed, slot: pastSlot, status: 'Scheduled', cost: 3000,
+    lessonEnded: true, endedAt: new Date().toISOString(),
+  });
+  await db.insert('sessions', { ...baseSeed, status: 'Completed', cost: 500, escrowReleased: false });
+  await db.insert('sessions', { ...baseSeed, status: 'Completed', cost: 700, escrowReleased: true });
+
+  const dash = () => api('GET', `/api/teachers/dashboard/${TEACHER_UID}`, { token: tokenFor(TEACHER_UID, 'Teacher') });
+
+  const before = await dash();
+  assert.equal(before.status, 200);
+  // A ₦10 + B ₦20 (upcoming) + C ₦30 (taught, awaiting sign-off)
+  // + D ₦5 (completed, awaiting release) = ₦65 across 4 holds;
+  // E contributes nothing — its escrow already left.
+  assert.equal(before.json.escrowBalance, 6500);
+  assert.equal(before.json.escrowCount, 4);
+
+  const signoff = await api('POST', `/api/sessions/${c.id}/departure/signoff`, {
+    token: tokenFor(PARENT, 'Parent'), body: { rating: 5, feedback: 'Great lesson' },
+  });
+  assert.equal(signoff.status, 200, JSON.stringify(signoff.json));
+
+  const after = await dash();
+  // C's ₦30 left escrow; the teacher's settled balance gained the
+  // 85% share (₦25.50) exactly once — escrow never double-counts
+  // against earned/paid figures.
+  assert.equal(after.json.escrowBalance, 3500);
+  assert.equal(after.json.escrowCount, 3);
+  assert.equal(after.json.walletBalance, 2550);
+  const parentWallet = db.findOne('wallets', w => w.uid === PARENT);
+  assert.equal(parentWallet.escrow, 500, 'only D remains locked in the parent wallet');
+});
+
+test('surfaces: the escrow count renders on the teacher card and in the band detail', () => {
+  assert.match(teacherDash, /escrowCount: data\.escrowCount \|\| 0/);
+  assert.match(teacherDash, /`\$\{wallet\.escrowCount\} in escrow`/);
+  const summarySrc = readSrc('src/utils/dashboardSummary.js');
+  assert.match(summarySrc, /wallet\.escrowCount/);
+  assert.match(summarySrc, /in escrow \(pending release\)/);
+
+  const cards = teacherBirdsEye({
+    bookingRequests: [], activeSessions: [],
+    wallet: { balance: 0, escrow: 1000, escrowCount: 1 },
+    formatMoney: (v) => `₦${v / 100}`,
+  });
+  const money = cards.find(c => c.id === 'money');
+  assert.equal(money.detail, '₦10 in escrow (pending release) · 1 booking held');
 });

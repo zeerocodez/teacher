@@ -4639,7 +4639,23 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   const commissionRate = config.commissionRate || 15;
 
   const earnedThisMonth = completedSessions.reduce((sum, s) => sum + (s.cost - Math.round(s.cost * (commissionRate / 100))), 0);
-  const escrowBalance = activeEscrowSessions.reduce((sum, s) => sum + (s.cost - Math.round(s.cost * (commissionRate / 100))), 0);
+  // "In escrow (pending)" = money ACTUALLY locked in escrow for this
+  // teacher's sessions right now, at the GROSS amount locked — the same
+  // figure the parent's wallet.escrow and the admin Money total carry
+  // for the booking (the 85/15 split happens AT release, not while the
+  // money waits; netting the commission here understated every hold,
+  // and Emmanuel's 4 Dec report had a locked ₦10 reading ₦0). Counted:
+  // upcoming paid bookings (the activeEscrowSessions set above) plus
+  // delivered lessons awaiting release (Completed, escrow not yet
+  // released). Excluded: released, refunded, rejected and cancelled
+  // sessions, and dispute-frozen holds (reported on the dispute
+  // surface, not as pending escrow).
+  const escrowSessions = teacherSessions.filter(s =>
+    s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending' ||
+    (s.status === 'Completed' && !s.escrowReleased)
+  );
+  const escrowBalance = escrowSessions.reduce((sum, s) => sum + (Number(s.cost) || 0), 0);
+  const escrowCount = escrowSessions.filter(s => (Number(s.cost) || 0) > 0).length;
   const paidOutToDate = completedSessions.reduce((sum, s) => sum + (s.cost - Math.round(s.cost * (commissionRate / 100))), 0);
   const commission = completedSessions.reduce((sum, s) => sum + Math.round(s.cost * (commissionRate / 100)), 0);
 
@@ -4658,6 +4674,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
     teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: decodeVideoUrl(teacher.videoUrl), bankAccount: bankAccountView(teacher) },
     walletBalance: wallet.balance,
     escrowBalance,
+    escrowCount,
     earnedThisMonth,
     paidOutToDate,
     commission,

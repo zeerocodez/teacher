@@ -103,7 +103,9 @@ export function teacherBirdsEye({ bookingRequests, activeSessions, wallet, nowMs
       id: 'money',
       label: 'Wallet balance',
       headline: formatMoney(wallet.balance),
-      detail: escrow > 0 ? `${formatMoney(escrow)} in escrow (pending release)` : 'Nothing held in escrow',
+      detail: escrow > 0
+        ? `${formatMoney(escrow)} in escrow (pending release)${Number(wallet.escrowCount) > 0 ? ` · ${wallet.escrowCount} booking${wallet.escrowCount === 1 ? '' : 's'} held` : ''}`
+        : 'Nothing held in escrow',
       highlight: false,
       target: { kind: 'tab', tab: 'earnings' }
     });
