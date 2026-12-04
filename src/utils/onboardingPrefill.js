@@ -41,6 +41,24 @@ function keepStr(formValue, persistedValue) {
   return formValue;
 }
 
+// The continuity-draft overlay rule (Emmanuel, 4 Dec 2026 — "all
+// prefilled records disappear"): a draft field wins over the value
+// already on screen ONLY when it carries something. A draft is saved
+// continuously from the form state, so a wizard that was merely OPENED
+// (record fetch slow or failed, teacher closed it) leaves a draft full
+// of blanks and defaults; when that draft is later applied over a
+// freshly loaded record, blank draft fields must not erase the
+// record's real values. This is keepStr's rule, stated for the draft:
+// non-blank draft wins, blank draft falls back. The same applies to
+// arrays: only a non-empty draft array is an edit.
+export function draftStrValue(draftValue, fallback) {
+  return typeof draftValue === 'string' && draftValue.trim() ? draftValue : fallback;
+}
+
+export function draftArrValue(draftValue, fallback) {
+  return Array.isArray(draftValue) && draftValue.length > 0 ? draftValue : fallback;
+}
+
 function socialFormFrom(links) {
   const l = links && typeof links === 'object' ? links : {};
   return {
@@ -52,7 +70,7 @@ function socialFormFrom(links) {
   };
 }
 
-function hasAnySlot(availability) {
+export function hasAnySlot(availability) {
   if (!availability || typeof availability !== 'object') return false;
   return Object.values(availability).some(slots => Array.isArray(slots) && slots.length > 0);
 }

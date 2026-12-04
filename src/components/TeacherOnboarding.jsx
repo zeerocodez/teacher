@@ -10,7 +10,7 @@ import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
-import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
+import { onboardingStateFromTeacher, buildOnboardPayload, draftStrValue, draftArrValue, hasAnySlot } from '../utils/onboardingPrefill';
 import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
@@ -24,8 +24,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Tutor Agreement attestation is re-ticked every session.
   const [draft] = useState(() => getFlowDraft('onboarding'));
   const draftRef = useRef(draft);
-  const draftStr = (v, fallback) => (typeof v === 'string' ? v : fallback);
-  const draftArr = (v, fallback) => (Array.isArray(v) ? v : fallback);
+  // Draft overlay rule (see draftStrValue in onboardingPrefill.js): a
+  // draft field wins only when it carries something — a blank draft
+  // field is the ABSENCE of an edit (the draft is saved continuously,
+  // even from a wizard that was merely opened), never an instruction
+  // to erase the value the persisted record just supplied.
+  const draftStr = draftStrValue;
+  const draftArr = draftArrValue;
   const draftStep = draft && Number.isInteger(draft.step) ? Math.min(Math.max(draft.step, 1), 4) : 1;
   const [step, setStep] = useState(draftStep);
   const [loading, setLoading] = useState(false);
@@ -202,7 +207,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Re-apply the continuity draft over a record prefill: the draft
   // holds edits the teacher made but never submitted, which are
   // strictly newer than anything the record can hold.
-  const applyDraft = (d) => {
+  const applyDraft = (d, persistedTeacher) => {
     if (!d) return;
     setName(draftStr(d.name, name));
     setUsername(draftStr(d.username, username));
@@ -221,9 +226,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setTimezone(draftStr(d.timezone, timezone));
     setClassroomLink(draftStr(d.classroomLink, classroomLink));
     setRecordingTool(draftStr(d.recordingTool, recordingTool));
-    if (Number.isFinite(d.rate)) setRate(d.rate);
-    if (d.yearsExperience !== undefined) setYearsExperience(d.yearsExperience);
-    if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability)) setAvailability(d.availability);
+    // The draft rate is the form's ₦4,000 default whenever the wizard
+    // was merely opened — it may only win when the persisted record
+    // has no rate of its own, never over the teacher's real rate.
+    if (Number.isFinite(d.rate) && !(Number(persistedTeacher?.rate) > 0)) setRate(d.rate);
+    if (d.yearsExperience !== undefined && String(d.yearsExperience).trim()) setYearsExperience(d.yearsExperience);
+    if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability) && hasAnySlot(d.availability)) setAvailability(d.availability);
     setVideoUrl(draftStr(d.videoUrl, videoUrl));
     setGovIdUrl(draftStr(d.govIdUrl, govIdUrl));
     setDegreeUrl(draftStr(d.degreeUrl, degreeUrl));
@@ -260,8 +268,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setCvUrl(s.cvUrl);
     if (s.videoStandardMet) setVideoStandardDeclared(true);
     // The continuity draft (unsaved edits) is newer than the record —
-    // it wins wherever both have something to say.
-    applyDraft(draftRef.current);
+    // it wins wherever it actually carries an edit (see the overlay
+    // rule at draftStrValue); the record is passed so the draft's
+    // default rate cannot shadow the teacher's real one.
+    applyDraft(draftRef.current, teacher);
   };
 
   const loadPersistedRecord = async () => {
