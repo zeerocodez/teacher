@@ -593,6 +593,13 @@ export default function TeacherDashboard({
       if (response.ok) {
         fetchData();
         alert(`Booking request successfully ${action === 'Confirm' ? 'approved and scheduled' : 'rejected'}.`);
+      } else {
+        // A non-200 used to be swallowed silently (Emmanuel's first CONFIRM
+        // click, 4 Dec 2026, failed invisibly). Mirror the series handler:
+        // surface the server's error and leave local state untouched — the
+        // request stays on the list, nothing is marked as done.
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || `Could not ${action === 'Confirm' ? 'confirm' : 'reject'} the booking. Please try again.`);
       }
     } catch (err) {
       console.error('Error responding to booking:', err);
