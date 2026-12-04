@@ -20,10 +20,14 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['"Inter"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
-        heading: ['"Fraunces"', 'Georgia', 'serif'],
-        drama: ['"Fraunces"', 'Georgia', 'serif'],
-        mono: ['"IBM Plex Mono"', 'monospace'],
+        // One family across the whole site (Emmanuel, 4 Dec 2026):
+        // Poppins for sans, headings, display and mono alike — the
+        // utility names stay, the typeface is a single voice. Files
+        // are self-hosted; see the @font-face block in src/index.css.
+        sans: ['"Poppins"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        heading: ['"Poppins"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        drama: ['"Poppins"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        mono: ['"Poppins"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
       },
       animation: {
         'pulse-slow': 'pulse-slow 2s ease-in-out infinite',

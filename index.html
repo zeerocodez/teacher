@@ -47,10 +47,14 @@
          The largest variant is ~64 KB. -->
     <link rel="preload" as="image" type="image/webp" href="/images/home/hero-tutor-lesson-1600.webp" imagesrcset="/images/home/hero-tutor-lesson-800.webp 800w, /images/home/hero-tutor-lesson-1600.webp 1600w" imagesizes="(max-width: 768px) 100vw, 1024px" />
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Brand font: Poppins, self-hosted (Emmanuel, 4 Dec 2026) — one
+         friendly family across the whole site. The woff2 files live in
+         /fonts (latin subset, weights actually used) and are declared
+         via @font-face in src/index.css. No Google Fonts dependency:
+         one less third-party path between Nigerian networks and the
+         page. Preload the two workhorse weights. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/poppins-400.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/poppins-700.woff2" crossorigin />
   </head>
   <body class="bg-brand-cream text-brand-charcoal antialiased">
     <div id="root"></div>

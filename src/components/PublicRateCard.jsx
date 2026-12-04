@@ -6,7 +6,7 @@ import { buildRateCardModel } from '../utils/teacherRateCard';
 // The teacher rate card as a native section of the PUBLIC profile page —
 // the same composition the dashboard generator draws on its 1080×1920 PNG
 // (see src/utils/teacherRateCard.js), rendered as HTML in the brand system
-// (Fraunces / Inter, moss · clay · cream). Every string comes from
+// (Poppins throughout, moss · clay · cream). Every string comes from
 // buildRateCardModel(teacher), the shared data shaping the PNG uses:
 //   - the rate is the record's stored `rate` in MINOR units (kobo),
 //     formatted here through the profile page's own currency helpers so

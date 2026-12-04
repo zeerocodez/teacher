@@ -345,10 +345,10 @@ export function renderPassportHtml(passport) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EduVistar Progress Passport - ${escapeHtml(p.learner.name)}</title>
   <style>
-    body { font-family: 'Inter', system-ui, sans-serif; background: #F2F0E9; color: #1A1A1A; padding: 32px 16px; margin: 0; }
+    body { font-family: 'Poppins', system-ui, sans-serif; background: #F2F0E9; color: #1A1A1A; padding: 32px 16px; margin: 0; }
     .card { max-width: 800px; margin: 0 auto; background: #FFF; border: 1px solid #2E4036; border-radius: 24px; padding: 40px; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2E4036; padding-bottom: 20px; gap: 16px; }
-    .logo { font-size: 24px; font-weight: 800; color: #2E4036; text-transform: uppercase; font-family: 'Fraunces', Georgia, serif; }
+    .logo { font-size: 24px; font-weight: 800; color: #2E4036; text-transform: uppercase; font-family: 'Poppins', system-ui, sans-serif; }
     .title { font-size: 18px; color: #B84A26; font-weight: bold; text-align: right; }
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0; }
     .meta-item { background: #F2F0E9; padding: 14px 18px; border-radius: 12px; }
