@@ -47,6 +47,7 @@ const RUN = `gal${Date.now().toString(36)}`;
 const OWNER_PRIMARY = 'zeerocodes@gmail.com';       // no record — the launch-day bug
 const OWNER_EXISTING = 'edeteffiong20002@gmail.com'; // staged record below
 const OWNER_THIRD = 'admin@eduvista.com';            // used by regression + role-submit tests
+const OWNER_FOURTH = 'morichcare@gmail.com';         // added to OWNER_ADMIN_EMAILS 4 Dec 2026 (Emmanuel)
 const REGULAR_EMAIL = `${RUN}_regular@test.local`;
 
 let server;
@@ -79,7 +80,7 @@ before(async () => {
   // Isolation: the local store persists across runs of this file, so
   // clear any owner-email records a previous run created — each test
   // below stages exactly the starting state it pins.
-  for (const email of [OWNER_PRIMARY, OWNER_EXISTING, OWNER_THIRD]) {
+  for (const email of [OWNER_PRIMARY, OWNER_EXISTING, OWNER_THIRD, OWNER_FOURTH]) {
     for (const rec of db.find('users', u => (u.email || '').toLowerCase() === email)) {
       await db.delete('users', rec.id || rec.uid);
     }
@@ -176,6 +177,21 @@ test('an owner email can never be created as Teacher/Parent, even if a role is s
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.role, 'Admin', 'the owner branch runs before the role-creation branch');
   assert.equal(userByEmail(OWNER_THIRD).role, 'Admin');
+});
+
+test('morichcare@gmail.com first sign-in (owner list, added 4 Dec 2026) is created as Admin — no role picker', async () => {
+  const r = await post('/api/auth/google', {
+    email: OWNER_FOURTH, displayName: 'Morichcare', uid: `${RUN}_morichcare_uid`,
+  });
+  assert.equal(r.status, 200, r.text);
+  assert.notEqual(r.json.exists, false, 'owner first sign-in must not return the registration branch');
+  assert.equal(r.json.isNewUser, true);
+  assert.equal(r.json.role, 'Admin');
+  assert.ok(r.json.token, 'a session token must be issued');
+
+  const rec = userByEmail(OWNER_FOURTH);
+  assert.ok(rec, 'the account must now exist');
+  assert.equal(rec.role, 'Admin');
 });
 
 test('new non-owner Google email still gets the Complete Registration branch, unchanged', async () => {

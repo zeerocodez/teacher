@@ -110,6 +110,13 @@ fake.putDoc('users', 'u_owner_admin', {
   uid: 'u_owner_admin', email: 'admin@eduvista.com', role: 'Admin',
   displayName: 'System Admin', status: 'active',
 });
+// morichcare@gmail.com was added to OWNER_ADMIN_EMAILS on 4 Dec 2026
+// (Emmanuel's instruction) — staged here as a regular Parent account so
+// its boot promotion is pinned like every other owner email.
+fake.putDoc('users', 'u_owner_morichcare', {
+  uid: 'u_owner_morichcare', email: 'morichcare@gmail.com', role: 'Parent',
+  displayName: 'Morichcare', status: 'active',
+});
 // Non-owner accounts that must not be touched.
 fake.putDoc('users', 'u_regular_parent', {
   uid: 'u_regular_parent', email: 'regular@parent.test', role: 'Parent',
@@ -119,7 +126,7 @@ fake.putDoc('users', 'u_regular_teacher', {
   uid: 'u_regular_teacher', email: 'regular@teacher.test', role: 'Teacher',
   displayName: 'Regular Teacher', status: 'active',
 });
-const STAGED_USER_COUNT = 7;
+const STAGED_USER_COUNT = 8; // 7 original + u_owner_morichcare (added 4 Dec 2026)
 
 const dbModule = await import('../server/db.js');
 const { db } = dbModule;
@@ -167,4 +174,10 @@ test('(d) enforcement runs with ALLOW_DEV_SEEDS unset, and creates no accounts',
   assert.equal(byUid('u_owner_edet').role, 'Admin', 'enforcement must run before the ALLOW_DEV_SEEDS gate');
   assert.equal(byUid('u_owner_admin').role, 'Admin', 'an already-Admin owner record stays Admin');
   assert.equal(db.find('users').length, STAGED_USER_COUNT, 'enforcement promotes existing records only — it creates nothing');
+});
+
+test('(e) morichcare@gmail.com (owner list, added 4 Dec 2026) is promoted at boot like the other owner emails', () => {
+  const rec = byUid('u_owner_morichcare');
+  assert.equal(rec.role, 'Admin', 'morichcare record registered as Parent must be promoted at boot');
+  assert.equal(rec.displayName, 'Morichcare', 'enforcement touches the role only');
 });

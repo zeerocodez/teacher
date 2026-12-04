@@ -412,7 +412,7 @@ async function initDefaultCreds() {
 // records, never creates accounts, and never touches credentials. ALL
 // records matching an owner email are promoted, because login matches by
 // email (findOne) and any unpromoted duplicate could win the match.
-const OWNER_ADMIN_EMAILS = ['zeerocodes@gmail.com', 'edeteffiong20002@gmail.com', 'admin@eduvista.com'];
+const OWNER_ADMIN_EMAILS = ['zeerocodes@gmail.com', 'edeteffiong20002@gmail.com', 'admin@eduvista.com', 'morichcare@gmail.com'];
 
 async function enforceOwnerAdminRoles() {
   for (const email of OWNER_ADMIN_EMAILS) {
