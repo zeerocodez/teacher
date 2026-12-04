@@ -379,7 +379,7 @@ export default function ParentDashboard({
       } else {
         alert(`Error: ${data.error || 'Failed to withdraw reschedule proposal'}`);
       }
-    } catch (err) {
+    } catch {
       alert("Network error withdrawing reschedule proposal. Please retry.");
     }
   };

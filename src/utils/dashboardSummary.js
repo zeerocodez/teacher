@@ -42,14 +42,33 @@ export function teacherBirdsEye({ bookingRequests, activeSessions, wallet, nowMs
   const cards = [];
 
   if (Array.isArray(bookingRequests)) {
-    const count = bookingRequests.length;
+    const requestCount = bookingRequests.length;
+    // Reschedules awaiting THIS teacher's answer never appear in
+    // bookingRequests — they sit on confirmed bookings in the
+    // classrooms list, where the Accept/Decline panel lives. Counting
+    // only new requests told the teacher "0 pending" while a decision
+    // sat waiting on a classroom card (Emmanuel, 4 Dec 2026). A
+    // proposal awaits the teacher when someone else proposed it on
+    // the teacher's own session (proposedBy !== the session's
+    // teacherId) — the same rule the parent band applies in mirror.
+    const reschedules = Array.isArray(activeSessions)
+      ? activeSessions.filter(s =>
+          s && s.rescheduleRequest && s.rescheduleRequest.status === 'Pending_Approval' &&
+          s.rescheduleRequest.proposedBy !== s.teacherId
+        ).length
+      : 0;
+    const count = requestCount + reschedules;
     cards.push({
       id: 'requests',
-      label: 'New booking requests',
+      label: 'Needs your response',
       headline: String(count),
-      detail: count > 0 ? 'Awaiting your response' : 'All caught up',
+      detail: count > 0
+        ? `${reschedules} reschedule${reschedules === 1 ? '' : 's'} · ${requestCount} new request${requestCount === 1 ? '' : 's'}`
+        : 'All caught up',
       highlight: count > 0,
-      target: { kind: 'scroll', anchor: 'teacher-booking-requests' }
+      // Land where the work is: a waiting reschedule is answered on
+      // its classroom card; otherwise the requests section.
+      target: { kind: 'scroll', anchor: reschedules > 0 ? 'teacher-active-classrooms' : 'teacher-booking-requests' }
     });
   }
 
