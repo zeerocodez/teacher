@@ -292,6 +292,14 @@ test('the assigned teacher receives exactly the passport summary line', async ()
     body: { assignedTeacherId: TEACHER },
   });
   assert.equal(patched.status, 200);
+  // Home-lessons gate (4 Dec 2026): this request defaults to Home
+  // Tutoring, so the assignment only proposes the match — the
+  // assignment notification (with the passport line) fires on approval.
+  const approved = await api('PATCH', `/api/tutor-requests/${created.json.requestId}`, {
+    token: tokenFor(ADMIN, 'Admin'),
+    body: { matchDecision: 'approve' },
+  });
+  assert.equal(approved.status, 200);
   const notes = db.find('notifications', n => n.userId === TEACHER && n.type === 'tutor_request');
   const assignment = notes.find(n => /Progress Passport/.test(n.body || ''));
   assert.ok(assignment, 'assignment notification carries the passport context');

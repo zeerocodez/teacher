@@ -686,6 +686,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [selectedRequestForMatch, setSelectedRequestForMatch] = useState(null);
   const [conciergeStatusFilter, setConciergeStatusFilter] = useState('all');
   const [selectedTutorsForProposal, setSelectedTutorsForProposal] = useState([]);
+  // Home-lessons match approval: which card has the disapprove-reason
+  // box open, and the reason being typed (a reason is required).
+  const [disapproveBoxFor, setDisapproveBoxFor] = useState(null);
+  const [disapproveReason, setDisapproveReason] = useState('');
 
   const fetchTutorRequests = async () => {
     setLoadingRequests(true);
@@ -770,7 +774,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   // L4-2: assign one tutor from the persisted smart-match shortlist.
   // The server records assignedTeacherId/assignedAt, moves the request to
-  // 'Matched', and notifies the teacher + parent.
+  // 'Matched', and notifies the teacher + parent. HOME LESSONS exception:
+  // the assignment only PROPOSES the match — the server holds the status
+  // at 'Pending Match' with matchApprovalStatus 'Awaiting Approval' and
+  // notifies nobody until an admin approves (handleMatchDecision). The
+  // server's returned record is authoritative either way, so local state
+  // is replaced from the response rather than assumed.
   const handleAssignTutor = async (requestId, teacherId) => {
     try {
       const res = await fetch(`${API_BASE}/tutor-requests/${requestId}`, {
@@ -779,12 +788,46 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         body: JSON.stringify({ assignedTeacherId: teacherId, status: 'Matched' })
       });
       if (res.ok) {
+        const data = await res.json().catch(() => null);
         setTutorRequests(prev => prev.map(r => r.id === requestId
-          ? { ...r, assignedTeacherId: teacherId, assignedAt: new Date().toISOString(), status: 'Matched' }
+          ? (data?.request ? { ...r, ...data.request } : { ...r, assignedTeacherId: teacherId, assignedAt: new Date().toISOString(), status: 'Matched' })
           : r));
       }
     } catch (err) {
       console.error("Failed to assign tutor:", err);
+    }
+  };
+
+  // Home-lessons match decision: approve finalises the match (server
+  // moves it to 'Matched' and notifies tutor + parent); disapprove
+  // requires a reason, unassigns the tutor and returns the request to
+  // 'Pending Match'. Both decisions are audit-logged server-side on the
+  // request's matchApprovalLog.
+  const handleMatchDecision = async (requestId, decision) => {
+    const reason = disapproveReason.trim();
+    if (decision === 'disapprove' && !reason) {
+      alert('A reason is required to disapprove a match — it is recorded with the decision.');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/tutor-requests/${requestId}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(decision === 'disapprove'
+          ? { matchDecision: 'disapprove', matchDecisionReason: reason }
+          : { matchDecision: 'approve' })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.request) {
+        setTutorRequests(prev => prev.map(r => r.id === requestId ? { ...r, ...data.request } : r));
+        setDisapproveBoxFor(null);
+        setDisapproveReason('');
+      } else {
+        alert(data?.error || 'Failed to record the match decision. Please try again.');
+      }
+    } catch (err) {
+      console.error("Failed to record match decision:", err);
+      alert('Failed to record the match decision. Please try again.');
     }
   };
 
@@ -802,7 +845,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       : mins < 60 * 24
         ? `${Math.floor(mins / 60)}h ${mins % 60}m old`
         : `${Math.floor(mins / (60 * 24))}d ${Math.floor((mins % (60 * 24)) / 60)}h old`;
-    const overdue = !req.assignedTeacherId && req.status !== 'Closed' && req.status !== 'Matched' && ms > 4 * 60 * 60 * 1000;
+    const overdue = (!req.assignedTeacherId || req.matchApprovalStatus === 'Awaiting Approval') && req.status !== 'Closed' && req.status !== 'Matched' && ms > 4 * 60 * 60 * 1000;
     return { label, overdue };
   };
 
@@ -1847,7 +1890,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const pendingPayouts = payouts.filter(p => p.status === 'Pending');
   const failedPayouts = payouts.filter(p => p.status === 'Failed');
   const openDisputes = disputes.filter(d => d.status === 'Pending' || d.status === 'Open');
-  const unassignedRequests = tutorRequests.filter(r => !r.assignedTeacherId && r.status !== 'Closed' && r.status !== 'Matched');
+  const unassignedRequests = tutorRequests.filter(r => (!r.assignedTeacherId || r.matchApprovalStatus === 'Awaiting Approval') && r.status !== 'Closed' && r.status !== 'Matched');
   const overdueRequests = unassignedRequests.filter(r => requestAge(r).overdue);
   const oldestWaitLabel = (timestamps) => {
     const valid = timestamps.map(t => new Date(t).getTime()).filter(Number.isFinite);
@@ -5416,9 +5459,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                     </span>
                                   </div>
                                   {isAssigned ? (
-                                    <span className="shrink-0 font-mono text-[9px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1 mt-0.5">
-                                      <Check className="w-3.5 h-3.5" /> Assigned
-                                    </span>
+                                    req.matchApprovalStatus === 'Awaiting Approval' ? (
+                                      <span className="shrink-0 font-mono text-[9px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                                        <Clock className="w-3.5 h-3.5" /> Proposed · Awaiting Approval
+                                      </span>
+                                    ) : (
+                                      <span className="shrink-0 font-mono text-[9px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1 mt-0.5">
+                                        <Check className="w-3.5 h-3.5" /> Assigned
+                                      </span>
+                                    )
                                   ) : (
                                     <button
                                       type="button"
@@ -5434,11 +5483,112 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                           {req.assignedTeacherId && (
                             <span className="font-mono text-[8px] text-brand-charcoal/45 block">
-                              Assignment recorded{req.assignedAt ? ` · ${new Date(req.assignedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+                              {req.matchApprovalStatus === 'Awaiting Approval' ? 'Match proposed' : 'Assignment recorded'}{req.assignedAt ? ` · ${new Date(req.assignedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}{req.matchApprovalStatus === 'Approved' && req.matchApprovedAt ? ` · Match approved ${new Date(req.matchApprovedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
                             </span>
                           )}
                         </div>
                       )}
+
+                      {/* Home-lessons match approval gate: a proposed
+                          tutor for a home visit is NOT a match until an
+                          admin approves it here. Approving finalises the
+                          match and notifies tutor + parent; disapproving
+                          (reason required, recorded) unassigns the tutor
+                          and returns the request to tutor search. */}
+                      {req.matchApprovalStatus === 'Awaiting Approval' && req.assignedTeacherId && (() => {
+                        const proposed = applications.find(t => (t.id || t.uid) === req.assignedTeacherId)
+                          || (Array.isArray(req.matches) ? req.matches.find(m => m.teacherId === req.assignedTeacherId) : null);
+                        const proposedName = proposed?.name || 'Selected tutor';
+                        const proposedProfileId = proposed?.username || proposed?.uid || proposed?.teacherId || req.assignedTeacherId;
+                        const boxOpen = disapproveBoxFor === req.id;
+                        return (
+                          <div className="bg-amber-50/70 border border-amber-500/25 rounded-2xl p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-heading font-bold text-[11px] text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+                                Home Lessons Match — Approval Required
+                              </span>
+                              <span className="font-mono text-[8px] text-brand-charcoal/45 uppercase tracking-wider">
+                                Tutor &amp; parent not yet notified
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
+                              <span className="text-brand-charcoal/70">Proposed tutor:</span>
+                              <span className="font-heading font-bold text-brand-moss">{proposedName}</span>
+                              <a
+                                href={`https://eduvistar.com/teacher/${proposedProfileId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-clay hover:underline"
+                              >
+                                View Profile <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                            {!boxOpen ? (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleMatchDecision(req.id, 'approve')}
+                                  className="py-2 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                                >
+                                  <UserCheck className="w-3.5 h-3.5" />
+                                  <span>Approve Match</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setDisapproveBoxFor(req.id); setDisapproveReason(''); }}
+                                  className="py-2 px-4 rounded-full border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                                >
+                                  <UserX className="w-3.5 h-3.5" />
+                                  <span>Disapprove Match</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <input
+                                  type="text"
+                                  value={disapproveReason}
+                                  onChange={(e) => setDisapproveReason(e.target.value)}
+                                  placeholder="Reason for disapproving this match (required — recorded with the decision)"
+                                  className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-brand-charcoal outline-none focus:border-rose-400"
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={!disapproveReason.trim()}
+                                    onClick={() => handleMatchDecision(req.id, 'disapprove')}
+                                    className="py-2 px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                                  >
+                                    <UserX className="w-3.5 h-3.5" />
+                                    <span>Confirm Disapproval</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setDisapproveBoxFor(null); setDisapproveReason(''); }}
+                                    className="py-2 px-3 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* The latest disapproval, so a fresh tutor search
+                          starts informed (full history: matchApprovalLog). */}
+                      {req.matchApprovalStatus !== 'Awaiting Approval' && Array.isArray(req.matchApprovalLog) && (() => {
+                        const lastDisapproval = [...req.matchApprovalLog].reverse().find(e => e.action === 'disapproved');
+                        if (!lastDisapproval) return null;
+                        return (
+                          <div className="bg-rose-50/60 border border-rose-300/30 rounded-xl px-3.5 py-2.5 text-[11px] font-sans text-rose-900">
+                            Previous match disapproved{lastDisapproval.teacherName ? ` (${lastDisapproval.teacherName})` : ''}
+                            {lastDisapproval.at ? ` · ${new Date(lastDisapproval.at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            {lastDisapproval.reason ? `: "${lastDisapproval.reason}"` : ''}
+                          </div>
+                        );
+                      })()}
 
                       {/* Actions Strip */}
                       <div className="pt-2 border-t border-brand-moss/10 flex flex-wrap items-center justify-between gap-3">

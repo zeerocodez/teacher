@@ -251,6 +251,14 @@ test('assignment notification carries the curriculum line when the requester sta
     body: { assignedTeacherId: TEACHER_B },
   });
   assert.equal(patched.status, 200, patched.text);
+  // Home-lessons gate (4 Dec 2026): these requests default to Home
+  // Tutoring, so the assignment only PROPOSES the match — the
+  // assignment notification now fires when an admin approves it.
+  const approved = await api('PATCH', `/api/tutor-requests/${created.json.requestId}`, {
+    token: tokenFor(ADMIN, 'Admin'),
+    body: { matchDecision: 'approve' },
+  });
+  assert.equal(approved.status, 200, approved.text);
   const notes = db.find('notifications', n => n.userId === TEACHER_B && n.type === 'tutor_request');
   const assignment = notes.find(n => /New Tutor Assignment/.test(n.title || '') || /assigned to a concierge request/.test(n.body || ''));
   assert.ok(assignment, 'assignment notification exists');
@@ -265,6 +273,13 @@ test('assignment notification has NO curriculum line when the requester stated n
     body: { assignedTeacherId: TEACHER_C },
   });
   assert.equal(patched.status, 200, patched.text);
+  // Home-lessons gate (4 Dec 2026): see the note on the TEACHER_B test
+  // above — approval is what releases the assignment notification.
+  const approved = await api('PATCH', `/api/tutor-requests/${created.json.requestId}`, {
+    token: tokenFor(ADMIN, 'Admin'),
+    body: { matchDecision: 'approve' },
+  });
+  assert.equal(approved.status, 200, approved.text);
   const notes = db.find('notifications', n => n.userId === TEACHER_C && n.type === 'tutor_request');
   const assignment = notes.find(n => /assigned to a concierge request/.test(n.body || ''));
   assert.ok(assignment, 'assignment notification exists');

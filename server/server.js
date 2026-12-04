@@ -2106,6 +2106,93 @@ function findRequesterAccount(request) {
   return null;
 }
 
+// ── Home-lessons match approval gate (Emmanuel, 4 Dec 2026) ─────────────
+// A home lesson sends a teacher physically into a child's home, so a
+// concierge match for one must never become final on assignment alone:
+// assigning a tutor to a Home Lessons request only PROPOSES the match.
+// It takes a second, explicit admin decision — Approve or Disapprove —
+// to settle it. Online requests keep the long-standing flow (assignment
+// IS the match) untouched.
+//
+// While a home match awaits its decision:
+//   - the request status stays 'Pending Match' (it is NOT matched yet);
+//   - matchApprovalStatus is 'Awaiting Approval' on the record, with the
+//     proposed tutor held in assignedTeacherId/assignedAt;
+//   - NEITHER the teacher nor the parent is notified (the assignment
+//     notifications fire only on approval);
+//   - the parent's own request view (/api/tutor-requests/mine) does not
+//     expose the proposed tutor at all.
+// Every proposal and decision is appended to matchApprovalLog on the
+// record — { action, teacherId, teacherName, byUid, byEmail, reason?,
+// at } — the audit trail for who proposed/decided what, and why a match
+// was rejected. lessonMode values that involve a home visit ('Home
+// Tutoring', 'Home Tutoring (In-Person)', 'Home or Online', 'Home
+// Lessons') are gated; a purely online mode is not.
+function isHomeLessonsRequest(request) {
+  return /home/i.test((request && request.lessonMode) || '');
+}
+
+// Request text fields written while the old global entity encoder was
+// live are stored entity-encoded ("2 Days &#x2F; Week", "SSS 1-3
+// &#x2F; WAEC") and React renders the entities literally in the admin
+// cards. decodeRequestTextFields applies the same recursive repair as
+// bios/videos (decodeBioEntities): on READ for the admin list, the
+// parent's own view and PATCH responses, and on WRITE at intake, so
+// displayed strings are the real characters and new records store them
+// clean. Stored records are never rewritten by the read path. Clean
+// strings contain no entity sequences and pass through unchanged.
+const REQUEST_TEXT_FIELDS = ['parentName', 'studentClass', 'lessonMode', 'locationCity', 'locationArea', 'frequency', 'budget', 'notes', 'yearGroupLabel'];
+function decodeRequestTextFields(request) {
+  if (!request || typeof request !== 'object') return request;
+  const out = { ...request };
+  for (const field of REQUEST_TEXT_FIELDS) {
+    if (typeof out[field] === 'string') out[field] = decodeBioEntities(out[field]);
+  }
+  if (Array.isArray(out.subjects)) {
+    out.subjects = out.subjects.map(s => (typeof s === 'string' ? decodeBioEntities(s) : s));
+  }
+  return out;
+}
+
+// The assignment notifications, shared verbatim by the two moments a
+// match becomes final: assignment itself for online requests, and the
+// approval decision for home-lessons requests. Best-effort by design:
+// a notification failure never fails the match.
+async function notifyTutorAssignment(request, teacherId) {
+  try {
+    const teacher = db.findOne('teachers', t => (t.uid || t.id) === teacherId);
+    const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
+    // Passport context (Phase 5): when the parent shared their
+    // learner's Progress Passport summary on this request, the assigned
+    // teacher receives exactly that summary — where the learner is,
+    // what they have covered, and the current focus — and nothing more
+    // of the learner's history.
+    const passportLine = request.passportContext
+      ? ` Learner context from their Progress Passport: ${passportSummaryLine(request.passportContext)}.`
+      : '';
+    // Curriculum (3 Dec 2026): when the requester stated the school
+    // system (and their own class/year-group label for it), the
+    // assigned teacher hears it up front — one summary line, exactly
+    // what the requester said, nothing inferred. Absent on both
+    // fields → no line at all.
+    const curriculumParts = [];
+    if (request.curriculum) curriculumParts.push(curriculumLabel(request.curriculum));
+    if (request.yearGroupLabel) curriculumParts.push(request.yearGroupLabel);
+    const curriculumLine = curriculumParts.length > 0
+      ? ` Curriculum: ${curriculumParts.join(' — ')}.`
+      : '';
+    await createNotification(teacherId, 'tutor_request', 'New Tutor Assignment',
+      `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}.${curriculumLine}${passportLine} The EduVista team will introduce you to the parent.`);
+    const parentAccount = findRequesterAccount(request);
+    if (parentAccount) {
+      await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
+        `Good news — ${teacher ? teacher.name : 'a tutor'} has been assigned to your request for ${subjectsLabel}. The EduVista team will contact you to arrange the first lesson.`);
+    }
+  } catch (notifErr) {
+    console.error('[CONCIERGE] Assignment notifications failed:', notifErr);
+  }
+}
+
 // POST Submit a Concierge Tutor Request (for Parents)
 // Public concierge intake — unauthenticated by design, so it sits behind
 // the same dedicated public-action limiter as /api/waitlist (F-10):
@@ -2143,20 +2230,25 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
 
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const nowIso = new Date().toISOString();
+  // Write-path entity repair (same precedent as bios/videos): a field
+  // submitted with HTML entities in it — e.g. a form prefilled from a
+  // corrupted record — is stored as the real characters, never as
+  // another encoded layer. Clean input passes through unchanged.
+  const cleanField = (value) => (typeof value === 'string' ? decodeBioEntities(sanitizeText(value)) : value);
   const cleanRequest = {
     id: requestId,
-    parentName: sanitizeText(parentName),
+    parentName: cleanField(parentName),
     phone: sanitizeText(phone),
     email: sanitizeText(trimmedEmail),
-    studentClass: studentClass ? sanitizeText(studentClass) : 'Primary / Secondary',
-    subjects: Array.isArray(subjects) ? subjects : (subjects ? [sanitizeText(subjects)] : []),
-    lessonMode: lessonMode ? sanitizeText(lessonMode) : 'Home Tutoring',
-    locationCity: locationCity ? sanitizeText(locationCity) : 'Lagos',
-    locationArea: locationArea ? sanitizeText(locationArea) : '',
-    frequency: frequency ? sanitizeText(frequency) : '3 Days / Week',
+    studentClass: studentClass ? cleanField(studentClass) : 'Primary / Secondary',
+    subjects: Array.isArray(subjects) ? subjects.map(s => cleanField(s)) : (subjects ? [cleanField(subjects)] : []),
+    lessonMode: lessonMode ? cleanField(lessonMode) : 'Home Tutoring',
+    locationCity: locationCity ? cleanField(locationCity) : 'Lagos',
+    locationArea: locationArea ? cleanField(locationArea) : '',
+    frequency: frequency ? cleanField(frequency) : '3 Days / Week',
     timezone: requestTimezone,
-    budget: budget ? sanitizeText(budget) : 'Standard',
-    notes: notes ? sanitizeText(notes) : '',
+    budget: budget ? cleanField(budget) : 'Standard',
+    notes: notes ? cleanField(notes) : '',
     // The "Who are the lessons for?" fork, stored on the request so
     // advisors can see at a glance whether they are matching for the
     // requester's child or for the requester themselves.
@@ -2449,95 +2541,179 @@ app.get('/api/tutor-requests/mine', authenticateToken, (req, res) => {
   const shaped = mine
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .map(r => {
-      const assignedTeacher = r.assignedTeacherId
+      const decoded = decodeRequestTextFields(r);
+      // Home-lessons gate: a proposed tutor is invisible to the parent
+      // while the match awaits approval — no name, no assignment
+      // timestamp, nothing to arrange a visit around. Matches settled
+      // before the gate existed (no awaiting state) stay visible.
+      const matchVisible = !isHomeLessonsRequest(r)
+        || !r.assignedTeacherId
+        || r.matchApprovalStatus !== 'Awaiting Approval';
+      const assignedTeacher = (r.assignedTeacherId && matchVisible)
         ? db.findOne('teachers', t => (t.uid || t.id) === r.assignedTeacherId)
         : null;
       return {
         id: r.id,
-        subjects: r.subjects || [],
-        studentClass: r.studentClass || '',
-        lessonMode: r.lessonMode || '',
+        subjects: decoded.subjects || [],
+        studentClass: decoded.studentClass || '',
+        lessonMode: decoded.lessonMode || '',
         timezone: r.timezone || 'Africa/Lagos',
-        locationCity: r.locationCity || '',
+        locationCity: decoded.locationCity || '',
         status: r.status || 'Pending Match',
         createdAt: r.createdAt,
         matchCount: r.matchCount ?? (Array.isArray(r.matches) ? r.matches.length : 0),
-        assignedTeacherId: r.assignedTeacherId || null,
+        assignedTeacherId: matchVisible ? (r.assignedTeacherId || null) : null,
         assignedTeacherName: assignedTeacher ? assignedTeacher.name : null,
-        assignedAt: r.assignedAt || null
+        assignedAt: matchVisible ? (r.assignedAt || null) : null
       };
     });
   res.json(shaped);
 });
 
 // GET View Concierge Tutor Requests (for Admin)
+// Text fields are entity-repaired on read (decodeRequestTextFields) so
+// cards render the real characters; the stored records are untouched.
 app.get('/api/tutor-requests', authenticateToken, requireRole(['Admin']), (req, res) => {
   const requests = db.find('tutor_requests');
-  res.json(requests.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+  res.json(requests
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .map(decodeRequestTextFields));
 });
 
 // PATCH Update Concierge Tutor Request Status / Match
+//
+// Home-lessons gate (see the note at isHomeLessonsRequest): assigning a
+// tutor to a home request only PROPOSES the match — matchApprovalStatus
+// 'Awaiting Approval', the status held back from 'Matched', and nobody
+// notified. A separate admin decision settles it, sent as
+// { matchDecision: 'approve' } or
+// { matchDecision: 'disapprove', matchDecisionReason }:
+//   - approve → the match is final: status 'Matched', the decision is
+//     logged, and the assignment notifications fire NOW (teacher +
+//     parent), exactly as an online assignment fires them;
+//   - disapprove → a reason is REQUIRED; the tutor is unassigned, the
+//     request returns to 'Pending Match' for a fresh search, and the
+//     decision (admin, tutor, reason, timestamp) is appended to
+//     matchApprovalLog, the audit trail on the record.
+// Online requests are untouched: assignment is the match, as before.
 app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), async (req, res) => {
   const { id } = req.params;
-  const { status, adminNotes, matchedTeacherIds, assignedTeacherId } = req.body;
+  const { status, adminNotes, matchedTeacherIds, assignedTeacherId, matchDecision, matchDecisionReason } = req.body;
   const request = db.findOne('tutor_requests', r => r.id === id);
   if (!request) {
     return res.status(404).json({ error: "Tutor request not found." });
   }
+  const homeLessons = isHomeLessonsRequest(request);
+  const awaitingApproval = homeLessons
+    && Boolean(request.assignedTeacherId)
+    && request.matchApprovalStatus === 'Awaiting Approval';
+  const nowIso = new Date().toISOString();
+  const adminEmail = req.user.email || null;
+  const existingLog = Array.isArray(request.matchApprovalLog) ? request.matchApprovalLog : [];
+
+  // ── The approval decision ──────────────────────────────────────────
+  if (matchDecision !== undefined) {
+    if (matchDecision !== 'approve' && matchDecision !== 'disapprove') {
+      return res.status(400).json({ error: "matchDecision must be 'approve' or 'disapprove'." });
+    }
+    if (!awaitingApproval) {
+      return res.status(400).json({ error: "This request has no home-lessons match awaiting approval." });
+    }
+    const proposedTeacher = db.findOne('teachers', t => (t.uid || t.id) === request.assignedTeacherId);
+    const decisionEntry = {
+      teacherId: request.assignedTeacherId,
+      teacherName: proposedTeacher ? proposedTeacher.name : null,
+      byUid: req.user.uid,
+      byEmail: adminEmail,
+      at: nowIso
+    };
+    if (matchDecision === 'disapprove') {
+      const reason = typeof matchDecisionReason === 'string' ? matchDecisionReason.trim() : '';
+      if (!reason) {
+        return res.status(400).json({ error: "A reason is required to disapprove a match — it is recorded with the decision." });
+      }
+      const updatedReq = await db.update('tutor_requests', request.id, {
+        assignedTeacherId: null,
+        assignedAt: null,
+        matchApprovalStatus: null,
+        status: 'Pending Match',
+        matchApprovalLog: [...existingLog, { action: 'disapproved', ...decisionEntry, reason }],
+        updatedAt: nowIso
+      });
+      if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+      // The proposed tutor was never told about the proposal, so a
+      // disapproval notifies nobody — the record and its log are the
+      // trail, and the request is ready for a fresh tutor search.
+      return res.json({ success: true, message: "Match disapproved. The request is back to Pending Match for a fresh tutor search.", request: decodeRequestTextFields(updatedReq) });
+    }
+    const updatedReq = await db.update('tutor_requests', request.id, {
+      matchApprovalStatus: 'Approved',
+      matchApprovedBy: req.user.uid,
+      matchApprovedAt: nowIso,
+      status: 'Matched',
+      matchApprovalLog: [...existingLog, { action: 'approved', ...decisionEntry }],
+      updatedAt: nowIso
+    });
+    if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+    // The match becomes final NOW — the assignment notifications fire
+    // here, on approval, not at proposal time.
+    await notifyTutorAssignment(updatedReq, updatedReq.assignedTeacherId);
+    return res.json({ success: true, message: "Match approved. The tutor and parent have been notified.", request: decodeRequestTextFields(updatedReq) });
+  }
+
   const updates = {};
   if (status) updates.status = sanitizeText(status);
   if (adminNotes !== undefined) updates.adminNotes = sanitizeText(adminNotes);
   if (Array.isArray(matchedTeacherIds)) updates.matchedTeacherIds = matchedTeacherIds;
   const isNewAssignment = assignedTeacherId && assignedTeacherId !== request.assignedTeacherId;
+
+  // A bare status flip must not quietly finalise a gated match: while a
+  // home proposal awaits its decision, 'Matched' can only arrive via
+  // the approve decision above (a NEW assignment in the same call
+  // re-enters the gate as a fresh proposal instead).
+  if (status === 'Matched' && awaitingApproval && !isNewAssignment) {
+    return res.status(400).json({ error: "This home-lessons match is awaiting approval. Approve the match to confirm it, or disapprove it to return the request to tutor search." });
+  }
+
   if (assignedTeacherId) {
     updates.assignedTeacherId = sanitizeText(assignedTeacherId);
-    updates.assignedAt = new Date().toISOString();
+    updates.assignedAt = nowIso;
     // Assigning a tutor IS the match — move the request to the status the
     // existing admin UI understands when the caller didn't set one.
     if (!status) updates.status = 'Matched';
   }
-  updates.updatedAt = new Date().toISOString();
+
+  // Home-lessons gate: a new assignment is a proposal, not a match.
+  // Hold the status back from 'Matched', stamp the awaiting state and
+  // log the proposal; the notifications wait for the decision.
+  if (isNewAssignment && homeLessons) {
+    const proposedTeacher = db.findOne('teachers', t => (t.uid || t.id) === updates.assignedTeacherId);
+    if (updates.status === 'Matched' || !status) {
+      updates.status = request.status || 'Pending Match';
+    }
+    updates.matchApprovalStatus = 'Awaiting Approval';
+    updates.matchApprovalLog = [...existingLog, {
+      action: 'proposed',
+      teacherId: updates.assignedTeacherId,
+      teacherName: proposedTeacher ? proposedTeacher.name : null,
+      byUid: req.user.uid,
+      byEmail: adminEmail,
+      at: nowIso
+    }];
+  }
+  updates.updatedAt = nowIso;
 
   const updatedReq = await db.update('tutor_requests', request.id, updates);
   if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
 
   // Tell the assigned teacher and the parent (when they have an account).
-  // Best-effort: notification failures never fail the assignment.
-  if (isNewAssignment) {
-    try {
-      const teacher = db.findOne('teachers', t => (t.uid || t.id) === updates.assignedTeacherId);
-      const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
-      // Passport context (Phase 5): when the parent shared their
-      // learner's Progress Passport summary on this request, the assigned
-      // teacher receives exactly that summary — where the learner is,
-      // what they have covered, and the current focus — and nothing more
-      // of the learner's history.
-      const passportLine = request.passportContext
-        ? ` Learner context from their Progress Passport: ${passportSummaryLine(request.passportContext)}.`
-        : '';
-      // Curriculum (3 Dec 2026): when the requester stated the school
-      // system (and their own class/year-group label for it), the
-      // assigned teacher hears it up front — one summary line, exactly
-      // what the requester said, nothing inferred. Absent on both
-      // fields → no line at all.
-      const curriculumParts = [];
-      if (request.curriculum) curriculumParts.push(curriculumLabel(request.curriculum));
-      if (request.yearGroupLabel) curriculumParts.push(request.yearGroupLabel);
-      const curriculumLine = curriculumParts.length > 0
-        ? ` Curriculum: ${curriculumParts.join(' — ')}.`
-        : '';
-      await createNotification(updates.assignedTeacherId, 'tutor_request', 'New Tutor Assignment',
-        `You have been assigned to a concierge request: ${subjectsLabel} (${request.studentClass}, ${request.lessonMode}) in ${request.locationCity}.${curriculumLine}${passportLine} The EduVista team will introduce you to the parent.`);
-      const parentAccount = findRequesterAccount(request);
-      if (parentAccount) {
-        await createNotification(parentAccount.uid, 'tutor_request', 'Tutor Assigned to Your Request',
-          `Good news — ${teacher ? teacher.name : 'a tutor'} has been assigned to your request for ${subjectsLabel}. The EduVista team will contact you to arrange the first lesson.`);
-      }
-    } catch (notifErr) {
-      console.error('[CONCIERGE] Assignment notifications failed:', notifErr);
-    }
+  // Online matches fire this at assignment; home-lessons matches fire
+  // it at approval (above). Best-effort: notification failures never
+  // fail the assignment.
+  if (isNewAssignment && !homeLessons) {
+    await notifyTutorAssignment(updatedReq, updates.assignedTeacherId);
   }
-  res.json({ success: true, message: "Request updated successfully.", request: updatedReq });
+  res.json({ success: true, message: "Request updated successfully.", request: decodeRequestTextFields(updatedReq) });
 });
 
 // POST Submit Post-Lesson Notes & Assessment (Pedagogical Accountability)
