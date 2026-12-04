@@ -24,11 +24,11 @@ import {
   ArrowRight,
   X
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo, isRealTeacherCover } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
 import PublicRateCard from './PublicRateCard';
-import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
+import { getTeacherGrade, getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
@@ -704,7 +704,7 @@ export default function TeacherPublicProfile({
               </div>
 
               {/* Quick Action: Video Intro Pill */}
-              {isRealTeacherVideo(teacher.videoUrl) && (
+              {hasPlayableIntroVideo(teacher) && (
                 <div className="mt-3 flex justify-center sm:justify-start">
                   <button
                     type="button"
@@ -830,7 +830,7 @@ export default function TeacherPublicProfile({
           <div className={`space-y-6 lg:col-span-8 ${mobileTab === 'booking' ? 'hidden lg:block' : 'block'}`}>
             
             {/* Section: Teacher Video Introduction */}
-            {isRealTeacherVideo(teacher.videoUrl) && (
+            {hasPlayableIntroVideo(teacher) && (
               <div id="tutor-video-section" className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
                 <button
                   type="button"

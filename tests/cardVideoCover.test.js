@@ -6,7 +6,9 @@
 //     first frame (or the video's own YouTube thumbnail), else their real
 //     photo, else the branded gradient — via getTeacherCardCover();
 //   - the play control is a labelled pill ("View teacher's intro video")
-//     rendered ONLY for a real hosted intro video (isRealTeacherVideo);
+//     rendered ONLY for a real hosted intro video — since 4 Dec 2026 gated
+//     on playability (hasPlayableIntroVideo), so a stored URL that cannot
+//     play (entity-encoded, file-hosting page link) shows no button at all;
 //   - the profile banner cover rejects a stock URL stored on the record.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -81,7 +83,10 @@ test('marketplace cards: no stock cover, labelled play pill gated on a real vide
   assert.ok(!src.includes('photo-1544717305'), 'the shared apple/books stock cover must be gone');
   assert.ok(!src.includes('teacher.coverImage ||'), 'no coverImage-with-stock-fallback on cards');
   assert.ok(src.includes('getTeacherCardCover(teacher)'), 'cover resolves through the own-media helper');
-  assert.ok(src.includes('isRealTeacherVideo(teacher.videoUrl)'), 'play control gated on a real video');
+  // Gate re-pinned 4 Dec 2026 (intro-video entity fix): the play control is
+  // now gated on PLAYABILITY (hasPlayableIntroVideo), not mere presence of a
+  // hosted URL — an entity-encoded or page-link URL renders no dead button.
+  assert.ok(src.includes('hasPlayableIntroVideo(teacher)'), 'play control gated on a playable video');
   assert.ok(src.includes("View teacher's intro video"), 'play control carries the visible label');
   assert.ok(src.includes('aria-label="View teacher\'s intro video"'), 'play control carries the aria-label');
 });
@@ -89,7 +94,9 @@ test('marketplace cards: no stock cover, labelled play pill gated on a real vide
 test('directory cards: labelled play chip gated on a real video, no bare icon button', () => {
   const src = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(!src.includes('unsplash'), 'TutorDirectory must not reference stock photography');
-  assert.ok(src.includes('isRealTeacherVideo(tutor.videoUrl)'), 'play control gated on a real video');
+  // Gate re-pinned 4 Dec 2026 (intro-video entity fix): see the marketplace
+  // pin above — playability gate, not presence.
+  assert.ok(src.includes('hasPlayableIntroVideo(tutor)'), 'play control gated on a playable video');
   assert.ok(src.includes("View teacher's intro video"), 'play control carries the visible label');
   assert.ok(!src.includes('title="Watch Introduction Video"'), 'the old bare icon-only control is gone');
 });

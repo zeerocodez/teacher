@@ -46,6 +46,7 @@ import {
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
+import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
 import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
@@ -203,6 +204,20 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 // encoder corrupted stored data — e.g. O'Brien — without stopping XSS.)
 function sanitizeText(str) { return str; }
 function sanitizeObject(obj) { return obj; }
+
+// Intro-video URLs written while the old global entity encoder was live
+// are stored entity-encoded ("https:&#x2F;&#x2F;res.cloudinary.com&#x2F;…")
+// — not a URL a browser can open, so the video can never play even though
+// the underlying file is fine. decodeVideoUrl applies the same recursive
+// entity repair as bios (decodeBioEntities, src/utils/bioText.js): on
+// READ in sanitizePublicTeacher (and the admin / own-dashboard payloads)
+// so every existing stored URL is served playable with no data migration,
+// and on every WRITE path so a URL submitted with entities in it — e.g. a
+// form prefilled from a corrupted record — is stored as the real URL.
+// Clean URLs contain no entity sequences and pass through unchanged.
+function decodeVideoUrl(value) {
+  return typeof value === 'string' ? decodeBioEntities(value) : value;
+}
 
 // Teacher avatar helper to ensure authentic images or clean brand monogram fallback
 const REJECTED_AVATAR_PATTERNS = [
@@ -1131,7 +1146,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         socialLinks: mergedSocial,
         govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : "",
         cvUrl: cvUrl ? sanitizeText(cvUrl) : "",
-        videoUrl: videoUrl ? sanitizeText(videoUrl) : "",
+        videoUrl: videoUrl ? decodeVideoUrl(sanitizeText(videoUrl)) : "",
         degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : "",
         currency: currency ? sanitizeText(currency) : "NGN",
         timezone: timezone ? sanitizeText(timezone) : "Africa/Lagos",
@@ -1761,6 +1776,11 @@ function sanitizePublicTeacher(t, extra = {}) {
   // out so public surfaces show the real characters. Clean bios contain
   // no entity sequences and pass through unchanged (src/utils/bioText.js).
   if (typeof result.bio === 'string') result.bio = decodeBioEntities(result.bio);
+  // Same repair for the intro-video URL: an entity-encoded URL is not a
+  // URL a browser can open, so the video button led to a dead player.
+  // Decoded here, every public payload (directory, profile, showcase)
+  // serves the real, playable URL (see decodeVideoUrl above).
+  if (typeof result.videoUrl === 'string') result.videoUrl = decodeVideoUrl(result.videoUrl);
   return result;
 }
 
@@ -2664,7 +2684,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       languages: Array.isArray(languages) ? languages : ['English'],
       bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
-      videoUrl: videoUrl !== undefined ? videoUrl : '',
+      videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : '',
       classroomLink: classroomLink !== undefined ? classroomLink : '',
       recordingTool: recordingTool !== undefined ? recordingTool : 'recordly.site',
       availability: availability || {},
@@ -2712,7 +2732,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     languages: Array.isArray(languages) ? languages : teacher.languages,
     bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
-    videoUrl: videoUrl !== undefined ? videoUrl : teacher.videoUrl,
+    videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl,
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
     recordingTool: recordingTool !== undefined ? recordingTool : teacher.recordingTool,
     availability: availability !== undefined ? availability : teacher.availability,
@@ -2896,7 +2916,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     curricula: sanitizeTeacherCurricula(curricula) ?? [],
     languages: languages || [],
     availability: availability || {},
-    videoUrl: videoUrl || "",
+    videoUrl: videoUrl ? decodeVideoUrl(videoUrl) : "",
     avatar: avatar || teacher.avatar,
     govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : "",
     degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : "",
@@ -3536,7 +3556,7 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         govId: t.govId || t.govIdUrl || '',
         degree: t.degree || t.degreeUrl || '',
         cvUrl: t.cvUrl || '',
-        videoUrl: t.videoUrl || '',
+        videoUrl: decodeVideoUrl(t.videoUrl || ''),
         slaHoursElapsed: hoursElapsed,
         submittedTime: `${hoursElapsed}h ago`
         // NOTE: geminiBioScore / idMatch / duplicateCheck were removed —
@@ -4381,7 +4401,8 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
     // The teacher's own editing surfaces read the bio from this payload:
     // decode it here too, so a legacy-encoded bio shows (and re-saves)
     // as the real characters instead of re-storing the entities.
-    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), bankAccount: bankAccountView(teacher) },
+    // The intro-video URL gets the same treatment for the same reason.
+    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: decodeVideoUrl(teacher.videoUrl), bankAccount: bankAccountView(teacher) },
     walletBalance: wallet.balance,
     escrowBalance,
     earnedThisMonth,
@@ -6581,6 +6602,45 @@ app.post('/api/admin/years-backfill', authenticateToken, requireRole(['Admin']),
   } catch (err) {
     console.error("Years backfill error:", err);
     res.status(500).json({ error: "Failed to run years-of-experience backfill." });
+  }
+});
+
+// POST Intro-video URL entity backfill (Admin only) — the in-production
+// twin of scripts/backfill-video-urls.js, for environments where the CLI
+// cannot reach the database. Body { apply: true } writes; anything else
+// (including an absent body) is a DRY-RUN: the plan is computed with the
+// shared lib and returned for review, and nothing is written. Apply
+// re-plans against the live records at call time, so a second apply is a
+// no-op (every record it would have changed is already clean). Public
+// payloads decode on read regardless — this backfill repairs the STORED
+// values so admin/dossier views and future reads see the real URL too.
+app.post('/api/admin/video-url-backfill', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const apply = req.body?.apply === true;
+    const teachers = db.find('teachers');
+    const plan = planVideoUrlBackfill(teachers);
+    if (!apply) {
+      return res.json({
+        success: true,
+        apply: false,
+        scanned: teachers.length,
+        changes: plan.changes,
+        alreadyClean: plan.alreadyClean,
+        skipped: plan.skipped,
+      });
+    }
+    const applied = await executeVideoUrlBackfill(plan, (id, updates) => db.update('teachers', id, updates));
+    res.json({
+      success: true,
+      apply: true,
+      scanned: teachers.length,
+      updated: applied.length,
+      alreadyClean: plan.alreadyClean.length,
+      skipped: plan.skipped.length,
+    });
+  } catch (err) {
+    console.error("Video URL backfill error:", err);
+    res.status(500).json({ error: "Failed to run intro-video URL backfill." });
   }
 });
 

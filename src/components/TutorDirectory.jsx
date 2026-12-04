@@ -20,9 +20,10 @@ import {
   MapPin,
   Sparkles
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
+import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
@@ -1584,7 +1585,7 @@ export function TeacherCard({
           </button>
         </div>
 
-        {isRealTeacherVideo(tutor.videoUrl) && (
+        {hasPlayableIntroVideo(tutor) && (
           <button
             type="button"
             onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}

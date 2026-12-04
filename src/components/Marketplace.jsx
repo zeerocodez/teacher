@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherVideo, getTeacherCardCover } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, getTeacherCardCover } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { isBioValid } from '../utils/bioRule';
-import { getTeacherGrade, getTrustDisplay } from '../utils/teacherGrade';
+import { getTeacherGrade, getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
 
 export default function Marketplace({ 
   teachers = [], 
@@ -519,7 +519,7 @@ export default function Marketplace({
                   <div className="absolute inset-0 bg-gradient-to-t from-brand-charcoal via-transparent to-transparent opacity-60" />
 
                   {/* Labelled Play Button Overlay — only for a real intro video */}
-                  {isRealTeacherVideo(teacher.videoUrl) && (
+                  {hasPlayableIntroVideo(teacher) && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -616,7 +616,7 @@ export default function Marketplace({
                           <span className="text-xs font-sans font-medium text-brand-moss/80">{trust.educatorLabel}</span>
                         </div>
                       )}
-                      {isRealTeacherVideo(teacher.videoUrl) && (
+                      {hasPlayableIntroVideo(teacher) && (
                         <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider font-bold text-brand-clay bg-brand-clay/10 px-2 py-0.5 rounded-full">
                           <Play className="w-2.5 h-2.5 fill-current" /> Video
                         </span>
