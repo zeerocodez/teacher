@@ -62,6 +62,34 @@ export function slotStartMs(slot) {
   return dayStart + (hours * 60 + Number(m[2])) * 60000;
 }
 
+const DATE_LABEL_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DATE_LABEL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// The slot's calendar date as a full display label ("Sat, Dec 5,
+// 2026") for dashboard headlines and cards (gap audit T1: weekday +
+// time alone leaves the teacher guessing WHICH Saturday). Sources, in
+// the same precedence the timing engine uses: a display day that
+// already carries a full date is used verbatim; otherwise the ISO
+// dateString is formatted from its own components (UTC — the slot's
+// calendar frame, never the viewer's zone). A weekday-only legacy
+// slot with no dateString has no date to show: the weekday is
+// returned as-is rather than inventing one.
+export function slotDateLabel(slot) {
+  if (!slot) return '';
+  if (parseDisplayDayMs(slot.day) !== null) return slot.day;
+  if (typeof slot.dateString === 'string') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(slot.dateString);
+    if (m) {
+      const year = Number(m[1]);
+      const month = Number(m[2]);
+      const day = Number(m[3]);
+      const weekday = DATE_LABEL_WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+      return `${weekday}, ${DATE_LABEL_MONTHS[month - 1]} ${day}, ${year}`;
+    }
+  }
+  return slot.day || '';
+}
+
 // Timing for a session at a moment in time.
 // phase: 'unknown' (slot unparseable) | 'before' | 'live' | 'over'
 export function getLessonTiming(session, nowMs) {

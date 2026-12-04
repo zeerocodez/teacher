@@ -26,7 +26,8 @@ import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
-import { teacherBirdsEye } from '../utils/dashboardSummary';
+import { teacherBirdsEye, sortClassrooms } from '../utils/dashboardSummary';
+import { slotDateLabel } from '../utils/lessonTime';
 
 export default function TeacherDashboard({
   currentUser,
@@ -337,7 +338,10 @@ export default function TeacherDashboard({
 
         const teacherSessions = data.sessions || [];
         setBookingRequests(teacherSessions.filter(s => s.status === 'Pending Confirmation'));
-        setActiveSessions(teacherSessions.filter(s => s.status !== 'Pending Confirmation'));
+        // Chronological classrooms (gap audit T1): upcoming/live first
+        // in time order, the rest most-recent first — the list no
+        // longer arrives in raw server order.
+        setActiveSessions(sortClassrooms(teacherSessions.filter(s => s.status !== 'Pending Confirmation')));
 
         setWallet({ balance: data.walletBalance || 0, escrow: data.escrowBalance || 0, escrowCount: data.escrowCount || 0 });
         setEarnedThisMonth(data.earnedThisMonth || 0);
@@ -1251,7 +1255,16 @@ export default function TeacherDashboard({
                 wallet,
                 formatMoney: (v) => formatCurrency(v, selectedCurrency)
               })}
-              onNavigate={(target) => navigateBirdsEye(target, { setActiveTab })}
+              onNavigate={(target) => {
+                // Next-lesson upgrade (T1): the Next Lesson card opens
+                // that lesson's Lesson Home directly — the teacher
+                // lands in the classroom, not at the top of a list.
+                if (target?.kind === 'lesson-home') {
+                  setLessonHomeSessionId(target.sessionId);
+                  return;
+                }
+                navigateBirdsEye(target, { setActiveTab });
+              }}
               ariaLabel="Teacher overview at a glance"
             />
             {/* Incoming Booking Requests */}
@@ -1340,7 +1353,7 @@ export default function TeacherDashboard({
                             {session.studentName} {session.parentName ? `(Parent: ${session.parentName})` : ''}
                           </h4>
                           <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-0.5 uppercase">
-                            {session.slot.day} · {session.slot.time} ({sessionZoneAbbr(session)}) · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
+                            {slotDateLabel(session.slot)} · {session.slot.time} ({sessionZoneAbbr(session)}){session.subject ? ` · ${session.subject}` : ''} · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
                           </span>
                           <span className={`font-mono text-[9px] font-bold block mt-1 uppercase ${session.status === 'Reschedule_Pending' ? 'text-amber-600' : 'text-emerald-600'}`}>
                             {session.status === 'Reschedule_Pending' ? '⏳ Reschedule pending' : `✓ ${session.status}`}

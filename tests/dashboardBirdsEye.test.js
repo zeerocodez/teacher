@@ -65,7 +65,10 @@ test('teacher band derives every card from the loaded dashboard data', () => {
   assert.match(next.headline, /11:00 AM/);
   assert.match(next.detail, /Tunde/);
   assert.match(next.detail, /1 upcoming/);
-  assert.deepEqual(next.target, { kind: 'scroll', anchor: 'teacher-active-classrooms' });
+  // Re-pinned 4 Dec 2026 (gap audit T1): the Next Lesson card now opens
+  // that lesson's Lesson Home directly instead of scrolling to the
+  // classrooms list — see tests/teacherNextLesson.test.js.
+  assert.deepEqual(next.target, { kind: 'lesson-home', sessionId: 's-future' });
 
   const rooms = byId(cards, 'classrooms');
   assert.equal(rooms.headline, '2');

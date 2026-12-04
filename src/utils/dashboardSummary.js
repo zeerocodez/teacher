@@ -13,7 +13,7 @@
 // Money is formatted by a caller-supplied formatMoney so each dashboard
 // keeps its own established currency rendering (the teacher wallet row
 // formats raw values; the parent chip converts minor units first).
-import { getLessonTiming } from './lessonTime.js';
+import { getLessonTiming, slotDateLabel } from './lessonTime.js';
 
 // Sessions whose lesson is still to come (or live right now), earliest
 // first. A session only counts when its slot can be placed on the shared
@@ -33,6 +33,26 @@ export function upcomingSessions(sessions, nowMs) {
 function slotLabel(session) {
   const slot = session?.slot || {};
   return [slot.day, slot.time].filter(Boolean).join(' · ');
+}
+
+// Classroom list order (gap audit T1): the teacher's classrooms were
+// rendered in raw server order, so "what's next" meant scanning the
+// whole list. Upcoming and live lessons come first in chronological
+// order; everything else (past, completed) follows, most recent
+// first; a session whose slot cannot be placed keeps its relative
+// order at the end rather than jumping the queue on a guess.
+export function sortClassrooms(sessions, nowMs = Date.now()) {
+  if (!Array.isArray(sessions)) return [];
+  const decorated = sessions.map((s, i) => ({ s, i, timing: getLessonTiming(s, nowMs) }));
+  const isUpcoming = (d) => d.timing.phase === 'before' || d.timing.phase === 'live';
+  const upcoming = decorated.filter(isUpcoming).sort((a, b) => a.timing.startMs - b.timing.startMs);
+  const rest = decorated.filter(d => !isUpcoming(d)).sort((a, b) => {
+    if (a.timing.startMs === null && b.timing.startMs === null) return a.i - b.i;
+    if (a.timing.startMs === null) return 1;
+    if (b.timing.startMs === null) return -1;
+    return b.timing.startMs - a.timing.startMs;
+  });
+  return [...upcoming, ...rest].map(d => d.s);
 }
 
 // Teacher Overview & Bookings band. Input mirrors TeacherDashboard state:
@@ -75,15 +95,24 @@ export function teacherBirdsEye({ bookingRequests, activeSessions, wallet, nowMs
   if (Array.isArray(activeSessions)) {
     const upcoming = upcomingSessions(activeSessions, nowMs);
     const next = upcoming[0] || null;
+    // Next-lesson upgrade (gap audit T1): the headline carries the
+    // FULL calendar date (slotDateLabel — a weekday alone leaves the
+    // teacher guessing which Saturday), the detail names the subject,
+    // and tapping the card opens that lesson's Lesson Home directly
+    // instead of merely scrolling to the list.
     cards.push({
       id: 'next-lesson',
       label: 'Next lesson',
-      headline: next ? (slotLabel(next) || 'Scheduled') : 'No lessons scheduled',
+      headline: next
+        ? ([slotDateLabel(next.slot), next.slot?.time].filter(Boolean).join(' · ') || 'Scheduled')
+        : 'No lessons scheduled',
       detail: next
-        ? `${next.studentName || 'Student'} · ${upcoming.length} upcoming`
+        ? `${next.studentName || 'Student'}${next.subject ? ` · ${next.subject}` : ''} · ${upcoming.length} upcoming`
         : 'Confirmed lessons will appear here',
       highlight: false,
-      target: { kind: 'scroll', anchor: 'teacher-active-classrooms' }
+      target: next
+        ? { kind: 'lesson-home', sessionId: next.id }
+        : { kind: 'scroll', anchor: 'teacher-active-classrooms' }
     });
 
     const students = new Set(activeSessions.map(s => s?.studentName).filter(Boolean));
