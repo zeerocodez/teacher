@@ -25,6 +25,7 @@ import {
   GraduationCap,
   ArrowUpRight,
   ChevronDown,
+  ChevronLeft,
   Check,
   BookOpen,
   UserCheck,
@@ -42,6 +43,8 @@ import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { levelLabel } from '../utils/gradeLevels';
 import { hasUsableClassLink } from '../utils/lessonHome';
+import { generateUpcomingSlots } from '../utils/bookingSlots';
+import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -219,10 +222,63 @@ export default function ParentDashboard({
 
   // Reschedule & No-Show States
   const [reschedulingSession, setReschedulingSession] = useState(null);
-  const [rescheduleDay, setRescheduleDay] = useState('');
-  const [rescheduleTime, setRescheduleTime] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
+  // Reschedule calendar picker: the session teacher's bookable slots,
+  // generated from their own published availability by the SAME
+  // generator the booking modal uses (src/utils/bookingSlots.js) — a
+  // day can be picked exactly when the teacher could be booked that
+  // day, and the pick is a real { day, time, dateString } slot, never
+  // free text. rescheduleDate/rescheduleTime hold the current pick.
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
+  const [rescheduleMonth, setRescheduleMonth] = useState(null); // { year, month } 0-based month
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+
+  const closeRescheduleModal = () => {
+    setReschedulingSession(null);
+    setRescheduleSlots([]);
+    setRescheduleMonth(null);
+    setRescheduleDate('');
+    setRescheduleTime('');
+    setRescheduleReason('');
+  };
+
+  // Load the session teacher's availability whenever the modal opens:
+  // the teachers prop first (same records the booking modal reads),
+  // the public profile endpoint as the fallback.
+  useEffect(() => {
+    if (!reschedulingSession) return;
+    let cancelled = false;
+    setRescheduleSlotsLoading(true);
+    setRescheduleDate('');
+    setRescheduleTime('');
+    const fromProp = (teachers || []).find(t => t && ((t.uid || t.id) === reschedulingSession.teacherId || t.id === reschedulingSession.teacherId));
+    const applyRecord = (record) => {
+      if (cancelled) return;
+      const tz = record?.timezone || reschedulingSession.timezone || 'Africa/Lagos';
+      const slots = generateUpcomingSlots(record?.availability || {}, { timezone: tz });
+      setRescheduleSlots(slots);
+      const anchor = parseSlotDateString(slots[0]?.dateString) || (() => {
+        const n = new Date();
+        return { year: n.getFullYear(), month: n.getMonth() };
+      })();
+      setRescheduleMonth({ year: anchor.year, month: anchor.month });
+      setRescheduleSlotsLoading(false);
+    };
+    if (fromProp && fromProp.availability) {
+      applyRecord(fromProp);
+    } else if (reschedulingSession.teacherId) {
+      fetch(`${API_BASE}/teachers/${reschedulingSession.teacherId}`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(rec => applyRecord(rec || fromProp || {}))
+        .catch(() => applyRecord(fromProp || {}));
+    } else {
+      applyRecord(fromProp || {});
+    }
+    return () => { cancelled = true; };
+  }, [reschedulingSession]);
 
   const handleReportNoShow = async (session) => {
     const reason = window.prompt("Please state how long you waited and what occurred (e.g. 'Waited 15 minutes, educator did not enter classroom'):", "Waited 15 minutes, educator was not present in the live classroom.");
@@ -248,8 +304,9 @@ export default function ParentDashboard({
 
   const handleSubmitReschedule = async (e) => {
     e.preventDefault();
-    if (!reschedulingSession || !rescheduleDay || !rescheduleTime) {
-      alert("Please select proposed day and time.");
+    const pickedSlot = rescheduleSlots.find(s => s.dateString === rescheduleDate && s.time === rescheduleTime);
+    if (!reschedulingSession || !pickedSlot) {
+      alert("Please pick a day and time from the tutor's availability.");
       return;
     }
 
@@ -259,17 +316,19 @@ export default function ParentDashboard({
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
-          proposedSlot: { day: rescheduleDay, time: rescheduleTime },
+          proposedSlot: {
+            day: pickedSlot.day,
+            time: pickedSlot.time,
+            dateString: pickedSlot.dateString,
+            durationMinutes: 60
+          },
           reason: rescheduleReason
         })
       });
       const data = await res.json();
       if (res.ok) {
         alert("✓ Reschedule request sent to educator. You will receive an in-app notice when they respond.");
-        setReschedulingSession(null);
-        setRescheduleDay('');
-        setRescheduleTime('');
-        setRescheduleReason('');
+        closeRescheduleModal();
         fetchDashboard();
       } else {
         alert(`Error: ${data.error || 'Failed to request reschedule'}`);
@@ -3380,13 +3439,30 @@ export default function ParentDashboard({
       )}
 
       {/* RESCHEDULE SESSION MODAL */}
-      {reschedulingSession && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-xs" onClick={() => setReschedulingSession(null)} />
-          <div className="relative bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] w-full max-w-md p-6 sm:p-8 shadow-2xl z-10 font-sans text-xs animate-fade-up">
+      {reschedulingSession && (() => {
+        const slotsByDate = groupSlotsByDate(rescheduleSlots);
+        const selectableDates = new Set(slotsByDate.keys());
+        const firstSlotMonth = parseSlotDateString(rescheduleSlots[0]?.dateString);
+        const lastSlotMonth = parseSlotDateString(rescheduleSlots[rescheduleSlots.length - 1]?.dateString);
+        const canPrevMonth = rescheduleMonth && firstSlotMonth
+          ? monthOrdinal(rescheduleMonth.year, rescheduleMonth.month) > monthOrdinal(firstSlotMonth.year, firstSlotMonth.month)
+          : false;
+        const canNextMonth = rescheduleMonth && lastSlotMonth
+          ? monthOrdinal(rescheduleMonth.year, rescheduleMonth.month) < monthOrdinal(lastSlotMonth.year, lastSlotMonth.month)
+          : false;
+        const todayParts = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; })();
+        const monthCells = rescheduleMonth
+          ? calendarMonthGrid(rescheduleMonth.year, rescheduleMonth.month, selectableDates, todayParts)
+          : [];
+        const pickedDaySlots = rescheduleDate ? (slotsByDate.get(rescheduleDate) || []) : [];
+        const pickedSlot = pickedDaySlots.find(s => s.time === rescheduleTime) || null;
+        return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-xs" onClick={closeRescheduleModal} />
+          <div className="relative bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] w-full max-w-md p-4 sm:p-8 shadow-2xl z-10 font-sans text-xs animate-fade-up max-h-[92vh] overflow-y-auto">
             <button
               type="button"
-              onClick={() => setReschedulingSession(null)}
+              onClick={closeRescheduleModal}
               className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20 cursor-pointer"
             >
               ✕
@@ -3407,26 +3483,100 @@ export default function ParentDashboard({
             <form onSubmit={handleSubmitReschedule} className="space-y-4">
               <div>
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Day / Date</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Wednesday, Nov 26"
-                  value={rescheduleDay}
-                  onChange={(e) => setRescheduleDay(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs"
-                />
+                {rescheduleSlotsLoading ? (
+                  <p className="text-[11px] text-brand-charcoal/60 bg-white border border-brand-moss/15 rounded-xl px-4 py-3">
+                    Loading {reschedulingSession.teacherName}'s availability…
+                  </p>
+                ) : rescheduleSlots.length === 0 ? (
+                  <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 leading-relaxed">
+                    {reschedulingSession.teacherName} hasn't published any availability for the next two weeks, so there is no time to pick here yet. Message the tutor to agree a time, or check back once they publish their hours.
+                  </p>
+                ) : (
+                  <div className="bg-white border border-brand-moss/15 rounded-2xl p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <button
+                        type="button"
+                        aria-label="Previous month"
+                        disabled={!canPrevMonth}
+                        onClick={() => setRescheduleMonth(m => shiftMonth(m.year, m.month, -1))}
+                        className="w-11 h-11 flex items-center justify-center rounded-full border border-brand-moss/15 text-brand-moss enabled:hover:bg-brand-moss/5 disabled:opacity-30 transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="font-heading font-bold text-sm text-brand-moss">
+                        {rescheduleMonth ? monthTitle(rescheduleMonth.year, rescheduleMonth.month) : ''}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Next month"
+                        disabled={!canNextMonth}
+                        onClick={() => setRescheduleMonth(m => shiftMonth(m.year, m.month, 1))}
+                        className="w-11 h-11 flex items-center justify-center rounded-full border border-brand-moss/15 text-brand-moss enabled:hover:bg-brand-moss/5 disabled:opacity-30 transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1 text-center font-heading font-bold text-[10px] uppercase tracking-wider text-brand-charcoal/45 mb-1">
+                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <span key={d} className="py-1">{d}</span>)}
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {monthCells.map(cell => (
+                        <button
+                          key={cell.dateString}
+                          type="button"
+                          disabled={!cell.inMonth || !cell.selectable}
+                          onClick={() => { setRescheduleDate(cell.dateString); setRescheduleTime(''); }}
+                          aria-label={cell.dateString}
+                          className={`h-11 rounded-xl font-heading font-bold text-xs flex items-center justify-center transition-colors ${
+                            !cell.inMonth
+                              ? 'invisible'
+                              : !cell.selectable
+                                ? 'text-brand-charcoal/25 cursor-not-allowed'
+                                : rescheduleDate === cell.dateString
+                                  ? 'bg-brand-clay text-white shadow-sm cursor-pointer'
+                                  : `bg-brand-cream hover:bg-brand-clay/10 text-brand-charcoal cursor-pointer ${cell.isToday ? 'ring-1 ring-brand-clay' : ''}`
+                          }`}
+                        >
+                          {cell.dayOfMonth}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-brand-charcoal/55 mt-2 leading-relaxed">
+                      Only days {reschedulingSession.teacherName} teaches can be picked — the times below come from their published availability.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>
                 <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Time</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 4:00 PM - 5:00 PM WAT"
-                  value={rescheduleTime}
-                  onChange={(e) => setRescheduleTime(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs"
-                />
+                {!rescheduleDate ? (
+                  <p className="text-[11px] text-brand-charcoal/60 bg-white border border-brand-moss/15 rounded-xl px-4 py-3">
+                    Pick a day above first — the tutor's times for that day will appear here.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {pickedDaySlots.map(slot => (
+                      <button
+                        key={`${slot.dateString}-${slot.time}`}
+                        type="button"
+                        onClick={() => setRescheduleTime(slot.time)}
+                        className={`min-h-[44px] px-4 rounded-full border font-heading font-bold text-xs flex items-center transition-colors cursor-pointer ${
+                          rescheduleTime === slot.time
+                            ? 'bg-brand-moss text-white border-brand-moss shadow-sm'
+                            : 'bg-white border-brand-moss/20 text-brand-charcoal hover:border-brand-clay'
+                        }`}
+                      >
+                        {slot.time}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {pickedSlot && (
+                  <p className="text-[11px] text-brand-moss font-semibold mt-2">
+                    New time: {pickedSlot.day} at {pickedSlot.time} ({sessionZoneAbbr(reschedulingSession)})
+                  </p>
+                )}
               </div>
 
               <div>
@@ -3444,14 +3594,14 @@ export default function ParentDashboard({
               <div className="pt-2 flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setReschedulingSession(null)}
+                  onClick={closeRescheduleModal}
                   className="flex-1 py-3 border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingReschedule}
+                  disabled={isSubmittingReschedule || !pickedSlot}
                   className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md disabled:opacity-50"
                 >
                   {isSubmittingReschedule ? 'Sending...' : 'Send Request'}
@@ -3460,7 +3610,8 @@ export default function ParentDashboard({
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
     </section>
   );

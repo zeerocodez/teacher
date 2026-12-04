@@ -16,7 +16,7 @@ import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs } from './lib/security.js';
+import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
@@ -6055,6 +6055,22 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
   const session = db.findOne('sessions', s => s.id === id);
   if (!session) return res.status(404).json({ error: "Session not found." });
 
+  // Structured proposals (the calendar picker's shape) are validated
+  // against the teacher's stored availability and rebuilt in canonical
+  // form before they are stored — a real dateString, a published time,
+  // and a display label that always matches the date. Free-text
+  // proposals from cached old bundles carry no dateString and keep the
+  // legacy behaviour below, unchanged.
+  let slotToStore = proposedSlot;
+  if (typeof proposedSlot.dateString === 'string' && proposedSlot.dateString.trim()) {
+    const teacherRecord = db.findOne('teachers', t => t.uid === session.teacherId || t.id === session.teacherId);
+    const verdict = validateProposedSlot(teacherRecord, proposedSlot, {
+      timezone: session.timezone || teacherRecord?.timezone || 'Africa/Lagos'
+    });
+    if (verdict.error) return res.status(400).json({ error: verdict.error });
+    slotToStore = verdict.slot;
+  }
+
   const isParent = session.parentId === req.user.uid;
   const isTeacher = session.teacherId === req.user.uid;
   if (!isParent && !isTeacher && req.user.role !== 'Admin') {
@@ -6076,7 +6092,7 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
     requesterRole,
     requesterName,
     originalSlot: session.slot,
-    proposedSlot,
+    proposedSlot: slotToStore,
     reason: reason ? sanitizeText(reason) : 'Schedule adjustment requested',
     status: 'Pending_Approval',
     createdAt: new Date().toISOString()
@@ -6092,7 +6108,7 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
     recipientUid,
     'reschedule_requested',
     'Session Reschedule Requested',
-    `${requesterName} requested to reschedule session on ${session.slot?.day || 'scheduled date'} to ${proposedSlot.day} at ${proposedSlot.time}. Please review in your dashboard.`
+    `${requesterName} requested to reschedule session on ${session.slot?.day || 'scheduled date'} to ${slotToStore.day} at ${slotToStore.time}. Please review in your dashboard.`
   );
 
   res.json({

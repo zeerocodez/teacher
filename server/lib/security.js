@@ -231,6 +231,108 @@ export function slotIntervalMs(slot) {
   return { start, end: start + duration * 60000 };
 }
 
+// ── Reschedule proposal integrity ────────────────────────────────────────
+// A reschedule proposal made from the calendar picker carries a real
+// calendar date (dateString) beside its display strings. The server —
+// never the client — decides what may be proposed: the date must be a
+// real calendar date, not in the past, and the time must be one the
+// teacher actually publishes for that weekday in their stored grid
+// (the legacy 'Tomorrow' key rules for tomorrow, exactly as the slot
+// generator in src/utils/bookingSlots.js treats it). The stored
+// proposal is rebuilt from the validated parts, so the display label
+// can never disagree with the structured date. Free-text proposals
+// without a dateString (the old client's shape) are not judged here —
+// the endpoint keeps accepting them unchanged for cached old bundles.
+
+const SLOT_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// The en-US display label for a YYYY-MM-DD calendar date ("Sat, Dec 5,
+// 2026") — the same label bookingSlots.js stamps on generated slots.
+// Null when the string is not a real calendar date.
+export function slotDayLabel(dateString) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof dateString === 'string' ? dateString.trim() : '');
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+  return d.toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+// Tomorrow's calendar date (YYYY-MM-DD) on the wall clock of
+// `timezone` — the frame the 'Tomorrow' availability key is relative
+// to. Falls back to the UTC frame when the zone name is unusable.
+function zoneTomorrowString(now, timezone) {
+  let parts = null;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+    });
+    const found = {};
+    for (const part of fmt.formatToParts(now)) {
+      if (part.type !== 'literal') found[part.type] = Number(part.value);
+    }
+    if (found.year && found.month && found.day) parts = found;
+  } catch { /* unusable zone name — fall through to UTC */ }
+  if (!parts) {
+    parts = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
+  }
+  const d = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 1));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+// Validate + normalize a structured reschedule proposal against the
+// teacher's stored availability grid. Returns { slot } — the canonical
+// { day, time, dateString, durationMinutes } to store — or { error }
+// with a parent-readable message.
+export function validateProposedSlot(teacher, proposedSlot, { now = new Date(), timezone = 'Africa/Lagos' } = {}) {
+  if (!proposedSlot || typeof proposedSlot !== 'object') {
+    return { error: 'Proposed day and time are required.' };
+  }
+  const dateString = typeof proposedSlot.dateString === 'string' ? proposedSlot.dateString.trim() : '';
+  const label = slotDayLabel(dateString);
+  if (!label) return { error: 'Please pick a real calendar date for the new time.' };
+  const time = typeof proposedSlot.time === 'string' ? proposedSlot.time.trim() : '';
+  if (!time || parseSlotTimeToMinutes(time) === null) {
+    return { error: 'Please pick one of the tutor’s published times.' };
+  }
+
+  const [year, month, day] = dateString.split('-').map(Number);
+  const dayStart = Date.UTC(year, month - 1, day);
+  // Past-date guard with a day's slack: the platform timeline is
+  // UTC-anchored (see slotIntervalMs) while pickers work on the
+  // teacher's wall clock, so a hard UTC-midnight cut would reject
+  // legitimate same-day picks near midnight in served zones. A date a
+  // full day or more behind UTC today is backdated in every zone the
+  // platform serves.
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  if (dayStart < todayUtc - 86400000) {
+    return { error: 'The proposed date is in the past. Please pick a future day.' };
+  }
+
+  const grid = teacher?.availability;
+  if (!grid || typeof grid !== 'object' || Array.isArray(grid) || Object.keys(grid).length === 0) {
+    return { error: 'This tutor has not published availability, so a new time cannot be verified. Please contact EduVistar support.' };
+  }
+  const keys = Object.keys(grid);
+  const timesFor = (name) => {
+    const key = keys.find((k) => k.toLowerCase() === name.toLowerCase());
+    return key && Array.isArray(grid[key]) ? grid[key] : [];
+  };
+  let allowed = timesFor(SLOT_WEEKDAYS[new Date(dayStart).getUTCDay()]);
+  if (dateString === zoneTomorrowString(now, timezone)) {
+    allowed = [...allowed, ...timesFor('Tomorrow')];
+  }
+  if (!allowed.some((t) => typeof t === 'string' && t.trim() === time)) {
+    return { error: `The tutor is not available at ${time} on ${label}. Please pick one of their published times.` };
+  }
+  return { slot: { day: label, time, dateString, durationMinutes: SESSION_DURATION_MINUTES } };
+}
+
 function legacySlotKey(slot) {
   if (!slot || typeof slot !== 'object') return null;
   const day = slot.dateString || slot.day;
