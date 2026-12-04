@@ -220,7 +220,13 @@ test('B: auth success no longer force-routes teachers into onboarding', () => {
   assert.equal(app.includes("cleanUser.status === 'onboarding'"), false);
   assert.equal(app.includes("data.status === 'onboarding'"), false);
   // Teachers land on the dashboard with the onboarding flag cleared.
-  assert.match(app, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(1 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);\s*\n\s*setCurrentView\('dashboard'\);/);
+  // (Re-pinned 4 Dec 2026: the dashboard landing moved out of the Teacher
+  // branch when Emmanuel's login rule was generalised to EVERY role —
+  // the flag is still cleared in the branch and the unconditional
+  // setCurrentView('dashboard') now follows it in handleAuthSuccess.
+  // Behaviour unchanged for teachers; see loginLandsOnDashboard.test.js.)
+  assert.match(app, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(1 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);/);
+  assert.match(app, /\/\/ Emmanuel's rule \(4 Dec 2026\): after ANY successful login or\s*\n\s*\/\/ registration[\s\S]*?setCurrentView\('dashboard'\);\s*\n\s*\};/);
 });
 
 test('B: onboarding stays deliberately reachable, including from the dashboard', () => {

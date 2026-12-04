@@ -912,26 +912,22 @@ export default function App() {
       return;
     }
 
-    if (cleanUser.role === 'Admin') {
-      setCurrentView('dashboard');
-    } else if (cleanUser.role === 'Teacher') {
+    if (cleanUser.role === 'Teacher') {
       // Emmanuel's rule (1 Dec 2026): once a teacher signs up — and
       // likewise when they sign back in — they land on their teacher
       // dashboard. Finishing the application (documents, intro video)
       // happens from the dashboard via "Complete Your Application",
       // not as an imposed first screen.
       setIsTutorOnboarding(false);
-      setCurrentView('dashboard');
-    } else if (cleanUser.role === 'Parent' && options.isRegistration) {
-      // Emmanuel's rule (30 Nov 2026): a brand-new parent goes straight to
-      // their dashboard after registering. Login behaviour is unchanged.
-      setCurrentView('dashboard');
-    } else {
-      // For Parents (login) & students: keep the home page alive unless they explicitly visited dashboard
-      if (currentView !== 'dashboard') {
-        setCurrentView('home');
-      }
     }
+    // Emmanuel's rule (4 Dec 2026): after ANY successful login or
+    // registration — email or Google, every role (Admin, Teacher, Parent,
+    // Student) — land directly on that role's dashboard. No homepage
+    // stop, no "GO TO DASHBOARD" click. (This generalises the earlier
+    // per-role rules: teachers 1 Dec, new parents 30 Nov.) Browsing the
+    // public site afterwards stays one header toggle away, and a pending
+    // booking intent still takes precedence (handled above).
+    setCurrentView('dashboard');
   };
 
   const handleAuthSubmit = async (e) => {
