@@ -695,6 +695,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   // box open, and the reason being typed (a reason is required).
   const [disapproveBoxFor, setDisapproveBoxFor] = useState(null);
   const [disapproveReason, setDisapproveReason] = useState('');
+  // Decline Request: which card has the decline-reason box open, and
+  // the reason being typed (required, recorded with the decision —
+  // the requester is told courteously, never sent the internal note).
+  const [declineBoxFor, setDeclineBoxFor] = useState(null);
+  const [declineReason, setDeclineReason] = useState('');
 
   const fetchTutorRequests = async () => {
     setLoadingRequests(true);
@@ -836,6 +841,36 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Decline Request: closes the REQUEST itself (the match decision
+  // above only settles a proposed match). A reason is required; the
+  // server records it on the request's requestDecisionLog, clears any
+  // unapproved proposal, and notifies the requester in-app + email.
+  const handleDeclineRequest = async (requestId) => {
+    const reason = declineReason.trim();
+    if (!reason) {
+      alert('A reason is required to decline a request — it is recorded with the decision.');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/tutor-requests/${requestId}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ requestDecision: 'decline', requestDecisionReason: reason })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.request) {
+        setTutorRequests(prev => prev.map(r => r.id === requestId ? { ...r, ...data.request } : r));
+        setDeclineBoxFor(null);
+        setDeclineReason('');
+      } else {
+        alert(data?.error || 'Failed to decline the request. Please try again.');
+      }
+    } catch (err) {
+      console.error("Failed to decline tutor request:", err);
+      alert('Failed to decline the request. Please try again.');
+    }
+  };
+
   // Internal response-time visibility (no customer-facing time promise is
   // made — Emmanuel removed the "Matched in 4h" promise on 2 Dec 2026):
   // how long a request has been waiting, flagged overdue for the ops team
@@ -850,7 +885,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       : mins < 60 * 24
         ? `${Math.floor(mins / 60)}h ${mins % 60}m old`
         : `${Math.floor(mins / (60 * 24))}d ${Math.floor((mins % (60 * 24)) / 60)}h old`;
-    const overdue = (!req.assignedTeacherId || req.matchApprovalStatus === 'Awaiting Approval') && req.status !== 'Closed' && req.status !== 'Matched' && ms > 4 * 60 * 60 * 1000;
+    const overdue = (!req.assignedTeacherId || req.matchApprovalStatus === 'Awaiting Approval') && req.status !== 'Closed' && req.status !== 'Matched' && req.status !== 'Declined' && ms > 4 * 60 * 60 * 1000;
     return { label, overdue };
   };
 
@@ -1902,15 +1937,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const pendingPayouts = payouts.filter(p => p.status === 'Pending');
   const failedPayouts = payouts.filter(p => p.status === 'Failed');
   const openDisputes = disputes.filter(d => d.status === 'Pending' || d.status === 'Open');
-  const unassignedRequests = tutorRequests.filter(r => (!r.assignedTeacherId || r.matchApprovalStatus === 'Awaiting Approval') && r.status !== 'Closed' && r.status !== 'Matched');
+  const unassignedRequests = tutorRequests.filter(r => (!r.assignedTeacherId || r.matchApprovalStatus === 'Awaiting Approval') && r.status !== 'Closed' && r.status !== 'Matched' && r.status !== 'Declined');
   // Landing completions (gap audit A1/A2): the combined backlog above
   // mixes two different operator actions — split them for the queue
   // surfaces. "Awaiting your match decision" (a tutor is proposed and
   // only the admin's Approve/Disapprove is outstanding) is disjoint
   // from "nobody assigned yet"; together they sum to the combined
   // count the Requests tab label keeps using.
-  const matchApprovalRequests = tutorRequests.filter(r => r.matchApprovalStatus === 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched');
-  const unassignedOnlyRequests = tutorRequests.filter(r => !r.assignedTeacherId && r.matchApprovalStatus !== 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched');
+  const matchApprovalRequests = tutorRequests.filter(r => r.matchApprovalStatus === 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched' && r.status !== 'Declined');
+  const unassignedOnlyRequests = tutorRequests.filter(r => !r.assignedTeacherId && r.matchApprovalStatus !== 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched' && r.status !== 'Declined');
   const overdueOnlyRequests = unassignedOnlyRequests.filter(r => requestAge(r).overdue);
   // The ₦ actually waiting on the payout decision (A2): summed from
   // the same payouts feed the queue renders — count alone hid the size.
@@ -5518,7 +5553,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               { id: 'Pending Match', label: `Pending Match (${tutorRequests.filter(r => r.status === 'Pending Match').length})` },
               { id: 'Contacted', label: `Contacted (${tutorRequests.filter(r => r.status === 'Contacted').length})` },
               { id: 'Matched', label: `Matched (${tutorRequests.filter(r => r.status === 'Matched').length})` },
-              { id: 'Closed', label: `Closed (${tutorRequests.filter(r => r.status === 'Closed').length})` }
+              { id: 'Closed', label: `Closed (${tutorRequests.filter(r => r.status === 'Closed').length})` },
+              { id: 'Declined', label: `Declined (${tutorRequests.filter(r => r.status === 'Declined').length})` }
             ].map(tab => (
               <button
                 key={tab.id}
@@ -5606,7 +5642,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </span>
                         </div>
 
-                        {/* Status Selector Dropdown */}
+                        {/* Status Selector Dropdown — a Declined request
+                            shows a static pill instead: 'Declined' is
+                            terminal and is only ever set by the Decline
+                            Request action (reason + notification), never
+                            by this free status select. */}
+                        {req.status === 'Declined' ? (
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full border bg-rose-50 text-rose-800 border-rose-300">
+                            Declined
+                          </span>
+                        ) : (
                         <select
                           value={req.status || 'Pending Match'}
                           onChange={(e) => handleUpdateRequestStatus(req.id, e.target.value)}
@@ -5625,6 +5670,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <option value="Matched">Matched</option>
                           <option value="Closed">Closed</option>
                         </select>
+                        )}
                       </div>
 
                       {/* Request Specs Matrix */}
@@ -5864,6 +5910,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         );
                       })()}
 
+                      {/* The decline record, when this request was
+                          declined: who decided, when, and the internal
+                          reason (full history: requestDecisionLog).
+                          The requester received the courteous platform
+                          message, not this note. */}
+                      {req.status === 'Declined' && Array.isArray(req.requestDecisionLog) && (() => {
+                        const declineEntry = [...req.requestDecisionLog].reverse().find(e => e.action === 'declined');
+                        if (!declineEntry) return null;
+                        return (
+                          <div className="bg-rose-50/60 border border-rose-300/30 rounded-xl px-3.5 py-2.5 text-[11px] font-sans text-rose-900">
+                            Request declined{declineEntry.at ? ` · ${new Date(declineEntry.at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            {declineEntry.reason ? `: "${declineEntry.reason}"` : ''}
+                            {' '}— the requester has been notified.
+                          </div>
+                        );
+                      })()}
+
                       {/* Actions Strip */}
                       <div className="pt-2 border-t border-brand-moss/10 flex flex-wrap items-center justify-between gap-3">
                         <button
@@ -5888,6 +5951,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <span>{isMatchingThis ? 'Hide Match Panel' : 'Manual Tutor Search'}</span>
                         </button>
 
+                        {/* Decline Request: closes the request itself
+                            while it still awaits a match. The reason
+                            box below the strip collects the required
+                            reason before anything is sent. */}
+                        {(req.status === 'Pending Match' || req.status === 'Contacted') && declineBoxFor !== req.id && (
+                          <button
+                            type="button"
+                            onClick={() => { setDeclineBoxFor(req.id); setDeclineReason(''); }}
+                            className="py-2 px-4 rounded-full border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Decline Request</span>
+                          </button>
+                        )}
+
                         <a
                           href={`https://wa.me/${phoneClean}?text=${encodeURIComponent(
                             `Hello ${req.parentName}! This is EduVista Africa Academic Advisors. We received your tutor request for ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.studentClass}). We are preparing your verified educator match proposals now!`
@@ -5900,6 +5978,43 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <span>WhatsApp Parent</span>
                         </a>
                       </div>
+
+                      {/* Decline-reason box (mirrors the disapprove
+                          box): the reason is required and recorded on
+                          the request; the requester is notified with
+                          the courteous platform message. */}
+                      {declineBoxFor === req.id && (req.status === 'Pending Match' || req.status === 'Contacted') && (
+                        <div className="bg-rose-50/60 border border-rose-300/40 rounded-2xl p-4 space-y-2">
+                          <span className="font-heading font-bold text-[11px] text-rose-900 uppercase tracking-wider block">
+                            Decline this request — the parent will be notified
+                          </span>
+                          <input
+                            type="text"
+                            value={declineReason}
+                            onChange={(e) => setDeclineReason(e.target.value)}
+                            placeholder="Reason for declining this request (required — recorded with the decision, not sent to the parent)"
+                            className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-brand-charcoal outline-none focus:border-rose-400"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={!declineReason.trim()}
+                              onClick={() => handleDeclineRequest(req.id)}
+                              className="py-2 px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Confirm Decline</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setDeclineBoxFor(null); setDeclineReason(''); }}
+                              className="py-2 px-3 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Matching Drawer */}
                       {isMatchingThis && (

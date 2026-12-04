@@ -2887,7 +2887,9 @@ export default function ParentDashboard({
         <div className="space-y-6 animate-fade-up">
           {/* My Tutor Requests — concierge requests this parent submitted,
               with an honest status derived from the request record:
-              Received → Matching (smart shortlist found) → Tutor Assigned. */}
+              Received → Matching (smart shortlist found) → Tutor Assigned.
+              A declined request stays listed as Declined, with the
+              invitation to submit a new request — it never just vanishes. */}
           {myTutorRequests.length > 0 && (
             <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
               <div className="flex items-center justify-between mb-1">
@@ -2905,7 +2907,9 @@ export default function ParentDashboard({
                 {myTutorRequests.map(r => {
                   const stage = r.status === 'Closed'
                     ? { label: 'Closed', cls: 'bg-gray-100 text-gray-600 border-gray-300' }
-                    : r.assignedTeacherId
+                    : r.status === 'Declined'
+                      ? { label: 'Declined', cls: 'bg-rose-50 text-rose-800 border-rose-300' }
+                      : r.assignedTeacherId
                       ? { label: 'Tutor Assigned', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
                       : (r.matchCount || 0) > 0
                         ? { label: 'Matching — tutors found', cls: 'bg-blue-50 text-blue-800 border-blue-300' }
@@ -2925,9 +2929,14 @@ export default function ParentDashboard({
                             Assigned tutor: {r.assignedTeacherName || 'Confirmed by the EduVista team'}
                           </span>
                         )}
-                        {!r.assignedTeacherId && (r.matchCount || 0) > 0 && (
+                        {!r.assignedTeacherId && (r.matchCount || 0) > 0 && r.status !== 'Declined' && (
                           <span className="font-sans text-[11px] text-brand-charcoal/55 block mt-0.5">
                             {r.matchCount} tutor{r.matchCount === 1 ? '' : 's'} matched your criteria — an advisor is reviewing them now.
+                          </span>
+                        )}
+                        {r.status === 'Declined' && (
+                          <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-0.5">
+                            We were unable to take on this request at this time. You are welcome to submit a new request with adjusted details — we will be glad to look again.
                           </span>
                         )}
                       </div>

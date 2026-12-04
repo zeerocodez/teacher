@@ -78,8 +78,12 @@ test('endpoint: stats growth deltas count only this Lagos week’s sign-ups', as
 
 test('dashboard: match approvals are broken out as their own queue, disjoint from unassigned', () => {
   const src = readSrc('src/components/AdminDashboard.jsx');
-  assert.match(src, /const matchApprovalRequests = tutorRequests\.filter\(r => r\.matchApprovalStatus === 'Awaiting Approval' && r\.status !== 'Closed' && r\.status !== 'Matched'\)/);
-  assert.match(src, /const unassignedOnlyRequests = tutorRequests\.filter\(r => !r\.assignedTeacherId && r\.matchApprovalStatus !== 'Awaiting Approval' && r\.status !== 'Closed' && r\.status !== 'Matched'\)/);
+  // Re-pinned 4 Dec 2026 (Decline Request build): both queues also
+  // exclude 'Declined' — a declined request has no assignment and no
+  // awaiting approval, so without the exclusion it would leak into
+  // the unassigned queue. Disjointness intent unchanged.
+  assert.match(src, /const matchApprovalRequests = tutorRequests\.filter\(r => r\.matchApprovalStatus === 'Awaiting Approval' && r\.status !== 'Closed' && r\.status !== 'Matched' && r\.status !== 'Declined'\)/);
+  assert.match(src, /const unassignedOnlyRequests = tutorRequests\.filter\(r => !r\.assignedTeacherId && r\.matchApprovalStatus !== 'Awaiting Approval' && r\.status !== 'Closed' && r\.status !== 'Matched' && r\.status !== 'Declined'\)/);
   assert.match(src, />Match Approvals</);
   assert.match(src, /title: 'Match approvals awaiting decision'/);
   assert.match(src, /count: unassignedOnlyRequests\.length/);

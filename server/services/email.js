@@ -791,6 +791,32 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
     `);
     }
+  } else if (templateName === 'tutor_request_declined') {
+    // Tutor-request decline (admin Decline Request action —
+    // server/lib/tutorRequestEmail.js builds templateData from the
+    // request record). Courteous and truthful: we are unable to take
+    // on the request at this time, with an open invitation to submit
+    // a new request with adjusted details. The admin's internal
+    // decline reason is deliberately NOT in templateData and never
+    // reaches the parent.
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const requestLine = `${templateData.subjectsLabel || 'tutoring'}${templateData.studentClass ? ` (${templateData.studentClass})` : ''}${templateData.locationCity ? ` in ${templateData.locationCity}` : ''}`;
+    body = `Hello ${templateData.parentName},\n\nThank you for your request for ${requestLine}.\n\nAfter careful review, we are unable to take on this request at this time. We would rather tell you plainly now than keep you waiting while we search without success.\n\nIf your needs change, you are very welcome to submit a new request with adjusted details — for example a different schedule, lesson mode or area — and we will be glad to look again. You can also browse our verified teachers and book directly at ${APP_URL}/.\n\nWarm regards,\nThe EduVistar Team`;
+    htmlBody = getHtmlWrapper(subject, `
+      <div style="text-align: center; margin-bottom: 25px;">
+        <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Request Update</span>
+      </div>
+      <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">An update on your tutor request.</h2>
+      <p>Hello <strong>${esc(templateData.parentName)}</strong>,</p>
+      <p>Thank you for your request for <strong>${esc(requestLine)}</strong>.</p>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5;">
+        After careful review, we are unable to take on this request at this time. We would rather tell you plainly now than keep you waiting while we search without success.
+      </p>
+      <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
+        If your needs change, you are very welcome to submit a new request with adjusted details — for example a different schedule, lesson mode or area — and we will be glad to look again. You can also browse our verified teachers and book directly at any time.
+      </p>
+      <p style="margin-top: 30px; font-size: 14px;">Warm regards,<br>The EduVistar Team</p>
+    `);
   } else if (templateName === 'admin_notification' || templateName === 'custom' || templateName === 'alert') {
 
     body = `Dear ${templateData.displayName || 'User'},\n\nWe have a new update for you regarding your EduVista account:\n\n${templateData.message}\n\nTo view this update and take action, please log in to your dashboard at ${APP_URL}/\n\nWarm regards,\nEduVista Administration`;

@@ -38,7 +38,7 @@ import { computeAdminPulse } from './lib/adminPulse.js';
 import { teacherNoShowEligibility, computeNoShowSummary, NO_SHOW_STATUS, NO_SHOW_STRIKE_LIMIT } from './lib/noShow.js';
 import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
 import { recordEscrowCronRun, readEscrowCronRun } from './lib/cronRuns.js';
-import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
+import { sendTutorRequestAcknowledgement, sendTutorRequestDeclined } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
 import { buildLearnerPassport, buildPassportSummary, passportSummaryLine, renderPassportHtml } from './lib/progressPassport.js';
@@ -2232,6 +2232,35 @@ async function notifyTutorAssignment(request, teacherId) {
   }
 }
 
+// ── Decline Request notifications (Emmanuel, 4 Dec 2026) ─────────────
+// Declining a concierge REQUEST (as opposed to disapproving a proposed
+// match) closes it, so the requester must hear it from the platform —
+// never silence. Two existing channels, both best-effort (a failure
+// never un-decides the request): an in-app notification when the
+// requester has a registered account, and an email to the address
+// captured on the request itself. The copy is the courteous platform
+// message — the admin's internal decline reason stays on the record's
+// requestDecisionLog for admin/audit only and is never sent. A
+// proposed-but-unapproved tutor is NOT notified: under the match gate
+// they were never told about the proposal in the first place.
+async function notifyRequestDeclined(request) {
+  const subjectsLabel = (request.subjects || []).join(', ') || 'tutoring';
+  try {
+    const parentAccount = findRequesterAccount(request);
+    if (parentAccount) {
+      await createNotification(parentAccount.uid, 'tutor_request', 'Update on Your Tutor Request',
+        `Thank you for your request for ${subjectsLabel}. After review, we are unable to take on this request at this time. You are welcome to submit a new request with adjusted details — we will be glad to look again.`);
+    }
+  } catch (notifErr) {
+    console.error('[CONCIERGE] Decline in-app notification failed:', notifErr);
+  }
+  try {
+    sendTutorRequestDeclined({ request });
+  } catch (emailErr) {
+    console.error('[CONCIERGE] Decline email failed:', emailErr);
+  }
+}
+
 // POST Submit a Concierge Tutor Request (for Parents)
 // Public concierge intake — unauthenticated by design, so it sits behind
 // the same dedicated public-action limiter as /api/waitlist (F-10):
@@ -2635,9 +2664,27 @@ app.get('/api/tutor-requests', authenticateToken, requireRole(['Admin']), (req, 
 //     decision (admin, tutor, reason, timestamp) is appended to
 //     matchApprovalLog, the audit trail on the record.
 // Online requests are untouched: assignment is the match, as before.
+//
+// Decline Request (Emmanuel, 4 Dec 2026): the gate above decides a
+// proposed MATCH; this decides the REQUEST itself, sent as
+// { requestDecision: 'decline', requestDecisionReason }:
+//   - a reason is REQUIRED (recorded with the decision, admin/audit
+//     only — the requester receives the courteous platform message);
+//   - only a request still awaiting its match ('Pending Match' or
+//     'Contacted') can be declined — a 'Matched' request has a live
+//     assignment and a 'Closed'/'Declined' one is already settled;
+//   - the status becomes the terminal 'Declined', any unapproved
+//     proposal is cleared (its tutor was never notified, and is not
+//     notified now), the decision is appended to requestDecisionLog,
+//     and the requester is notified in-app (when registered) and by
+//     email (notifyRequestDeclined). The request stays visible to the
+//     parent in /api/tutor-requests/mine, shown as Declined.
+// 'Declined' can ONLY be reached through this decision: the generic
+// status path below refuses it as a target and refuses to move a
+// declined request anywhere else.
 app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), async (req, res) => {
   const { id } = req.params;
-  const { status, adminNotes, matchedTeacherIds, assignedTeacherId, matchDecision, matchDecisionReason } = req.body;
+  const { status, adminNotes, matchedTeacherIds, assignedTeacherId, matchDecision, matchDecisionReason, requestDecision, requestDecisionReason } = req.body;
   const request = db.findOne('tutor_requests', r => r.id === id);
   if (!request) {
     return res.status(404).json({ error: "Tutor request not found." });
@@ -2649,6 +2696,49 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
   const nowIso = new Date().toISOString();
   const adminEmail = req.user.email || null;
   const existingLog = Array.isArray(request.matchApprovalLog) ? request.matchApprovalLog : [];
+
+  // ── The request decision (Decline Request) ─────────────────────────
+  if (requestDecision !== undefined) {
+    if (requestDecision !== 'decline') {
+      return res.status(400).json({ error: "requestDecision must be 'decline'." });
+    }
+    if (request.status === 'Declined') {
+      return res.status(400).json({ error: "This request has already been declined." });
+    }
+    if (request.status !== 'Pending Match' && request.status !== 'Contacted') {
+      return res.status(400).json({ error: `A request with status '${request.status}' cannot be declined — only a request still awaiting a match can.` });
+    }
+    const reason = typeof requestDecisionReason === 'string' ? requestDecisionReason.trim() : '';
+    if (!reason) {
+      return res.status(400).json({ error: "A reason is required to decline a request — it is recorded with the decision." });
+    }
+    // A proposal may be pending on this request (home-lessons gate):
+    // it is cleared with the decline, and its tutor — never notified
+    // of the proposal — is named on the audit entry only.
+    const proposedTeacher = request.assignedTeacherId
+      ? db.findOne('teachers', t => (t.uid || t.id) === request.assignedTeacherId)
+      : null;
+    const existingDecisionLog = Array.isArray(request.requestDecisionLog) ? request.requestDecisionLog : [];
+    const updatedReq = await db.update('tutor_requests', request.id, {
+      status: 'Declined',
+      assignedTeacherId: null,
+      assignedAt: null,
+      matchApprovalStatus: null,
+      requestDecisionLog: [...existingDecisionLog, {
+        action: 'declined',
+        teacherId: request.assignedTeacherId || null,
+        teacherName: proposedTeacher ? proposedTeacher.name : null,
+        byUid: req.user.uid,
+        byEmail: adminEmail,
+        reason,
+        at: nowIso
+      }],
+      updatedAt: nowIso
+    });
+    if (!updatedReq) return res.status(500).json({ error: "Failed to update tutor request. Please try again." });
+    await notifyRequestDeclined(updatedReq);
+    return res.json({ success: true, message: "Request declined. The requester has been notified.", request: decodeRequestTextFields(updatedReq) });
+  }
 
   // ── The approval decision ──────────────────────────────────────────
   if (matchDecision !== undefined) {
@@ -2698,6 +2788,17 @@ app.patch('/api/tutor-requests/:id', authenticateToken, requireRole(['Admin']), 
     // here, on approval, not at proposal time.
     await notifyTutorAssignment(updatedReq, updatedReq.assignedTeacherId);
     return res.json({ success: true, message: "Match approved. The tutor and parent have been notified.", request: decodeRequestTextFields(updatedReq) });
+  }
+
+  // 'Declined' is terminal and is reached ONLY through the decline
+  // decision above — the generic status path can neither set it (that
+  // would skip the required reason and the requester notification)
+  // nor move a declined request back into the working queue.
+  if (status === 'Declined') {
+    return res.status(400).json({ error: "Use the Decline Request action to decline a request — a reason is recorded and the requester is notified." });
+  }
+  if (request.status === 'Declined') {
+    return res.status(400).json({ error: "This request has been declined and is closed." });
   }
 
   const updates = {};

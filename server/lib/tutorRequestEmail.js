@@ -81,6 +81,45 @@ export function buildTutorRequestEmailData(request, matches, teachersById = {}) 
   };
 }
 
+export const TUTOR_REQUEST_DECLINED_TEMPLATE = 'tutor_request_declined';
+export const TUTOR_REQUEST_DECLINED_SUBJECT = 'Your EduVistar tutor request — an update';
+
+// Pure builder for the decline email: the request's own public fields
+// only. The admin's internal decline reason is NEVER part of this
+// data — the parent receives the courteous platform message, not the
+// ops note recorded on the record's requestDecisionLog. Exported for
+// tests.
+export function buildTutorRequestDeclinedData(request) {
+  const req = request || {};
+  const subjects = Array.isArray(req.subjects) ? req.subjects.filter(Boolean) : [];
+  return {
+    parentName: str(req.parentName) || 'Parent',
+    // Same 'self' fork as the acknowledgement: a requester asking for
+    // lessons for themselves is not addressed as a parent of a child.
+    learnerType: req.learnerType === 'self' ? 'self' : 'child',
+    subjectsLabel: subjects.join(', ') || 'tutoring',
+    studentClass: str(req.studentClass),
+    lessonMode: str(req.lessonMode),
+    locationCity: str(req.locationCity),
+  };
+}
+
+// Sends the decline email to the address captured in the request.
+// Same contract as the acknowledgement sender: true when the mailer
+// accepted it for dispatch; false for an unusable address or no
+// provider configured. `sendEmail` is injectable for tests.
+export function sendTutorRequestDeclined({ request, sendEmail } = {}) {
+  const to = str(request?.email);
+  if (!(to.length > 3 && to.includes('@') && !to.startsWith('@') && !to.endsWith('@'))) return false;
+
+  const data = buildTutorRequestDeclinedData(request);
+  if (sendEmail) {
+    return Boolean(sendEmail({ to, subject: TUTOR_REQUEST_DECLINED_SUBJECT, templateName: TUTOR_REQUEST_DECLINED_TEMPLATE, data }));
+  }
+  const record = sendTransactionalEmail(to, TUTOR_REQUEST_DECLINED_SUBJECT, TUTOR_REQUEST_DECLINED_TEMPLATE, data);
+  return Boolean(record) && record.status !== 'not_sent_no_provider';
+}
+
 // Sends the acknowledgement email to the address captured in the
 // request. Returns true when the mailer accepted it for dispatch;
 // false when there is no usable email address or no provider is
