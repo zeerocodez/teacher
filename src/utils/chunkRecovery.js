@@ -35,6 +35,15 @@ const CHUNK_MESSAGE_PATTERNS = [
   /importing a module script failed/i, // Safari
   /loading chunk \S+ failed/i, // webpack-style chunk errors
   /unable to preload css/i, // Vite CSS preload for a stale chunk
+  // Lazy-boundary module-shape failure (seen live 4 Dec 2026): the stale
+  // session's import RESOLVES, but to a module whose default export is
+  // missing (the chunk it expected was replaced by the newer deploy), so
+  // React.lazy throws this TypeError when it reads `.default`. Same cause,
+  // same cure as the fetch failures above — one guarded reload. The match
+  // is pinned to the 'default' property read so ordinary undefined-property
+  // TypeErrors in app code (e.g. reading 'map') still do NOT match.
+  /cannot read properties of undefined \(reading 'default'\)/i, // Chrome / Edge / Brave
+  /cannot read property 'default' of undefined/i, // older Chrome
 ];
 
 export function isChunkLoadError(error) {

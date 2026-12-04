@@ -49,6 +49,29 @@ test('A: chunk detection matches the real stale-chunk messages', () => {
   assert.equal(isChunkLoadError(named), true);
 });
 
+test('A: chunk detection matches the lazy-boundary default-export TypeError (4 Dec 2026 live crash)', () => {
+  // The exact error from Emmanuel's phone after the italki-redesign deploy:
+  // the cached bundle's lazy import resolved to a module with no default
+  // export, and React.lazy threw reading `.default`. Same stale-session
+  // cause as the fetch failures — it must get the same one-reload recovery.
+  assert.equal(
+    isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'default')")),
+    true
+  );
+  // Older Chrome wording for the same failure.
+  assert.equal(
+    isChunkLoadError(new TypeError("Cannot read property 'default' of undefined")),
+    true
+  );
+  // …but other undefined-property reads are app bugs, not chunk failures:
+  // they keep the error-boundary behaviour (already pinned above for
+  // 'map'; 'length' pinned here as a second witness).
+  assert.equal(
+    isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'length')")),
+    false
+  );
+});
+
 test('A: chunk detection does NOT match generic errors', () => {
   assert.equal(isChunkLoadError(new Error('Failed to fetch')), false);
   assert.equal(isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'map')")), false);
@@ -98,6 +121,23 @@ test('A: first chunk failure reloads once; a repeat inside the window is refused
   now += CHUNK_RELOAD_WINDOW_MS + 1;
   assert.equal(afterReload.tryRecover(CHUNK_ERR()), true);
   assert.equal(reloads, 2);
+});
+
+test('A: the default-export TypeError gets ONE guarded reload, then the guard refuses', () => {
+  const storage = fakeStorage();
+  let now = 5_000_000;
+  let reloads = 0;
+  const recovery = createChunkRecovery({ storage, now: () => now, reload: () => { reloads += 1; } });
+  const lazyErr = () => new TypeError("Cannot read properties of undefined (reading 'default')");
+
+  assert.equal(recovery.tryRecover(lazyErr()), true);
+  assert.equal(reloads, 1);
+
+  // Still failing after the reload (genuinely broken build): no loop —
+  // the error boundary's panel takes it from here.
+  now += 5_000;
+  assert.equal(recovery.tryRecover(lazyErr()), false);
+  assert.equal(reloads, 1);
 });
 
 test('A: non-chunk errors never reload and never consume the guard', () => {
