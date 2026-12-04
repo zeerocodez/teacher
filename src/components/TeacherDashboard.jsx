@@ -1186,7 +1186,7 @@ export default function TeacherDashboard({
                           {request.seriesId ? 'NEW WEEKLY SERIES REQUEST' : 'NEW MANUAL BOOKING REQUEST'}
                         </span>
                         <h4 className="font-heading font-bold text-brand-moss text-base">
-                          Class with {request.studentName} (Parent: Ngozi A.)
+                          Class with {request.studentName} (Parent: {request.parentName || 'Parent'})
                         </h4>
                         <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
                           Proposed Slot: <span className="font-bold">{request.slot.day} at {request.slot.time} ({sessionZoneAbbr(request)})</span> · Value: {formatCurrency(convertMinor(request.cost, selectedCurrency), selectedCurrency)}
