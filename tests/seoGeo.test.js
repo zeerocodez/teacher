@@ -46,6 +46,37 @@ test('seo: public/llms.txt exists and states the factual summary', () => {
   }
 });
 
+// llms.txt factual corrections (4 Dec 2026, Emmanuel-commissioned rider):
+//   - top-ups are NGN/USD only via Paystack; lessons are charged NGN-only
+//     from the wallet; GBP/EUR/GHS/CAD are display-only (the file claimed
+//     six-currency top-ups, which the rails do not support);
+//   - a reported no-show triggers an automatic FULL REFUND to the parent's
+//     wallet (the shipped flow, 14b47f3) — the file's "suspends release
+//     and opens a dispute automatically" described a flow that never ran;
+//   - clock-in is teacher-requests → parent taps Confirm Lesson Start,
+//     with the arrival PIN as the fallback (the file presented the PIN
+//     as the flow itself).
+test('seo: llms.txt states the corrected payment, no-show and clock-in facts', () => {
+  const llms = readRepo('public/llms.txt');
+  for (const fact of [
+    'Wallet top-ups via Paystack are in NGN or USD only',
+    'lessons are charged in NGN from the wallet',
+    'display-only',
+    'a reported no-show triggers an automatic full refund to the parent\'s wallet',
+    'the parent confirms the lesson start with one tap in their dashboard',
+    'an arrival PIN shown only on the parent\'s dashboard is the fallback',
+  ]) {
+    assert.ok(llms.includes(fact), `llms.txt must state: ${fact}`);
+  }
+  for (const stale of [
+    'NGN, USD, GBP, EUR, GHS and CAD top-ups',
+    'suspends release and opens a dispute',
+    'the tutor clocks in with an arrival PIN shown only on the parent\'s dashboard.',
+  ]) {
+    assert.ok(!llms.includes(stale), `llms.txt must no longer state: ${stale}`);
+  }
+});
+
 test('seo: sitemap has no fragment URLs and lists the 19 indexable live teacher profiles', () => {
   const sitemap = readRepo('public/sitemap.xml');
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);

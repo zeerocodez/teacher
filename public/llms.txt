@@ -12,8 +12,8 @@
 
 1. Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the vetting checklist behind it.
 2. Book a lesson and pay into escrow (wallet top-up via Paystack, card or bank transfer). The fee is NOT handed to the tutor upfront.
-3. The lesson happens at home or online. For home lessons, the tutor clocks in with an arrival PIN shown only on the parent's dashboard.
-4. After the lesson, the tutor writes a Communication Book report (what was taught, how the child did, homework set, next steps). The escrowed fee is released when the parent signs off, or automatically 24 hours after the lesson. If a lesson does not happen, the money is never released; a reported no-show suspends release and opens a dispute automatically.
+3. The lesson happens at home or online. For home lessons, the tutor taps to say they have arrived and the parent confirms the lesson start with one tap in their dashboard; an arrival PIN shown only on the parent's dashboard is the fallback.
+4. After the lesson, the tutor writes a Communication Book report (what was taught, how the child did, homework set, next steps). The escrowed fee is released when the parent signs off, or automatically 24 hours after the lesson. If a lesson does not happen, the money is never released to the tutor; a reported no-show triggers an automatic full refund to the parent's wallet.
 
 ## Tutor grades (public, criteria in the open)
 
@@ -24,7 +24,7 @@
 ## Pricing
 
 - There is no subscription and no package. Each tutor sets their own hourly rate, shown on their profile before booking. Parents pay per lesson, lesson by lesson.
-- The wallet supports NGN, USD, GBP, EUR, GHS and CAD top-ups via Paystack.
+- Wallet top-ups via Paystack are in NGN or USD only, and lessons are charged in NGN from the wallet. Prices can also be viewed in GBP, EUR, GHS and CAD, but those currencies are display-only.
 
 ## For teachers
 
