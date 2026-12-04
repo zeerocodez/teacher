@@ -2751,9 +2751,13 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     socialLinks: socialLinks !== undefined ? socialLinks : teacher.socialLinks,
     videoStandardMet: videoStandardMet !== undefined ? videoStandardMet === true : teacher.videoStandardMet,
     photoStandardMet: photoStandardMet !== undefined ? photoStandardMet === true : teacher.photoStandardMet,
-    govIdUrl: govIdUrl !== undefined ? govIdUrl : teacher.govIdUrl,
-    degreeUrl: degreeUrl !== undefined ? degreeUrl : teacher.degreeUrl,
-    cvUrl: cvUrl !== undefined ? cvUrl : teacher.cvUrl,
+    // Onboarding documents persist (Emmanuel, 4 Dec 2026): for the
+    // document fields a blank string means "the form had nothing to
+    // say", never "delete the saved document" — a new uploaded URL
+    // (truthy) replaces; blank/absent keeps what is on record.
+    govIdUrl: govIdUrl ? govIdUrl : teacher.govIdUrl,
+    degreeUrl: degreeUrl ? degreeUrl : teacher.degreeUrl,
+    cvUrl: cvUrl ? cvUrl : teacher.cvUrl,
     // A sane submitted value wins; an absent/invalid one keeps the value
     // already on record (never clobbered with garbage).
     yearsExperience: submittedYears !== null ? submittedYears : teacher.yearsExperience
@@ -2937,9 +2941,14 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     availability: availability || {},
     videoUrl: videoUrl ? decodeVideoUrl(videoUrl) : "",
     avatar: avatar || teacher.avatar,
-    govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : "",
-    degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : "",
-    cvUrl: cvUrl ? sanitizeText(cvUrl) : "",
+    // Onboarding documents persist (Emmanuel, 4 Dec 2026): a submitted
+    // URL replaces the saved document; a blank/absent field KEEPS the
+    // one already on record. The old blank-wipe here is how documents
+    // that onboarding itself had just saved ended up "Missing — not
+    // uploaded" in the dossier after a later submit.
+    govIdUrl: govIdUrl ? sanitizeText(govIdUrl) : (teacher.govIdUrl || ""),
+    degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : (teacher.degreeUrl || ""),
+    cvUrl: cvUrl ? sanitizeText(cvUrl) : (teacher.cvUrl || ""),
     lessonModes: safeLessonModes,
     cities: Array.isArray(cities) && cities.length > 0 ? cities : (location ? [location.split(',')[0].trim()] : ['Online']),
     neighborhoods: Array.isArray(neighborhoods) ? neighborhoods : [],
