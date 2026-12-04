@@ -41,9 +41,13 @@ const EMAIL_MASHED_SLUG = /(gmail|yahoo|hotmail|outlook|icloud|protonmail|aol)(c
 
 test('seo: public/llms.txt exists and states the factual summary', () => {
   const llms = readRepo('public/llms.txt');
-  for (const fact of ['EduVistar', 'Grade A Elite Verified', 'Grade B Verified Professional', 'Freemium Provisional', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'nuel@closecrafthq.com']) {
+  // Contact email corrected 4 Dec 2026 (Emmanuel's ruling): llms.txt
+  // listed nuel@closecrafthq.com — a CloseCraft address — as
+  // EduVistar's contact; EduVistar's contact is support@eduvistar.com.
+  for (const fact of ['EduVistar', 'Grade A Elite Verified', 'Grade B Verified Professional', 'Freemium Provisional', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'support@eduvistar.com']) {
     assert.ok(llms.includes(fact), `llms.txt must state: ${fact}`);
   }
+  assert.ok(!llms.includes('nuel@closecrafthq.com'), 'llms.txt must not list the CloseCraft address as EduVistar contact');
 });
 
 // llms.txt factual corrections (4 Dec 2026, Emmanuel-commissioned rider):
