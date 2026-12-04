@@ -5578,6 +5578,26 @@ const handshakeRateLimiter = rateLimit({
   message: { error: "Too many PIN attempts. Please try again later." },
   standardHeaders: true, legacyHeaders: false,
 });
+
+// The ONE write that records a verified arrival / lesson start. Both
+// verification methods land here — the teacher entering the parent's
+// arrival PIN, and the parent tapping "Confirm lesson start" — so the
+// two can never drift apart in what clock-in sets. The audit entry
+// records HOW presence was verified (method), WHO confirmed it
+// (actorUid) and when. This never moves money: escrow still releases
+// only on the parent's departure sign-off or the 24h backstop.
+async function applyVerifiedClockIn(session, { method, actorUid, extraUpdates = {}, extraLog = [] } = {}) {
+  const clockLog = [...(session.clockLog || []), ...extraLog];
+  clockLog.push({ event: "handshake_clock_in", method, actorUid, timestamp: new Date().toISOString() });
+  return db.update('sessions', session.id, {
+    handshakeVerified: true,
+    clockedIn: true,
+    clockInTime: new Date().toISOString(),
+    status: 'In Progress',
+    clockLog,
+    ...extraUpdates
+  });
+}
 // POST Verify Arrival Handshake PIN (In-Person Home Lesson Clock-In)
 app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticateToken, requireRole(['Teacher']), async (req, res) => {
   const { id } = req.params;
@@ -5605,16 +5625,7 @@ app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticat
   }
   await db.update('sessions', session.id, { pinAttempts: 0, pinLockedUntil: null });
 
-  const clockLog = session.clockLog || [];
-  clockLog.push({ event: "handshake_clock_in", timestamp: new Date().toISOString() });
-
-  const updated = await db.update('sessions', id, {
-    handshakeVerified: true,
-    clockedIn: true,
-    clockInTime: new Date().toISOString(),
-    status: 'In Progress',
-    clockLog
-  });
+  const updated = await applyVerifiedClockIn(session, { method: 'pin', actorUid: req.user.uid });
 
   // Notify the parent on WhatsApp that the tutor has arrived and the
   // lesson has started (Phase 1 template engine; env-gated, deduped per
@@ -5628,6 +5639,179 @@ app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticat
   });
 
   res.json({ success: true, message: "Arrival handshake verified! Lesson clock started.", session: updated });
+});
+
+// POST Teacher requests lesson-start confirmation (Confirm-Button Clock-In)
+// Emmanuel, 4 Dec 2026: "build the confirm-button version" — the teacher
+// should not have to ask the parent for the arrival PIN as the primary
+// flow. The teacher taps "I'm here"; the parent confirms with one tap
+// (see handshake/confirm below). The PIN remains as the fallback and is
+// untouched. Requesting changes NO session state beyond recording the
+// open request — the lesson clock starts only on the parent's confirm
+// (or a correct PIN), through the same applyVerifiedClockIn write.
+app.post('/api/sessions/:id/handshake/request', handshakeRateLimiter, authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (session.teacherId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the assigned educator." });
+  }
+
+  if (session.handshakeVerified || session.clockedIn) {
+    return res.status(400).json({ error: "This lesson has already been clocked in." });
+  }
+  if (session.status !== 'Scheduled') {
+    return res.status(400).json({ error: `Cannot request confirmation for a ${String(session.status || 'session').toLowerCase()} session.` });
+  }
+
+  // Idempotent: a second tap while a request is already open returns the
+  // open request — no duplicate notifications or emails.
+  const existing = session.startConfirmationRequest;
+  if (existing && existing.status === 'Pending') {
+    return res.json({ success: true, message: "Confirmation already requested — waiting for the parent.", startConfirmationRequest: existing, session });
+  }
+
+  const startConfirmationRequest = {
+    id: `startreq_${Date.now()}`,
+    requestedBy: req.user.uid,
+    requestedAt: new Date().toISOString(),
+    status: 'Pending'
+  };
+  const clockLog = session.clockLog || [];
+  clockLog.push({ event: "start_confirmation_requested", method: 'parent_button', actorUid: req.user.uid, timestamp: new Date().toISOString() });
+  const updated = await db.update('sessions', id, { startConfirmationRequest, clockLog });
+
+  await createNotification(
+    session.parentId,
+    'lesson_start_confirmation_requested',
+    'Confirm Your Lesson Start',
+    `${session.teacherName || 'Your tutor'} is ready to start ${session.studentName || 'your child'}'s ${session.subject || 'lesson'} (${session.slot?.day || 'scheduled day'} at ${session.slot?.time || 'scheduled time'}). Open your dashboard and tap "Confirm lesson start" — or "Tutor hasn't arrived" if they are not there.`
+  );
+
+  // Email mirrors the in-app notification, as with the other session
+  // events (booking confirmed/received email both parties).
+  try {
+    const parentUser = db.findOne('users', u => u.uid === session.parentId);
+    if (parentUser && parentUser.email) {
+      sendTransactionalEmail(parentUser.email, "EduVista: Confirm Your Lesson Start", "lesson_start_requested", {
+        teacherName: session.teacherName,
+        studentName: session.studentName,
+        subject: session.subject,
+        slot: session.slot
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send lesson start confirmation email to parent:", err);
+  }
+
+  res.json({ success: true, message: "Confirmation requested — the parent has been notified.", startConfirmationRequest, session: updated });
+});
+
+// POST Parent confirms the lesson start (one tap = the PIN's verification)
+// Only the session's own parent, only while a teacher request is open.
+// Confirming performs EXACTLY the clock-in write a correct PIN performs
+// (applyVerifiedClockIn) and resolves the request in the same update.
+app.post('/api/sessions/:id/handshake/confirm', handshakeRateLimiter, authenticateToken, requireRole(['Parent']), async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (session.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+
+  // Idempotent: a double-tap after the lesson already started (by either
+  // method) is a success, not an error — the state the parent asked for
+  // is already true.
+  if (session.handshakeVerified || session.clockedIn) {
+    return res.json({ success: true, message: "Lesson already started.", session });
+  }
+
+  const request = session.startConfirmationRequest;
+  if (!request || request.status !== 'Pending') {
+    return res.status(400).json({ error: "Your tutor has not requested confirmation yet. Ask them to tap \"I'm here\" in their dashboard — or give them your arrival PIN instead." });
+  }
+
+  const resolvedRequest = {
+    ...request,
+    status: 'Confirmed',
+    method: 'parent_button',
+    resolvedBy: req.user.uid,
+    resolvedAt: new Date().toISOString()
+  };
+  const updated = await applyVerifiedClockIn(session, {
+    method: 'parent_button',
+    actorUid: req.user.uid,
+    extraLog: [{ event: "start_confirmation_confirmed", method: 'parent_button', actorUid: req.user.uid, timestamp: new Date().toISOString() }],
+    extraUpdates: { startConfirmationRequest: resolvedRequest }
+  });
+
+  await createNotification(
+    session.teacherId,
+    'lesson_start_confirmed',
+    'Lesson Started',
+    `The parent confirmed — ${session.studentName || 'the student'}'s ${session.subject || 'lesson'} has started and the lesson clock is running.`
+  );
+
+  // Same parent-facing "lesson has started" WhatsApp event the PIN path
+  // fires (env-gated, deduped per session across both methods).
+  await notifyWhatsApp({
+    event: 'lesson_arrival',
+    dedupeKey: `lesson_arrival:${session.id}`,
+    userId: session.parentId,
+    context: { session },
+  });
+
+  res.json({ success: true, message: "Lesson start confirmed — the lesson clock has started.", session: updated });
+});
+
+// POST Parent responds "Tutor hasn't arrived" to a confirmation request.
+// Dismisses the open request WITHOUT clocking anything in; the teacher
+// gets a plain in-app notice and can re-request (or use the PIN) once
+// they actually arrive.
+app.post('/api/sessions/:id/handshake/decline', handshakeRateLimiter, authenticateToken, requireRole(['Parent']), async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (session.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+
+  if (session.handshakeVerified || session.clockedIn) {
+    return res.status(400).json({ error: "This lesson has already started." });
+  }
+
+  const request = session.startConfirmationRequest;
+  // Idempotent: repeating the same response to an already-declined
+  // request is a success — the state the parent asked for is true.
+  if (request && request.status === 'Declined') {
+    return res.json({ success: true, message: "You already responded that the tutor hasn't arrived.", session });
+  }
+  if (!request || request.status !== 'Pending') {
+    return res.status(400).json({ error: "There is no open confirmation request for this lesson." });
+  }
+
+  const resolvedRequest = {
+    ...request,
+    status: 'Declined',
+    method: 'parent_button',
+    resolvedBy: req.user.uid,
+    resolvedAt: new Date().toISOString()
+  };
+  const clockLog = session.clockLog || [];
+  clockLog.push({ event: "start_confirmation_declined", method: 'parent_button', actorUid: req.user.uid, timestamp: new Date().toISOString() });
+  const updated = await db.update('sessions', id, { startConfirmationRequest: resolvedRequest, clockLog });
+
+  await createNotification(
+    session.teacherId,
+    'lesson_start_declined',
+    "Parent Says You Haven't Arrived",
+    `The parent responded that you have not arrived for ${session.studentName || 'the student'}'s ${session.subject || 'lesson'} yet. When you arrive, request confirmation again — or ask the parent for their arrival PIN.`
+  );
+
+  res.json({ success: true, message: "Noted — your tutor has been told you haven't seen them yet.", session: updated });
 });
 
 // POST Parent Departure Sign-off & Instant Escrow Release

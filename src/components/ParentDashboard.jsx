@@ -42,7 +42,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { levelLabel } from '../utils/gradeLevels';
-import { hasUsableClassLink } from '../utils/lessonHome';
+import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
@@ -381,6 +381,32 @@ export default function ParentDashboard({
       }
     } catch {
       alert("Network error withdrawing reschedule proposal. Please retry.");
+    }
+  };
+
+  // Confirm-button clock-in (Emmanuel, 4 Dec 2026): the teacher asked to
+  // start; the parent's one tap performs the same verification the
+  // arrival PIN performs. "Tutor hasn't arrived" dismisses the request
+  // without starting anything. The PIN box on the card stays as the
+  // fallback for both sides.
+  const handleRespondStartConfirmation = async (sessionId, action) => {
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}/handshake/${action === 'Confirm' ? 'confirm' : 'decline'}`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(action === 'Confirm'
+          ? "✓ Lesson start confirmed — the lesson clock is running."
+          : "✓ Noted — your tutor has been told you haven't seen them yet.");
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to respond'}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network error responding to the start confirmation. Please retry.");
     }
   };
 
@@ -2039,6 +2065,39 @@ export default function ParentDashboard({
                           </div>
                         )}
 
+                        {/* Lesson-start confirmation prompt: the teacher asked,
+                            the parent's one tap starts the lesson clock */}
+                        {hasPendingStartConfirmation(session) && (
+                          <div className="mt-3 p-3.5 bg-amber-50 border-2 border-amber-300 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+                            <div>
+                              <span className="font-heading font-bold text-xs text-amber-900 block">
+                                🔔 {startConfirmationCopy(session).parentHeadline} — {session.teacherName}
+                              </span>
+                              <span className="text-[11px] text-amber-900/80 block mt-0.5">
+                                {startConfirmationCopy(session).parentDetail} If they are not there, say so instead.
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleRespondStartConfirmation(session.id, 'Confirm')}
+                                className="py-2 px-3.5 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                                title="Confirm the lesson start — this starts the lesson clock"
+                              >
+                                <CheckCircle2 className="w-3 h-3" /> {startConfirmationCopy(session).parentConfirm}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRespondStartConfirmation(session.id, 'Decline')}
+                                className="py-2 px-3.5 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                                title="Tell the tutor you have not seen them yet"
+                              >
+                                Tutor Hasn't Arrived
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
                         {/* In-Person Home Lesson Handshake PIN Box */}
                         {session.status !== 'Completed' && (
                           <div className="mt-3 p-3 bg-brand-cream/80 border border-brand-moss/15 rounded-xl flex items-center justify-between gap-3">
@@ -2048,7 +2107,7 @@ export default function ParentDashboard({
                                 <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">Lesson Arrival Handshake PIN</span>
                               </div>
                               <span className="text-[10px] text-brand-charcoal/70 block mt-0.5">
-                                {session.arrivalPin ? `Provide this 4-digit code to ${session.teacherName} upon arrival to verify physical presence.` : 'No arrival PIN has been issued for this lesson yet — please contact EduVistar support before the lesson.'}
+                                {session.arrivalPin ? `Your tutor can ask you to confirm their arrival with one tap — or provide this 4-digit code to ${session.teacherName} instead.` : 'No arrival PIN has been issued for this lesson yet — please contact EduVistar support before the lesson.'}
                               </span>
                             </div>
                             <div className="bg-white border-2 border-brand-clay px-3 py-1.5 rounded-xl text-center shadow-xs shrink-0">

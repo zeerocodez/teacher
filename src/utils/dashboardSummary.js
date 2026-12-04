@@ -137,15 +137,22 @@ export function parentBirdsEye({ sessions, students, walletBalance, escrowBalanc
     });
 
     // Waiting on the parent: lessons ended but not yet signed off (the
-    // amber sign-off banner on each session card), plus reschedule
-    // proposals from the other party still awaiting a response.
+    // amber sign-off banner on each session card), reschedule proposals
+    // from the other party still awaiting a response, and lesson-start
+    // confirmations the teacher has requested (the parent's one tap is
+    // what starts the lesson clock — it must not get lost).
     const signOffs = sessions.filter(s => s && s.lessonEnded && s.status !== 'Completed').length;
     const reschedules = sessions.filter(s =>
       s && s.rescheduleRequest && s.rescheduleRequest.status === 'Pending_Approval' &&
       s.rescheduleRequest.proposedBy !== currentUserUid
     ).length;
-    const waiting = signOffs + reschedules;
+    const startConfirmations = sessions.filter(s =>
+      s && !s.handshakeVerified && !s.clockedIn &&
+      s.startConfirmationRequest && s.startConfirmationRequest.status === 'Pending'
+    ).length;
+    const waiting = signOffs + reschedules + startConfirmations;
     const parts = [];
+    if (startConfirmations > 0) parts.push(`${startConfirmations} lesson start${startConfirmations === 1 ? '' : 's'} to confirm`);
     if (signOffs > 0) parts.push(`${signOffs} to sign off`);
     if (reschedules > 0) parts.push(`${reschedules} reschedule${reschedules === 1 ? '' : 's'} to answer`);
     cards.push({

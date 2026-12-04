@@ -9,6 +9,7 @@ import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimension
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
+import { hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
@@ -58,6 +59,9 @@ export default function TeacherDashboard({
   const [lessonHomeSessionId, setLessonHomeSessionId] = useState(null);
   const [handshakePin, setHandshakePin] = useState('');
   const [isVerifyingHandshake, setIsVerifyingHandshake] = useState(false);
+  // Confirm-button clock-in: the session whose start-confirmation
+  // request is currently being sent (the PIN stays as the fallback).
+  const [startRequestSessionId, setStartRequestSessionId] = useState(null);
 
   // Communication Book Session Modal State
   const [isCommBookModalOpen, setIsCommBookModalOpen] = useState(false);
@@ -865,6 +869,33 @@ export default function TeacherDashboard({
     }
   };
 
+  // Confirm-button clock-in (Emmanuel, 4 Dec 2026): the primary flow —
+  // the teacher asks, the parent confirms with one tap. The lesson clock
+  // starts on the parent's confirm (the server applies the exact
+  // clock-in write a correct PIN performs). The PIN box below remains
+  // the fallback for a parent who is not on their dashboard.
+  const handleRequestStartConfirmation = async (sessionId) => {
+    setStartRequestSessionId(sessionId);
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}/handshake/request`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("✓ Confirmation requested — the parent has been asked to confirm the lesson start.");
+        fetchData();
+      } else {
+        alert(data.error || "Could not request confirmation. Please try again.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("⚠️ Network error: The confirmation request was not sent. Please check your connection and retry.");
+    } finally {
+      setStartRequestSessionId(null);
+    }
+  };
+
   // End Lesson Handler (Emmanuel's policy, 2 Dec 2026): ending records who
   // ended the lesson and the elapsed minutes — it never releases escrow.
   // Payment moves only when the parent signs off.
@@ -1371,23 +1402,49 @@ export default function TeacherDashboard({
                             🏠 Lesson Home
                           </button>
 
-                          {/* In-Person Home Lesson Arrival Handshake PIN */}
+                          {/* Lesson start: confirm-button first, arrival PIN as fallback */}
                           {session.status !== 'Completed' && session.status !== 'Disputed' && (
                             session.handshakeVerified ? (
                               <span className="py-2 px-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-heading font-bold text-2xs flex items-center gap-1.5 shadow-2xs">
                                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Arrival Handshake Verified ✓
                               </span>
+                            ) : hasPendingStartConfirmation(session) ? (
+                              <>
+                                <span className="py-2 px-3 bg-amber-50 text-amber-800 border border-amber-300 rounded-xl font-heading font-bold text-2xs flex items-center gap-1.5 shadow-2xs animate-pulse">
+                                  ⏳ Waiting for Parent to Confirm…
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    setHandshakeInputSessionId(handshakeInputSessionId === session.id ? null : session.id);
+                                    setHandshakePin('');
+                                  }}
+                                  className="py-2 px-3.5 bg-white border border-amber-400 text-amber-700 hover:bg-amber-50 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                  title="Parent not on their dashboard? Enter their 4-digit arrival PIN instead"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" /> Use PIN Instead
+                                </button>
+                              </>
                             ) : (
-                              <button
-                                onClick={() => {
-                                  setHandshakeInputSessionId(handshakeInputSessionId === session.id ? null : session.id);
-                                  setHandshakePin('');
-                                }}
-                                className="py-2 px-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm"
-                                title="Ask parent for the 4-digit arrival PIN to clock in"
-                              >
-                                <KeyRound className="w-3.5 h-3.5" /> 📍 Enter Arrival PIN
-                              </button>
+                              <>
+                                <button
+                                  onClick={() => handleRequestStartConfirmation(session.id)}
+                                  disabled={startRequestSessionId === session.id}
+                                  className="py-2 px-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+                                  title="Ask the parent to confirm the lesson start with one tap"
+                                >
+                                  📍 {startRequestSessionId === session.id ? 'Sending…' : startConfirmationCopy(session).teacherAction}
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setHandshakeInputSessionId(handshakeInputSessionId === session.id ? null : session.id);
+                                    setHandshakePin('');
+                                  }}
+                                  className="py-2 px-3.5 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                  title="Parent not on their dashboard? Enter their 4-digit arrival PIN instead"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" /> Enter PIN
+                                </button>
+                              </>
                             )
                           )}
 
@@ -1490,10 +1547,10 @@ export default function TeacherDashboard({
                         <div className="w-full p-3 bg-amber-50/90 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-fade-in font-sans">
                           <div className="text-left">
                             <span className="font-heading font-bold text-xs text-amber-900 block flex items-center gap-1.5">
-                              <KeyRound className="w-3.5 h-3.5 text-amber-600" /> In-Person Home Lesson Clock-In
+                              <KeyRound className="w-3.5 h-3.5 text-amber-600" /> Arrival PIN — Fallback Clock-In
                             </span>
                             <span className="text-[10px] text-amber-800/80">
-                              Ask the parent for their 4-digit Arrival PIN shown on their dashboard or sent via WhatsApp.
+                              Parent not on their dashboard? Ask for their 4-digit Arrival PIN shown on their dashboard and enter it here instead.
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">

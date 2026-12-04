@@ -289,6 +289,16 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <p><a class="button" href="${APP_URL}/dashboard">Open Parent Portal</a></p>
       <p>Warm regards,<br>EduVista Support</p>
     `);
+  } else if (templateName === 'lesson_start_requested') {
+    body = `Hello Parent,\n\n${templateData.teacherName} is ready to start ${templateData.studentName}'s ${templateData.subject} lesson (${templateData.slot.day} at ${templateData.slot.time}) and has asked you to confirm the lesson start.\n\nOpen your dashboard and tap "Confirm lesson start" — the lesson clock starts with your tap. If your tutor has not arrived, tap "Tutor hasn't arrived" instead.\n\nOpen dashboard: ${APP_URL}/dashboard\n\nWarm regards,\nEduVista Support`;
+    htmlBody = getHtmlWrapper(subject, `
+      <h2>Confirm Your Lesson Start</h2>
+      <p>Hello Parent,</p>
+      <p><strong>${templateData.teacherName}</strong> is ready to start <strong>${templateData.studentName}</strong>'s ${templateData.subject} lesson (${templateData.slot.day} at ${templateData.slot.time}) and has asked you to confirm the lesson start.</p>
+      <p>Tap <strong>Confirm lesson start</strong> in your dashboard — the lesson clock starts with your tap. If your tutor has not arrived, tap <strong>Tutor hasn't arrived</strong> instead.</p>
+      <p><a class="button" href="${APP_URL}/dashboard">Open Parent Portal</a></p>
+      <p>Warm regards,<br>EduVista Support</p>
+    `);
   } else if (templateName === 'booking_rejected') {
     body = `Hello Parent,\n\nYour booking request with tutor ${templateData.teacherName} has been declined. The escrow amount of ${templateData.formattedCost} has been fully refunded back to your wallet balance.\n\nCheck billing: ${APP_URL}/dashboard\n\nEduVista Billing`;
     htmlBody = getHtmlWrapper(subject, `

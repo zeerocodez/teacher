@@ -38,6 +38,42 @@ export function hasUsableClassLink(session) {
   return /^https?:\/\//i.test(link);
 }
 
+// A lesson-start confirmation is open when the teacher has requested it
+// and the parent has not answered yet — and the lesson has not already
+// been clocked in by the arrival PIN in the meantime (a PIN clock-in
+// settles the question the request was asking).
+export function hasPendingStartConfirmation(session) {
+  if (!session || session.handshakeVerified || session.clockedIn) return false;
+  return session.startConfirmationRequest?.status === 'Pending';
+}
+
+// Copy for the confirm-button clock-in (teacher requests → parent taps
+// confirm; the arrival PIN is the fallback). Sessions carry no mode
+// field, so the wording follows the one honest signal the record has:
+// a usable class link means an online lesson (start wording); no link
+// means the parent checks the teacher in on arrival (arrival wording) —
+// the same distinction the lesson home's link section already draws.
+export function startConfirmationCopy(session) {
+  if (hasUsableClassLink(session)) {
+    return {
+      mode: 'online',
+      teacherAction: 'Start Lesson — Ask Parent to Confirm',
+      teacherHint: 'Tap when you are ready to start: the parent confirms with one tap and the lesson clock starts. If they are not on their dashboard, use their arrival PIN below instead.',
+      parentHeadline: 'Your tutor is ready to start',
+      parentDetail: 'Confirm to start the lesson clock.',
+      parentConfirm: 'Confirm Lesson Start'
+    };
+  }
+  return {
+    mode: 'arrival',
+    teacherAction: "I'm Here — Ask Parent to Confirm",
+    teacherHint: 'Tap when you arrive: the parent confirms with one tap and the lesson clock starts. If they are not on their dashboard, ask for their 4-digit arrival PIN instead.',
+    parentHeadline: 'Your tutor is here',
+    parentDetail: 'Confirm to verify their arrival and start the lesson clock.',
+    parentConfirm: 'Confirm Lesson Start'
+  };
+}
+
 // A Communication Book entry counts as a real lesson report only when
 // the teacher actually wrote it — auto-created placeholders (flagged, or
 // carrying the legacy filler sentence) are not the teacher's words.
@@ -57,7 +93,8 @@ export function hasRealCommBookEntry(session) {
 //   pending_confirmation      booking made, tutor has not confirmed yet
 //   upcoming                  confirmed, scheduled start still ahead
 //   awaiting_arrival          start reached (or passed) but no clock-in
-//   in_progress               teacher clocked in via the arrival PIN
+//   in_progress               teacher clocked in (arrival PIN, or the
+//                             parent's one-tap start confirmation)
 //   ended_awaiting_signoff    lesson ended (early or time over), parent
 //                             has not confirmed yet — escrow still held
 //   completed                 signed off / completed

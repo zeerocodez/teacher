@@ -11,11 +11,13 @@ import {
   ExternalLink
 } from 'lucide-react';
 import LessonTimer from './LessonTimer';
-import { lessonHomeRole, deriveLessonState, hasUsableClassLink, hasRealCommBookEntry } from '../utils/lessonHome';
+import { lessonHomeRole, deriveLessonState, hasUsableClassLink, hasRealCommBookEntry, hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
 
 // The Lesson Home: one place per booked session where the parent and the
 // tutor find everything the lesson needs — details, the meeting link,
-// the arrival PIN, the lesson clock, sign-off and the lesson report.
+// the arrival check-in (teacher requests → parent confirms with one
+// tap; the arrival PIN is the fallback), the lesson clock, sign-off and
+// the lesson report.
 //
 // It is a VIEW over the existing session record and the existing
 // endpoints (link, handshake/verify, end, departure/signoff,
@@ -48,6 +50,8 @@ export default function LessonHome({
   const [pinInput, setPinInput] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [pinMsg, setPinMsg] = useState('');
+  const [startBusy, setStartBusy] = useState(false);
+  const [startMsg, setStartMsg] = useState('');
 
   // Always render the freshest copy of the session the dashboard holds,
   // so actions taken here (or elsewhere) reflect without reopening.
@@ -140,6 +144,34 @@ export default function LessonHome({
     }
   };
 
+  // Confirm-button clock-in: teacher requests → parent confirms with one
+  // tap. The PIN handlers above remain the fallback, unchanged.
+  const postStartAction = async (action, busyMsg, okMsg) => {
+    setStartBusy(true);
+    setStartMsg('');
+    try {
+      const res = await fetch(`/api/sessions/${live.id}/handshake/${action}`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStartMsg(okMsg);
+        if (onRefresh) onRefresh();
+      } else {
+        setStartMsg(data.error || busyMsg);
+      }
+    } catch (err) {
+      console.error(err);
+      setStartMsg('Connection failed. Nothing was changed — please retry.');
+    } finally {
+      setStartBusy(false);
+    }
+  };
+  const handleRequestStart = () => postStartAction('request', 'Could not send the request. Please try again.', '✓ Request sent — waiting for the parent to confirm.');
+  const handleConfirmStart = () => postStartAction('confirm', 'Could not confirm. Please try again.', '✓ Lesson start confirmed — the lesson clock has started.');
+  const handleDeclineStart = () => postStartAction('decline', 'Could not send your response. Please try again.', '✓ Noted — your tutor has been told.');
+
   const stateTone = {
     pending_confirmation: 'bg-amber-50 border-amber-200 text-amber-900',
     upcoming: 'bg-brand-moss/5 border-brand-moss/15 text-brand-moss',
@@ -229,8 +261,8 @@ export default function LessonHome({
               ) : (
                 <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 text-xs font-sans text-brand-charcoal/75 leading-relaxed shadow-2xs">
                   {role === 'Teacher'
-                    ? 'You have not added a lesson link for this session yet. Add your Zoom, Google Meet or Teams link below so the parent can join from here. For a home lesson, the parent will check you in with the arrival PIN instead.'
-                    : 'Your tutor has not added a lesson link yet — it will appear here once they do. For a home lesson, give your tutor the arrival PIN below when they arrive.'}
+                    ? 'You have not added a lesson link for this session yet. Add your Zoom, Google Meet or Teams link below so the parent can join from here. For a home lesson, the parent will check you in below instead — one tap, or the arrival PIN.'
+                    : 'Your tutor has not added a lesson link yet — it will appear here once they do. For a home lesson, confirm your tutor\'s arrival below when they get here — one tap, or the arrival PIN.'}
                 </div>
               )}
               {role === 'Teacher' && live.status !== 'Completed' && (
@@ -262,8 +294,11 @@ export default function LessonHome({
               )}
             </div>
 
-            {/* Arrival PIN */}
-            {live.status !== 'Completed' && (
+            {/* Arrival check-in: confirm-button first, PIN as fallback */}
+            {live.status !== 'Completed' && (() => {
+              const startCopy = startConfirmationCopy(live);
+              const startPending = hasPendingStartConfirmation(live);
+              return (
               <div>
                 <span className={sectionTitle}>Arrival Check-In</span>
                 {live.handshakeVerified ? (
@@ -274,21 +309,72 @@ export default function LessonHome({
                     </span>
                   </div>
                 ) : role === 'Parent' ? (
-                  <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-2xs">
-                    <p className="font-sans text-[11px] text-brand-charcoal/75 leading-snug">
-                      Give this 4-digit code to {live.teacherName || 'your tutor'} when they arrive — it verifies their presence and starts the lesson clock.
-                    </p>
-                    <div className="bg-brand-cream border-2 border-brand-clay px-3.5 py-2 rounded-xl text-center shrink-0">
-                      <span className="font-mono font-extrabold text-lg text-brand-clay tracking-widest block">
-                        {live.arrivalPin || '— — — —'}
-                      </span>
-                      <span className="block text-[8px] font-mono text-brand-charcoal/50 uppercase">Arrival PIN</span>
+                  <div className="space-y-3">
+                    {startPending && (
+                      <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 shadow-2xs">
+                        <p className="font-heading font-bold text-sm text-amber-900 leading-snug">
+                          🔔 {startCopy.parentHeadline} — {live.teacherName || 'your tutor'}
+                        </p>
+                        <p className="font-sans text-[11px] text-amber-900/80 leading-snug mt-1">{startCopy.parentDetail}</p>
+                        <div className="flex flex-col sm:flex-row gap-2 mt-3">
+                          <button
+                            type="button"
+                            onClick={handleConfirmStart}
+                            disabled={startBusy}
+                            className="flex-1 min-h-[48px] px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl font-heading font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 inline mr-1.5" />{startBusy ? 'Working…' : startCopy.parentConfirm}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDeclineStart}
+                            disabled={startBusy}
+                            className="min-h-[48px] px-5 py-3 bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-2xl font-heading font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                          >
+                            Tutor Hasn't Arrived
+                          </button>
+                        </div>
+                        {startMsg && <p className="font-sans text-[11px] mt-2 text-amber-900/90">{startMsg}</p>}
+                      </div>
+                    )}
+                    <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-2xs">
+                      <p className="font-sans text-[11px] text-brand-charcoal/75 leading-snug">
+                        {startPending
+                          ? <>Or give {live.teacherName || 'your tutor'} this 4-digit code instead — it does the same thing.</>
+                          : <>Give this 4-digit code to {live.teacherName || 'your tutor'} when they arrive — it verifies their presence and starts the lesson clock. They can also ask you to confirm with one tap here.</>}
+                      </p>
+                      <div className="bg-brand-cream border-2 border-brand-clay px-3.5 py-2 rounded-xl text-center shrink-0">
+                        <span className="font-mono font-extrabold text-lg text-brand-clay tracking-widest block">
+                          {live.arrivalPin || '— — — —'}
+                        </span>
+                        <span className="block text-[8px] font-mono text-brand-charcoal/50 uppercase">Arrival PIN</span>
+                      </div>
                     </div>
                   </div>
                 ) : (
                   <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-2xs">
-                    <p className="font-sans text-[11px] text-brand-charcoal/75 leading-snug mb-3">
-                      Ask the parent for the 4-digit arrival PIN and enter it here when you arrive — it starts the lesson clock.
+                    {startPending ? (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 mb-3">
+                        <p className="font-sans text-[11px] text-amber-900 leading-snug">
+                          ⏳ <b>Waiting for the parent to confirm…</b> The lesson clock starts with their tap. If they are not on their dashboard, enter their arrival PIN below instead.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleRequestStart}
+                          disabled={startBusy}
+                          className="w-full min-h-[48px] px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-heading font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer mb-2"
+                        >
+                          <KeyRound className="w-3.5 h-3.5 inline mr-1.5" />{startBusy ? 'Sending…' : startCopy.teacherAction}
+                        </button>
+                        <p className="font-sans text-[11px] text-brand-charcoal/75 leading-snug mb-3">{startCopy.teacherHint}</p>
+                      </>
+                    )}
+                    {startMsg && <p className="font-sans text-[11px] mb-3 text-brand-charcoal/80">{startMsg}</p>}
+                    <p className="font-sans text-[11px] text-brand-charcoal/60 leading-snug mb-2">
+                      Parent not on their dashboard? Enter their PIN instead:
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
@@ -305,7 +391,7 @@ export default function LessonHome({
                         type="button"
                         onClick={handleVerifyPin}
                         disabled={pinBusy}
-                        className="min-h-[48px] px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-heading font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                        className="min-h-[48px] px-5 py-3 bg-brand-moss hover:bg-brand-clay text-white rounded-2xl font-heading font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         <KeyRound className="w-3.5 h-3.5 inline mr-1.5" />{pinBusy ? 'Checking…' : 'Verify Arrival'}
                       </button>
@@ -314,7 +400,8 @@ export default function LessonHome({
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Lesson clock (shared component — same clock as the cards) */}
             {(live.status === 'Scheduled' || live.status === 'In Progress') && (
