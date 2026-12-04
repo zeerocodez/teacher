@@ -754,8 +754,8 @@ export default function App() {
   // records (no availability), so hydrate on demand from the existing
   // single-teacher endpoint before the modal (or a pending booking)
   // ever sees the record. Full records pass through untouched, and a
-  // failed fetch falls back to the record as passed (the modal already
-  // tolerates a missing grid with default slots).
+  // failed fetch falls back to the record as passed (the modal tolerates
+  // a missing grid with an honest empty state — no invented slots).
   const ensureFullTeacherRecord = async (teacher) => {
     if (!teacher || teacher.availability) return teacher;
     const uid = teacher.uid || teacher.id;
