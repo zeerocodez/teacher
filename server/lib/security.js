@@ -180,21 +180,42 @@ export function parseSlotTimeToMinutes(time) {
   return hours * 60 + minutes;
 }
 
-// The slot's calendar day as a UTC-midnight timestamp, or null. Prefers the
-// ISO dateString ("2026-12-08"); falls back to parsing the display day
-// ("Mon, Dec 8, 2026" / "Wednesday").
+const DISPLAY_DAY_MONTHS = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+// The display day's UTC-midnight timestamp, parsed from the label's own
+// components ("Sat, Dec 5, 2026" / "Saturday, December 5, 2026"), or null
+// when the label carries no full calendar date. Never Date.parse: its
+// reading of the label depends on the runtime's timezone (a Lagos-zone
+// runtime reads "Sat, Dec 5, 2026" as Dec 4 23:00 UTC, a day early).
+// Kept in step with the identical helper in src/utils/lessonTime.js.
+export function parseDisplayDayMs(day) {
+  if (typeof day !== 'string') return null;
+  const m = /([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})/.exec(day);
+  if (!m) return null;
+  const month = DISPLAY_DAY_MONTHS[m[1].slice(0, 3).toLowerCase()];
+  if (month === undefined) return null;
+  const d = Number(m[2]);
+  if (d < 1 || d > 31) return null;
+  return Date.UTC(Number(m[3]), month, d);
+}
+
+// The slot's calendar day as a UTC-midnight timestamp, or null. The
+// display day wins when it carries a full calendar date (changed 4 Dec
+// 2026 — it is the date the parent saw and picked, and old records exist
+// whose dateString was shifted a day early by a toISOString conversion in
+// the booking client); otherwise the ISO dateString ("2026-12-08")
+// rules, exactly as before. Weekday-only labels ("Wednesday") place
+// nothing, as before.
 export function slotDayStartMs(slot) {
   if (!slot || typeof slot !== 'object') return null;
+  const fromDay = parseDisplayDayMs(slot.day);
+  if (fromDay !== null) return fromDay;
   if (typeof slot.dateString === 'string') {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(slot.dateString.trim());
     if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  }
-  if (typeof slot.day === 'string' && slot.day.trim()) {
-    const parsed = Date.parse(slot.day);
-    if (Number.isFinite(parsed)) {
-      const d = new Date(parsed);
-      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-    }
   }
   return null;
 }

@@ -3,6 +3,7 @@ import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuit
 import { X, Calendar, Shield, Clock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
+import { slotStartMs } from '../utils/lessonTime';
 import {
   getUserTimezone,
   getTimezoneAbbr,
@@ -253,29 +254,11 @@ export default function BookingModal({
   // server/lib/security.js). Cancelled / rejected / refunded / expired
   // bookings free their slot; back-to-back hours do not block each other.
   const INACTIVE_BOOKING_STATUSES = ['Cancelled', 'Rejected', 'Refunded', 'Expired'];
-  const slotStartMs = (s) => {
-    if (!s || !s.time) return null;
-    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(s.time).trim());
-    if (!m) return null;
-    let hours = Number(m[1]);
-    const meridiem = m[3] ? m[3].toUpperCase() : null;
-    if (meridiem) hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
-    else if (hours > 23) return null;
-    let dayStart = null;
-    if (s.dateString) {
-      const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.dateString);
-      if (dm) dayStart = Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
-    }
-    if (dayStart === null && s.day) {
-      const parsed = Date.parse(s.day);
-      if (Number.isFinite(parsed)) {
-        const d = new Date(parsed);
-        dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-      }
-    }
-    if (dayStart === null) return null;
-    return dayStart + (hours * 60 + Number(m[2])) * 60000;
-  };
+  // Slot starts come from the ONE shared implementation
+  // (src/utils/lessonTime.js, mirroring the server rule) — this component
+  // used to carry a private copy whose dateString-first reading placed
+  // old bookings on the wrong day; a booked-slot check that disagrees
+  // with the countdown clock would free taken slots and block free ones.
   const isSlotBooked = (slot) => {
     const slotStart = slotStartMs(slot);
     return (bookedSessions || []).some(session => {
