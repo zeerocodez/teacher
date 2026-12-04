@@ -1016,35 +1016,23 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
 
     const userAvatar = avatar || photoURL || null;
 
-    const newUser = await db.insert('users', {
-      uid,
-      email: sanitizedEmail,
-      displayName: sanitizedDisplayName,
-      role: finalRole,
-      roles: capabilitiesFor({ role: finalRole }),
-      country: sanitizedCountry,
-      status: "active",
-      avatar: userAvatar,
-      photoURL: userAvatar,
-      salt,
-      passwordHash: hash
-    });
-
-    // The "For Myself" fork value for a Parent account, computed in the
-    // Parent block below and carried into the welcome email so a
-    // self-learner is addressed as a learner, not as a child's parent.
-    let parentLearnerType = 'child';
-
-    if (finalRole === "Teacher") {
-      const { 
-        whatsapp, nin, linkedin, socialLinks, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl, 
-        rate, currency, timezone, classroomLink, recordingTool 
-      } = req.body;
+    // Registration must not split (Emmanuel, 4 Dec 2026): EVERY check
+    // that can refuse a Teacher registration runs HERE, before the first
+    // record is written. The old order wrote the user account first and
+    // validated the teacher fields afterwards, so a refusal (a blob:
+    // document URL, no social profile, an invalid or taken username)
+    // stranded a half-registration — and in the support@ incident the
+    // surviving half was a teacher record whose owner could not sign in.
+    // The mutation phase below is additionally wrapped so a failure
+    // mid-write rolls back what it created: a registration either
+    // completes fully, or leaves nothing behind.
+    let teacherReg = null;
+    if (finalRole === 'Teacher') {
       const badField = assertPersistableUrls(req.body, ['govIdUrl', 'cvUrl', 'videoUrl', 'degreeUrl', 'avatar']);
       if (badField) {
         return res.status(400).json({ error: `${badField} must be an uploaded file URL. Temporary browser (blob:) or inline (data:) files cannot be saved — please upload the file and wait for the upload to finish.` });
       }
-      const mergedSocial = { ...(socialLinks || {}), ...(linkedin ? { linkedin } : {}) };
+      const mergedSocial = { ...(req.body.socialLinks || {}), ...(req.body.linkedin ? { linkedin: req.body.linkedin } : {}) };
       const hasSocial = Object.values(mergedSocial).some(v => typeof v === 'string' && v.trim());
       if (!hasSocial) {
         return res.status(400).json({ error: "At least one active social or professional profile is required (LinkedIn, Instagram, X, Facebook, TikTok or YouTube)." });
@@ -1072,6 +1060,42 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       } else {
         return res.status(400).json({ error: "Public username is required for teachers." });
       }
+      teacherReg = { mergedSocial, finalUsername };
+    }
+
+    // The "For Myself" fork value for a Parent account, computed in the
+    // Parent block below and carried into the welcome email so a
+    // self-learner is addressed as a learner, not as a child's parent.
+    let parentLearnerType = 'child';
+
+    // Mutation phase — every insert a registration makes, tracked so the
+    // catch at the end of the phase can roll them all back on failure.
+    // (Block bodies below keep their original indentation inside the try.)
+    let newUser;
+    const createdRecords = [];
+    try {
+      newUser = await db.insert('users', {
+        uid,
+        email: sanitizedEmail,
+        displayName: sanitizedDisplayName,
+        role: finalRole,
+        roles: capabilitiesFor({ role: finalRole }),
+        country: sanitizedCountry,
+        status: "active",
+        avatar: userAvatar,
+        photoURL: userAvatar,
+        salt,
+        passwordHash: hash
+      });
+      createdRecords.push(['users', uid]);
+
+    if (finalRole === "Teacher") {
+      const {
+        whatsapp, nin, linkedin, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl,
+        rate, currency, timezone, classroomLink, recordingTool
+      } = req.body;
+      const mergedSocial = teacherReg.mergedSocial;
+      const finalUsername = teacherReg.finalUsername;
 
       await db.insert('teachers', {
         uid,
@@ -1114,12 +1138,14 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         classroomLink: classroomLink ? sanitizeText(classroomLink) : "",
         recordingTool: recordingTool ? sanitizeText(recordingTool) : "recordly.site"
       });
+      createdRecords.push(['teachers', uid]);
 
       await db.insert('wallets', {
         uid,
         balance: 0,
         escrow: 0
       });
+      createdRecords.push(['wallets', uid]);
 
       // Notify Admins of the new registration immediately
       const admins = db.find('users', u => u.role === 'Admin');
@@ -1146,9 +1172,11 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         referralHits: 0,
         learnerType: parentLearnerType
       });
+      createdRecords.push(['parents', uid]);
 
       if (parentLearnerType === 'self') {
         await ensureSelfLearner(uid, sanitizedDisplayName);
+        createdRecords.push(['students', `student_self_${uid}`]);
       }
 
       await db.insert('wallets', {
@@ -1156,6 +1184,18 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         balance: 0, // Real-world balance defaults to 0 kobo NGN (requires paystack top-up)
         escrow: 0
       });
+      createdRecords.push(['wallets', uid]);
+    }
+    } catch (mutationErr) {
+      // Roll back every record this registration created, newest first:
+      // a failed registration leaves nothing behind — no orphan user, no
+      // orphan teacher, no orphan wallet. Best-effort per record (a
+      // rollback hiccup must not mask the original failure, which the
+      // outer handler reports as a 500).
+      for (const [collection, recordId] of [...createdRecords].reverse()) {
+        try { await db.delete(collection, recordId); } catch { /* best effort */ }
+      }
+      throw mutationErr;
     }
 
     const token = jwt.sign({ uid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
