@@ -55,6 +55,40 @@ export function sortClassrooms(sessions, nowMs = Date.now()) {
   return [...upcoming, ...rest].map(d => d.s);
 }
 
+// Pre-lesson context (gap audit T2): the previous lesson's
+// Communication Book note for the SAME child with this teacher,
+// surfaced on the next session's card — "what we covered last time"
+// where the teacher is about to teach, instead of buried on the past
+// session's card. A previous lesson is an earlier session (by the
+// shared timeline) carrying a comm-book note; when this session's own
+// slot cannot be placed, a Completed earlier record still counts.
+// Nothing earlier with a note → null, and the card renders no strip.
+export function previousLessonContext(sessions, session, nowMs = Date.now()) {
+  if (!Array.isArray(sessions) || !session) return null;
+  const thisStart = getLessonTiming(session, nowMs).startMs;
+  const candidates = sessions.filter(s => {
+    if (!s || s.id === session.id || !s.communicationBook) return false;
+    const sameStudent = (session.studentId && s.studentId === session.studentId) ||
+      (!session.studentId && s.studentName && session.studentName && s.studentName === session.studentName);
+    if (!sameStudent) return false;
+    const start = getLessonTiming(s, nowMs).startMs;
+    if (thisStart !== null && start !== null) return start < thisStart;
+    return s.status === 'Completed';
+  });
+  candidates.sort((a, b) => (getLessonTiming(b, nowMs).startMs || 0) - (getLessonTiming(a, nowMs).startMs || 0));
+  const prev = candidates[0];
+  if (!prev) return null;
+  const book = prev.communicationBook;
+  return {
+    sessionId: prev.id,
+    dateLabel: slotDateLabel(prev.slot),
+    classSummary: book.classSummary || '',
+    topicsCovered: book.topicsCovered || '',
+    nextFocus: book.nextFocus || '',
+    homework: book.homework || '',
+  };
+}
+
 // Teacher Overview & Bookings band. Input mirrors TeacherDashboard state:
 // bookingRequests (pending confirmations), activeSessions (classrooms),
 // wallet { balance, escrow }.

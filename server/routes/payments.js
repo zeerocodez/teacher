@@ -12,6 +12,7 @@ import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail,
 import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
+import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
 import { notifyWhatsApp } from '../lib/whatsapp/notify.js';
 import {
   ACADEMY_PAYMENT_TYPE,
@@ -549,6 +550,10 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
         const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
         const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
+        // Same level snapshot as the wallet booking path (gap audit
+        // T2): captured at booking time from existing data, or not
+        // stored at all.
+        const studentClassSnapshot = resolveStudentLevelSnapshot(db, { parentId: effectiveParentId, studentId });
         for (const slot of slots) {
           const sessionId = 'sess_' + crypto.randomUUID();
           const createdSession = await db.insert('sessions', {
@@ -556,6 +561,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             parentId: effectiveParentId,
             studentId,
             studentName,
+            ...(studentClassSnapshot ? { studentClass: studentClassSnapshot } : {}),
             teacherId,
             teacherName,
             slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },

@@ -26,8 +26,9 @@ import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
-import { teacherBirdsEye, sortClassrooms } from '../utils/dashboardSummary';
+import { teacherBirdsEye, sortClassrooms, previousLessonContext } from '../utils/dashboardSummary';
 import { slotDateLabel } from '../utils/lessonTime';
+import { levelLabel } from '../utils/gradeLevels';
 
 export default function TeacherDashboard({
   currentUser,
@@ -1358,6 +1359,14 @@ export default function TeacherDashboard({
                           <span className={`font-mono text-[9px] font-bold block mt-1 uppercase ${session.status === 'Reschedule_Pending' ? 'text-amber-600' : 'text-emerald-600'}`}>
                             {session.status === 'Reschedule_Pending' ? '⏳ Reschedule pending' : `✓ ${session.status}`}
                           </span>
+                          {/* Child's level, snapshotted onto the session
+                              at booking time (gap audit T2) — rendered
+                              only when a level was actually captured. */}
+                          {session.studentClass && (
+                            <span className="inline-block mt-1.5 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-full px-2.5 py-0.5">
+                              Level: {levelLabel(session.studentClass)}
+                            </span>
+                          )}
 
                           {/* Live lesson clock + end-lesson (shared with the parent's card) */}
                           <div className="mt-2">
@@ -1388,6 +1397,37 @@ export default function TeacherDashboard({
                               </div>
                             ) : null}
                           </div>
+
+                          {/* Pre-lesson context (gap audit T2): the
+                              previous lesson's note for this child,
+                              surfaced on THIS card so the teacher walks
+                              in knowing where the last lesson ended. */}
+                          {session.status !== 'Completed' && (() => {
+                            const prev = previousLessonContext(activeSessions, session);
+                            if (!prev) return null;
+                            return (
+                              <div className="mt-3 w-full sm:w-96 p-3 rounded-xl bg-brand-clay/5 border border-brand-clay/20 text-xs font-sans space-y-1">
+                                <span className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-clay flex items-center gap-1">
+                                  <BookOpen className="w-3 h-3" /> Last time with {session.studentName}{prev.dateLabel ? ` · ${prev.dateLabel}` : ''}
+                                </span>
+                                {prev.classSummary && (
+                                  <p className="text-[11px] text-brand-charcoal/80 italic leading-snug">
+                                    "{prev.classSummary}"
+                                  </p>
+                                )}
+                                {prev.topicsCovered && (
+                                  <p className="text-[10px] text-brand-charcoal/70">
+                                    <b>Covered:</b> {prev.topicsCovered}
+                                  </p>
+                                )}
+                                {prev.nextFocus && (
+                                  <p className="text-[10px] text-brand-charcoal/70">
+                                    <b>Planned focus:</b> {prev.nextFocus}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           {/* Communication Book Summary Snippet */}
                           {session.communicationBook && (

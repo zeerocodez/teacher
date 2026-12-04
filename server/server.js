@@ -33,6 +33,7 @@ import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
 import { computeAdminPulse } from './lib/adminPulse.js';
+import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
@@ -5054,6 +5055,11 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
 
     // 3. Create Session Records with Secure Handshake PIN
+    // Pre-lesson context (gap audit T2): snapshot the child's level
+    // onto the session at booking time, from data that already exists
+    // (server/lib/studentLevel.js). Absent a source, no level is
+    // stored — the teacher's card omits it rather than guessing.
+    const studentClassSnapshot = resolveStudentLevelSnapshot(db, { parentId, studentId });
     const createdSessions = [];
     let lastSession = null;
     let slotIndex = 0;
@@ -5066,6 +5072,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         studentId,
         studentName,
         parentId,
+        ...(studentClassSnapshot ? { studentClass: studentClassSnapshot } : {}),
         cost: costPerSession,
         // Phase 4: series membership — additive fields only, present
         // solely on series lessons. seriesIndex is 1-based so the
