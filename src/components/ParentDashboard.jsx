@@ -46,7 +46,7 @@ import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy 
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
-import { parentBirdsEye } from '../utils/dashboardSummary';
+import { parentBirdsEye, walletRunway } from '../utils/dashboardSummary';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -2998,6 +2998,46 @@ export default function ParentDashboard({
                   <ShieldCheck className="w-4 h-4" /> Secure Escrow Engine Active
                 </div>
               </div>
+
+              {/* Lesson runway + low-balance nudge (gap audit P3): the
+                  balance translated into lessons, divided by the
+                  family's OWN booked lesson price (the highest, when
+                  prices differ — the conservative reading). Rendered
+                  only when a real booked price exists; a family with
+                  no booking history sees no invented runway. The
+                  warning state surfaces the shortfall HERE, before a
+                  booking attempt fails mid-flow. */}
+              {(() => {
+                const runway = walletRunway({ balanceMinor: parentWalletBalance, sessions: parentBookedSessions });
+                if (!runway) return null;
+                const priceLabel = formatCurrency(convertMinor(runway.priceMinor, selectedCurrency), selectedCurrency);
+                if (runway.lessonsCovered === 0) {
+                  return (
+                    <div className="bg-amber-50 border border-amber-300 rounded-[2.5rem] p-6 shadow-sm">
+                      <span className="font-mono text-2xs uppercase tracking-widest text-amber-700 font-bold block mb-2">LOW BALANCE</span>
+                      <span className="font-heading font-bold text-xl text-amber-900 block">
+                        Your balance won't cover a full lesson
+                      </span>
+                      <span className="font-sans text-[11px] text-amber-800 block mt-1.5 leading-relaxed">
+                        Your lessons cost {priceLabel} each. Top up before your next booking so it doesn't fail at checkout.
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm hover-lift">
+                    <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">LESSON RUNWAY</span>
+                    <span className="font-heading font-bold text-3xl text-brand-moss block">
+                      ~{runway.lessonsCovered} more lesson{runway.lessonsCovered === 1 ? '' : 's'}
+                    </span>
+                    <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-1">
+                      {runway.uniform
+                        ? `Your balance covers about ${runway.lessonsCovered} more lesson${runway.lessonsCovered === 1 ? '' : 's'} at your booked price of ${priceLabel} each`
+                        : `Based on your highest booked lesson price, ${priceLabel} — at lower-priced tutors it stretches further`}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Wallet Top-up Interactive Form */}

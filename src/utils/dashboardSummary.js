@@ -114,6 +114,33 @@ export function teacherBirdsEye({ bookingRequests, activeSessions, wallet, nowMs
   return cards;
 }
 
+// Booking statuses that no longer hold a place (mirrors the server's
+// INACTIVE_BOOKING_STATUSES in server/lib/security.js): a cancelled or
+// refunded booking's price says nothing about what the family pays.
+const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired']);
+
+// Wallet runway (gap audit P3, Emmanuel, 4 Dec 2026): "covers ~N more
+// lessons" — computed ONLY from the family's own booked lesson prices
+// (the `cost` on their sessions), never a platform average or a
+// teacher's listed rate. With mixed booked prices the divisor is the
+// HIGHEST booked price — the conservative reading, so the promise can
+// only over-deliver. A family with no priced booking history gets
+// null: the runway is omitted rather than invented.
+export function walletRunway({ balanceMinor, sessions } = {}) {
+  if (typeof balanceMinor !== 'number' || !Array.isArray(sessions)) return null;
+  const prices = sessions
+    .filter(s => s && !INACTIVE_BOOKING_STATUSES.has(s.status))
+    .map(s => Number(s.cost))
+    .filter(c => Number.isFinite(c) && c > 0);
+  if (prices.length === 0) return null;
+  const priceMinor = Math.max(...prices);
+  return {
+    priceMinor,
+    uniform: prices.every(p => p === priceMinor),
+    lessonsCovered: Math.floor(Math.max(0, balanceMinor) / priceMinor),
+  };
+}
+
 // Parent dashboard band. Input mirrors ParentDashboard data:
 // sessions = booked sessions (the same list the sessions section renders),
 // students = the parent's children, walletBalance / escrowBalance props,
@@ -166,13 +193,25 @@ export function parentBirdsEye({ sessions, students, walletBalance, escrowBalanc
   }
 
   if (typeof walletBalance === 'number' && typeof formatMoney === 'function') {
+    const detailParts = [
+      typeof escrowBalance === 'number' && escrowBalance > 0
+        ? `${formatMoney(escrowBalance)} held in escrow`
+        : 'No funds held in escrow'
+    ];
+    // Runway (P3): balance translated into lessons, from the family's
+    // own booked prices — appended only when a real booked price
+    // exists to divide by.
+    const runway = walletRunway({ balanceMinor: walletBalance, sessions });
+    if (runway) {
+      detailParts.push(runway.lessonsCovered > 0
+        ? `Covers ~${runway.lessonsCovered} more lesson${runway.lessonsCovered === 1 ? '' : 's'} at ${formatMoney(runway.priceMinor)} each`
+        : `Won't cover a full lesson at ${formatMoney(runway.priceMinor)} — top up before booking`);
+    }
     cards.push({
       id: 'wallet',
       label: 'Wallet balance',
       headline: formatMoney(walletBalance),
-      detail: typeof escrowBalance === 'number' && escrowBalance > 0
-        ? `${formatMoney(escrowBalance)} held in escrow`
-        : 'No funds held in escrow',
+      detail: detailParts.join(' · '),
       highlight: false,
       target: { kind: 'tab', tab: 'billing' }
     });
