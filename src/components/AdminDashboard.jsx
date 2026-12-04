@@ -1923,6 +1923,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     if (apply) apply();
     setActiveSubSection(destination);
   };
+  // System health line (gap audit A6): the backend's display name and
+  // the escrow cron's last recorded run, from /api/admin/stats
+  // `systemHealth`. A null record is stated plainly ("no run recorded
+  // yet") — the line never guesses a run into existence.
+  const backendLabels = { mongodb: 'MongoDB', firestore: 'Firestore', json: 'Local JSON file' };
+  const healthCron = adminStats?.systemHealth?.escrowCron;
+  const healthCronLabel = adminStats?.unavailableCollections?.includes('cron_runs')
+    ? 'status temporarily unavailable'
+    : !healthCron
+      ? 'no run recorded yet'
+      : healthCron.status === 'failed'
+        ? `last run failed (${new Date(healthCron.lastRunAt).toLocaleString()})`
+        : `last ran ${new Date(healthCron.lastRunAt).toLocaleString()}${healthCron.source === 'manual' ? ' (manual trigger)' : ''}, released ${healthCron.releasedCount ?? 0}`;
+
   // Admin simplification Phase 2: ONE teachers list with a status
   // filter. The working queues (pending / revision / ID exceptions)
   // render the pipeline list + dossier; Approved and All render the
@@ -2108,6 +2122,17 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{matchApprovalRequests.length}</span>
             <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{matchApprovalRequests.length > 0 ? (oldestWaitLabel(matchApprovalRequests.map(r => r.submittedAt || r.createdAt)) || 'Awaiting your decision') : 'Queue cleared'}</span>
           </button>
+        </div>
+
+        {/* System health (gap audit A6): one line — which database is
+            actually live, and when the escrow-release cron last ran
+            (or that no run has ever been recorded). */}
+        <div className="px-1">
+          <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+            {adminStats?.systemHealth
+              ? <>System — Database: <b className="text-brand-charcoal/70">{backendLabels[adminStats.systemHealth.backend] || adminStats.systemHealth.backend}</b> · Escrow-release cron: {healthCronLabel}</>
+              : 'System — status connecting…'}
+          </span>
         </div>
       </div>
 

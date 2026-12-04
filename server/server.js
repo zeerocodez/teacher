@@ -34,6 +34,7 @@ import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
 import { computeAdminPulse } from './lib/adminPulse.js';
 import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
+import { recordEscrowCronRun, readEscrowCronRun } from './lib/cronRuns.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
@@ -3214,7 +3215,7 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     // signal — never as fabricated zeros under a "synchronized" badge
     // (the 2 Dec 2026 admin-zeros incident). Only sick collections are
     // reloaded, one forced attempt each.
-    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests', 'reviews']);
+    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests', 'reviews', 'cron_runs']);
     const blindSet = new Set(blind);
     const fig = (col, value) => (blindSet.has(col) ? null : value);
 
@@ -3297,6 +3298,17 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
       pulse: (blindSet.has('sessions') || blindSet.has('reviews'))
         ? null
         : computeAdminPulse({ sessions, reviews: db.find('reviews'), nowMs: Date.now() }),
+      // System health (gap audit A6): the active database backend's
+      // own name (server/db.js getActiveBackend — after the MongoDB
+      // cutover this is the line that proves which store is live) and
+      // the escrow-release cron's last recorded run. escrowCron is
+      // null when no run has ever been recorded (the dashboard says
+      // exactly that) and is fig-nulled with its source named in
+      // unavailableCollections when the record could not be read.
+      systemHealth: {
+        backend: getActiveBackend(),
+        escrowCron: fig('cron_runs', readEscrowCronRun(db)),
+      },
       // Degraded-state signal: true when at least one input collection
       // could not be read on this instance even after a forced reload.
       // The figures fed by those collections are null above, and
@@ -7036,6 +7048,14 @@ app.all('/api/cron/escrow-release', async (req, res) => {
   }
   try {
     const result = await runAutomatedEscrowReleaseCron();
+    // Run record (gap audit A6): the operator's health line reads
+    // this to prove the cron ran. Best-effort — a recording failure
+    // must never change the escrow outcome.
+    try {
+      await recordEscrowCronRun(db, { source: 'cron', status: 'ok', releasedCount: result.releasedCount, checkedAt: result.checkedAt });
+    } catch (recordErr) {
+      console.error("Escrow cron run-record failed (escrow result unaffected):", recordErr);
+    }
     // Weekly parent digest (L4-5): piggybacks on this daily cron — on
     // Mondays (UTC) it also generates the per-parent progress digests.
     // Fully isolated: a digest failure must never change the escrow
@@ -7123,6 +7143,11 @@ app.all('/api/cron/escrow-release', async (req, res) => {
     res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
+    // A failed run is recorded too (best-effort): "last run failed"
+    // is exactly what the health line exists to surface.
+    try {
+      await recordEscrowCronRun(db, { source: 'cron', status: 'failed' });
+    } catch { /* the 500 below is the answer; the record is a bonus */ }
     res.status(500).json({ error: "Escrow release failed." });
   }
 });
@@ -7274,6 +7299,14 @@ app.post('/api/admin/migrate-firestore-to-mongo', authenticateToken, requireRole
 app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     const result = await runAutomatedEscrowReleaseCron();
+    // Same run record as the scheduled cron, marked as a manual run
+    // so the health line never mistakes a hand trigger for the
+    // schedule firing (gap audit A6). Best-effort, as there.
+    try {
+      await recordEscrowCronRun(db, { source: 'manual', status: 'ok', releasedCount: result.releasedCount, checkedAt: result.checkedAt });
+    } catch (recordErr) {
+      console.error("Escrow manual-run record failed (release result unaffected):", recordErr);
+    }
     res.json({
       success: true,
       releasedCount: result.releasedCount,

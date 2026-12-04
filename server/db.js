@@ -216,6 +216,13 @@ export const collections = [
   // by the cron sweep BEFORE a money write (stuck-run reconciliation), so
   // it stays HOT by default per the classification rule above.
   'commission_sweeps',
+  // Scheduled-job run records (server/lib/cronRuns.js): one record per
+  // cron job, updated on every run so the admin health line can show
+  // when a job last actually ran. Written BY the cron handler and read
+  // by /api/admin/stats — a display record, never consulted before a
+  // money write, but tiny and kept HOT so the health line is truthful
+  // from the first request after boot.
+  'cron_runs',
   // WhatsApp notification audit log (server/lib/whatsapp/notify.js): one
   // record per dedupe key — recipient, event, template, status, provider
   // message id. Consulted by the notify layer BEFORE every send (the
