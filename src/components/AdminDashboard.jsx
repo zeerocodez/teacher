@@ -1900,6 +1900,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     if (ms < 86400000) return `oldest ${Math.floor(ms / 3600000)}h ${Math.floor((ms % 3600000) / 60000)}m`;
     return `oldest ${Math.floor(ms / 86400000)}d ${Math.floor((ms % 86400000) / 3600000)}h`;
   };
+  // Age rendering for server-computed durations (the pulse's stuck
+  // sign-off ages arrive as milliseconds, not timestamps).
+  const ageLabel = (ms) => {
+    if (ms == null || !Number.isFinite(ms)) return null;
+    if (ms < 3600000) return `${Math.max(1, Math.floor(ms / 60000))}m`;
+    if (ms < 86400000) return `${Math.floor(ms / 3600000)}h ${Math.floor((ms % 3600000) / 60000)}m`;
+    return `${Math.floor(ms / 86400000)}d ${Math.floor((ms % 86400000) / 3600000)}h`;
+  };
   const goToQueue = (destination, apply) => {
     if (apply) apply();
     setActiveSubSection(destination);
@@ -2171,6 +2179,77 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </span>
               </button>
             ))}
+          </div>
+
+          {/* Money-loop pulse (gap audit A3 + the stuck half of A2):
+              today's bookings, lessons and reviews from
+              /api/admin/stats `pulse` (Africa/Lagos day), plus the
+              chase list the loop can silently stall on — lessons that
+              ended and still await the parent's sign-off, oldest first,
+              with the escrow each one is holding. A null pulse (a source
+              collection unreadable) renders unavailable, never zeros. */}
+          <div>
+            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TODAY'S MONEY LOOP</span>
+            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Bookings → lessons → sign-off → review</h3>
+            {adminStats?.pulse ? (
+              <>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Bookings today</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.bookingsToday}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Made today, still active</span>
+                  </div>
+                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Lessons today</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.lessonsToday}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Scheduled for today</span>
+                  </div>
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.pulse.signOffsPending.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-brand-moss/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Sign-offs pending</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.signOffsPending.count}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                      {adminStats.pulse.signOffsPending.count > 0
+                        ? `${formatCurrency(convertMinor(adminStats.pulse.signOffsPending.heldMinor, selectedCurrency), selectedCurrency)} held${ageLabel(adminStats.pulse.signOffsPending.oldestAgeMs) ? ` · oldest ${ageLabel(adminStats.pulse.signOffsPending.oldestAgeMs)}` : ''}`
+                        : 'No lesson is waiting on a parent'}
+                    </span>
+                  </div>
+                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Reviews today</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.reviewsToday}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Arrived today</span>
+                  </div>
+                </div>
+                {adminStats.pulse.signOffsPending.items.length > 0 && (
+                  <div className="bg-amber-50/60 border border-amber-200 rounded-3xl shadow-sm overflow-hidden mt-4">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-amber-700 font-bold block px-5 pt-4">Ended lessons still awaiting parent sign-off — oldest first</span>
+                    {adminStats.pulse.signOffsPending.items.map((item, i) => (
+                      <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-amber-200/60' : ''}`}>
+                        <span className="font-sans text-xs text-brand-charcoal/80">
+                          <b className="text-brand-moss">{item.studentName || 'Student'}</b>
+                          {item.teacherName ? <> with {item.teacherName}</> : null}
+                          {item.subject ? <> · {item.subject}</> : null}
+                          {ageLabel(item.ageMs) ? <> · ended {ageLabel(item.ageMs)} ago</> : null}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-amber-700 shrink-0">
+                          {item.heldMinor > 0
+                            ? `${formatCurrency(convertMinor(item.heldMinor, selectedCurrency), selectedCurrency)} held`
+                            : 'Escrow already released'}
+                        </span>
+                      </div>
+                    ))}
+                    {adminStats.pulse.signOffsPending.count > adminStats.pulse.signOffsPending.items.length && (
+                      <span className="font-mono text-[9px] text-amber-700 block px-5 pb-4">
+                        + {adminStats.pulse.signOffsPending.count - adminStats.pulse.signOffsPending.items.length} more waiting — the count and held total above cover all of them
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="font-mono text-[10px] uppercase tracking-wider text-amber-600 font-bold mt-3">
+                {adminStats ? 'Temporarily unavailable — retrying' : 'Connecting to live data…'}
+              </p>
+            )}
           </div>
 
           {/* Money snapshot: the same stats figures the Money view

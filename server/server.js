@@ -32,6 +32,7 @@ import { maybeRunLessonReminders } from './lib/lessonReminders.js';
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
+import { computeAdminPulse } from './lib/adminPulse.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
@@ -3212,7 +3213,7 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     // signal — never as fabricated zeros under a "synchronized" badge
     // (the 2 Dec 2026 admin-zeros incident). Only sick collections are
     // reloaded, one forced attempt each.
-    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests']);
+    const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests', 'reviews']);
     const blindSet = new Set(blind);
     const fig = (col, value) => (blindSet.has(col) ? null : value);
 
@@ -3273,6 +3274,14 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
       heldInEscrow: fig('wallets', heldInEscrow),
       disputesCount: fig('disputes', disputes.filter(d => d.status === 'Pending' || d.status === 'Open').length),
       totalSessions: fig('sessions', sessions.length),
+      // Money-loop pulse (gap audit A3 + stuck half of A2): today's
+      // bookings / lessons / reviews plus the sign-offs still pending,
+      // computed by server/lib/adminPulse.js from the sessions and
+      // reviews collections. The block is null when either source
+      // collection is blind — never a set of fabricated zeros.
+      pulse: (blindSet.has('sessions') || blindSet.has('reviews'))
+        ? null
+        : computeAdminPulse({ sessions, reviews: db.find('reviews'), nowMs: Date.now() }),
       // Degraded-state signal: true when at least one input collection
       // could not be read on this instance even after a forced reload.
       // The figures fed by those collections are null above, and
