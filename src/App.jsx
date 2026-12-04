@@ -2047,8 +2047,18 @@ export default function App() {
                 line. At 28px it measures ~309px and sets on ONE line
                 across the whole phone range; from 480px up the settled
                 scale returns untouched. The italic second line (48px,
-                ~295px) already fits every phone width as-is. */}
-            <span className="hero-fade block leading-tight text-[1.75rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
+                ~295px) already fits every phone width as-is.
+                — UPDATED later 4 Dec 2026 (Emmanuel's correction,
+                20:28 WAT): the headline is HIS agreed copy, "Find an
+                extraordinary tutor" — the "Find" is restored (the
+                positioning pass had shipped a Zeero recommendation
+                without it). Measured the same way, the restored line
+                is ~371px at 28px and ~318px at 24px — both over the
+                312px content width of a 360px phone — and ~305px at
+                23px, so the phone size steps down to 23px and the
+                line again sets on ONE line across the phone range.
+                The settled scale from 480px up is unchanged. */}
+            <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
             <span className="hero-fade font-drama italic font-light text-brand-clay text-5xl sm:text-6xl md:text-7xl block leading-tight">
               {t('heroTitleSecond')}
             </span>

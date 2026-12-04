@@ -121,7 +121,15 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // (public grade/rate/vetting, escrow, sign-off) lives only in
   // How It Works and on the profiles — hero = promise + feeling,
   // steps = mechanism. The statement appears once only, here.
-  assert.ok(i18n.includes('An extraordinary tutor'), 'hero headline line 1 missing from i18n');
+  // — CORRECTED later 4 Dec 2026 (Emmanuel, 20:28 WAT, from his
+  // phone screenshot of the live hero: "Where is my find?"): line 1
+  // is "Find an extraordinary tutor" — HIS agreed copy from 19:23
+  // the same evening. The positioning pass shipped a Zeero
+  // recommendation ("An extraordinary tutor", the "Find" dropped)
+  // over it on an ambiguous approval; he corrected the record and
+  // the "Find" is restored verbatim. The generic-claim discipline
+  // stands — what changed is whose wording the headline carries.
+  assert.ok(i18n.includes('heroTitleFirst: "Find an extraordinary tutor"'), 'hero headline line 1 (Emmanuel\'s agreed copy) missing from i18n');
   assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
   assert.ok(i18n.includes('School is not enough — our children deserve more.'), 'hero strapline must open with the statement line');
   assert.ok(!appJsx.includes('School is not enough'), 'statement line must appear once only — in the hero strapline, not as a standalone section');

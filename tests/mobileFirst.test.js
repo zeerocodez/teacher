@@ -11,6 +11,13 @@
 //     real Poppins 700 at text-4xl and wrapped, orphaning "tutor";
 //     it now sets at 28px on phones (one line, ~309px) and returns
 //     to the settled scale from 480px up;
+//     — corrected later the same day (Emmanuel, 20:28 WAT): the
+//     headline is his agreed copy, "Find an extraordinary tutor"
+//     (the "Find" restored), which measures ~371px at 28px and
+//     ~318px at 24px — both over a 360px phone's 312px content
+//     width — and ~305px at 23px, so the phone size steps down to
+//     23px and the restored line also sets on one line; the
+//     settled scale from 480px up is unchanged;
 //   - the header notification bell was a ~34px target and its
 //     w-80 dropdown ran off the left edge of a 360px screen — the
 //     bell is 44px now and the panel pins to the viewport below sm;
@@ -41,7 +48,7 @@ const profile = readSrc('src/components/TeacherPublicProfile.jsx');
 test('mobile-first hero: first headline line sets at phone size, settled scale from 480px', () => {
   const span = appJsx.match(/<span className="hero-fade block leading-tight[^"]*">\{t\('heroTitleFirst'\)\}<\/span>/);
   assert.ok(span, 'hero first line span must exist');
-  assert.ok(span[0].includes('text-[1.75rem]'), 'phone size must be 28px so the line fits one line at 360px');
+  assert.ok(span[0].includes('text-[1.4375rem]'), 'phone size must be 23px so the restored headline line fits one line at 360px');
   assert.ok(span[0].includes('min-[480px]:text-4xl'), 'settled text-4xl returns from 480px');
   assert.ok(span[0].includes('sm:text-5xl') && span[0].includes('md:text-6xl'), 'desktop scale unchanged');
 });

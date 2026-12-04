@@ -6,7 +6,7 @@ export const translations = {
     navPortals: "🚪 Portals",
     navVetting: "🛡️ Vetting",
     chooseCurrency: "💵 Choose your preferred currency:",
-    heroTitleFirst: "An extraordinary tutor",
+    heroTitleFirst: "Find an extraordinary tutor",
     heroTitleSecond: "for your child",
     heroStrapline: "School is not enough — our children deserve more.",
     exploreMarketplace: "🔍 Find Private Tutors Now",
