@@ -24,6 +24,8 @@ import LessonHome from './LessonHome';
 import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { teacherApplicationGaps } from '../utils/applicationCompleteness';
+import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
+import { teacherBirdsEye } from '../utils/dashboardSummary';
 
 export default function TeacherDashboard({
   currentUser,
@@ -1148,45 +1150,32 @@ export default function TeacherDashboard({
             manual review. */}
         {teacherProfile && <VerifyIdentityCta />}
 
-        {/* MY TEACHER GRADE — the teacher sees their grade, WHY, and what is
-            still missing for the next grade, using the one shared module. */}
-        {teacherProfile && (
-          <section className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="My teacher grade">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-heading font-bold text-base text-brand-moss">My Teacher Grade</h3>
-              <TeacherGradeBadge teacher={{ ...teacherProfile, avatar, videoUrl }} showWhy={false} size="lg" />
-            </div>
-            <p className="mt-2 font-sans text-xs text-brand-charcoal/70 leading-relaxed">
-              This is the exact grade parents see on your profile, with the same checklist. Grades are worked out from your verified documents, video, photo and record — nothing is hidden.
-            </p>
-            <div className="mt-4">
-              <GradeCriteriaList teacher={{ ...teacherProfile, avatar, videoUrl }} />
-            </div>
-            {(() => {
-              const g = getTeacherGrade({ ...teacherProfile, avatar, videoUrl });
-              if (!g.nextGrade) return <p className="mt-3 font-sans text-xs font-bold text-amber-700">You hold the highest grade — Grade A. Keep your documents and Academy certification current.</p>;
-              return (
-                <div className="mt-4 rounded-xl bg-brand-cream/60 border border-brand-moss/10 px-4 py-3">
-                  <p className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">How to reach {g.nextGrade}</p>
-                  {g.missingForNext.length === 0
-                    ? <p className="font-sans text-xs text-brand-charcoal/70 mt-1">You meet every criterion — your grade updates when an admin confirms your tier, or automatically from your record.</p>
-                    : <ul className="mt-1.5 list-disc pl-4 space-y-1">{g.missingForNext.map(m => <li key={m.key} className="font-sans text-xs text-brand-charcoal/80">{m.label}</li>)}</ul>}
-                </div>
-              );
-            })()}
-          </section>
-        )}
-
         {/* Automated identity verification (Dojah) — self-hides entirely
             while the feature is off server-side. A pass here satisfies the
-            Government ID criterion in the grade checklist above. */}
+            Government ID criterion in the grade checklist (Reputation &
+            Growth tab). */}
         {teacherProfile && <IdentityVerificationCard />}
 
         {/* TAB 1: OVERVIEW & BOOKINGS */}
         {activeTab === 'overview' && (
           <div className="space-y-8">
+            {/* Bird's-eye band (Emmanuel, 4 Dec 2026): the at-a-glance
+                summary that replaced the grade hero at the top of the
+                landing view — requests waiting, next lesson, classrooms,
+                money — all from data this dashboard already loads. The
+                grade card itself now lives on Reputation & Growth. */}
+            <BirdsEyeBand
+              cards={teacherBirdsEye({
+                bookingRequests,
+                activeSessions,
+                wallet,
+                formatMoney: (v) => formatCurrency(v, selectedCurrency)
+              })}
+              onNavigate={(target) => navigateBirdsEye(target, { setActiveTab })}
+              ariaLabel="Teacher overview at a glance"
+            />
             {/* Incoming Booking Requests */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+            <div id="teacher-booking-requests" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
               <h3 className="font-heading font-bold text-xl text-brand-moss mb-4 flex items-center justify-between">
                 <span>Incoming Booking Requests</span>
                 <span className="font-mono text-2xs bg-brand-clay/10 text-brand-clay font-bold py-1 px-3 rounded-full uppercase tracking-wider">
@@ -1254,7 +1243,7 @@ export default function TeacherDashboard({
             </div>
 
             {/* Active Classrooms */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
+            <div id="teacher-active-classrooms" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm scroll-mt-24">
               <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">ACTIVE TUTORING CLASSROOMS</span>
               
               {activeSessions.length === 0 ? (
@@ -2742,6 +2731,38 @@ export default function TeacherDashboard({
         {/* TAB 5: REPUTATION & GROWTH */}
         {activeTab === 'reputation' && (
           <div className="space-y-8 animate-fade-up">
+            {/* MY TEACHER GRADE — the teacher sees their grade, WHY, and what is
+                still missing for the next grade, using the one shared module.
+                Moved here from the dashboard's opening view (Emmanuel, 4 Dec
+                2026): the Overview now lands on bookings with a bird's-eye
+                band; the grade and its checklist live with the reputation
+                content, unchanged. */}
+            {teacherProfile && (
+              <section className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="My teacher grade">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-heading font-bold text-base text-brand-moss">My Teacher Grade</h3>
+                  <TeacherGradeBadge teacher={{ ...teacherProfile, avatar, videoUrl }} showWhy={false} size="lg" />
+                </div>
+                <p className="mt-2 font-sans text-xs text-brand-charcoal/70 leading-relaxed">
+                  This is the exact grade parents see on your profile, with the same checklist. Grades are worked out from your verified documents, video, photo and record — nothing is hidden.
+                </p>
+                <div className="mt-4">
+                  <GradeCriteriaList teacher={{ ...teacherProfile, avatar, videoUrl }} />
+                </div>
+                {(() => {
+                  const g = getTeacherGrade({ ...teacherProfile, avatar, videoUrl });
+                  if (!g.nextGrade) return <p className="mt-3 font-sans text-xs font-bold text-amber-700">You hold the highest grade — Grade A. Keep your documents and Academy certification current.</p>;
+                  return (
+                    <div className="mt-4 rounded-xl bg-brand-cream/60 border border-brand-moss/10 px-4 py-3">
+                      <p className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">How to reach {g.nextGrade}</p>
+                      {g.missingForNext.length === 0
+                        ? <p className="font-sans text-xs text-brand-charcoal/70 mt-1">You meet every criterion — your grade updates when an admin confirms your tier, or automatically from your record.</p>
+                        : <ul className="mt-1.5 list-disc pl-4 space-y-1">{g.missingForNext.map(m => <li key={m.key} className="font-sans text-xs text-brand-charcoal/80">{m.label}</li>)}</ul>}
+                    </div>
+                  );
+                })()}
+              </section>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
               {/* Badge Progress & Ratings */}

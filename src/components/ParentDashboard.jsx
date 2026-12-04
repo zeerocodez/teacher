@@ -45,6 +45,8 @@ import { levelLabel } from '../utils/gradeLevels';
 import { hasUsableClassLink } from '../utils/lessonHome';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
+import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
+import { parentBirdsEye } from '../utils/dashboardSummary';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -1492,6 +1494,24 @@ export default function ParentDashboard({
       {activeTab === 'progress' && (
         <div className="space-y-8 animate-fade-up">
 
+          {/* Bird's-eye band (Emmanuel, 4 Dec 2026): "same for parents
+              dashboard. don't keep them guessing." Next lesson, what is
+              waiting on the parent's tap, wallet, classrooms — computed
+              only from data this dashboard already loads; the sections
+              below keep their order under it. */}
+          <BirdsEyeBand
+            cards={parentBirdsEye({
+              sessions: parentBookedSessions,
+              students,
+              walletBalance: parentWalletBalance,
+              escrowBalance: parentEscrowBalance,
+              currentUserUid: currentUser?.uid,
+              formatMoney: (v) => formatCurrency(convertMinor(v, selectedCurrency), selectedCurrency)
+            })}
+            onNavigate={(target) => navigateBirdsEye(target, { setActiveTab })}
+            ariaLabel="Parent overview at a glance"
+          />
+
           {/* Section 1: Hero Summary Strip */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
@@ -1890,7 +1910,7 @@ export default function ParentDashboard({
           </div>
 
           {/* Booked Sessions & Chat Controls */}
-          <div id="parent-sessions-list" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+          <div id="parent-sessions-list" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
             <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORING SESSIONS</span>
             {studentSessions.length === 0 ? (
               (parentBookedSessions || []).length === 0 ? (
