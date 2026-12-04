@@ -54,3 +54,11 @@ test('auth-domain: proxy rewrites run before the SPA fallback', () => {
   }
 });
 
+test('auth-domain: client config defaults authDomain to auth.eduvistar.com', () => {
+  const firebaseSrc = readRepo('src/firebase.js');
+  assert.match(
+    firebaseSrc,
+    /authDomain:\s*import\.meta\.env\.VITE_FIREBASE_AUTH_DOMAIN\s*\|\|\s*"auth\.eduvistar\.com"/
+  );
+});
+

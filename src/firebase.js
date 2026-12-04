@@ -3,7 +3,7 @@ import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyC5ro9odA5JuoLpJqo36h2YFaueqQAoRlE",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "edubridgez.firebaseapp.com",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "auth.eduvistar.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "edubridgez",
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "edubridgez.firebasestorage.app",
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "215386065995",
