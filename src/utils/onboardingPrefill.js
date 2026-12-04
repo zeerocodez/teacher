@@ -24,6 +24,7 @@
 
 import { normalizeSocialUrl } from './socialLinks.js';
 import { normalizeYearsExperience, applicationYearsExperience } from './yearsExperience.js';
+import { sanitizeGradeLevels } from './homeLevels.js';
 
 export const ONBOARDING_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -105,6 +106,10 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     avatar: str(t.avatar) || str(currentUser?.avatar),
     subjects: Array.isArray(t.subjects) ? [...t.subjects] : [],
     curricula: Array.isArray(t.curricula) ? [...t.curricula] : [],
+    // Per-class declaration: prefilled sanitized, so the wizard only
+    // ever holds known class ids even if a legacy record carries
+    // junk; absent/junk-only records start with no declaration.
+    gradeLevels: sanitizeGradeLevels(t.gradeLevels) ?? [],
     currency: str(t.currency) || 'NGN',
     lessonModes: Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? [...t.lessonModes] : ['online'],
     timezone: str(t.timezone) || 'Africa/Lagos',
@@ -184,6 +189,10 @@ export function buildOnboardPayload(form, persisted) {
     bio: f.bio,
     subjects: f.subjects,
     curricula: f.curricula,
+    // The wizard's declaration state (prefilled from the record
+    // above) is submitted as-is: the array IS the declaration,
+    // including an emptied one, which un-declares.
+    gradeLevels: Array.isArray(f.gradeLevels) ? f.gradeLevels : [],
     languages: ['English'],
     availability,
     lessonModes: f.lessonModes,

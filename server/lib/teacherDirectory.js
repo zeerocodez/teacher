@@ -265,10 +265,16 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
   // 1–12. Coverage is the stage-band derivation in
   // src/utils/homeLevels.js (Primary ⇒ GL 1–6, JSS ⇒ GL 7–9,
   // SS ⇒ GL 10–12), read over the same curricula + subjects strings
-  // (with the same curriculums fallback) as the level filter.
+  // (with the same curriculums fallback) as the level filter — UNLESS
+  // the teacher declared their exact classes (the record's
+  // gradeLevels field), in which case the declaration matches
+  // exactly and the bands are not consulted. The precedence rule
+  // itself lives in matchesGradeLevel; this call site only hands the
+  // matcher the record's own fields.
   if (query.class) list = list.filter((t) => matchesGradeLevel({
     curricula: Array.isArray(t.curricula) ? t.curricula : (Array.isArray(t.curriculums) ? t.curriculums : []),
     subjects: Array.isArray(t.subjects) ? t.subjects : [],
+    gradeLevels: Array.isArray(t.gradeLevels) ? t.gradeLevels : [],
   }, query.class));
   if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
   if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);

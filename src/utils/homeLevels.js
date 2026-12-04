@@ -49,11 +49,98 @@ export function matchesHomeLevel(teacher, level) {
 // tutors until tutor records carry per-class declarations. A tutor
 // whose record states no stage at all matches NO Grade Level (the
 // same honesty rule as the level buckets above).
+//
+// PER-CLASS DECLARATIONS (4 Dec 2026, the follow-up Emmanuel
+// commissioned the same evening): teachers can now declare the exact
+// classes they teach — the `gradeLevels` field on the teacher record,
+// captured in onboarding and the profile editor. The vocabulary is
+// the same id set as the filter options below ('early', '1'–'12'),
+// so a declaration, the parent's filter and this matcher all speak
+// one language. PRECEDENCE, in exactly one place (matchesGradeLevel):
+// a record WITH a declaration matches those classes EXACTLY — no
+// band widening; a record WITHOUT one (absent, empty, or junk-only)
+// keeps the band derivation above, unchanged, so the directory never
+// thins out while teachers have not declared yet.
 export const GRADE_LEVEL_OPTIONS = [
   { id: 'All', label: 'All classes' },
   { id: 'early', label: 'Early Years' },
   ...Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1), label: `Grade Level ${i + 1}` })),
 ];
+
+// The classes a teacher can declare: every filter option except the
+// 'All classes' pseudo-option. This is the chip list the onboarding
+// wizard and the profile editor render, and the known set the
+// sanitizer below validates against.
+export const DECLARABLE_GRADE_LEVELS = GRADE_LEVEL_OPTIONS.filter(o => o.id !== 'All');
+
+const KNOWN_GRADE_LEVELS = new Set(DECLARABLE_GRADE_LEVELS.map(o => o.id));
+
+/**
+ * Filter a teacher's submitted grade-level declaration down to the
+ * known set ('early', '1'–'12'): unknown values are dropped (never
+ * stored), duplicates collapse, and the result is in canonical order
+ * (Early Years first, then 1–12 ascending) whatever order the client
+ * sent. Returns null for a non-array input so save paths can
+ * distinguish "not submitted" (keep the value on record) from
+ * "submitted" (store exactly this filtered set) — the
+ * sanitizeTeacherCurricula contract, applied to classes.
+ */
+export function sanitizeGradeLevels(input) {
+  if (!Array.isArray(input)) return null;
+  const seen = new Set();
+  for (const value of input) {
+    if (KNOWN_GRADE_LEVELS.has(value)) seen.add(value);
+  }
+  return DECLARABLE_GRADE_LEVELS.map(o => o.id).filter(id => seen.has(id));
+}
+
+/**
+ * The teacher's own per-class declaration, or null when the record
+ * carries none. Absent, non-array, empty and junk-only values are
+ * all "no declaration": the band derivation is the fallback for each,
+ * and an empty declaration must never thin the directory out.
+ */
+export function declaredGradeLevels(teacher) {
+  const clean = sanitizeGradeLevels(teacher?.gradeLevels);
+  return clean && clean.length > 0 ? clean : null;
+}
+
+/**
+ * Readable rendering of a declaration for the public profile —
+ * consecutive classes collapse into ranges:
+ *   ['early']            → 'Early Years'
+ *   ['4']                → 'Grade Level 4'
+ *   ['3','4','5']        → 'Grade Levels 3–5'
+ *   ['3','5']            → 'Grade Levels 3 and 5'
+ *   ['early','1','2']    → 'Early Years and Grade Levels 1–2'
+ *   ['1','2','3','5']    → 'Grade Levels 1–3 and 5'
+ * '' when there is no declaration — the profile renders the line
+ * only from what the teacher actually declared, never from bands.
+ */
+export function formatGradeLevels(input) {
+  const clean = sanitizeGradeLevels(input);
+  if (!clean || clean.length === 0) return '';
+  const segments = [];
+  if (clean.includes('early')) segments.push('Early Years');
+  const nums = clean.filter(id => id !== 'early').map(id => parseInt(id, 10));
+  if (nums.length > 0) {
+    const runs = [];
+    let runStart = nums[0];
+    let prev = nums[0];
+    for (const n of nums.slice(1)) {
+      if (n === prev + 1) { prev = n; continue; }
+      runs.push(runStart === prev ? `${runStart}` : `${runStart}–${prev}`);
+      runStart = n;
+      prev = n;
+    }
+    runs.push(runStart === prev ? `${runStart}` : `${runStart}–${prev}`);
+    const list = runs.length === 1
+      ? runs[0]
+      : `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}`;
+    segments.push(nums.length === 1 ? `Grade Level ${list}` : `Grade Levels ${list}`);
+  }
+  return segments.join(' and ');
+}
 
 const BAND_NEEDLES = {
   early: ['nursery', 'eyfs', 'early years', 'early childhood', 'montessori', 'kindergarten', 'pre-school', 'preschool', 'creche'],
@@ -96,6 +183,17 @@ export function stageBandsOf(teacher) {
 
 export function matchesGradeLevel(teacher, gradeLevel) {
   if (!gradeLevel || gradeLevel === 'All') return true;
+  // A param outside the known vocabulary filters nothing (the
+  // long-standing fall-through for unparseable values) — uniformly,
+  // whether or not the record carries a declaration.
+  if (!KNOWN_GRADE_LEVELS.has(gradeLevel)) return true;
+  // Declaration precedence (see the note above GRADE_LEVEL_OPTIONS):
+  // a teacher who declared their exact classes matches those classes
+  // and no others — the declaration is their own word and is never
+  // widened by the band their curricula imply. No declaration → the
+  // band derivation below, exactly as before this field existed.
+  const declared = declaredGradeLevels(teacher);
+  if (declared) return declared.includes(gradeLevel);
   const bands = stageBandsOf(teacher);
   if (gradeLevel === 'early') return bands.has('early');
   const n = parseInt(gradeLevel, 10);

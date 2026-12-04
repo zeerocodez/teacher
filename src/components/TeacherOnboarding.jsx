@@ -15,6 +15,7 @@ import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from 
 import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
+import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Session continuity: a wizard interrupted by a tab reload resumes
@@ -55,6 +56,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [selectedSubjects, setSelectedSubjects] = useState(() => draftArr(draft?.selectedSubjects, []));
   const [customSubjectInput, setCustomSubjectInput] = useState(() => draftStr(draft?.customSubjectInput, ''));
   const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
+  const [selectedGradeLevels, setSelectedGradeLevels] = useState(() => draftArr(draft?.selectedGradeLevels, []));
 
   // Step 3: Rates, Lesson Modes & Availability
   const [currency, setCurrency] = useState(() => draftStr(draft?.currency, 'NGN'));
@@ -112,14 +114,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     saveFlowDraft('onboarding', {
       open: true, step, name, username, location, whatsapp, linkedin,
       socialLinks, videoStandardDeclared, videoDurationOk, bio, avatar,
-      selectedSubjects, customSubjectInput, selectedCurricula,
+      selectedSubjects, customSubjectInput, selectedCurricula, selectedGradeLevels,
       currency, lessonModes, timezone,
       classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl,
     });
   }, [step, name, username, location, whatsapp, linkedin, socialLinks,
       videoStandardDeclared, videoDurationOk, bio, avatar,
-      selectedSubjects, customSubjectInput, selectedCurricula,
+      selectedSubjects, customSubjectInput, selectedCurricula, selectedGradeLevels,
       currency, lessonModes, timezone,
       classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl]);
@@ -227,6 +229,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setAvatar(draftStr(d.avatar, avatar));
     setSelectedSubjects(draftArr(d.selectedSubjects, selectedSubjects));
     setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
+    setSelectedGradeLevels(draftArr(d.selectedGradeLevels, selectedGradeLevels));
     setCurrency(draftStr(d.currency, currency));
     setLessonModes(draftArr(d.lessonModes, lessonModes));
     setTimezone(draftStr(d.timezone, timezone));
@@ -263,6 +266,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setAvatar(s.avatar);
     setSelectedSubjects(s.subjects);
     setSelectedCurricula(s.curricula);
+    setSelectedGradeLevels(s.gradeLevels);
     setCurrency(s.currency);
     setLessonModes(s.lessonModes);
     setTimezone(s.timezone);
@@ -340,6 +344,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const toggleCurriculum = (c) => {
     setSelectedCurricula(prev =>
       prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]
+    );
+  };
+
+  const toggleGradeLevel = (g) => {
+    setSelectedGradeLevels(prev =>
+      prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]
     );
   };
 
@@ -468,6 +478,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bio,
       subjects: selectedSubjects,
       curricula: selectedCurricula,
+      gradeLevels: selectedGradeLevels,
       availability,
       lessonModes,
       videoUrl,
@@ -821,6 +832,38 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     server stores canonical values and nothing else. */}
                 <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
                   Pick every school system you can teach. If yours is not listed, choose "Other".
+                </p>
+              </div>
+
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Classes You Teach</label>
+                <div className="flex flex-wrap gap-2">
+                  {DECLARABLE_GRADE_LEVELS.map(g => {
+                    const active = selectedGradeLevels.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => toggleGradeLevel(g.id)}
+                        aria-pressed={active}
+                        className={`min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
+                          active
+                            ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
+                            : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
+                        }`}
+                      >
+                        {active ? '✓ ' : ''}{g.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* Optional, never a gate: a teacher may complete
+                    onboarding without declaring. Until they do, the
+                    directory's class filter reads their stages above;
+                    once they declare, the declaration is what parents
+                    filtering by class match — exactly, class by class. */}
+                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                  Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.
                 </p>
               </div>
             </div>

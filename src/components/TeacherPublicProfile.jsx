@@ -33,6 +33,7 @@ import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
+import { declaredGradeLevels, formatGradeLevels } from '../utils/homeLevels';
 
 export default function TeacherPublicProfile({
   username,
@@ -962,7 +963,7 @@ export default function TeacherPublicProfile({
                   </p>
 
                   {/* Subjects & Curricula tags — only what the profile holds */}
-                  {((Array.isArray(teacher.subjects) && teacher.subjects.length > 0) || (Array.isArray(teacher.curricula) && teacher.curricula.length > 0)) && (
+                  {((Array.isArray(teacher.subjects) && teacher.subjects.length > 0) || (Array.isArray(teacher.curricula) && teacher.curricula.length > 0) || declaredGradeLevels(teacher)) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 && (
                     <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
@@ -992,6 +993,20 @@ export default function TeacherPublicProfile({
                           </span>
                         ))}
                       </div>
+                    </div>
+                    )}
+                    {declaredGradeLevels(teacher) && (
+                    <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
+                      {/* Classes taught (4 Dec 2026): the teacher's own
+                          per-class declaration, rendered readably
+                          (ranges collapsed) by utils/homeLevels.js.
+                          Renders ONLY when a declaration is on record —
+                          the profile states what the teacher declared,
+                          never a band inferred from their curricula. */}
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Classes Taught</span>
+                      <p className="font-sans text-xs font-medium text-brand-moss">
+                        Teaches: {formatGradeLevels(teacher.gradeLevels)}
+                      </p>
                     </div>
                     )}
                   </div>

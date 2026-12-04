@@ -66,6 +66,7 @@ import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
 import { normalizeRequestCurriculum, sanitizeTeacherCurricula, cleanYearGroupLabel, curriculumLabel } from '../src/utils/curricula.js';
+import { sanitizeGradeLevels } from '../src/utils/homeLevels.js';
 import { ringForCountry, cleanWaitlistCountry } from '../src/utils/teacherCountries.js';
 import { ALL_SUBJECTS } from '../src/utils/subjectCatalogue.js';
 
@@ -2850,7 +2851,7 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, rateUsd, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
   // Dual pricing: the optional USD international rate (minor units /
   // cents, like `rate`). Absent keeps the stored value; an explicit
   // unusable value is refused, never silently stored.
@@ -2901,6 +2902,9 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       // pickers offer the canonical list, and anything else submitted
       // is dropped here — never stored, never displayed as a claim.
       curricula: sanitizeTeacherCurricula(curricula) ?? [],
+      // Per-class declaration (src/utils/homeLevels.js): only the
+      // known class ids ('early', '1'–'12') are ever stored.
+      gradeLevels: sanitizeGradeLevels(gradeLevels) ?? [],
       languages: Array.isArray(languages) ? languages : ['English'],
       bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
@@ -2963,6 +2967,11 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     // array is stored as its canonical subset; a non-array submission
     // keeps the value already on record.
     curricula: sanitizeTeacherCurricula(curricula) ?? teacher.curricula,
+    // Per-class declaration (src/utils/homeLevels.js): same contract
+    // as curricula — a submitted array stores as its known-id subset
+    // (an empty array is a deliberate un-declaration); a non-array
+    // submission keeps the declaration already on record.
+    gradeLevels: sanitizeGradeLevels(gradeLevels) ?? teacher.gradeLevels,
     languages: Array.isArray(languages) ? languages : teacher.languages,
     bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
@@ -3021,7 +3030,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
   // Dual pricing: the optional USD international rate (minor units /
   // cents — the payload builder converts from the form's dollars, like
   // `rate`). An explicit unusable value fails the submit honestly.
@@ -3176,6 +3185,12 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     // Canonical curricula only (src/utils/curricula.js): free-text
     // values submitted by older clients are dropped, never stored.
     curricula: sanitizeTeacherCurricula(curricula) ?? [],
+    // Per-class declaration (src/utils/homeLevels.js): only known
+    // class ids are stored. Unlike curricula, an ABSENT field keeps
+    // the declaration already on record — the declaration is
+    // optional, and a client that does not offer the picker yet must
+    // not erase a teacher's classes on an unrelated re-onboard.
+    gradeLevels: sanitizeGradeLevels(gradeLevels) ?? (teacher.gradeLevels || []),
     languages: languages || [],
     availability: availability || {},
     videoUrl: videoUrl ? decodeVideoUrl(videoUrl) : "",

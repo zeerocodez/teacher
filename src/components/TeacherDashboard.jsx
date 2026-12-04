@@ -15,6 +15,7 @@ import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIE
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
+import { DECLARABLE_GRADE_LEVELS, sanitizeGradeLevels } from '../utils/homeLevels';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import IdentityVerificationCard from './IdentityVerificationCard';
 import VerifyIdentityCta from './VerifyIdentityCta';
@@ -137,6 +138,7 @@ export default function TeacherDashboard({
   const [selectedSubjects, setSelectedSubjects] = useState([]);
   const [customSubjectInput, setCustomSubjectInput] = useState('');
   const [selectedCurricula, setSelectedCurricula] = useState([]);
+  const [selectedGradeLevels, setSelectedGradeLevels] = useState([]);
   const [selectedLanguages, setSelectedLanguages] = useState([]);
   const [avatar, setAvatar] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -331,6 +333,7 @@ export default function TeacherDashboard({
         setBio(data.teacher.bio || '');
         setSelectedSubjects(data.teacher.subjects || []);
         setSelectedCurricula(data.teacher.curricula || []);
+        setSelectedGradeLevels(sanitizeGradeLevels(data.teacher.gradeLevels) ?? []);
         setSelectedLanguages(data.teacher.languages || []);
         setAvatar(data.teacher.avatar || '');
         setVideoUrl(data.teacher.videoUrl || '');
@@ -490,6 +493,7 @@ export default function TeacherDashboard({
       bio,
       subjects: selectedSubjects,
       curricula: selectedCurricula,
+      gradeLevels: selectedGradeLevels,
       languages: selectedLanguages,
       avatar,
       videoUrl,
@@ -725,6 +729,12 @@ export default function TeacherDashboard({
   const toggleCurriculum = (curr) => {
     setSelectedCurricula(prev =>
       prev.includes(curr) ? prev.filter(c => c !== curr) : [...prev, curr]
+    );
+  };
+
+  const toggleGradeLevel = (g) => {
+    setSelectedGradeLevels(prev =>
+      prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]
     );
   };
 
@@ -2407,6 +2417,38 @@ export default function TeacherDashboard({
                       server stores canonical values and nothing else. */}
                   <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
                     Pick every school system you can teach. If yours is not listed, choose "Other".
+                  </p>
+                </div>
+
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Classes You Teach</label>
+                  <div className="flex flex-wrap gap-2">
+                    {DECLARABLE_GRADE_LEVELS.map(g => {
+                      const active = selectedGradeLevels.includes(g.id);
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => toggleGradeLevel(g.id)}
+                          aria-pressed={active}
+                          className={`min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
+                            active
+                              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
+                              : 'border-brand-moss/10 bg-white text-brand-charcoal/70'
+                          }`}
+                        >
+                          {active ? '✓ ' : ''}{g.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {/* Optional, never a gate (same rule as onboarding):
+                      until a teacher declares, the directory's class
+                      filter reads their curricula stages; once they
+                      declare, parents filtering by class match the
+                      declaration exactly. */}
+                  <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                    Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.
                   </p>
                 </div>
 
