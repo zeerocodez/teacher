@@ -28,7 +28,12 @@ const readRepo = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 const { buildTeacherMeta, injectTeacherMeta, isRealHostedPhoto, DEFAULT_OG_IMAGE } =
   await import('../server/lib/teacherMeta.js');
 
-const SITE_DESCRIPTION = 'Vetted private tutors in Nigeria for 1-on-1 online and home lessons. Public tutor grades, pay per lesson into escrow, and a written report after every lesson.';
+// UPDATED 4 Dec 2026 (global positioning pass): the site
+// description is online-first — live online lessons lead, home
+// lessons are "where offered" — and the Nigeria-default framing
+// ("tutors in Nigeria") is gone. Still the single ≤160-char
+// description shared by index.html and teacherSeo.js.
+const SITE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home lessons where offered. Public tutor grades, pay per lesson into escrow, and a report after every lesson.';
 
 // A username mashed out of an email address (local part + provider +
 // TLD with the separators stripped) must never be listed for indexing.

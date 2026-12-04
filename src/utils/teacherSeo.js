@@ -28,8 +28,8 @@ export const SEO_DESCRIPTION_MAX = 160;
 // that temporarily replaced them (the teacher profile page) can restore
 // exactly what index.html serves. tests/teacherSeo.test.js pins the two
 // copies together.
-export const HOMEPAGE_TITLE = 'EduVistar | Private Tutors in Nigeria & Online Home Lessons';
-export const HOMEPAGE_DESCRIPTION = 'Vetted private tutors in Nigeria for 1-on-1 online and home lessons. Public tutor grades, pay per lesson into escrow, and a written report after every lesson.';
+export const HOMEPAGE_TITLE = 'EduVistar | Exceptional Private Tutors, Live Online';
+export const HOMEPAGE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home lessons where offered. Public tutor grades, pay per lesson into escrow, and a report after every lesson.';
 
 // Trim and collapse internal whitespace — a stored name with a trailing
 // or doubled space produced a visible double space in the old titles.

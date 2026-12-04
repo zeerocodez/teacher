@@ -110,7 +110,21 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // the pins below still hold). The hero's actions are now the
   // search bar; "Request a Tutor" and "Become a Tutor" remain on
   // the page (grid concierge strip / slim header) as pinned below.
-  assert.ok(i18n.includes('Find trusted private tutors'), 'hero headline line 1 missing from i18n');
+  // — UPDATED 4 Dec 2026 (global positioning pass; Emmanuel's own
+  // hero copy, locked by him): line 1 is "An extraordinary tutor"
+  // (his wording — the generic "Find trusted private tutors" is
+  // gone: trusted is table stakes every competitor claims). The
+  // strapline IS his crystallized statement line and nothing else:
+  // "School is not enough — our children deserve more." (his merge
+  // of "school is not enough" + "our children deserve more than
+  // what they get in school"). One-home rule: the mechanism proof
+  // (public grade/rate/vetting, escrow, sign-off) lives only in
+  // How It Works and on the profiles — hero = promise + feeling,
+  // steps = mechanism. The statement appears once only, here.
+  assert.ok(i18n.includes('An extraordinary tutor'), 'hero headline line 1 missing from i18n');
+  assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
+  assert.ok(i18n.includes('School is not enough — our children deserve more.'), 'hero strapline must open with the statement line');
+  assert.ok(!appJsx.includes('School is not enough'), 'statement line must appear once only — in the hero strapline, not as a standalone section');
   assert.ok(i18n.includes('heroTitleSecond: "for your child"'), 'child-only hero headline line 2 (EN) missing from i18n');
   assert.ok(i18n.includes('heroTitleSecond: "pour votre enfant"'), 'child-only hero headline line 2 (FR) missing from i18n');
   assert.ok(i18n.includes('heroTitleSecond: "kwa mtoto wako"'), 'child-only hero headline line 2 (SW) missing from i18n');
@@ -281,7 +295,11 @@ test('homepage: dual-audience copy — adults learning for themselves (Emmanuel,
   assert.ok(catalogue.includes('IELTS Preparation'), 'adult pursuit categories missing from the canonical catalogue');
   for (const q of [
     'Can I book lessons for myself, as an adult?',
-    'Can the tutor come to my home, or is it online only?',
+    // UPDATED 4 Dec 2026 (global positioning pass): the home-or-
+    // online question is asked online-first now — "Are lessons
+    // online, or can the tutor come to my home?" — and its answer
+    // leads with live online, home lessons as the offered extra.
+    'Are lessons online, or can the tutor come to my home?',
   ]) {
     assert.ok(appJsx.includes(q), `FAQ is missing the adult-learner question: ${q}`);
   }
@@ -354,12 +372,25 @@ test('homepage: international section — diaspora front door, capability framin
   // now a slim banner strip (eyebrow + headline line + CTA); the
   // pillar copy remains in i18n (pinned below) and the banner still
   // routes into the same Request a Tutor flow with the i18n CTA.
+  // — UPDATED 4 Dec 2026 (global positioning pass, approved by
+  // Emmanuel): the banner headline is the global anchor —
+  // "Exceptional tutors, live online — for your child, anywhere in
+  // the world." — and the eyebrow is the global register label
+  // "ONLINE · WORLDWIDE". The old framing ("FOR FAMILIES ABROAD" /
+  // "Nigerian teachers you can check — for your child, wherever you
+  // live.") addressed the diaspora as an exception to a Nigerian
+  // default; Nigeria is the talent source, not the boundary. The
+  // pillar copy pinned below is unrendered reference copy in i18n
+  // and is unchanged.
   assert.ok(appJsx.includes('Learning From Abroad'), 'international section missing from App.jsx');
   assert.ok(appJsx.includes("t('intlEyebrow')"), 'intl section must render its eyebrow from i18n');
-  assert.ok(i18n.includes('Nigerian teachers you can check'), 'EN intl headline missing from i18n');
-  assert.ok(i18n.includes('for your child, wherever you live.'), 'EN intl headline line 2 missing from i18n');
-  assert.ok(i18n.includes('Des enseignants nigérians que vous pouvez vérifier'), 'FR intl headline missing from i18n');
-  assert.ok(i18n.includes('Walimu wa Nigeria unaoweza kuwakagua'), 'SW intl headline missing from i18n');
+  assert.ok(i18n.includes('Exceptional tutors, live online'), 'EN intl headline missing from i18n');
+  assert.ok(i18n.includes('for your child, anywhere in the world.'), 'EN intl headline line 2 missing from i18n');
+  assert.ok(i18n.includes('Des tuteurs exceptionnels, en ligne et en direct'), 'FR intl headline missing from i18n');
+  assert.ok(i18n.includes('Walimu wa kipekee, moja kwa moja mtandaoni'), 'SW intl headline missing from i18n');
+  assert.ok(i18n.includes('ONLINE · WORLDWIDE'), 'EN intl eyebrow must be the global register label');
+  assert.ok(!i18n.includes('FOR FAMILIES ABROAD'), 'diaspora-exception eyebrow is back in i18n');
+  assert.ok(!i18n.includes('Nigerian teachers you can check'), 'Nigeria-default intl headline is back in i18n');
   // The four pillars, in the EN copy: curriculum, heritage, timezone,
   // trust — each one shipped product truth.
   for (const pillar of ["Your child's curriculum", 'Heritage, kept alive', 'Lessons in your timezone', 'Check before you commit']) {
@@ -481,13 +512,17 @@ test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed fro
   const shield = surfaces['src/components/TrustShieldModal.jsx'];
   assert.ok(shield.includes('Escrow: tutors are only paid after a lesson takes place'), 'Trust Shield modal must state the escrow mechanism');
   assert.ok(shield.includes('Home-Lesson Documents Review'), 'Trust Shield modal must use the renamed criterion');
-  assert.ok(appJsx.includes('Lessons are charged in naira (or USD)'), 'payment FAQ must state the true charge currencies');
-  // RE-PINNED 4 Dec 2026 (homepage prune): the "Charged in naira or
-  // USD — your bank converts" line lived only on the trust strip,
-  // which was removed as a restatement of the How It Works steps.
-  // The true-charge-currency statement survives in the payment FAQ
-  // ("Lessons are charged in naira (or USD)", pinned directly
-  // above); the strip's wording stays gone.
+  // MERGED 4 Dec 2026 (homepage prune + global positioning pass):
+  // the prune removed the trust strip (its "Charged in naira or
+  // USD — your bank converts" line restated the How It Works
+  // steps), and the positioning pass then corrected the surviving
+  // statement of the charge currency: since wallet-only booking,
+  // lessons are charged NGN-only from the wallet — USD is a
+  // top-up/display currency only. The old "charged in naira (or
+  // USD)" claim (FAQ + strip) misstated the charge currency; the
+  // FAQ now states the true one, and both old wordings stay gone.
+  assert.ok(appJsx.includes('lessons themselves are always charged in naira from your wallet'), 'payment FAQ must state the true charge currency (NGN from the wallet)');
+  assert.ok(!appJsx.includes('charged in naira (or USD)'), 'the USD charge claim must stay corrected');
   assert.ok(!appJsx.includes('Charged in naira or USD — your bank converts'), 'removed trust-strip currency line is back');
   assert.ok(
     surfaces['src/utils/teacherGrade.js'].includes("label: 'Home-lesson documents reviewed by our admin team'"),

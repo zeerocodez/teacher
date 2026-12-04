@@ -290,7 +290,7 @@ export default function TeacherPublicProfile({
         </div>
         <h2 className="font-heading font-bold text-2xl text-brand-moss mb-2">Tutor Profile Not Found</h2>
         <p className="font-sans text-xs text-brand-charcoal/70 max-w-sm mb-6 leading-relaxed">
-          {error || 'This educator profile is unverified or the address may have moved. Browse our directory of vetted in-person and online teachers.'}
+          {error || 'This educator profile is unverified or the address may have moved. Browse our directory of vetted online and in-person teachers.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button 

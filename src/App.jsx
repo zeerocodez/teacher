@@ -2185,7 +2185,7 @@ export default function App() {
                 <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
                 <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn — then the money moves</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  The lesson happens at home or online, and your tutor writes up what was covered afterwards. Sign off in your dashboard and the payment is released — or it releases automatically 24 hours later.
+                  The lesson happens live online — or at your home, where a tutor offers home lessons — and your tutor writes up what was covered afterwards. Sign off in your dashboard and the payment is released — or it releases automatically 24 hours later.
                 </p>
               </div>
             </Reveal>
@@ -2266,7 +2266,7 @@ export default function App() {
               },
               {
                 q: "How do I pay?",
-                a: "Top up your EduVistar wallet using Paystack — card or bank transfer. Lessons are charged in naira (or USD); if you're paying from abroad, your bank converts at its own rate. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
+                a: "Top up your EduVistar wallet using Paystack — card or bank transfer. You can view prices in your own currency and top up in naira or USD; lessons themselves are always charged in naira from your wallet. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
               },
               {
                 q: "How do I know the tutor is really qualified?",
@@ -2277,8 +2277,8 @@ export default function App() {
                 a: "Yes — at any time. You are never on a contract with one tutor. Simply book your next lesson with someone else, or use Request a Tutor and tell us what your child needs: our education advisors will review your request and contact you with vetted matches."
               },
               {
-                q: "Can the tutor come to my home, or is it online only?",
-                a: "Either, depending on the tutor. Each tutor's profile and rate card show the modes they offer — home lessons, online, or both — and the areas they cover, so you can check before you book. If a tutor comes to you, they clock in with the arrival PIN on your dashboard, exactly as with children's lessons, and the lesson is reported afterwards like any other."
+                q: "Are lessons online, or can the tutor come to my home?",
+                a: "Live online, as standard — and some tutors also offer home lessons. Each tutor's profile and rate card show the modes they offer — online, home lessons, or both — and the areas they cover, so you can check before you book. If a tutor comes to you, they tap to say they have arrived, and you confirm the lesson start with one tap in your dashboard — the arrival PIN on your dashboard is there as the alternative. The lesson is reported afterwards like any other."
               },
               {
                 q: "Can I book lessons for myself, as an adult?",
