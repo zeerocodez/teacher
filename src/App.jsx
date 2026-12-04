@@ -1487,7 +1487,7 @@ export default function App() {
                 <div className="relative">
                   <button
                     onClick={() => setShowNotificationsDropdown(!showNotificationsDropdown)}
-                    className="p-2 rounded-full relative transition-colors text-white hover:bg-white/10"
+                    className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full relative transition-colors text-white hover:bg-white/10"
                   >
                     <Bell className="w-4.5 h-4.5" />
                     {notifications.filter(n => !n.read).length > 0 && (
@@ -1495,9 +1495,15 @@ export default function App() {
                     )}
                   </button>
                   
-                  {/* Notifications Dropdown */}
+                  {/* Notifications Dropdown — mobile-first (4 Dec
+                      2026): at phone widths the bell sits ~150px from
+                      the right edge, so a w-80 panel right-aligned to
+                      it ran ~90px off the LEFT edge of a 360px screen
+                      and was clipped. Below sm the panel pins to the
+                      viewport instead — inset-x-4 under the header;
+                      desktop keeps the anchored dropdown as settled. */}
                   {showNotificationsDropdown && (
-                    <div className="absolute right-0 mt-3 w-80 bg-white border border-brand-moss/10 rounded-[1.5rem] p-4 shadow-xl z-50 animate-fade-in text-brand-charcoal">
+                    <div className="absolute right-0 mt-3 w-80 max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-[6.5rem] max-sm:w-auto max-sm:mt-0 bg-white border border-brand-moss/10 rounded-[1.5rem] p-4 shadow-xl z-50 animate-fade-in text-brand-charcoal">
                       <div className="flex justify-between items-center border-b border-brand-moss/5 pb-2 mb-3">
                         <span className="font-heading font-bold text-xs text-brand-moss">Notifications</span>
                         {notifications.filter(n => !n.read).length > 0 && (
@@ -2034,7 +2040,15 @@ export default function App() {
         <div aria-hidden="true" className="hero-glow pointer-events-none absolute inset-0" />
         <div className="relative max-w-3xl mx-auto text-center">
           <h1 className="font-heading font-bold text-brand-moss text-4xl sm:text-5xl md:text-6xl tracking-tight flex flex-col gap-2">
-            <span className="hero-fade block leading-tight">{t('heroTitleFirst')}</span>
+            {/* Mobile-first headline fit (4 Dec 2026): measured in the
+                real Poppins 700, "An extraordinary tutor" at text-4xl
+                (36px) is ~397px wide — at a 360–400px phone (312–352px
+                of content) it wrapped and orphaned "tutor" on its own
+                line. At 28px it measures ~309px and sets on ONE line
+                across the whole phone range; from 480px up the settled
+                scale returns untouched. The italic second line (48px,
+                ~295px) already fits every phone width as-is. */}
+            <span className="hero-fade block leading-tight text-[1.75rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
             <span className="hero-fade font-drama italic font-light text-brand-clay text-5xl sm:text-6xl md:text-7xl block leading-tight">
               {t('heroTitleSecond')}
             </span>
@@ -2088,7 +2102,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openRequestTutor()}
-              className="font-semibold text-brand-clay underline underline-offset-2 cursor-pointer"
+              className="font-semibold text-brand-clay underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
             >
               request a tutor for yourself
             </button>
@@ -2343,14 +2357,14 @@ export default function App() {
             </div>
             <div className="pt-2 font-mono text-[11px] text-brand-cream/70 flex items-center gap-1.5">
               <span>💬 WhatsApp:</span>
-              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-brand-clay-light hover:underline font-bold">+234 813 645 1607</a>
+              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-brand-clay-light hover:underline font-bold inline-block py-2 -my-2">+234 813 645 1607</a>
             </div>
           </div>
           
           <div>
             <h4 className="font-heading font-semibold text-xs text-brand-clay-light mb-4 uppercase tracking-widest">Products</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
-              <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block">Tutor Directory</a></li>
+              <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block py-2 -my-2">Tutor Directory</a></li>
             </ul>
           </div>
           
@@ -2360,9 +2374,9 @@ export default function App() {
               <li><span className="block text-brand-cream/70">Secure Escrows</span></li>
               <li><span className="block text-brand-cream/70">Published Tutor Grades &amp; Vetting Checklists</span></li>
               <li>
-                <button 
-                  onClick={() => setIsPrivacyOpen(true)} 
-                  className="hover:text-brand-clay text-left transition-colors block text-brand-cream/70 font-semibold"
+                <button
+                  onClick={() => setIsPrivacyOpen(true)}
+                  className="hover:text-brand-clay text-left transition-colors block text-brand-cream/70 font-semibold py-2 -my-2"
                 >
                   GDPR, NDPR & Privacy Policy
                 </button>
@@ -2468,7 +2482,7 @@ export default function App() {
 
       {/* Real-time Toast Notifications */}
       {activeToast && (
-        <div className="fixed bottom-6 right-6 z-[100] bg-brand-moss border border-brand-moss/10 rounded-2xl p-5 shadow-2xl flex gap-3 text-white max-w-sm animate-slide-up">
+        <div className="fixed bottom-6 right-6 left-6 sm:left-auto z-[100] bg-brand-moss border border-brand-moss/10 rounded-2xl p-5 shadow-2xl flex gap-3 text-white max-w-sm animate-slide-up">
           <div className="w-8 h-8 rounded-full bg-brand-cream/15 border border-brand-cream/20 flex items-center justify-center text-brand-clay shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>

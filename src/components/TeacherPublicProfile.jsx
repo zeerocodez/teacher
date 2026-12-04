@@ -296,7 +296,7 @@ export default function TeacherPublicProfile({
           <button 
             type="button"
             onClick={onBack} 
-            className="py-2.5 px-6 rounded-full bg-brand-moss text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-moss/90 transition-all shadow-md cursor-pointer"
+            className="min-h-[44px] py-2.5 px-6 rounded-full bg-brand-moss text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-moss/90 transition-all shadow-md cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Return to Homepage
           </button>
@@ -309,7 +309,7 @@ export default function TeacherPublicProfile({
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
               }, 120);
             }}
-            className="py-2.5 px-6 rounded-full bg-brand-clay text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-clay/90 transition-all shadow-md cursor-pointer"
+            className="min-h-[44px] py-2.5 px-6 rounded-full bg-brand-clay text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-clay/90 transition-all shadow-md cursor-pointer"
           >
             <Sparkles className="w-4 h-4" /> Browse All Tutors
           </button>
@@ -436,7 +436,7 @@ export default function TeacherPublicProfile({
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                  className="p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss"
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
                   aria-label="Previous Month"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -447,7 +447,7 @@ export default function TeacherPublicProfile({
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                  className="p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss"
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
                   aria-label="Next Month"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -464,7 +464,12 @@ export default function TeacherPublicProfile({
                 ))}
               </div>
 
-              {/* Days Numbers */}
+              {/* Days Numbers — mobile-first (4 Dec 2026): the day
+                  cells were 28px circles in ~34px tracks, the single
+                  most-tapped control in the booking flow and the
+                  hardest to hit. Each cell now fills its track at
+                  40px tall — the largest target the 7-column grid
+                  honestly allows at phone widths. */}
               <div className="grid grid-cols-7 gap-1">
                 {/* Blank lead offsets */}
                 {Array.from({ length: getStartDayOfMonth(calendarMonth) }).map((_, i) => (
@@ -491,7 +496,7 @@ export default function TeacherPublicProfile({
                         onClick={() => {
                           setSelectedDate(cellDate);
                         }}
-                        className={`h-7 w-7 rounded-full text-[9px] font-mono flex items-center justify-center mx-auto transition-all ${
+                        className={`h-10 w-full rounded-full text-[11px] font-mono flex items-center justify-center transition-all ${
                           isSelected
                             ? 'bg-brand-moss text-white font-bold shadow-sm'
                             : available
@@ -528,7 +533,7 @@ export default function TeacherPublicProfile({
                           disabled={booked}
                           type="button"
                           onClick={() => handleSlotToggle(time)}
-                          className={`py-1.5 px-3 rounded-xl border font-mono text-[10px] transition-all ${
+                          className={`min-h-[44px] inline-flex items-center py-1.5 px-4 rounded-xl border font-mono text-[11px] transition-all ${
                             booked
                               ? 'border-gray-200 bg-gray-150 text-gray-400 cursor-not-allowed opacity-50 line-through'
                               : activeSelected
@@ -558,7 +563,7 @@ export default function TeacherPublicProfile({
                       <button 
                         type="button"
                         onClick={() => setSelectedSlots(prev => prev.filter((_, i) => i !== idx))} 
-                        className="text-red-500 hover:text-red-700 font-bold ml-2 text-[10px] uppercase tracking-wider"
+                        className="text-red-500 hover:text-red-700 font-bold ml-2 text-[10px] uppercase tracking-wider inline-flex items-center min-h-[36px] px-2 -my-1 cursor-pointer"
                       >
                         Remove
                       </button>
@@ -636,7 +641,7 @@ export default function TeacherPublicProfile({
         {/* Back navigation button */}
         <button 
           onClick={onBack} 
-          className="absolute top-4 sm:top-6 left-4 sm:left-12 py-2 px-4 sm:py-2.5 sm:px-5 bg-white/95 hover:bg-white backdrop-blur-md text-brand-moss font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-brand-moss/10 shadow-md transition-all z-20"
+          className="absolute top-4 sm:top-6 left-4 sm:left-12 min-h-[44px] py-2 px-4 sm:py-2.5 sm:px-5 bg-white/95 hover:bg-white backdrop-blur-md text-brand-moss font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-brand-moss/10 shadow-md transition-all z-20"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>
@@ -715,7 +720,7 @@ export default function TeacherPublicProfile({
                         setOpenSections(prev => ({ ...prev, video: true }));
                       }
                     }}
-                    className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-clay/10 hover:bg-brand-clay text-brand-clay hover:text-white font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 shadow-xs cursor-pointer group"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-1.5 rounded-full bg-brand-clay/10 hover:bg-brand-clay text-brand-clay hover:text-white font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 shadow-xs cursor-pointer group"
                   >
                     <Play className="w-3.5 h-3.5 fill-current text-brand-clay group-hover:text-white transition-colors" />
                     <span>Watch Short Video Intro</span>
@@ -762,7 +767,7 @@ export default function TeacherPublicProfile({
           <button
             type="button"
             onClick={() => setMobileTab('about')}
-            className={`flex-1 py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
               mobileTab === 'about'
                 ? 'bg-brand-moss text-white shadow-sm'
                 : 'text-brand-charcoal/70 hover:text-brand-moss'
@@ -773,7 +778,7 @@ export default function TeacherPublicProfile({
           <button
             type="button"
             onClick={() => setMobileTab('booking')}
-            className={`flex-1 py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
               mobileTab === 'booking'
                 ? 'bg-brand-clay text-white shadow-sm'
                 : 'text-brand-charcoal/70 hover:text-brand-clay'
@@ -784,7 +789,7 @@ export default function TeacherPublicProfile({
           <button
             type="button"
             onClick={() => setMobileTab('all')}
-            className={`py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center transition-all ${
+            className={`min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center transition-all ${
               mobileTab === 'all'
                 ? 'bg-brand-charcoal text-white shadow-sm'
                 : 'text-brand-charcoal/50 hover:text-brand-charcoal'
@@ -1135,7 +1140,7 @@ export default function TeacherPublicProfile({
       </div>
 
       {/* Sticky Mobile Booking CTA Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-moss/10 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-moss/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <div className="max-w-md mx-auto flex items-center justify-between gap-3">
           <div>
             <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Standard Rate</span>
@@ -1161,7 +1166,7 @@ export default function TeacherPublicProfile({
                 }
               }, 50);
             }}
-            className="btn-magnetic px-5 py-2.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md shadow-brand-clay/20 transition-all cursor-pointer"
+            className="btn-magnetic min-h-[48px] px-5 py-2.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md shadow-brand-clay/20 transition-all cursor-pointer inline-flex items-center"
           >
             Book Lesson Now →
           </button>

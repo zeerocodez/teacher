@@ -1,0 +1,86 @@
+// Mobile-first pass (Emmanuel, 4 Dec 2026: "Make it mobile first").
+// The phone is the primary device — he reviews everything on it and
+// the audience is mobile-first — so the public site's phone layout
+// is designed first, not shrunk from desktop. The audit walked the
+// homepage, the directory and the public teacher profile at
+// 360–400px in source. What already passed is pinned elsewhere
+// (homepageItalki: header targets; homepagePremiumPolish: sticky
+// bar + hover gating). These pins lock THIS pass's fixes:
+//
+//   - the hero's first headline line measured ~397px wide in the
+//     real Poppins 700 at text-4xl and wrapped, orphaning "tutor";
+//     it now sets at 28px on phones (one line, ~309px) and returns
+//     to the settled scale from 480px up;
+//   - the header notification bell was a ~34px target and its
+//     w-80 dropdown ran off the left edge of a 360px screen — the
+//     bell is 44px now and the panel pins to the viewport below sm;
+//   - the toast could size past the viewport — it is inset-x on
+//     phones, anchored right from sm up;
+//   - TeacherCard Book/View/video actions were ~37px — now 44px;
+//   - directory controls (mode switch, stage pills, filter selects,
+//     search, sort, pagination, list actions) were 26–40px — the
+//     interactive set is 44px+ (48px for the filter selects/search);
+//   - the profile booking calendar's day cells were 28px circles —
+//     they now fill their grid track at 40px tall, slot chips are
+//     44px, the mobile tab switcher and sticky Book bar are 44/48px
+//     and the sticky bar respects the safe-area inset.
+// Verified in code, like every pass before it — the on-device
+// eyeball is Emmanuel's.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+
+const ROOT = process.cwd();
+const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const appJsx = readSrc('src/App.jsx');
+const directory = readSrc('src/components/TutorDirectory.jsx');
+const profile = readSrc('src/components/TeacherPublicProfile.jsx');
+
+test('mobile-first hero: first headline line sets at phone size, settled scale from 480px', () => {
+  const span = appJsx.match(/<span className="hero-fade block leading-tight[^"]*">\{t\('heroTitleFirst'\)\}<\/span>/);
+  assert.ok(span, 'hero first line span must exist');
+  assert.ok(span[0].includes('text-[1.75rem]'), 'phone size must be 28px so the line fits one line at 360px');
+  assert.ok(span[0].includes('min-[480px]:text-4xl'), 'settled text-4xl returns from 480px');
+  assert.ok(span[0].includes('sm:text-5xl') && span[0].includes('md:text-6xl'), 'desktop scale unchanged');
+});
+
+test('mobile-first header: bell is a 44px target and its panel cannot clip off a phone screen', () => {
+  const bell = appJsx.match(/onClick=\{\(\) => setShowNotificationsDropdown\(!showNotificationsDropdown\)\}\s*className="([^"]*)"/);
+  assert.ok(bell, 'notification bell button must exist');
+  assert.ok(bell[1].includes('min-w-[44px]') && bell[1].includes('min-h-[44px]'), 'bell tap target must be at least 44px');
+  assert.ok(appJsx.includes('max-sm:fixed max-sm:left-4 max-sm:right-4'), 'notifications panel must pin to the viewport below sm');
+  assert.ok(appJsx.includes('max-sm:w-auto'), 'notifications panel must not keep its fixed w-80 on phones');
+});
+
+test('mobile-first toast: inset on both sides on phones, right-anchored from sm', () => {
+  assert.ok(appJsx.includes('fixed bottom-6 right-6 left-6 sm:left-auto'), 'toast must be inset-x on phones');
+});
+
+test('mobile-first cards: TeacherCard actions are 44px targets', () => {
+  assert.ok(directory.includes('min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl bg-brand-clay'), 'Book Lesson must be 44px tall');
+  assert.ok(directory.includes('min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15'), 'View Profile must be 44px tall');
+  assert.ok(directory.includes('min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay'), 'intro-video action must be 44px tall');
+});
+
+test('mobile-first directory: filter and navigation controls are 44px+', () => {
+  assert.ok(directory.includes('min-h-[44px] flex items-center py-2 px-3.5 rounded-xl font-heading'), 'mode switch buttons must be 44px');
+  assert.ok(directory.includes('min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-full'), 'stage pills must be 44px');
+  const selects = directory.match(/min-h-\[48px\] bg-brand-cream\/30 border border-brand-moss\/15 rounded-xl px-3 py-2\.5/g) || [];
+  assert.equal(selects.length, 5, 'all five directory filter selects must be 48px');
+  assert.ok(directory.includes('min-h-[48px] bg-brand-cream/40 border border-brand-moss/15 rounded-xl px-3 py-3'), 'sort select must be 48px');
+  assert.ok(directory.includes('sm:hidden min-w-[48px] min-h-[48px]'), 'mobile filters toggle must be 48px');
+  assert.ok(directory.includes('min-w-[44px] min-h-[44px] px-2.5 py-2 rounded-xl'), 'pagination numbers must be 44px');
+  assert.ok(directory.includes('min-h-[44px] py-2 px-4 rounded-xl bg-brand-clay'), 'list-view Book must be 44px');
+});
+
+test('mobile-first profile: booking calendar and sticky bar targets', () => {
+  assert.ok(profile.includes('h-10 w-full rounded-full text-[11px] font-mono'), 'calendar day cells must fill their track at 40px tall');
+  assert.ok(!profile.includes('h-7 w-7 rounded-full'), 'the 28px day circles must be gone');
+  assert.ok(profile.includes('min-h-[44px] inline-flex items-center py-1.5 px-4 rounded-xl border font-mono'), 'slot chips must be 44px');
+  assert.ok(profile.includes('pb-[calc(0.75rem+env(safe-area-inset-bottom))]'), 'sticky bar must respect the safe-area inset');
+  assert.ok(profile.includes('btn-magnetic min-h-[48px] px-5 py-2.5 rounded-full bg-brand-clay'), 'sticky Book Lesson Now must be 48px');
+  const tabs = profile.match(/min-h-\[44px\] py-2\.5 px-3 rounded-xl font-heading/g) || [];
+  assert.equal(tabs.length, 3, 'all three mobile profile tabs must be 44px');
+});

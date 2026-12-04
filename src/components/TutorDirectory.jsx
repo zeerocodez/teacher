@@ -614,7 +614,7 @@ export default function TutorDirectory({
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             title="Refresh database records"
           >
             <RotateCcw className={`w-3.5 h-3.5 text-brand-clay ${loading ? 'animate-spin' : ''}`} />
@@ -630,7 +630,7 @@ export default function TutorDirectory({
           <button
             type="button"
             onClick={handleRefresh}
-            className="font-bold underline ml-3 cursor-pointer"
+            className="font-bold underline ml-3 cursor-pointer inline-flex items-center min-h-[44px] px-2 shrink-0"
           >
             Retry
           </button>
@@ -655,7 +655,7 @@ export default function TutorDirectory({
                 key={mode.id}
                 type="button"
                 onClick={() => setSelectedMode(mode.id)}
-                className={`py-2 px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
                   selectedMode === mode.id
                     ? 'bg-brand-moss text-white shadow-xs'
                     : 'bg-white text-brand-moss hover:bg-brand-moss/5 border border-brand-moss/10'
@@ -671,7 +671,7 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={() => onRequestTutor()}
-              className="inline-flex items-center justify-center gap-1.5 py-2 px-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shadow-xs transition-all cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2 px-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shadow-xs transition-all cursor-pointer shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5" /> Request a Tutor Match
             </button>
@@ -689,13 +689,13 @@ export default function TutorDirectory({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by tutor name, subject (e.g. Mathematics, WAEC), or keyword..."
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-11 pr-10 py-3 text-xs sm:text-sm text-brand-charcoal placeholder:text-brand-charcoal/40 focus:outline-none focus:border-brand-clay transition-colors"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-11 pr-12 py-3 text-xs sm:text-sm text-brand-charcoal placeholder:text-brand-charcoal/40 focus:outline-none focus:border-brand-clay transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-brand-charcoal/40 hover:text-brand-charcoal"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-brand-charcoal/40 hover:text-brand-charcoal cursor-pointer"
                 aria-label="Clear search"
               >
                 <X className="w-4 h-4" />
@@ -709,7 +709,7 @@ export default function TutorDirectory({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-brand-cream/40 border border-brand-moss/15 rounded-xl px-3 py-3 text-xs font-sans text-brand-moss focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="min-h-[48px] bg-brand-cream/40 border border-brand-moss/15 rounded-xl px-3 py-3 text-xs font-sans text-brand-moss focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="recommended">Recommended & Verified</option>
               <option value="rate_asc">Rate: Low to High</option>
@@ -722,7 +722,7 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={() => setShowFiltersMobile(!showFiltersMobile)}
-              className={`sm:hidden p-3 rounded-xl border flex items-center justify-center transition-colors ${
+              className={`sm:hidden min-w-[48px] min-h-[48px] p-3 rounded-xl border flex items-center justify-center transition-colors ${
                 isFiltered || showFiltersMobile ? 'bg-brand-clay text-white border-brand-clay' : 'bg-brand-cream/40 border-brand-moss/15 text-brand-moss'
               }`}
               aria-label="Toggle filters"
@@ -746,7 +746,7 @@ export default function TutorDirectory({
               key={pill.id}
               type="button"
               onClick={() => setSelectedStage(pill.id)}
-              className={`px-3.5 py-1.5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
+              className={`min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
                 selectedStage === pill.id
                   ? 'bg-brand-moss text-white shadow-xs'
                   : 'bg-brand-cream/80 hover:bg-brand-cream text-brand-moss/80 border border-brand-moss/10'
@@ -768,7 +768,7 @@ export default function TutorDirectory({
             <select
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">All Specialized Subjects</option>
               {subjectOptionGroups.map(group => (
@@ -792,7 +792,7 @@ export default function TutorDirectory({
             <select
               value={selectedExperience}
               onChange={(e) => setSelectedExperience(e.target.value)}
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">All Experience Levels</option>
               <option value="senior">Master / Senior (5+ Years / Grade A)</option>
@@ -809,7 +809,7 @@ export default function TutorDirectory({
             <select
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">All Grades</option>
               {GRADE_EXPLAINER.map(e => (
@@ -828,7 +828,7 @@ export default function TutorDirectory({
             <select
               value={rateFilterTier}
               onChange={(e) => setRateFilterTier(e.target.value)}
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">Any Hourly Rate</option>
               <option value="under_3500">Under ₦3,500 / hr</option>
@@ -846,7 +846,7 @@ export default function TutorDirectory({
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
-              className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">All Locations & Hubs</option>
               <option value="Lagos_Island">Lagos: Island (Lekki / Ikoyi / Ajah)</option>
@@ -988,7 +988,7 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-xs text-brand-clay hover:underline font-bold flex items-center gap-1 cursor-pointer"
+              className="text-xs text-brand-clay hover:underline font-bold flex items-center gap-1 cursor-pointer min-h-[44px] px-2 -my-2"
             >
               <RotateCcw className="w-3 h-3" /> Reset Filters
             </button>
@@ -1039,7 +1039,7 @@ export default function TutorDirectory({
                       if (level) onRequestTutor({ subjects: [selectedSubject], level });
                       else onRequestTutor(selectedSubject);
                     }}
-                    className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                   >
                     Request a {selectedSubject} Tutor
                   </button>
@@ -1047,7 +1047,7 @@ export default function TutorDirectory({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="btn-magnetic py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Reset All Filters
                 </button>
@@ -1066,14 +1066,14 @@ export default function TutorDirectory({
                     subjects: [],
                     level: seedRequestLevelRef.current || requestLevelForStage(selectedStage),
                   })}
-                  className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                 >
                   Request a Tutor
                 </button>
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="btn-magnetic py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Reset All Filters
                 </button>
@@ -1088,7 +1088,7 @@ export default function TutorDirectory({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="btn-magnetic py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
               >
                 Reset All Filters
               </button>
@@ -1244,14 +1244,14 @@ export default function TutorDirectory({
                     <button
                       type="button"
                       onClick={() => onBookClick && onBookClick(tutor)}
-                      className="btn-magnetic py-2 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+                      className="btn-magnetic min-h-[44px] py-2 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
                     >
                       <Calendar className="w-3.5 h-3.5" /> Book
                     </button>
                     <button
                       type="button"
                       onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="py-2 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center justify-center py-2 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                     >
                       View Profile
                     </button>
@@ -1272,7 +1272,7 @@ export default function TutorDirectory({
             type="button"
             disabled={directoryPage <= 1 || loading}
             onClick={() => goToDirectoryPage(directoryPage - 1)}
-            className="px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             ← Prev
           </button>
@@ -1286,7 +1286,7 @@ export default function TutorDirectory({
                 disabled={loading}
                 onClick={() => goToDirectoryPage(p)}
                 aria-current={p === directoryPage ? 'page' : undefined}
-                className={`min-w-9 px-2.5 py-2 rounded-xl text-xs font-heading font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+                className={`min-w-[44px] min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-heading font-bold transition-colors cursor-pointer disabled:opacity-40 ${
                   p === directoryPage
                     ? 'bg-brand-moss text-white shadow-xs'
                     : 'bg-white border border-brand-moss/10 text-brand-moss hover:border-brand-clay/50'
@@ -1300,7 +1300,7 @@ export default function TutorDirectory({
             type="button"
             disabled={directoryPage >= directoryTotalPages || loading}
             onClick={() => goToDirectoryPage(directoryPage + 1)}
-            className="px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Next →
           </button>
@@ -1325,7 +1325,7 @@ export default function TutorDirectory({
 
         <a
           href="#protocol"
-          className="shrink-0 font-heading font-bold text-xs uppercase tracking-wider text-white border border-white/20 hover:border-white px-5 py-2.5 rounded-full transition-all"
+          className="shrink-0 inline-flex items-center min-h-[44px] font-heading font-bold text-xs uppercase tracking-wider text-white border border-white/20 hover:border-white px-5 py-2.5 rounded-full transition-all"
         >
           How It Works →
         </a>
@@ -1504,7 +1504,7 @@ export function TeacherCard({
           <button
             type="button"
             onClick={() => onTrustClick && onTrustClick(tutor)}
-            className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
+            className="font-mono text-[9px] uppercase tracking-wider px-2 py-1.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
             title="Click to view security audit"
           >
             <ShieldCheck className="w-3 h-3 text-emerald-600" />
@@ -1570,7 +1570,7 @@ export function TeacherCard({
           <button
             type="button"
             onClick={() => onBookClick && onBookClick(tutor)}
-            className="btn-magnetic flex-1 min-w-[8.75rem] py-2.5 px-3 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="btn-magnetic flex-1 min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
           </button>
@@ -1578,7 +1578,7 @@ export function TeacherCard({
           <button
             type="button"
             onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-            className="flex-1 min-w-[8.75rem] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center"
             title="View Full Public Profile"
           >
             View Profile
@@ -1589,7 +1589,7 @@ export function TeacherCard({
           <button
             type="button"
             onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
             title="View teacher's intro video"
             aria-label="View teacher's intro video"
           >
