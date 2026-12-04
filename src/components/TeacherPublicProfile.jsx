@@ -32,15 +32,20 @@ import { getTeacherGrade, getTrustDisplay, hasPlayableIntroVideo } from '../util
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
+import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 
-export default function TeacherPublicProfile({ 
-  username, 
-  onBack, 
-  onBookClick, 
-  selectedCurrency, 
-  formatCurrency, 
+export default function TeacherPublicProfile({
+  username,
+  onBack,
+  onBookClick,
+  selectedCurrency,
+  formatCurrency,
   convertMinor,
-  bookedSessions = []
+  bookedSessions = [],
+  // Dual pricing (4 Dec 2026): an international viewer sees the
+  // teacher's USD rate as the headline price where one is set, with
+  // the ₦ charge it converts to kept visible.
+  viewerInternational = false
 }) {
   const activeCurrency = selectedCurrency || localStorage.getItem('eduvista_currency') || 'NGN';
   const safeFormatCurrency = typeof formatCurrency === 'function' ? formatCurrency : ((val, curr = activeCurrency) => {
@@ -51,6 +56,13 @@ export default function TeacherPublicProfile({
   const safeConvertMinor = typeof convertMinor === 'function' ? convertMinor : ((amountMinor) => Math.round(Number(amountMinor || 0) / 100));
 
   const [teacher, setTeacher] = useState(null);
+
+  // Dual pricing display: for an international viewer, the teacher's
+  // USD rate (when set) is the headline price on the booking surfaces;
+  // the ₦ amount it converts to — what the wallet is actually charged —
+  // is shown with it. Teachers without a USD rate keep today's display.
+  const intlUsdRate = viewerInternational ? teacherRateUsdMinor(teacher) : null;
+  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState([]);
@@ -390,16 +402,23 @@ export default function TeacherPublicProfile({
           {/* Rate Header Card */}
           <div className="bg-brand-cream/40 p-4 rounded-2xl border border-brand-moss/10 flex items-center justify-between">
             <div>
-              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/60 font-bold block mb-1">STANDARD HOURLY RATE</span>
+              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/60 font-bold block mb-1">{intlUsdRate !== null ? 'INTERNATIONAL HOURLY RATE' : 'STANDARD HOURLY RATE'}</span>
               <div className="flex items-baseline gap-1">
                 <span className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-moss">
-                  {Number(teacher?.rate) > 0
-                    ? safeFormatCurrency(safeConvertMinor(Number(teacher.rate), activeCurrency), activeCurrency)
-                    : 'Rate on Inquiry'
+                  {intlUsdRate !== null
+                    ? formatUsdMinor(intlUsdRate)
+                    : Number(teacher?.rate) > 0
+                      ? safeFormatCurrency(safeConvertMinor(Number(teacher.rate), activeCurrency), activeCurrency)
+                      : 'Rate on Inquiry'
                   }
                 </span>
-                {Number(teacher?.rate) > 0 && <span className="font-mono text-xs text-brand-charcoal/60">/ hour</span>}
+                {(intlUsdRate !== null || Number(teacher?.rate) > 0) && <span className="font-mono text-xs text-brand-charcoal/60">/ hour</span>}
               </div>
+              {intlUsdRate !== null && intlChargedNgn !== null && (
+                <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-1">
+                  ≈ ₦{(intlChargedNgn / 100).toLocaleString('en-US')} per hour · charged in ₦ from your wallet
+                </span>
+              )}
             </div>
             <div className="text-right font-sans text-xs text-brand-charcoal/60">
               <span className="inline-block bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider mb-1">
@@ -1143,13 +1162,15 @@ export default function TeacherPublicProfile({
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-moss/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <div className="max-w-md mx-auto flex items-center justify-between gap-3">
           <div>
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Standard Rate</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">{intlUsdRate !== null ? 'International Rate' : 'Standard Rate'}</span>
             <span className="font-heading font-extrabold text-base text-brand-moss">
-              {Number(teacher?.rate) > 0
-                ? safeFormatCurrency(safeConvertMinor(Number(teacher.rate), activeCurrency), activeCurrency)
-                : 'Rate on Inquiry'
+              {intlUsdRate !== null
+                ? formatUsdMinor(intlUsdRate)
+                : Number(teacher?.rate) > 0
+                  ? safeFormatCurrency(safeConvertMinor(Number(teacher.rate), activeCurrency), activeCurrency)
+                  : 'Rate on Inquiry'
               }
-              {Number(teacher?.rate) > 0 && <span className="font-sans text-2xs text-brand-charcoal/60 font-normal"> / hr</span>}
+              {(intlUsdRate !== null || Number(teacher?.rate) > 0) && <span className="font-sans text-2xs text-brand-charcoal/60 font-normal"> / hr</span>}
             </span>
           </div>
           <button

@@ -39,6 +39,7 @@ import HomePhoto from './components/HomePhoto';
 import { HOME_LEVELS } from './utils/homeLevels';
 import { getTeacherAvatar } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
+import { isInternationalCountry } from './utils/dualPricing';
 import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
@@ -320,6 +321,16 @@ export default function App() {
     setSelectedCurrency(newCurr);
     localStorage.setItem('eduvista_currency', newCurr);
   };
+
+  // Dual pricing audience (4 Dec 2026): a signed-in account is
+  // international when its stated country is not Nigeria — the exact
+  // rule the server prices bookings by, so what a parent sees is what
+  // they are charged. A signed-out visitor's chosen display currency
+  // is their audience signal (USD ⇒ international). An account with no
+  // country on record is local — nobody is reclassified by default.
+  const viewerInternational = currentUser
+    ? isInternationalCountry(currentUser.country)
+    : selectedCurrency === 'USD';
   const [walletBalance, setWalletBalance] = useState(0); // in minor units
   const [escrowBalance, setEscrowBalance] = useState(0); // in minor units
   
@@ -1890,7 +1901,7 @@ export default function App() {
       {currentView === 'teacher_profile' && (
         <ErrorBoundary onReset={handleBackToHome}>
           <Suspense fallback={<LoadingFallback />}>
-            <TeacherPublicProfile 
+            <TeacherPublicProfile
               username={profileUsername}
               onBack={handleBackToHome}
               onBookClick={handleBookClick}
@@ -1898,6 +1909,7 @@ export default function App() {
               formatCurrency={formatCurrency}
               convertMinor={convertMinor}
               bookedSessions={bookedSessions}
+              viewerInternational={viewerInternational}
             />
           </Suspense>
         </ErrorBoundary>
@@ -2025,6 +2037,7 @@ export default function App() {
                 onTeacherSelect={handleTutorProfileSelect}
                 onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
                 onRequestTutor={(seed) => openRequestTutor(seed)}
+                viewerInternational={viewerInternational}
               />
             </Suspense>
           </div>
@@ -2158,6 +2171,7 @@ export default function App() {
             onRequestTutor={(seed) => openRequestTutor(seed)}
             onViewAll={handleViewAllTutors}
             searchSeed={homeGridSeed}
+            viewerInternational={viewerInternational}
           />
         </Suspense>
       </div>
@@ -2430,6 +2444,7 @@ export default function App() {
             bookedSessions={bookedSessions}
             preselectedSlots={bookingPreselectedSlots}
             isSelfLearner={!!(resolveBookingStudent() && resolveBookingStudent().isSelf === true)}
+            viewerInternational={viewerInternational}
           />
         </Suspense>
       </ErrorBoundary>

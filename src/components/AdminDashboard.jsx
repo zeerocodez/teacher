@@ -316,6 +316,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     subjects: '',
     curricula: '',
     rate: '',
+    rateUsd: '',
     bio: ''
   });
   const [editSaving, setEditSaving] = useState(false);
@@ -328,6 +329,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         subjects: Array.isArray(selectedApp.subjects) ? selectedApp.subjects.join(', ') : (selectedApp.subjects || ''),
         curricula: Array.isArray(selectedApp.curricula) ? selectedApp.curricula.join(', ') : (selectedApp.curricula || ''),
         rate: selectedApp.rate ? String(Math.round(selectedApp.rate / 100)) : '4000',
+        rateUsd: selectedApp.rateUsd ? String(Math.round(Number(selectedApp.rateUsd)) / 100) : '',
         bio: selectedApp.bio || ''
       });
       setIsEditingProfile(false);
@@ -362,6 +364,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         curricula: parsedCurricula,
         rate: rateMinor,
         hourlyRate: rateMinor,
+        // Dual pricing: the teacher's USD international rate, dollars →
+        // cents (blank = unset). The endpoint validates strictly.
+        rateUsd: Math.round((Number(editForm.rateUsd) || 0) * 100),
         bio: editForm.bio.trim()
       };
 
@@ -3389,6 +3394,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             />
                             <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
                               Saved as {parseInt(editForm.rate, 10) ? `₦${Number(editForm.rate).toLocaleString()}/hr` : '₦0/hr'}
+                            </span>
+                          </div>
+
+                          <div>
+                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                              International Rate ($ / hour, optional)
+                            </label>
+                            <input
+                              type="number"
+                              value={editForm.rateUsd}
+                              onChange={(e) => setEditForm({ ...editForm, rateUsd: e.target.value })}
+                              placeholder="e.g. 20"
+                              min="0"
+                              step="0.50"
+                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-bold"
+                            />
+                            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
+                              {Number(editForm.rateUsd) > 0 ? `Charged to parents outside Nigeria at $${Number(editForm.rateUsd).toLocaleString()}/hr (converted to ₦ at booking)` : 'Not set — international parents pay the ₦ rate'}
                             </span>
                           </div>
 

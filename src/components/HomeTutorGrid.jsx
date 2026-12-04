@@ -54,10 +54,29 @@ const PRICE_TIERS = [
   { id: 'above_5000', label: 'Above ₦5,000/hr' },
 ];
 
+// Dual pricing (4 Dec 2026): international viewers filter in USD.
+// The bands are the market bands international parents think in
+// (global platforms average $17–$25/hr); the server compares each
+// teacher's effective international rate — their own USD rate when
+// set, else their ₦ rate converted at the platform FX.
+const PRICE_TIERS_USD = [
+  { id: 'All', label: 'Any price' },
+  { id: 'under_15', label: 'Under $15/hr' },
+  { id: '15_30', label: '$15 – $30/hr' },
+  { id: 'above_30', label: 'Above $30/hr' },
+];
+
 // Price tiers map onto the endpoint's minor-unit range params — the
 // exact mapping TutorDirectory applies (rate is stored in kobo, and
-// the tier edges match the labels: under ₦3,500 means rate ≤ ₦3,500).
-function applyPriceParams(tier, params) {
+// the tier edges match the labels: under ₦3,500 means rate ≤ ₦3,500;
+// under $15 means effective USD rate ≤ 1500 cents).
+function applyPriceParams(tier, params, usdMode = false) {
+  if (usdMode) {
+    if (tier === 'under_15') { params.set('rateCurrency', 'USD'); params.set('rateMax', '1500'); }
+    else if (tier === '15_30') { params.set('rateCurrency', 'USD'); params.set('rateMin', '1501'); params.set('rateMax', '3000'); }
+    else if (tier === 'above_30') { params.set('rateCurrency', 'USD'); params.set('rateMin', '3001'); }
+    return;
+  }
   if (tier === 'under_3500') params.set('rateMax', '350000');
   else if (tier === '3500_5000') { params.set('rateMin', '350001'); params.set('rateMax', '500000'); }
   else if (tier === 'above_5000') params.set('rateMin', '500001');
@@ -77,6 +96,9 @@ export default function HomeTutorGrid({
   onRequestTutor,
   onViewAll,
   searchSeed = null,
+  // Dual pricing: international viewers get USD price bands and USD
+  // headline rates on the cards (TeacherCard handles the headline).
+  viewerInternational = false,
 }) {
   const [tutors, setTutors] = useState([]);
   const [total, setTotal] = useState(0);
@@ -88,6 +110,10 @@ export default function HomeTutorGrid({
   const [levelFilter, setLevelFilter] = useState('All');
   const [classFilter, setClassFilter] = useState('All');
   const [priceFilter, setPriceFilter] = useState('All');
+  // The tier set follows the viewer's audience; a stored tier from the
+  // other set reads as "Any price" rather than a mismatched band.
+  const priceTiers = viewerInternational ? PRICE_TIERS_USD : PRICE_TIERS;
+  const effectivePriceTier = priceTiers.some(t => t.id === priceFilter) ? priceFilter : 'All';
   const [trustModalTutor, setTrustModalTutor] = useState(null);
 
   // Only the newest request may write to the grid: a filter change
@@ -108,7 +134,7 @@ export default function HomeTutorGrid({
       if (subjectFilter !== 'All') params.set('subject', subjectFilter);
       if (levelFilter !== 'All') params.set('level', levelFilter);
       if (classFilter !== 'All') params.set('class', classFilter);
-      applyPriceParams(priceFilter, params);
+      applyPriceParams(effectivePriceTier, params, viewerInternational);
       const res = await fetch(`/api/teachers?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to load tutors from database');
       const data = await res.json();
@@ -153,7 +179,7 @@ export default function HomeTutorGrid({
         setLoadingMore(false);
       }
     }
-  }, [subjectFilter, levelFilter, classFilter, priceFilter]);
+  }, [subjectFilter, levelFilter, classFilter, effectivePriceTier, viewerInternational]);
 
   // Any filter change (including the hero-search seed, which only sets
   // the filters) restarts at page 1: loadPage's identity tracks the
@@ -263,12 +289,12 @@ export default function HomeTutorGrid({
           <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-brand-moss/10">
             <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Price</span>
             <select
-              value={priceFilter}
+              value={effectivePriceTier}
               onChange={(e) => setPriceFilter(e.target.value)}
               className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
               aria-label="Price"
             >
-              {PRICE_TIERS.map(tier => (
+              {priceTiers.map(tier => (
                 <option key={tier.id} value={tier.id}>{tier.label}</option>
               ))}
             </select>
@@ -351,6 +377,7 @@ export default function HomeTutorGrid({
                   onTeacherSelect={onTeacherSelect}
                   onWatchVideo={onWatchVideo}
                   onTrustClick={setTrustModalTutor}
+                  viewerInternational={viewerInternational}
                 />
               </div>
             ))}
@@ -358,7 +385,9 @@ export default function HomeTutorGrid({
         )}
 
         <p className="font-sans text-[11px] text-brand-charcoal/50 text-center mt-6">
-          Rates are charged in ₦. Where a £ / $ figure appears beside a rate, it is an approximate equivalent, for guidance only.
+          {viewerInternational
+            ? 'Tutors set their own international rates in USD. Lessons are charged in ₦ from your wallet at the platform rate — the exact ₦ amount is shown before you book.'
+            : 'Rates are charged in ₦. Where a £ / $ figure appears beside a rate, it is an approximate equivalent, for guidance only.'}
         </p>
 
         {/* Full directory + concierge paths */}

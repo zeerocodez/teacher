@@ -9,7 +9,8 @@ import { db } from '../db.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
-import { verifyStripeSignature, generateArrivalPin, computeBookingTotal, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
+import { verifyStripeSignature, generateArrivalPin, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
+import { computeBookingPricing, bookingPriceStamp, parentIsInternational } from '../lib/dualPricing.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
@@ -548,7 +549,13 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
       const createdCardSessions = [];
       if (Array.isArray(slots) && slots.length > 0) {
         const teacherRec = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
-        const pricing = teacherRec ? computeBookingTotal(teacherRec, slots) : null;
+        // Dual pricing: same audience rule as the wallet path — an
+        // international parent (account country) is priced at the
+        // teacher's USD rate converted at the platform FX; the escrow
+        // split above still runs on the verified paid ₦ amount.
+        const pricing = teacherRec ? computeBookingPricing(teacherRec, slots, {
+          international: parentIsInternational(parentRecord),
+        }) : null;
         const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
         // Same level snapshot as the wallet booking path (gap audit
         // T2): captured at booking time from existing data, or not
@@ -581,6 +588,9 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             classLink: '',
             recordingUrl: '',
             cost: costPerSession,
+            // Dual pricing stamp (USD-priced bookings only), as on the
+            // wallet path: the USD rate charged + the FX behind `cost`.
+            ...(pricing ? bookingPriceStamp(pricing) : {}),
             arrivalPin: generateArrivalPin(),
             handshakeVerified: false,
             clockedIn: false,

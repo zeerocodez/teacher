@@ -11,6 +11,7 @@ import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { onboardingStateFromTeacher, buildOnboardPayload, draftStrValue, draftArrValue, hasAnySlot } from '../utils/onboardingPrefill';
+import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
@@ -62,6 +63,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [classroomLink, setClassroomLink] = useState(() => draftStr(draft?.classroomLink, ''));
   const [recordingTool, setRecordingTool] = useState(() => draftStr(draft?.recordingTool, ''));
   const [rate, setRate] = useState(() => (Number.isFinite(draft?.rate) ? draft.rate : 4000)); // ₦4,000 hourly default
+  // Dual pricing: the optional USD international rate, in dollars as
+  // typed. Blank = not set — deliberately NO default: the teacher
+  // chooses freely (guidance sits beside the field, nothing is
+  // pre-filled for them).
+  const [rateUsd, setRateUsd] = useState(() => draftStr(draft?.rateUsd, ''));
   const [yearsExperience, setYearsExperience] = useState(() => draft?.yearsExperience ?? '');
   // Payout bank account (Build 4): verified in-place by BankAccountForm.
   // Deliberately NOT part of the continuity draft above — an account
@@ -108,14 +114,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       socialLinks, videoStandardDeclared, videoDurationOk, bio, avatar,
       selectedSubjects, customSubjectInput, selectedCurricula,
       currency, lessonModes, timezone,
-      classroomLink, recordingTool, rate, yearsExperience, availability,
+      classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl,
     });
   }, [step, name, username, location, whatsapp, linkedin, socialLinks,
       videoStandardDeclared, videoDurationOk, bio, avatar,
       selectedSubjects, customSubjectInput, selectedCurricula,
       currency, lessonModes, timezone,
-      classroomLink, recordingTool, rate, yearsExperience, availability,
+      classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
       videoUrl, govIdUrl, degreeUrl, cvUrl]);
 
   useEffect(() => {
@@ -230,6 +236,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // was merely opened — it may only win when the persisted record
     // has no rate of its own, never over the teacher's real rate.
     if (Number.isFinite(d.rate) && !(Number(persistedTeacher?.rate) > 0)) setRate(d.rate);
+    // The USD rate follows the same rule in spirit: a draft value wins
+    // only when it carries something (draftStrValue semantics).
+    if (typeof d.rateUsd === 'string' && d.rateUsd.trim()) setRateUsd(d.rateUsd);
     if (d.yearsExperience !== undefined && String(d.yearsExperience).trim()) setYearsExperience(d.yearsExperience);
     if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability) && hasAnySlot(d.availability)) setAvailability(d.availability);
     setVideoUrl(draftStr(d.videoUrl, videoUrl));
@@ -260,6 +269,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setClassroomLink(s.classroomLink);
     setRecordingTool(s.recordingTool);
     setRate(s.rate);
+    setRateUsd(s.rateUsd);
     setYearsExperience(s.yearsExperience);
     setAvailability(s.availability);
     setVideoUrl(s.videoUrl);
@@ -375,6 +385,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Please enter a valid hourly rate.');
         return;
       }
+      // The USD international rate is optional; when given it must be
+      // a sane figure — blank simply means "not set".
+      if (String(rateUsd).trim() !== '') {
+        const usd = Number(rateUsd);
+        if (!Number.isFinite(usd) || usd <= 0 || usd > 100000) {
+          setError('The international (USD) rate must be a number of dollars per hour — or leave it blank to charge everyone your ₦ rate.');
+          return;
+        }
+      }
       // Years of experience is teacher-declared and required: the
       // application cannot go forward for approval without it. The
       // field is prefilled from the teacher's record when a value
@@ -441,6 +460,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       videoStandardMet: videoDurationOk || videoStandardDeclared,
       currency,
       rate, // major units — the builder converts to minor units
+      rateUsd, // dollars as typed — the builder converts to cents
       yearsExperience: normalizeYearsExperience(yearsExperience),
       timezone,
       classroomLink,
@@ -888,6 +908,37 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                   <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
                 </div>
+                {/* The ₦ rate in USD at the platform rate — the gap
+                    between a local rate and global rates, made visible
+                    where the teacher sets their price. */}
+                {Number(rate) > 0 && formatNgnRateInUsd(Math.round(Number(rate) * 100)) && (
+                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                    Your ₦ rate is {formatNgnRateInUsd(Math.round(Number(rate) * 100))} per hour at the platform rate.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">International Rate (USD) — Optional</label>
+                <div className="relative flex items-center">
+                  <span className="absolute left-0 text-brand-moss font-heading font-bold pl-3 pr-2 py-3 border-r border-brand-moss/10">$ USD</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.50"
+                    value={rateUsd}
+                    onChange={(e) => setRateUsd(e.target.value)}
+                    placeholder="e.g. 20"
+                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-bold"
+                  />
+                  <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-relaxed">
+                  Parents outside Nigeria see and are charged this rate. You are still paid in ₦ — the rate is converted at booking at the platform rate{Number(rateUsd) > 0 && usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) ? <> (your rate above is ≈ ₦{Math.round(usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) / 100).toLocaleString('en-US')}/hr)</> : ''}. Leave it blank to charge every parent your ₦ rate.
+                </p>
+                <p className="font-sans text-[11px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2 mt-2 leading-relaxed">
+                  {USD_RATE_BENCHMARK_HINT}
+                </p>
               </div>
 
               <div>
@@ -1140,6 +1191,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 <div className="text-[11px] grid grid-cols-2 gap-y-2 gap-x-4">
                   <div>Tutor Name: <b>{name}</b></div>
                   <div>Hourly rate: <b>₦{rate}/hr</b></div>
+                  <div>International rate: <b>{Number(rateUsd) > 0 ? `$${Number(rateUsd).toLocaleString('en-US')}/hr` : 'Not set — ₦ rate applies to everyone'}</b></div>
                   <div>Subjects count: <b>{selectedSubjects.length} selected</b></div>
                   <div>Curriculums: <b>{selectedCurricula.length} selected</b></div>
                   <div className="col-span-2">Government ID: <b className="truncate block max-w-xs">{govIdUrl ? 'Uploaded' : 'Missing'}</b></div>

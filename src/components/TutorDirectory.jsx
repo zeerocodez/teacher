@@ -30,6 +30,7 @@ import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability'
 import { requestLevelForStage } from '../utils/goals';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
+import { teacherRateUsdMinor, effectiveRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 
 export default function TutorDirectory({
   teachers: initialTeachers = [],
@@ -52,7 +53,13 @@ export default function TutorDirectory({
   // applied server-side, instead of loading every teacher at once. The
   // default legacy mode (homepage embed history, parent dashboard) keeps
   // the original load-everything behaviour untouched.
-  serverPaginated = false
+  serverPaginated = false,
+  // Dual pricing (4 Dec 2026): an international viewer sees teachers'
+  // USD rates as the headline price (where set) and filters price in
+  // USD. Classification is computed by the app shell from the account
+  // country / display currency — the same rule the server prices
+  // bookings by.
+  viewerInternational = false
 }) {
   const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : []);
   const [loading, setLoading] = useState(false);
@@ -227,10 +234,20 @@ export default function TutorDirectory({
     return () => clearTimeout(id);
   }, [maxHourlyRate]);
 
+  // Dual pricing: the price tiers are denominated per audience — ₦
+  // bands for local viewers, USD bands for international ones. A tier
+  // id from the other audience's set (e.g. restored from saved filters
+  // after signing in abroad) means "no price filter" here, never a
+  // mismatched band.
+  const USD_TIER_IDS = ['under_15', '15_30', 'above_30'];
+  const effectiveRateTier = viewerInternational
+    ? (USD_TIER_IDS.includes(rateFilterTier) ? rateFilterTier : 'All')
+    : (USD_TIER_IDS.includes(rateFilterTier) ? 'All' : rateFilterTier);
+
   const directoryFilterKey = JSON.stringify([
     debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject,
-    selectedExperience, selectedGrade, rateFilterTier, debouncedMaxRate, sortBy,
-    selectedAvailability.join(',')
+    selectedExperience, selectedGrade, effectiveRateTier, debouncedMaxRate, sortBy,
+    selectedAvailability.join(','), viewerInternational
   ]);
 
   useEffect(() => {
@@ -261,11 +278,20 @@ export default function TutorDirectory({
         if (selectedGrade !== 'All') params.set('grade', selectedGrade);
         if (selectedAvailability.length > 0) params.set('availability', selectedAvailability.join(','));
         // Rate tiers map onto the endpoint's minor-unit range params.
-        if (rateFilterTier === 'under_3500') params.set('rateMax', '350000');
-        else if (rateFilterTier === '3500_5000') { params.set('rateMin', '350001'); params.set('rateMax', '500000'); }
-        else if (rateFilterTier === 'above_5000') params.set('rateMin', '500001');
-        else if (rateFilterTier === 'custom') params.set('rateMax', String(debouncedMaxRate * 100));
-        else if (debouncedMaxRate < 15000) params.set('rateMax', String(debouncedMaxRate * 100));
+        // International viewers filter in USD: the bounds are USD cents
+        // and the server compares each teacher's effective international
+        // rate (own USD rate, else converted ₦ rate) — see
+        // server/lib/teacherDirectory.js. rateCurrency rides along on
+        // every international request so rate sorts use the same basis.
+        if (viewerInternational) params.set('rateCurrency', 'USD');
+        if (effectiveRateTier === 'under_3500') params.set('rateMax', '350000');
+        else if (effectiveRateTier === '3500_5000') { params.set('rateMin', '350001'); params.set('rateMax', '500000'); }
+        else if (effectiveRateTier === 'above_5000') params.set('rateMin', '500001');
+        else if (effectiveRateTier === 'under_15') params.set('rateMax', '1500');
+        else if (effectiveRateTier === '15_30') { params.set('rateMin', '1501'); params.set('rateMax', '3000'); }
+        else if (effectiveRateTier === 'above_30') params.set('rateMin', '3001');
+        else if (effectiveRateTier === 'custom') params.set('rateMax', String(debouncedMaxRate * 100));
+        else if (!viewerInternational && debouncedMaxRate < 15000) params.set('rateMax', String(debouncedMaxRate * 100));
         if (sortBy && sortBy !== 'recommended') params.set('sort', sortBy);
         const res = await fetch(`/api/teachers?${params.toString()}`);
         if (!res.ok) throw new Error('Failed to load tutors from database');
@@ -500,17 +526,27 @@ export default function TutorDirectory({
       });
     }
 
-    // 4. Filter by Hourly Rate
-    if (rateFilterTier !== 'All') {
+    // 4. Filter by Hourly Rate — in the viewer's audience currency:
+    // international viewers filter on the effective USD rate (own USD
+    // rate, else converted ₦ rate), the same basis the server applies.
+    if (effectiveRateTier !== 'All') {
       list = list.filter(t => {
+        if (viewerInternational) {
+          const usd = effectiveRateUsdMinor(t);
+          if (usd === null) return false;
+          if (effectiveRateTier === 'under_15') return usd <= 1500;
+          if (effectiveRateTier === '15_30') return usd > 1500 && usd <= 3000;
+          if (effectiveRateTier === 'above_30') return usd > 3000;
+          return true;
+        }
         const rateInNaira = (Number(t.rate) || 400000) / 100;
-        if (rateFilterTier === 'under_3500') return rateInNaira <= 3500;
-        if (rateFilterTier === '3500_5000') return rateInNaira > 3500 && rateInNaira <= 5000;
-        if (rateFilterTier === 'above_5000') return rateInNaira > 5000;
-        if (rateFilterTier === 'custom') return rateInNaira <= maxHourlyRate;
+        if (effectiveRateTier === 'under_3500') return rateInNaira <= 3500;
+        if (effectiveRateTier === '3500_5000') return rateInNaira > 3500 && rateInNaira <= 5000;
+        if (effectiveRateTier === 'above_5000') return rateInNaira > 5000;
+        if (effectiveRateTier === 'custom') return rateInNaira <= maxHourlyRate;
         return true;
       });
-    } else if (maxHourlyRate < 15000) {
+    } else if (!viewerInternational && maxHourlyRate < 15000) {
       list = list.filter(t => {
         const rateInNaira = (Number(t.rate) || 400000) / 100;
         return rateInNaira <= maxHourlyRate;
@@ -519,11 +555,11 @@ export default function TutorDirectory({
 
     // 5. Sorting
     list.sort((a, b) => {
-      if (sortBy === 'rate_asc') {
-        return (a.rate || 0) - (b.rate || 0);
-      }
-      if (sortBy === 'rate_desc') {
-        return (b.rate || 0) - (a.rate || 0);
+      if (sortBy === 'rate_asc' || sortBy === 'rate_desc') {
+        const rateOf = (t) => viewerInternational
+          ? (effectiveRateUsdMinor(t) || 0)
+          : (Number(t.rate) || 0);
+        return sortBy === 'rate_asc' ? rateOf(a) - rateOf(b) : rateOf(b) - rateOf(a);
       }
       if (sortBy === 'rating') {
         // Missing rating sorts as 0/unrated — never as a fabricated 5.
@@ -543,7 +579,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, serverPaginated, selectedAvailability]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -560,7 +596,7 @@ export default function TutorDirectory({
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || rateFilterTier !== 'All' || maxHourlyRate < 15000 || selectedAvailability.length > 0;
+  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0;
 
   return (
     <section id="directory" className={`${isNested ? 'pt-4 pb-16' : 'py-20'} px-4 sm:px-8 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto scroll-mt-24`}>
@@ -826,15 +862,25 @@ export default function TutorDirectory({
               <Clock className="w-3.5 h-3.5 text-brand-clay" /> Hourly Rate Budget
             </label>
             <select
-              value={rateFilterTier}
+              value={effectiveRateTier}
               onChange={(e) => setRateFilterTier(e.target.value)}
               className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
             >
               <option value="All">Any Hourly Rate</option>
-              <option value="under_3500">Under ₦3,500 / hr</option>
-              <option value="3500_5000">₦3,500 – ₦5,000 / hr</option>
-              <option value="above_5000">₦5,000+ / hr (Master Tier)</option>
-              <option value="custom">Custom Maximum Slider</option>
+              {viewerInternational ? (
+                <>
+                  <option value="under_15">Under $15 / hr</option>
+                  <option value="15_30">$15 – $30 / hr</option>
+                  <option value="above_30">Above $30 / hr</option>
+                </>
+              ) : (
+                <>
+                  <option value="under_3500">Under ₦3,500 / hr</option>
+                  <option value="3500_5000">₦3,500 – ₦5,000 / hr</option>
+                  <option value="above_5000">₦5,000+ / hr (Master Tier)</option>
+                  <option value="custom">Custom Maximum Slider</option>
+                </>
+              )}
             </select>
           </div>
 
@@ -894,7 +940,7 @@ export default function TutorDirectory({
         </div>
 
         {/* Custom Rate Slider Drawer when "custom" is picked */}
-        {rateFilterTier === 'custom' && (
+        {effectiveRateTier === 'custom' && (
           <div className="p-4 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl animate-fade-in flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="w-full sm:w-2/3 space-y-1">
               <div className="flex justify-between text-xs font-sans">
@@ -968,9 +1014,9 @@ export default function TutorDirectory({
                     <button type="button" onClick={() => setSelectedExperience('All')} className="hover:text-brand-clay">×</button>
                   </span>
                 )}
-                {rateFilterTier !== 'All' && (
+                {effectiveRateTier !== 'All' && (
                   <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    Rate: {rateFilterTier.replace('_', ' ')}
+                    Rate: {effectiveRateTier.replace('_', ' ')}
                     <button type="button" onClick={() => setRateFilterTier('All')} className="hover:text-brand-clay">×</button>
                   </span>
                 )}
@@ -1109,6 +1155,7 @@ export default function TutorDirectory({
               onTeacherSelect={onTeacherSelect}
               onWatchVideo={onWatchVideo}
               onTrustClick={setTrustModalTutor}
+              viewerInternational={viewerInternational}
             />
           ))}
         </div>
@@ -1234,10 +1281,30 @@ export default function TutorDirectory({
                 {/* Right Column: Rate & CTAs */}
                 <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3 shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-brand-moss/5">
                   <div className="text-left md:text-right">
-                    <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
-                      {safeFormatCurrency(convertedRate, selectedCurrency)}
-                    </span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase">/ hour</span>
+                    {(() => {
+                      const listIntlUsd = viewerInternational ? teacherRateUsdMinor(tutor) : null;
+                      const listIntlNgn = listIntlUsd !== null ? usdMinorToNgnMinor(listIntlUsd) : null;
+                      return listIntlUsd !== null ? (
+                        <>
+                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
+                            {formatUsdMinor(listIntlUsd)}
+                          </span>
+                          <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase">/ hour · international rate</span>
+                          {listIntlNgn !== null && (
+                            <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1">
+                              ≈ ₦{(listIntlNgn / 100).toLocaleString('en-US')} · charged in ₦
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
+                            {safeFormatCurrency(convertedRate, selectedCurrency)}
+                          </span>
+                          <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase">/ hour</span>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -1368,7 +1435,11 @@ export function TeacherCard({
   onBookClick,
   onTeacherSelect,
   onWatchVideo,
-  onTrustClick
+  onTrustClick,
+  // Dual pricing: for an international viewer, a teacher who set a USD
+  // rate headlines THAT rate (a real price, not a conversion); the ₦
+  // amount they will actually be charged rides beneath it.
+  viewerInternational = false
 }) {
   const safeConvertMinor = (ngnMinor, curr) => {
     if (convertMinor) return convertMinor(ngnMinor, curr);
@@ -1384,6 +1455,8 @@ export function TeacherCard({
   const exp = getTutorExperience(tutor);
   const tutorId = tutor.username || tutor.uid || tutor.id;
   const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
+  const intlUsdRate = viewerInternational ? teacherRateUsdMinor(tutor) : null;
+  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
 
   return (
     <div
@@ -1440,19 +1513,39 @@ export function TeacherCard({
               ml-auto keeps it right-aligned when the header wrap
               drops it to its own line (see header note above). */}
           <div className="text-right min-w-0 pl-2 ml-auto">
-            <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
-              {safeFormatCurrency(convertedRate, selectedCurrency)}
-            </span>
-            <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
-            {/* Indicative £/$ equivalent (homepage showcase only,
-                passed in by TutorShowcase): derived from the teacher's
-                real rate on record — when no real rate exists the
-                prop is null and nothing renders here. Display aid
-                only; the charge is always in ₦. */}
-            {fxEquivalent && (
-              <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
-                {fxEquivalent}
-              </span>
+            {intlUsdRate !== null ? (
+              <>
+                <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
+                  {formatUsdMinor(intlUsdRate)}
+                </span>
+                <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour · international rate</span>
+                {/* The honesty line: the USD rate is the teacher's real
+                    price for international parents, and the charge still
+                    lands in ₦ — the exact ₦ it converts to is shown,
+                    never hidden behind the dollar figure. */}
+                {intlChargedNgn !== null && (
+                  <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
+                    ≈ ₦{(intlChargedNgn / 100).toLocaleString('en-US')} · charged in ₦
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
+                  {safeFormatCurrency(convertedRate, selectedCurrency)}
+                </span>
+                <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
+                {/* Indicative £/$ equivalent (homepage showcase only,
+                    passed in by TutorShowcase): derived from the teacher's
+                    real rate on record — when no real rate exists the
+                    prop is null and nothing renders here. Display aid
+                    only; the charge is always in ₦. */}
+                {fxEquivalent && (
+                  <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
+                    {fxEquivalent}
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>

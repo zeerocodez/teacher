@@ -16,7 +16,8 @@ import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, computeBookingTotal, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
+import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
+import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normalizeRateUsdMinorInput, normalizeRateUsdMajorInput } from './lib/dualPricing.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
@@ -1120,8 +1121,14 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     if (finalRole === "Teacher") {
       const {
         whatsapp, nin, linkedin, avatar, govIdUrl, cvUrl, videoUrl, degreeUrl,
-        rate, currency, timezone, classroomLink, recordingTool
+        rate, rateUsd, currency, timezone, classroomLink, recordingTool
       } = req.body;
+      // Dual pricing: the optional USD international rate arrives in
+      // MAJOR units here, like `rate` (whole dollars → cents). An
+      // unusable explicit value is ignored at registration — the
+      // teacher sets the real figure in onboarding, where it is
+      // validated strictly.
+      const regRateUsd = normalizeRateUsdMajorInput(rateUsd);
       const mergedSocial = teacherReg.mergedSocial;
       const finalUsername = teacherReg.finalUsername;
 
@@ -1133,6 +1140,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         subjects: [],
         curricula: [],
         rate: rate ? Math.round(Number(rate) * 100) : 0,
+        rateUsd: regRateUsd.provided && !regRateUsd.error ? regRateUsd.value : 0,
         // Compulsory at registration (validated above, before any
         // write): the canonical numeric years of experience.
         yearsExperience: teacherReg.yearsExperience,
@@ -1988,7 +1996,7 @@ app.get('/api/teachers', async (req, res) => {
   // server-only filter such as q/experience/grade/stage/rateMin/sort/
   // level/class); subject/city/mode on their own keep the legacy
   // behaviour below.
-  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level', 'class']
+  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level', 'class', 'rateCurrency']
     .some(k => req.query[k] !== undefined);
   if (wantsDirectoryPage) {
     const { page, pageSize } = parseDirectoryPagination(req.query);
@@ -1996,7 +2004,7 @@ app.get('/api/teachers', async (req, res) => {
     const filtered = filterDirectoryTeachers(getPublicTeacherPool(), req.query, { gradeOf });
     const aggregates = computeTeacherAggregates();
     const mapped = filtered.map(t => buildPublicTeacherRecord(t, aggregates));
-    const sorted = sortDirectoryTeachers(mapped, req.query.sort);
+    const sorted = sortDirectoryTeachers(mapped, req.query.sort, { rateCurrency: req.query.rateCurrency });
     const total = sorted.length;
     const pageRecords = sorted.slice((page - 1) * pageSize, page * pageSize);
     return res.json({
@@ -2842,7 +2850,14 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  const { uid, name, username, location, rate, rateUsd, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  // Dual pricing: the optional USD international rate (minor units /
+  // cents, like `rate`). Absent keeps the stored value; an explicit
+  // unusable value is refused, never silently stored.
+  const rateUsdInput = normalizeRateUsdMinorInput(rateUsd);
+  if (rateUsdInput.error) {
+    return res.status(400).json({ error: rateUsdInput.error });
+  }
   // Bio maximum (Emmanuel, 4 Dec 2026): a submitted bio over the cap is
   // refused with a clear error — never silently truncated. A teacher
   // whose STORED bio predates the cap is therefore held to it on their
@@ -2880,6 +2895,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       username: username ? normalizeUsername(username) : (user?.username || ''),
       location: location ? sanitizeText(location) : 'Nigeria',
       rate: rate ? parseInt(rate, 10) : 400000,
+      rateUsd: rateUsdInput.provided ? rateUsdInput.value : 0,
       subjects: Array.isArray(subjects) ? subjects : [],
       // Canonical curricula only (src/utils/curricula.js): the profile
       // pickers offer the canonical list, and anything else submitted
@@ -2941,6 +2957,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     ...(renamedPreviousUsernames !== undefined ? { previousUsernames: renamedPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : teacher.location,
     rate: rate !== undefined ? parseInt(rate, 10) : teacher.rate,
+    rateUsd: rateUsdInput.provided ? rateUsdInput.value : (teacher.rateUsd || 0),
     subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
     // Canonical curricula only (src/utils/curricula.js): a submitted
     // array is stored as its canonical subset; a non-array submission
@@ -3004,7 +3021,14 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
+  // Dual pricing: the optional USD international rate (minor units /
+  // cents — the payload builder converts from the form's dollars, like
+  // `rate`). An explicit unusable value fails the submit honestly.
+  const onboardRateUsd = normalizeRateUsdMinorInput(rateUsd);
+  if (onboardRateUsd.error) {
+    return res.status(400).json({ error: onboardRateUsd.error });
+  }
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
   }
@@ -3146,6 +3170,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     classroomLink: classroomLink ? sanitizeText(classroomLink) : "",
     recordingTool: recordingTool ? sanitizeText(recordingTool) : "",
     rate: rate ? parseInt(rate, 10) : 0,
+    rateUsd: onboardRateUsd.provided ? onboardRateUsd.value : (teacher.rateUsd || 0),
     bio: bio ? decodeBioEntities(sanitizeText(bio)) : "",
     subjects: subjects || [],
     // Canonical curricula only (src/utils/curricula.js): free-text
@@ -4226,7 +4251,7 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
 app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     const teacherId = req.params.id;
-    const { subjects, curricula, bio, rate, hourlyRate, name, status, verified, languages, location } = req.body;
+    const { subjects, curricula, bio, rate, hourlyRate, rateUsd, name, status, verified, languages, location } = req.body;
 
     const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
     if (!teacher) {
@@ -4256,6 +4281,11 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
     }
     if (rate !== undefined) updates.rate = parseInt(rate, 10);
     if (hourlyRate !== undefined) updates.hourlyRate = parseInt(hourlyRate, 10);
+    if (rateUsd !== undefined) {
+      const adminRateUsd = normalizeRateUsdMinorInput(rateUsd);
+      if (adminRateUsd.error) return res.status(400).json({ error: adminRateUsd.error });
+      updates.rateUsd = adminRateUsd.value;
+    }
     if (name !== undefined) updates.name = String(name).trim();
     if (status !== undefined) updates.status = status;
     if (verified !== undefined) updates.verified = !!verified;
@@ -5086,7 +5116,15 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
       }
     }
 
-    const pricing = computeBookingTotal(teacherProfile, bookingSlots);
+    // Dual pricing (Emmanuel, 4 Dec 2026): an international parent —
+    // by the country on their account — is priced at the teacher's USD
+    // rate when one is set, converted to ₦ once, here, at the platform
+    // FX. Everyone else gets the ₦ computation exactly as before. The
+    // resulting ₦ cost is the only figure money moves on below.
+    const bookingParent = db.findOne('users', u => u.uid === parentId);
+    const pricing = computeBookingPricing(teacherProfile, bookingSlots, {
+      international: parentIsInternational(bookingParent)
+    });
     if (!pricing) {
       return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };
     }
@@ -5131,6 +5169,11 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         parentId,
         ...(studentClassSnapshot ? { studentClass: studentClassSnapshot } : {}),
         cost: costPerSession,
+        // Dual pricing stamp (USD-priced bookings only): the USD rate
+        // the parent was charged and the FX that produced `cost`, kept
+        // on the record so the conversion is auditable. `cost` itself
+        // stays the ₦ amount every money path reads.
+        ...bookingPriceStamp(pricing),
         // Phase 4: series membership — additive fields only, present
         // solely on series lessons. seriesIndex is 1-based so the
         // dashboards can label "Lesson 3 of 10".

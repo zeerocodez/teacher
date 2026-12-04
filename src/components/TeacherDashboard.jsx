@@ -12,6 +12,7 @@ import { getTeacherGrade } from '../utils/teacherGrade';
 import { hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
+import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -128,6 +129,9 @@ export default function TeacherDashboard({
   const [username, setUsername] = useState('');
   const [location, setLocation] = useState('');
   const [rate, setRate] = useState(0);
+  // Dual pricing: the optional USD international rate, in dollars as
+  // typed ('' = not set — no default is ever pre-filled).
+  const [rateUsd, setRateUsd] = useState('');
   const [yearsExperience, setYearsExperience] = useState('');
   const [bio, setBio] = useState('');
   const [selectedSubjects, setSelectedSubjects] = useState([]);
@@ -322,6 +326,7 @@ export default function TeacherDashboard({
         setUsername(data.teacher.username || '');
         setLocation(data.teacher.location || '');
         setRate(data.teacher.rate ? data.teacher.rate / 100 : 0);
+        setRateUsd(data.teacher.rateUsd ? String(Math.round(Number(data.teacher.rateUsd)) / 100) : '');
         setYearsExperience(data.teacher.yearsExperience ?? '');
         setBio(data.teacher.bio || '');
         setSelectedSubjects(data.teacher.subjects || []);
@@ -478,6 +483,9 @@ export default function TeacherDashboard({
       username,
       location,
       rate: Math.round(rate * 100), // convert back to minor units
+      // Dual pricing: dollars → cents; blank/invalid clears to unset
+      // (the server validates an explicit value strictly).
+      rateUsd: Math.round((Number(rateUsd) || 0) * 100),
       yearsExperience: normalizeYearsExperience(yearsExperience),
       bio,
       subjects: selectedSubjects,
@@ -2079,6 +2087,39 @@ export default function TeacherDashboard({
                         </p>
                       </div>
                     )}
+
+                    {/* The ₦ rate in USD at the platform rate — the gap
+                        between a local rate and global rates, visible
+                        where the teacher prices their work. */}
+                    {rate > 0 && formatNgnRateInUsd(Math.round(rate * 100)) && (
+                      <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                        Your ₦ rate is {formatNgnRateInUsd(Math.round(rate * 100))} per hour at the platform rate.
+                      </p>
+                    )}
+
+                    {/* Dual pricing: the optional USD international rate */}
+                    <div className="mt-4">
+                      <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">International Rate (USD) — Optional</label>
+                      <div className="flex gap-2 items-center">
+                        <span className="font-heading font-bold text-sm text-brand-moss">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.50"
+                          placeholder="e.g. 20"
+                          value={rateUsd}
+                          onChange={(e) => setRateUsd(e.target.value)}
+                          className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                        />
+                        <span className="font-sans text-2xs text-brand-charcoal/50 shrink-0">/ hour</span>
+                      </div>
+                      <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-relaxed">
+                        Parents outside Nigeria see and are charged this rate. You are still paid in ₦ — it converts at booking at the platform rate{Number(rateUsd) > 0 && usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) ? <> (your rate above is ≈ ₦{Math.round(usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) / 100).toLocaleString('en-US')}/hr before the 15% commission)</> : ''}. Leave blank to charge every parent your ₦ rate.
+                      </p>
+                      <p className="font-sans text-[11px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2 mt-2 leading-relaxed">
+                        {USD_RATE_BENCHMARK_HINT}
+                      </p>
+                    </div>
                   </div>
                   <div>
                     <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Timezone</label>

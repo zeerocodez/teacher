@@ -3,6 +3,7 @@ import { getFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuit
 import { X, Calendar, Shield, Clock, CheckCircle2, Download, ExternalLink, Users, Sparkles } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
+import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { slotStartMs } from '../utils/lessonTime';
 import {
   getUserTimezone,
@@ -25,7 +26,13 @@ export default function BookingModal({
   preselectedSlots = [],
   // True when the learner being booked for is the account holder
   // themselves ("For Myself"): sibling framing does not apply.
-  isSelfLearner = false
+  isSelfLearner = false,
+  // Dual pricing (4 Dec 2026): true when the booking parent's account
+  // country is outside Nigeria — the server prices their booking at
+  // the teacher's USD rate (converted to ₦) when one is set, and this
+  // modal mirrors that exact figure so the displayed total is the
+  // charged total.
+  viewerInternational = false
 }) {
   const [bookingType, setBookingType] = useState('package'); // 'package' | 'single' | 'series'
   const [selectedPackage, setSelectedPackage] = useState('standard'); // 'starter' | 'standard' | 'intensive'
@@ -74,7 +81,14 @@ export default function BookingModal({
   });
   const safeConvertMinor = typeof convertMinor === 'function' ? convertMinor : ((amountMinor) => Math.round(Number(amountMinor || 0) / 100));
 
-  const teacherRateMinor = Number(teacher?.rate) || 400000;
+  // Dual pricing: an international parent's per-lesson price is the
+  // teacher's USD rate converted to ₦ at the platform FX — the same
+  // computation the server runs (server/lib/dualPricing.js), so the
+  // total shown here is the total the wallet is charged. No USD rate
+  // set (or a local parent) ⇒ the ₦ rate, exactly as before.
+  const intlUsdRate = viewerInternational ? teacherRateUsdMinor(teacher) : null;
+  const intlRateMinor = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
+  const teacherRateMinor = intlRateMinor !== null ? intlRateMinor : (Number(teacher?.rate) || 400000);
   const baseActiveRateMinor = teacherRateMinor;
 
   // Apply 10% Sibling bundle discount if selected
@@ -614,6 +628,11 @@ export default function BookingModal({
               <div className="text-right">
                 <span className="font-heading font-bold text-base text-brand-moss block">{formattedTotalRate}</span>
                 <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-700 block font-bold">Paid through escrow</span>
+                {intlUsdRate !== null && (
+                  <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-1">
+                    International rate {formatUsdMinor(intlUsdRate)}/hr · charged in ₦
+                  </span>
+                )}
               </div>
             </div>
 

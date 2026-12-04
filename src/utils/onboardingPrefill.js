@@ -112,6 +112,9 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     recordingTool: str(t.recordingTool),
     // The record stores minor units (kobo); the form works in major.
     rate: Number(t.rate) > 0 ? Math.round(Number(t.rate) / 100) : 4000,
+    // Dual pricing: the optional USD international rate — record in
+    // cents, form in dollars; blank when unset (it is never defaulted).
+    rateUsd: Number(t.rateUsd) > 0 ? String(Math.round(Number(t.rateUsd)) / 100) : '',
     yearsExperience: statedYears !== null ? String(statedYears) : '',
     availability,
     videoUrl: str(t.videoUrl),
@@ -164,6 +167,12 @@ export function buildOnboardPayload(form, persisted) {
     photoStandardMet: Boolean(keepStr(f.avatar, p.avatar)),
     currency: f.currency,
     rate: Math.round((Number(f.rate) || 0) * 100), // convert to minor units
+    // Dual pricing: the USD international rate — the form's dollars
+    // become cents; a blank form field keeps the persisted rate rather
+    // than erasing it (the builder's standing rule). 0 = not set.
+    rateUsd: Number(f.rateUsd) > 0
+      ? Math.round(Number(f.rateUsd) * 100)
+      : (Number(p.rateUsd) > 0 ? Math.round(Number(p.rateUsd)) : 0),
     // Years of experience: the form's sane value wins; a blank/invalid
     // form value falls back to the persisted one, so a re-onboard can
     // never wipe it. Null when neither exists — the endpoint treats an
