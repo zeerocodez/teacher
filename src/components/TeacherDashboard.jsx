@@ -10,7 +10,7 @@ import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
-import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
+import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -447,6 +447,17 @@ export default function TeacherDashboard({
         setProfileMessage(`⚠️ ${verdict.error}`);
         return;
       }
+    }
+    // Years of experience is compulsory (Emmanuel, 4 Dec 2026): this
+    // save must leave the record with a value — typed in the form or
+    // already on the record. Teachers who registered before the rule
+    // are stopped HERE, at the profile save, with the field named —
+    // and prompted by the checklist below — never locked out of the
+    // dashboard itself. (Availability-only saves use their own
+    // handler and are not gated.)
+    if (normalizeYearsExperience(yearsExperience) === null && applicationYearsExperience(teacherProfile) === null) {
+      setProfileMessage('⚠️ Years of experience is required — please enter how many years you have been teaching in the field above.');
+      return;
     }
     setLoading(true);
 
@@ -1565,6 +1576,11 @@ export default function TeacherDashboard({
               const hasSubjects = (selectedSubjects?.length > 0) || (teacherProfile?.subjects && teacherProfile.subjects.length > 0);
               const hasAvailability = Object.values(availabilityGrid).some(slots => slots.length > 0);
               const hasGraded = gradesLog && gradesLog.length > 0;
+              // Years of experience is compulsory (Emmanuel, 4 Dec
+              // 2026): teachers who registered before the rule are
+              // PROMPTED here — the step stays incomplete and names
+              // the missing field — never locked out of the dashboard.
+              const hasYears = applicationYearsExperience(teacherProfile) !== null;
 
               const teacherSteps = [
                 {
@@ -1580,10 +1596,12 @@ export default function TeacherDashboard({
                 {
                   step: 2,
                   title: "Set Hourly Rate & Profile Details",
-                  desc: hasSubjects 
+                  desc: !hasYears
+                    ? "Add your years of teaching experience — it is required on every teacher profile — together with your subjects, biography and hourly rate."
+                    : hasSubjects
                     ? `Configured. Hourly rate: ${formatCurrency(teacherProfile.rate || 0, selectedCurrency)}.`
                     : "Configure your subjects, biography, profile avatar, and set your hourly rate.",
-                  completed: hasSubjects,
+                  completed: hasSubjects && hasYears,
                   actionLabel: "Edit Profile",
                   action: () => setActiveTab('profile')
                 },

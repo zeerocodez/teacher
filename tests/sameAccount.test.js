@@ -71,7 +71,7 @@ before(async () => {
   await db.insert('users', { uid: STUDENT, email: `${RUN}_student@test.local`, displayName: 'Sam Student', role: 'Student', status: 'active' });
 
   await db.insert('users', { uid: TEACHER, email: `${RUN}_teacher@test.local`, displayName: 'Tess Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER, name: 'Tess Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Physics'] });
+  await db.insert('teachers', { uid: TEACHER, name: 'Tess Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Physics'], yearsExperience: 5 });
   await db.insert('wallets', { uid: TEACHER, balance: 10000000, escrow: 0 });
 
   await db.insert('users', { uid: TEACHER2, email: `${RUN}_teacher2@test.local`, displayName: 'Tayo Teacher', role: 'Teacher', status: 'active' });
@@ -123,7 +123,7 @@ test('register: a new Parent record carries roles [Parent]; a new Teacher carrie
   const t = await api('POST', '/api/auth/register', {
     body: {
       email: `${RUN}_newteacher@test.local`, displayName: 'New Teacher', role: 'Teacher', password: 'password123',
-      username: `${RUN}newteach`, socialLinks: { linkedin: 'https://linkedin.com/in/newteach' },
+      username: `${RUN}newteach`, socialLinks: { linkedin: 'https://linkedin.com/in/newteach' }, yearsExperience: 4,
     },
   });
   assert.equal(t.status, 200, t.text);
@@ -144,7 +144,7 @@ test('onboard: a Parent can complete teacher onboarding — profile created, cap
     token: tokenFor(PARENT, 'Parent'),
     body: {
       uid: PARENT, name: 'Pat Parent', bio: LONG_BIO,
-      subjects: ['Mathematics'], curricula: ['WAEC'], languages: ['English'],
+      subjects: ['Mathematics'], curricula: ['WAEC'], languages: ['English'], yearsExperience: 4,
       rate: 500000, availability: { Monday: ['9:00 AM'] },
     },
   });

@@ -99,7 +99,7 @@ before(async () => {
     uid: TEACHER, id: TEACHER, name: 'Bank Teacher', username: `${RUN}-teacher`,
     location: 'Lagos, Nigeria', rate: 400000, subjects: ['Mathematics'], curricula: ['WAEC'],
     languages: ['English'], bio: 'A thorough mathematics teacher for WAEC candidates.',
-    status: 'verified', verified: true,
+    status: 'verified', verified: true, yearsExperience: 7,
   });
   await db.insert('wallets', { uid: TEACHER, balance: 100000, escrow: 0 });
 
@@ -108,7 +108,7 @@ before(async () => {
     uid: TEACHER_NO_ACCT, id: TEACHER_NO_ACCT, name: 'No Account Teacher', username: `${RUN}-noacct`,
     location: 'Lagos, Nigeria', rate: 400000, subjects: ['English'], curricula: ['WAEC'],
     languages: ['English'], bio: 'An English teacher with no payout account yet.',
-    status: 'verified', verified: true,
+    status: 'verified', verified: true, yearsExperience: 7,
   });
   await db.insert('wallets', { uid: TEACHER_NO_ACCT, balance: 50000, escrow: 0 });
 
@@ -299,6 +299,7 @@ const onboardBody = (uid, extra = {}) => ({
   rate: 400000,
   timezone: 'Africa/Lagos',
   availability: { Monday: ['9:00 AM'] },
+  yearsExperience: 6, // compulsory at onboarding since item 10 (4 Dec 2026)
   ...extra,
 });
 

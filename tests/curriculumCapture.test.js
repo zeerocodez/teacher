@@ -90,13 +90,13 @@ before(async () => {
   await db.insert('users', { uid: ADMIN, email: `${ADMIN}@test.local`, displayName: 'Admin', role: 'Admin', status: 'active' });
 
   await db.insert('users', { uid: TEACHER_A, email: `${TEACHER_A}@test.local`, displayName: 'Ada Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_A, name: 'Ada Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: [], bio: BIO });
+  await db.insert('teachers', { uid: TEACHER_A, name: 'Ada Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: [], bio: BIO, yearsExperience: 6 });
 
   await db.insert('users', { uid: TEACHER_B, email: `${TEACHER_B}@test.local`, displayName: 'Bala Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_B, username: `${RUN}-bala`, name: 'Bala Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: ['British (Cambridge)', 'Nigerian (NERDC)'], bio: BIO });
+  await db.insert('teachers', { uid: TEACHER_B, username: `${RUN}-bala`, name: 'Bala Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: ['British (Cambridge)', 'Nigerian (NERDC)'], bio: BIO, yearsExperience: 6 });
 
   await db.insert('users', { uid: TEACHER_C, email: `${TEACHER_C}@test.local`, displayName: 'Chika Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_C, username: `${RUN}-chika`, name: 'Chika Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['English Language'], bio: BIO });
+  await db.insert('teachers', { uid: TEACHER_C, username: `${RUN}-chika`, name: 'Chika Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['English Language'], bio: BIO, yearsExperience: 6 });
 });
 
 after(async () => {

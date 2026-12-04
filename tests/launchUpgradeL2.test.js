@@ -178,7 +178,7 @@ before(async () => {
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
   await db.insert('users', { uid: TEACHER_UID, email: `${TEACHER_UID}@test.local`, displayName: 'L2 Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_UID, name: 'L2 Teacher', status: 'onboarding' });
+  await db.insert('teachers', { uid: TEACHER_UID, name: 'L2 Teacher', status: 'onboarding', yearsExperience: 5 });
 });
 
 after(() => { if (server) server.close(); });

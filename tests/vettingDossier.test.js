@@ -91,6 +91,7 @@ test('hasRealDocUrl accepts every URL form the system stores, rejects temporarie
 
 test('admin applications payload carries the onboarded documents, bio and video', async () => {
   const wizard = {
+    yearsExperience: 12, // compulsory at sign-up since item 10 (4 Dec 2026)
     email: `${RUN}teacher@example.com`,
     name: 'Dossier Teacher',
     username: `${RUN}teach`,

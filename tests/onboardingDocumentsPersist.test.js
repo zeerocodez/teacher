@@ -108,6 +108,7 @@ before(async () => {
       country: 'Nigeria',
       username: USERNAME,
       socialLinks: { linkedin: 'https://www.linkedin.com/in/docpersist' },
+      yearsExperience: 6,
     },
   });
   assert.equal(reg.status, 200, reg.text);

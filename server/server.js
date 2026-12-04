@@ -1075,7 +1075,16 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       } else {
         return res.status(400).json({ error: "Public username is required for teachers." });
       }
-      teacherReg = { mergedSocial, finalUsername };
+      // Years of experience is compulsory for teachers (Emmanuel,
+      // 4 Dec 2026): the sign-up wizard collects it, and a teacher
+      // registration without a sane value is refused HERE — before
+      // anything is written — instead of leaving another record for
+      // the backfill tool to chase.
+      const regYears = normalizeYearsExperience(req.body.yearsExperience);
+      if (regYears === null) {
+        return res.status(400).json({ error: "Years of experience is required for teachers — please enter how many years you have been teaching." });
+      }
+      teacherReg = { mergedSocial, finalUsername, yearsExperience: regYears };
     }
 
     // The "For Myself" fork value for a Parent account, computed in the
@@ -1120,6 +1129,9 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
         subjects: [],
         curricula: [],
         rate: rate ? Math.round(Number(rate) * 100) : 0,
+        // Compulsory at registration (validated above, before any
+        // write): the canonical numeric years of experience.
+        yearsExperience: teacherReg.yearsExperience,
         rating: null,
         reviewsCount: 0,
         // Certification badges are NEVER granted from client-supplied
@@ -2730,6 +2742,19 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       renamedPreviousUsernames = nextPreviousUsernames(teacher, verdict.username);
     }
   }
+  // Years of experience is compulsory (Emmanuel, 4 Dec 2026): a profile
+  // save must leave the record WITH a value — submitted now or already
+  // stated on it. A save that omits the field while the record carries
+  // it keeps it (below); a save with neither is refused. The gate only
+  // engages when the request actually submits profile fields — a
+  // partial save through this endpoint that touches none of them
+  // (e.g. the dashboard's availability-only save) is not a profile
+  // submission and is never blocked by it.
+  const engagesProfile = ['name', 'username', 'bio', 'subjects', 'rate', 'yearsExperience', 'avatar', 'videoUrl', 'location']
+    .some((k) => req.body[k] !== undefined);
+  if (engagesProfile && submittedYears === null && applicationYearsExperience(teacher) === null) {
+    return res.status(400).json({ error: "Years of experience is required — please enter how many years you have been teaching." });
+  }
   const updated = await db.update('teachers', teacher.id, {
     name: name ? sanitizeText(name) : teacher.name,
     username: cleanUsername || teacher.username,
@@ -2911,6 +2936,15 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // the same way if it was stored in a legacy shape).
   const submittedYears = normalizeYearsExperience(yearsExperience);
   const resolvedYears = submittedYears !== null ? submittedYears : applicationYearsExperience(teacher);
+
+  // Years of experience is compulsory (Emmanuel, 4 Dec 2026): an
+  // onboarding submit must leave the record WITH a value — submitted
+  // now or already stated on the record. Teachers who registered
+  // before the rule meet it here (and are prompted by the dashboard
+  // checklist); nothing else is locked to them.
+  if (resolvedYears === null) {
+    return res.status(400).json({ error: "Years of experience is required — please enter how many years you have been teaching." });
+  }
 
   // If (re-)onboarding changes the username, the outgoing name becomes a
   // permanent alias (share kit) so links already shared keep resolving.

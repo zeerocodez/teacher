@@ -86,6 +86,7 @@ const WIZARD = {
   linkedin: 'https://www.linkedin.com/in/adaeze-okafor',
   socialLinks: { instagram: 'https://instagram.com/adaeze', x: '', facebook: '', tiktok: '', youtube: '' },
   rate: 4500, // MAJOR units, as the wizard collects it
+  yearsExperience: 10, // compulsory at sign-up since item 10 (4 Dec 2026)
   currency: 'NGN',
   timezone: 'Africa/Lagos',
   classroomLink: 'https://meet.google.com/adaeze-class',
@@ -112,6 +113,7 @@ test('buildTeacherRegisterPayload carries every wizard field and no file fields'
   assert.equal(p.linkedin, WIZARD.linkedin);
   assert.deepEqual(p.socialLinks, { ...WIZARD.socialLinks, linkedin: WIZARD.linkedin });
   assert.equal(p.rate, 4500, 'rate travels in major units — register converts to minor');
+  assert.equal(p.yearsExperience, 10, 'years of experience travels in canonical numeric form (item 10)');
   assert.equal(p.currency, 'NGN');
   assert.equal(p.timezone, 'Africa/Lagos');
   assert.equal(p.classroomLink, WIZARD.classroomLink);
@@ -209,6 +211,7 @@ test('POST /api/auth/register persists the full wizard payload on the teacher re
   assert.equal(t.socialLinks.linkedin, WIZARD.linkedin);
   assert.equal(t.location, 'Nigeria', 'location comes from the sign-up country');
   assert.equal(t.rate, 450000, 'rate stored in minor units (4500 major × 100)');
+  assert.equal(t.yearsExperience, 10, 'years of experience stored at registration (item 10)');
   assert.equal(t.currency, 'NGN');
   assert.equal(t.timezone, 'Africa/Lagos');
   assert.equal(t.classroomLink, WIZARD.classroomLink);

@@ -113,7 +113,7 @@ test('teacher registration succeeds without mail keys AND triggers the welcome e
   const r = await post('/api/auth/register', {
     email: TEACHER_EMAIL, displayName: 'Test Teacher', role: 'Teacher', password: 'test-password-123',
     username: `${RUN}-teacher`,
-    socialLinks: { linkedin: 'https://www.linkedin.com/in/test-teacher' },
+    socialLinks: { linkedin: 'https://www.linkedin.com/in/test-teacher' }, yearsExperience: 6,
   });
   assert.equal(r.status, 200, r.text);
 

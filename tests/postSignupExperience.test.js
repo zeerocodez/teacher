@@ -308,7 +308,7 @@ const C_BIO = 'I teach mathematics and physics to WAEC candidates.';
 async function seedTeacher(uid, name, status, verified) {
   await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active' });
   await db.insert('teachers', {
-    uid, name, status, verified, rate: C_RATE,
+    uid, name, status, verified, rate: C_RATE, yearsExperience: 7,
     subjects: ['Mathematics'], curricula: ['WAEC'], bio: C_BIO, languages: ['English'],
   });
   await db.insert('wallets', { uid, balance: 100000, escrow: 0 });

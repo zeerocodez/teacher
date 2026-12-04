@@ -26,6 +26,7 @@
 // is deliberately no fabricated fallback session here.
 import { normalizeUsername } from './teacherUsername.js';
 import { normalizeSocialUrl, normalizeSocialLinks } from './socialLinks.js';
+import { normalizeYearsExperience } from './yearsExperience.js';
 
 // Assemble the POST /api/auth/register body for a teacher sign-up.
 // `rate` is in MAJOR units (e.g. ₦4,000) — the register endpoint
@@ -49,6 +50,7 @@ export function buildTeacherRegisterPayload({
   linkedin,
   socialLinks,
   rate,
+  yearsExperience,
   currency,
   timezone,
   classroomLink,
@@ -73,6 +75,10 @@ export function buildTeacherRegisterPayload({
     linkedin: normalizedLinkedin,
     socialLinks: mergedSocial,
     rate,
+    // Years of experience is compulsory for teachers (Emmanuel, 4 Dec
+    // 2026): carried in canonical numeric form; null when the wizard
+    // has no sane value, which the register endpoint refuses.
+    yearsExperience: normalizeYearsExperience(yearsExperience),
     currency,
     timezone,
     classroomLink,

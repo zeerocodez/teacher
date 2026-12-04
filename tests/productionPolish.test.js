@@ -112,7 +112,7 @@ before(async () => {
     await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active' });
     await db.insert('teachers', {
       uid, name, status: 'verified', verified: true, rate: 500000,
-      subjects: ['Physics'], curricula: ['WAEC'], bio, languages: ['English'],
+      subjects: ['Physics'], curricula: ['WAEC'], bio, languages: ['English'], yearsExperience: 8,
     });
     await db.insert('wallets', { uid, balance: 0, escrow: 0 });
   }

@@ -73,13 +73,13 @@ before(async () => {
   await db.insert('users', { uid: T1, email: `${RUN}_t1@test.local`, displayName: 'Funmi Ade', role: 'Teacher', status: 'active' });
   await db.insert('teachers', {
     uid: T1, name: 'Funmi Ade', username: `${RUN}oldname`, status: 'verified', verified: true,
-    subjects: ['Mathematics', 'Physics'], location: 'Lagos, Nigeria', rate: 500000,
+    subjects: ['Mathematics', 'Physics'], location: 'Lagos, Nigeria', rate: 500000, yearsExperience: 9,
     bio: 'Experienced educator with a complete professional biography for parents to read.',
   });
   await db.insert('users', { uid: T2, email: `${RUN}_t2@test.local`, displayName: 'Other Teacher', role: 'Teacher', status: 'active' });
   await db.insert('teachers', {
     uid: T2, name: 'Other Teacher', username: `${RUN}other`, status: 'verified', verified: true,
-    subjects: ['English'], location: 'Abuja, Nigeria', rate: 400000,
+    subjects: ['English'], location: 'Abuja, Nigeria', rate: 400000, yearsExperience: 9,
     bio: 'Experienced educator with a complete professional biography for parents to read.',
   });
   await db.insert('users', { uid: PARENT, email: `${RUN}_parent@test.local`, displayName: 'Pat Parent', role: 'Parent', status: 'active' });
@@ -258,7 +258,7 @@ test('rename: registration cannot claim a reserved alias either', async () => {
     body: {
       email: `${RUN}_squatter@test.local`, displayName: 'Squat Ter', role: 'Teacher',
       password: 'password123', username: `${RUN}oldname`,
-      socialLinks: { linkedin: 'https://linkedin.com/in/squatter' },
+      socialLinks: { linkedin: 'https://linkedin.com/in/squatter' }, yearsExperience: 3,
     },
   });
   assert.equal(res.status, 400, res.text);

@@ -132,7 +132,7 @@ const onboardBody = (uid, bio) => ({
 
 test('onboard: a 601-char bio is refused with a clear 400 and nothing is stored', async () => {
   const uid = `${RUN}onboard-over`;
-  await db.insert('teachers', { uid, id: uid, name: 'Bio Limit Teacher', status: 'onboarding', verified: false, bio: 'Original short bio that predates this test run.' });
+  await db.insert('teachers', { uid, id: uid, name: 'Bio Limit Teacher', status: 'onboarding', verified: false, yearsExperience: 5, bio: 'Original short bio that predates this test run.' });
   const r = await api('POST', '/api/teachers/onboard', { token: signFor(uid, 'Teacher'), body: onboardBody(uid, bioOf(601)) });
   assert.equal(r.status, 400);
   assert.match(r.json.error, /maximum is 600/);
@@ -141,7 +141,7 @@ test('onboard: a 601-char bio is refused with a clear 400 and nothing is stored'
 
 test('onboard: a bio of exactly 600 chars is accepted and stored in full', async () => {
   const uid = `${RUN}onboard-exact`;
-  await db.insert('teachers', { uid, id: uid, name: 'Bio Limit Teacher', status: 'onboarding', verified: false });
+  await db.insert('teachers', { uid, id: uid, name: 'Bio Limit Teacher', status: 'onboarding', verified: false, yearsExperience: 5 });
   const r = await api('POST', '/api/teachers/onboard', { token: signFor(uid, 'Teacher'), body: onboardBody(uid, bioOf(600)) });
   assert.equal(r.status, 200);
   assert.equal(teacherRecord(uid).bio.length, 600);
@@ -150,7 +150,7 @@ test('onboard: a bio of exactly 600 chars is accepted and stored in full', async
 // ── 3b. Profile refuses over-limit, stores at-limit ────────────────────────
 test('profile: a 601-char bio is refused with a clear 400 and the stored bio is untouched', async () => {
   const uid = `${RUN}profile-over`;
-  await db.insert('teachers', { uid, id: uid, name: 'Profile Teacher', status: 'verified', verified: true, bio: 'Stored bio that predates the cap test.' });
+  await db.insert('teachers', { uid, id: uid, name: 'Profile Teacher', status: 'verified', verified: true, yearsExperience: 5, bio: 'Stored bio that predates the cap test.' });
   const r = await api('POST', '/api/teachers/profile', { token: signFor(uid, 'Teacher'), body: { uid, bio: bioOf(601) } });
   assert.equal(r.status, 400);
   assert.match(r.json.error, /maximum is 600/);
@@ -159,7 +159,7 @@ test('profile: a 601-char bio is refused with a clear 400 and the stored bio is 
 
 test('profile: a bio of exactly 600 chars is accepted and stored in full', async () => {
   const uid = `${RUN}profile-exact`;
-  await db.insert('teachers', { uid, id: uid, name: 'Profile Teacher', status: 'verified', verified: true });
+  await db.insert('teachers', { uid, id: uid, name: 'Profile Teacher', status: 'verified', verified: true, yearsExperience: 5 });
   const r = await api('POST', '/api/teachers/profile', { token: signFor(uid, 'Teacher'), body: { uid, bio: bioOf(600) } });
   assert.equal(r.status, 200);
   assert.equal(teacherRecord(uid).bio.length, 600);
@@ -168,7 +168,7 @@ test('profile: a bio of exactly 600 chars is accepted and stored in full', async
 // ── 4. Pre-cap stored bios: availability saves pass, bio saves are held ────
 test('a teacher with a pre-cap 3,657-char stored bio can still save availability (no bio submitted)', async () => {
   const uid = `${RUN}legacy`;
-  await db.insert('teachers', { uid, id: uid, name: 'Legacy Teacher', status: 'verified', verified: true, bio: bioOf(3657) });
+  await db.insert('teachers', { uid, id: uid, name: 'Legacy Teacher', status: 'verified', verified: true, yearsExperience: 5, bio: bioOf(3657) });
   const r = await api('POST', '/api/teachers/profile', {
     token: signFor(uid, 'Teacher'),
     body: { uid, availability: { Monday: ['9:00 AM'] } },
@@ -180,7 +180,7 @@ test('a teacher with a pre-cap 3,657-char stored bio can still save availability
 
 test('the same teacher submitting the over-limit bio is refused until it is shortened', async () => {
   const uid = `${RUN}legacy-edit`;
-  await db.insert('teachers', { uid, id: uid, name: 'Legacy Teacher', status: 'verified', verified: true, bio: bioOf(3657) });
+  await db.insert('teachers', { uid, id: uid, name: 'Legacy Teacher', status: 'verified', verified: true, yearsExperience: 5, bio: bioOf(3657) });
   const refused = await api('POST', '/api/teachers/profile', { token: signFor(uid, 'Teacher'), body: { uid, bio: bioOf(3657) } });
   assert.equal(refused.status, 400);
   assert.match(refused.json.error, /maximum is 600/);
@@ -192,7 +192,7 @@ test('the same teacher submitting the over-limit bio is refused until it is shor
 // ── 3c. Admin edits are held to the same cap ───────────────────────────────
 test('admin update: a 601-char bio is refused with a clear 400; exactly 600 is stored', async () => {
   const uid = `${RUN}admin-edit`;
-  await db.insert('teachers', { uid, id: uid, name: 'Admin Edit Teacher', status: 'verified', verified: true, bio: 'Bio before the admin edit test.' });
+  await db.insert('teachers', { uid, id: uid, name: 'Admin Edit Teacher', status: 'verified', verified: true, yearsExperience: 5, bio: 'Bio before the admin edit test.' });
   const refused = await api('POST', `/api/admin/teachers/${uid}/update`, { token: ADMIN, body: { bio: bioOf(601) } });
   assert.equal(refused.status, 400);
   assert.match(refused.json.error, /maximum is 600/);

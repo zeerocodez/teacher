@@ -164,7 +164,7 @@ test('F-11/F-07: register ignores unverified client uid and never mints badge-ai
       email: `${RUN}_reg@test.local`, displayName: 'Reg Teacher', role: 'Teacher',
       password: 'long-enough-password', username: `${RUN}regteacher`,
       uid: 'victim_uid_squat', eliteCertificate: true,
-      socialLinks: { linkedin: 'https://linkedin.com/in/example' },
+      socialLinks: { linkedin: 'https://linkedin.com/in/example' }, yearsExperience: 5,
     },
   });
   assert.equal(res.status, 200);

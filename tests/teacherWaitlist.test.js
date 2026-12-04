@@ -260,6 +260,7 @@ const teacherRegisterBody = (email, country) => ({
   whatsapp: '+2348012345678',
   linkedin: 'https://www.linkedin.com/in/prospective-teacher',
   socialLinks: { linkedin: 'https://www.linkedin.com/in/prospective-teacher' },
+  yearsExperience: 6,
   rate: 4000,
   currency: 'NGN',
   timezone: 'Africa/Lagos',

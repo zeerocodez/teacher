@@ -233,7 +233,12 @@ test('onboarding rejects an out-of-range yearsExperience (nothing stored)', asyn
     token: tokenFor(uid, 'Teacher'),
     body: onboardBody(uid, { yearsExperience: 500 }),
   });
-  assert.equal(r.status, 200);
+  // Item 10 (4 Dec 2026): years is compulsory, so an out-of-range value
+  // — no sane value at all — now refuses the submit outright (400)
+  // instead of silently storing nothing. The pin's intent is unchanged
+  // and stronger: the bad value is never stored.
+  assert.equal(r.status, 400);
+  assert.match(r.json.error, /Years of experience is required/);
   assert.equal(teacherRecord(uid).yearsExperience, undefined);
 });
 

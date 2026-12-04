@@ -56,6 +56,9 @@ const teacherBody = (suffix, overrides = {}) => ({
   password: 'long-enough-1',
   username: `t${RUN}${suffix}`.slice(0, 30),
   socialLinks: { linkedin: 'https://www.linkedin.com/in/atomic-teacher' },
+  // Compulsory since item 10 (4 Dec 2026): the base body is a VALID
+  // registration; each refusal case below breaks exactly one rule.
+  yearsExperience: 8,
   ...overrides,
 });
 

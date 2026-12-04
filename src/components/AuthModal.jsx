@@ -4,6 +4,7 @@ import { auth } from '../firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import BrandLogo from './BrandLogo';
 import { runTeacherSignup, buildTeacherRegisterPayload } from '../utils/teacherSignup';
+import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { validateUsername } from '../utils/teacherUsername';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { TEACHER_COUNTRIES, ringForCountry } from '../utils/teacherCountries';
@@ -109,6 +110,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [linkedin, setLinkedin] = useState('');
   const [socialLinks, setSocialLinks] = useState({ instagram: '', x: '', facebook: '', tiktok: '', youtube: '' });
   const [rate, setRate] = useState(4000); // ₦4,000 hourly default
+  // Years of experience — compulsory for teachers (Emmanuel, 4 Dec
+  // 2026): collected here at sign-up, validated before submit, and
+  // required again by the register endpoint itself.
+  const [yearsExperience, setYearsExperience] = useState('');
   const [currency, setCurrency] = useState('NGN');
   const [timezone, setTimezone] = useState('Africa/Lagos');
   const [classroomLink, setClassroomLink] = useState('');
@@ -253,6 +258,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         linkedin,
         socialLinks,
         rate,
+        yearsExperience,
         currency,
         timezone,
         classroomLink,
@@ -428,6 +434,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
     if (activeTab === 'register' && role === 'Teacher' && signupStep === 3) {
       if (!rate || rate <= 0) {
         setError('Please enter a valid hourly rate.');
+        return;
+      }
+      if (normalizeYearsExperience(yearsExperience) === null) {
+        setError('Please enter your years of teaching experience.');
         return;
       }
       await handleTeacherSignup();
@@ -1506,6 +1516,23 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       min="1"
                       value={rate}
                       onChange={(e) => setRate(parseInt(e.target.value) || 0)}
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Experience</label>
+                  <div className="relative flex items-center">
+                    <Clock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      max={MAX_YEARS_EXPERIENCE}
+                      value={yearsExperience}
+                      onChange={(e) => setYearsExperience(e.target.value)}
+                      placeholder="e.g. 5"
                       className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                     />
                   </div>
