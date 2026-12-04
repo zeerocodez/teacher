@@ -291,6 +291,12 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   // Mobile account menu (logged-in avatar button in the slim header).
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  // Desktop header lang/currency dropdown menus — compact buttons
+  // (Emmanuel, 4 Dec 2026: "language switcher and currency selector
+  // collapse into a drop down"; the wide segmented switcher and the
+  // long currency label pushed LOGOUT off the right edge of the bar).
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [isCurrencyMenuOpen, setIsCurrencyMenuOpen] = useState(false);
   const [selectedChatSession, setSelectedChatSession] = useState(null);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 
@@ -1330,7 +1336,7 @@ export default function App() {
           AND in the drawer. Logged out, Log In is visible in the bar
           itself on mobile; Sign Up lives in the drawer. */}
       <nav className="w-full bg-brand-charcoal text-white border-b border-brand-cream/10 z-50 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
           <div className="flex items-center justify-between gap-3 min-h-[76px] py-3">
             <div
               onClick={() => {
@@ -1344,7 +1350,7 @@ export default function App() {
             </div>
 
             {/* Desktop public nav links */}
-            <div className="hidden lg:flex items-center gap-7 font-sans font-semibold text-xs uppercase tracking-wider text-white/85">
+            <div className="hidden lg:flex items-center gap-5 xl:gap-7 min-w-0 font-sans font-semibold text-xs uppercase tracking-wider text-white/85">
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('marketplace')}
@@ -1371,62 +1377,112 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Desktop selectors (hidden on mobile/tablet) */}
-            <div className="hidden lg:flex items-center gap-4">
-              {/* Multilingual Selector */}
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/65">
-                  Lang:
-                </span>
-                <div className="flex items-center bg-black/15 border border-white/10 rounded-full p-1 select-none">
+            {/* Desktop selectors (hidden on mobile/tablet) — compact
+                dropdown buttons (Emmanuel, 4 Dec 2026: "language
+                switcher and currency selector collapse into a drop
+                down"). The segmented EN/FR/SW pill and the long
+                "CHOOSE YOUR PREFERRED CURRENCY:" label were the two
+                widest items in the bar; together they pushed LOGOUT
+                past the right edge. Each is now one small button that
+                opens a menu (same pattern as the account menu:
+                overlay click-away + Esc to close, 44px targets). */}
+            <div className="hidden lg:flex items-center gap-2">
+              {/* Language dropdown */}
+              <div
+                className="relative"
+                onKeyDown={(e) => { if (e.key === 'Escape') setIsLangMenuOpen(false); }}
+              >
+                <button
+                  type="button"
+                  onClick={() => { setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false); }}
+                  className="min-h-[44px] px-3 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-cream cursor-pointer transition-all"
+                  aria-label="Language"
+                  aria-haspopup="menu"
+                  aria-expanded={isLangMenuOpen}
+                >
+                  <Globe className="w-4 h-4 text-white/70" />
                   {[
                     { code: 'en', label: 'EN' },
                     { code: 'fr', label: 'FR' },
                     { code: 'sw', label: 'SW' }
-                  ].map(item => (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => setLang(item.code)}
-                      className={`py-1 px-2.5 rounded-full font-mono text-[9px] font-bold tracking-wider transition-all duration-300 ${
-                        lang === item.code
-                          ? 'bg-brand-cream text-brand-moss shadow-sm'
-                          : 'text-white/70 hover:bg-white/5'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+                  ].find(item => item.code === lang)?.label || 'EN'}
+                  <ChevronDown className={`w-3.5 h-3.5 text-white/60 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isLangMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsLangMenuOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-48 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label="Language">
+                      {[
+                        { code: 'en', label: 'EN', name: 'English' },
+                        { code: 'fr', label: 'FR', name: 'Français' },
+                        { code: 'sw', label: 'SW', name: 'Kiswahili' }
+                      ].map(item => (
+                        <button
+                          key={item.code}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setLang(item.code); setIsLangMenuOpen(false); }}
+                          className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${lang === item.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
+                        >
+                          <span className="font-mono text-[11px] font-bold w-7">{item.label}</span>
+                          <span>{item.name}</span>
+                          {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-brand-clay" />}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
-              {/* Multi-currency Dropdown Selector */}
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-white/65">
-                  {t('chooseCurrency')}:
-                </span>
-                <div className="relative inline-flex items-center">
-                  <select
-                    value={selectedCurrency}
-                    onChange={(e) => handleCurrencyChange(e.target.value)}
-                    className="appearance-none bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 rounded-full py-1.5 pl-3 pr-7 font-mono text-[10px] font-bold text-brand-cream outline-none cursor-pointer transition-all shadow-inner focus:border-brand-clay"
-                    aria-label="Preferred Currency"
-                  >
-                    {[
-                      { code: 'NGN', label: '₦ NGN' },
-                      { code: 'USD', label: '$ USD' },
-                      { code: 'GBP', label: '£ GBP' },
-                      { code: 'EUR', label: '€ EUR' },
-                      { code: 'GHS', label: '₵ GHS' },
-                      { code: 'CAD', label: '$ CAD' }
-                    ].map(curr => (
-                      <option key={curr.code} value={curr.code} className="bg-brand-charcoal text-white font-mono">
-                        {curr.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3 h-3 text-white/60 absolute right-2.5 pointer-events-none" />
-                </div>
+              {/* Currency dropdown */}
+              <div
+                className="relative"
+                onKeyDown={(e) => { if (e.key === 'Escape') setIsCurrencyMenuOpen(false); }}
+              >
+                <button
+                  type="button"
+                  onClick={() => { setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false); }}
+                  className="min-h-[44px] px-3 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-cream cursor-pointer transition-all"
+                  aria-label="Preferred Currency"
+                  aria-haspopup="menu"
+                  aria-expanded={isCurrencyMenuOpen}
+                >
+                  {[
+                    { code: 'NGN', label: '₦ NGN' },
+                    { code: 'USD', label: '$ USD' },
+                    { code: 'GBP', label: '£ GBP' },
+                    { code: 'EUR', label: '€ EUR' },
+                    { code: 'GHS', label: '₵ GHS' },
+                    { code: 'CAD', label: '$ CAD' }
+                  ].find(curr => curr.code === selectedCurrency)?.label || selectedCurrency}
+                  <ChevronDown className={`w-3.5 h-3.5 text-white/60 transition-transform duration-200 ${isCurrencyMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isCurrencyMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsCurrencyMenuOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-48 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label="Preferred Currency">
+                      {[
+                        { code: 'NGN', label: '₦ NGN' },
+                        { code: 'USD', label: '$ USD' },
+                        { code: 'GBP', label: '£ GBP' },
+                        { code: 'EUR', label: '€ EUR' },
+                        { code: 'GHS', label: '₵ GHS' },
+                        { code: 'CAD', label: '$ CAD' }
+                      ].map(curr => (
+                        <button
+                          key={curr.code}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { handleCurrencyChange(curr.code); setIsCurrencyMenuOpen(false); }}
+                          className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${selectedCurrency === curr.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
+                        >
+                          <span className="font-mono text-[12px] font-bold">{curr.label}</span>
+                          {selectedCurrency === curr.code && <CheckCircle2 className="w-4 h-4 ml-auto text-brand-clay" />}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1490,8 +1546,8 @@ export default function App() {
 
                   {/* Desktop user cluster (unchanged controls) */}
                   <div className="hidden lg:flex items-center gap-3">
-                <div className="hidden lg:flex flex-col text-right">
-                  <span className="text-[10px] font-bold text-white">
+                <div className="hidden xl:flex flex-col text-right min-w-0">
+                  <span className="text-[10px] font-bold text-white max-w-[150px] truncate">
                     {currentUser.displayName}
                   </span>
                   <span className="text-[8px] font-mono opacity-70 uppercase tracking-widest text-brand-clay">
