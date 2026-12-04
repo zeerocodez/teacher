@@ -57,6 +57,7 @@ import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildWhatsAppLink } from '../utils/whatsappLink';
+import { MAX_BIO_CHARS, bioLength, isBioWithinMax, bioTooLongMessage } from '../utils/bioRule';
 
 // Announcement composer prefill — the Teacher Share Kit launch message.
 // {firstName} and {pageUrl} are substituted per recipient on the server
@@ -341,6 +342,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const handleSaveTeacherProfile = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!selectedApp) return;
+    // Bio maximum (Emmanuel, 4 Dec 2026): admin edits are held to the
+    // same cap as teacher saves.
+    if (!isBioWithinMax(editForm.bio)) {
+      alert(bioTooLongMessage(editForm.bio));
+      return;
+    }
     setEditSaving(true);
     setEditSuccessMsg('');
     try {
@@ -3122,6 +3129,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               placeholder="Verified pedagogical background, certifications..."
                               className="w-full bg-white border border-brand-moss/15 rounded-xl p-3 text-xs text-brand-moss focus:outline-none focus:border-brand-clay"
                             />
+                            <div className="flex items-center justify-between mt-1">
+                              <span className="font-mono text-[8px] text-brand-charcoal/50">
+                                Maximum {MAX_BIO_CHARS} characters — the same cap teachers save under.
+                              </span>
+                              <span className={`font-mono text-[9px] font-bold ${isBioWithinMax(editForm.bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                                {bioLength(editForm.bio)} / {MAX_BIO_CHARS}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-2 pt-2">

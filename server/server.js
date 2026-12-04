@@ -56,7 +56,7 @@ import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
-import { MIN_BIO_CHARS, isBioValid } from '../src/utils/bioRule.js';
+import { MIN_BIO_CHARS, isBioValid, isBioWithinMax, bioTooLongMessage } from '../src/utils/bioRule.js';
 import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
@@ -2651,6 +2651,18 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
   const { uid, name, username, location, rate, subjects, curricula, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  // Bio maximum (Emmanuel, 4 Dec 2026): a submitted bio over the cap is
+  // refused with a clear error — never silently truncated. A teacher
+  // whose STORED bio predates the cap is therefore held to it on their
+  // next profile save (the editor counter shows the overage; the save
+  // succeeds once the bio is within the limit). Saves that do not
+  // submit a bio (e.g. availability-only) are untouched.
+  if (typeof bio === 'string' && bio.trim() !== '') {
+    const cleanedProfileBio = decodeBioEntities(sanitizeText(bio));
+    if (!isBioWithinMax(cleanedProfileBio)) {
+      return res.status(400).json({ error: bioTooLongMessage(cleanedProfileBio) });
+    }
+  }
   // Canonical numeric years of experience when a sane value was submitted;
   // null means "not provided / not usable" and never overwrites the record.
   const submittedYears = normalizeYearsExperience(yearsExperience);
@@ -2792,6 +2804,13 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // nobody can complete onboarding yet be invisible.
   if (!isBioValid(bio)) {
     return res.status(400).json({ error: `A teacher bio of at least ${MIN_BIO_CHARS} characters is required — parents read it on your profile, and shorter bios are not listed in the marketplace.` });
+  }
+  // Bio maximum (Emmanuel, 4 Dec 2026): an over-limit bio is refused
+  // with a clear error — never silently truncated. Measured on the
+  // value that would actually be stored (sanitized + entity-decoded).
+  const cleanedBio = decodeBioEntities(sanitizeText(bio));
+  if (!isBioWithinMax(cleanedBio)) {
+    return res.status(400).json({ error: bioTooLongMessage(cleanedBio) });
   }
 
   // Payout bank account (Build 4): OPTIONAL at onboarding — a teacher may
@@ -3946,7 +3965,16 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
         ? curricula.map(c => String(c).trim()).filter(Boolean)
         : String(curricula).split(',').map(c => c.trim()).filter(Boolean);
     }
-    if (bio !== undefined) updates.bio = decodeBioEntities(String(bio).trim());
+    if (bio !== undefined) {
+      // Bio maximum (Emmanuel, 4 Dec 2026): admin edits are held to the
+      // same cap as teacher saves — refused with a clear error, never
+      // silently truncated.
+      const cleanedAdminBio = decodeBioEntities(String(bio).trim());
+      if (!isBioWithinMax(cleanedAdminBio)) {
+        return res.status(400).json({ error: bioTooLongMessage(cleanedAdminBio) });
+      }
+      updates.bio = cleanedAdminBio;
+    }
     if (rate !== undefined) updates.rate = parseInt(rate, 10);
     if (hourlyRate !== undefined) updates.hourlyRate = parseInt(hourlyRate, 10);
     if (name !== undefined) updates.name = String(name).trim();

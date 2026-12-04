@@ -9,7 +9,7 @@ import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimension
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
-import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
@@ -416,6 +416,13 @@ export default function TeacherDashboard({
     setProfileMessage('');
     if (!isBioValid(bio)) {
       setProfileMessage(`⚠️ ${bioErrorMessage(bio)}`);
+      return;
+    }
+    // Bio maximum: a stored bio that predates the cap must be brought
+    // within it before any profile save succeeds (never truncated
+    // silently — the teacher shortens it themselves).
+    if (!isBioWithinMax(bio)) {
+      setProfileMessage(`⚠️ ${bioTooLongMessage(bio)}`);
       return;
     }
     // Username changes are validated client-side with the same rules the
@@ -2143,12 +2150,15 @@ export default function TeacherDashboard({
                   />
                   <div className="flex items-center justify-between mt-1.5">
                     <span className="font-sans text-[11px] text-brand-charcoal/55">
-                      Shown to parents on your profile. Minimum {MIN_BIO_CHARS} characters — shorter bios are not listed.
+                      Shown to parents on your profile. Minimum {MIN_BIO_CHARS} characters — shorter bios are not listed. Maximum {MAX_BIO_CHARS} characters.
                     </span>
-                    <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
-                      {bioLength(bio)}/{MIN_BIO_CHARS}
+                    <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) && isBioWithinMax(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                      {bioLength(bio)} / {MAX_BIO_CHARS}
                     </span>
                   </div>
+                  {!isBioWithinMax(bio) && (
+                    <p className="font-sans text-[11px] text-brand-clay mt-1">{bioTooLongMessage(bio)}</p>
+                  )}
                 </div>
 
                 <button

@@ -77,4 +77,20 @@ export function decodeBioEntities(value) {
   return current;
 }
 
+// Display excerpt for surfaces that quote the bio in passing — the
+// intro-video modal above all (Emmanuel, 4 Dec 2026): the full bio
+// lives on the teacher's own profile page; a quote inside a modal is
+// a teaser, so it is clamped to ~280 characters at a word boundary
+// with an ellipsis. Shorter bios pass through unchanged. This is a
+// DISPLAY clamp only — the stored bio is never altered by it.
+export function bioExcerpt(bio, maxChars = 280) {
+  if (typeof bio !== 'string') return '';
+  const text = bio.trim();
+  if (text.length <= maxChars) return text;
+  const cut = text.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(' ');
+  const body = lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${body.trimEnd()}…`;
+}
+
 export default decodeBioEntities;

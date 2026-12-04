@@ -8,7 +8,7 @@ import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimension
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
-import { MIN_BIO_CHARS, bioLength, isBioValid, bioErrorMessage } from '../utils/bioRule';
+import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { onboardingStateFromTeacher, buildOnboardPayload } from '../utils/onboardingPrefill';
 import BankAccountForm from './BankAccountForm';
@@ -334,6 +334,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError(bioErrorMessage(bio));
         return;
       }
+      if (!isBioWithinMax(bio)) {
+        setError(bioTooLongMessage(bio));
+        return;
+      }
       if (!whatsapp) {
         setError('Please provide your WhatsApp number.');
         return;
@@ -403,6 +407,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     const videoVerdict = validateIntroVideoUrl(videoUrl);
     if (!videoVerdict.ok) {
       setError(videoVerdict.error);
+      return;
+    }
+    // Bio maximum: refuse here with the exact overage rather than
+    // letting the submit fail at the server.
+    if (!isBioWithinMax(bio)) {
+      setError(bioTooLongMessage(bio));
       return;
     }
     setLoading(true);
@@ -653,12 +663,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 />
                 <div className="flex items-center justify-between mt-1.5">
                   <span className="font-sans text-[11px] text-brand-charcoal/55">
-                    Parents read this on your public profile. Bios under {MIN_BIO_CHARS} characters are not listed in the marketplace.
+                    Parents read this on your public profile. Bios under {MIN_BIO_CHARS} characters are not listed in the marketplace; the maximum is {MAX_BIO_CHARS} characters.
                   </span>
-                  <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
-                    {bioLength(bio)}/{MIN_BIO_CHARS}
+                  <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) && isBioWithinMax(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                    {bioLength(bio)} / {MAX_BIO_CHARS}
                   </span>
                 </div>
+                {!isBioWithinMax(bio) && (
+                  <p className="font-sans text-[11px] text-brand-clay mt-1">{bioTooLongMessage(bio)}</p>
+                )}
               </div>
             </div>
           </div>

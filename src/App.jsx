@@ -44,6 +44,7 @@ import { lazyWithRecovery } from './utils/chunkRecovery';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { EXPANSION_GROUPS, ALL_SUBJECTS } from './utils/subjectCatalogue';
+import { bioExcerpt } from './utils/bioText';
 import { SEED_TEACHERS } from './data/seedTeachers';
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -2687,10 +2688,13 @@ export default function App() {
               <TeacherVideoPlayer videoUrl={watchingTeacherVideo.videoUrl} teacherName={watchingTeacherVideo.name} className="h-full" />
             </div>
 
-            {/* Modal Footer / Bio excerpt */}
+            {/* Modal Footer / Bio excerpt — an excerpt, never the whole
+                bio: the full text lives on the teacher's profile. A
+                multi-thousand-character bio once filled this modal as
+                an unreadable wall (Emmanuel, 4 Dec 2026). */}
             <div className="p-6 bg-brand-cream/10 border-t border-brand-moss/5 space-y-4">
-              <p className="font-sans text-brand-charcoal/80 text-xs leading-relaxed">
-                "{watchingTeacherVideo.bio}"
+              <p className="font-sans text-brand-charcoal/80 text-xs leading-relaxed whitespace-pre-line">
+                "{bioExcerpt(watchingTeacherVideo.bio)}"
               </p>
               <div className="flex justify-between items-center">
                 <span className="font-mono text-2xs text-brand-charcoal/50 uppercase">HOURLY RATE: {formatCurrency(convertMinor(watchingTeacherVideo.rate || 350000, selectedCurrency), selectedCurrency)} / hr</span>
