@@ -4,21 +4,28 @@ import { TeacherCard } from './TutorDirectory';
 import HomePhoto from './HomePhoto';
 import TrustShieldModal from './TrustShieldModal';
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
-import { HOME_LEVELS } from '../utils/homeLevels';
+import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from '../utils/homeLevels';
 import { SUBJECT_GROUPS } from '../utils/subjectCatalogue';
 
 /**
  * Homepage tutor grid (italki-pattern redesign, Emmanuel 4 Dec 2026):
  * the marketplace IS the homepage. One live grid of real tutors with
- * one calm filter row (Subject · Level · Price selects) and the
- * shared TeacherCard, so a card here is identical to a card in the
- * full directory.
+ * one calm filter row (Subject · Level · Grade Level · Price
+ * selects) and the shared TeacherCard, so a card here is identical
+ * to a card in the full directory. The Grade Level select is the
+ * CHILD's class (Emmanuel, 4 Dec 2026: "No not teachers grades. The
+ * children class.") — Early Years + Grade Level 1–12, matched
+ * server-side by the stage-band derivation in utils/homeLevels.js:
+ * a tutor covers every Grade Level inside a stage band their record
+ * declares (Primary ⇒ 1–6, JSS ⇒ 7–9, SS ⇒ 10–12); the record does
+ * not narrow within a band and the grid never pretends it does.
  *
  * Pagination (4 Dec 2026 follow-up, Emmanuel: "What if we have 1000
  * tutors?"): the grid no longer downloads the whole pool. It pages
  * through GET /api/teachers' server-paginated directory mode — the
  * same mode the standalone directory uses — 12 records at a time,
- * with subject / level / price applied on the server BEFORE slicing,
+ * with subject / level / grade level / price applied on the server
+ * BEFORE slicing,
  * so the counts and the pages always reflect the filtered set. The
  * first page loads with the section; "Show more tutors" appends the
  * next page until the filtered set is exhausted. The Subject select
@@ -79,6 +86,7 @@ export default function HomeTutorGrid({
   const [fetchError, setFetchError] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [levelFilter, setLevelFilter] = useState('All');
+  const [classFilter, setClassFilter] = useState('All');
   const [priceFilter, setPriceFilter] = useState('All');
   const [trustModalTutor, setTrustModalTutor] = useState(null);
 
@@ -99,6 +107,7 @@ export default function HomeTutorGrid({
       params.set('pageSize', String(PAGE_SIZE));
       if (subjectFilter !== 'All') params.set('subject', subjectFilter);
       if (levelFilter !== 'All') params.set('level', levelFilter);
+      if (classFilter !== 'All') params.set('class', classFilter);
       applyPriceParams(priceFilter, params);
       const res = await fetch(`/api/teachers?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to load tutors from database');
@@ -144,7 +153,7 @@ export default function HomeTutorGrid({
         setLoadingMore(false);
       }
     }
-  }, [subjectFilter, levelFilter, priceFilter]);
+  }, [subjectFilter, levelFilter, classFilter, priceFilter]);
 
   // Any filter change (including the hero-search seed, which only sets
   // the filters) restarts at page 1: loadPage's identity tracks the
@@ -196,12 +205,15 @@ export default function HomeTutorGrid({
             section — "repeats makes the place crowded"). The chip
             walls are gone: Subject is a grouped select over the
             canonical catalogue (SUBJECT_GROUPS — the taxonomy the
-            removed request card used), Level and Price are compact
-            selects, all in the hero search's bar language. Same
-            state, same server params, same pagination — only the
-            controls changed. No quick-pick chips: ranking subjects
-            by tutor count would need the full pool downloaded,
-            which the pagination build deliberately ended. */}
+            removed request card used), Level, Grade Level and Price
+            are compact selects, all in the hero search's bar
+            language. Same state, same server params, same pagination
+            — only the controls changed. No quick-pick chips: ranking
+            subjects by tutor count would need the full pool
+            downloaded, which the pagination build deliberately
+            ended. The Grade Level select (added later the same day)
+            is the child's class, in the same system: on phones the
+            four selects stack as four ≥52px rows, never a sprawl. */}
         <div className="mb-10 max-w-3xl mx-auto bg-white border border-brand-moss/15 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-sm text-left">
           <label className="flex-[2] flex flex-col justify-center px-4 py-1.5 min-h-[52px]">
             <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Subject</span>
@@ -232,6 +244,19 @@ export default function HomeTutorGrid({
             >
               {HOME_LEVELS.map(l => (
                 <option key={l.id} value={l.id}>{l.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-brand-moss/10">
+            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Grade Level</span>
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
+              aria-label="Grade Level"
+            >
+              {GRADE_LEVEL_OPTIONS.map(o => (
+                <option key={o.id} value={o.id}>{o.label}</option>
               ))}
             </select>
           </label>
@@ -287,12 +312,12 @@ export default function HomeTutorGrid({
             <p className="font-sans text-sm text-brand-charcoal/70 mb-6 leading-relaxed">
               {subjectFilter !== 'All'
                 ? `No tutor on the platform teaches ${subjectFilter} at this level and price right now. Request one — your request tells us exactly who to recruit next, and we will contact you when there is a match.`
-                : 'No tutor matches those filters right now. Try widening the level or price — or request a tutor and tell us what you need.'}
+                : 'No tutor matches those filters right now. Try widening the grade level, level or price — or request a tutor and tell us what you need.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 type="button"
-                onClick={() => { setSubjectFilter('All'); setLevelFilter('All'); setPriceFilter('All'); }}
+                onClick={() => { setSubjectFilter('All'); setLevelFilter('All'); setClassFilter('All'); setPriceFilter('All'); }}
                 className="min-h-[48px] py-3 px-6 rounded-full border border-brand-moss/25 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider hover:bg-brand-moss/5 transition-all cursor-pointer"
               >
                 Clear Filters

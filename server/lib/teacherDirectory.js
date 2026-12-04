@@ -19,7 +19,7 @@
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
 import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
-import { matchesHomeLevel } from '../../src/utils/homeLevels.js';
+import { matchesHomeLevel, matchesGradeLevel } from '../../src/utils/homeLevels.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -259,6 +259,16 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
     curricula: Array.isArray(t.curricula) ? t.curricula : (Array.isArray(t.curriculums) ? t.curriculums : []),
     subjects: Array.isArray(t.subjects) ? t.subjects : [],
   }, query.level));
+  // Grade Level filter (4 Dec 2026, Emmanuel: "The children class"):
+  // the homepage grid's class select — Early Years + Grade Level
+  // 1–12. Coverage is the stage-band derivation in
+  // src/utils/homeLevels.js (Primary ⇒ GL 1–6, JSS ⇒ GL 7–9,
+  // SS ⇒ GL 10–12), read over the same curricula + subjects strings
+  // (with the same curriculums fallback) as the level filter.
+  if (query.class) list = list.filter((t) => matchesGradeLevel({
+    curricula: Array.isArray(t.curricula) ? t.curricula : (Array.isArray(t.curriculums) ? t.curriculums : []),
+    subjects: Array.isArray(t.subjects) ? t.subjects : [],
+  }, query.class));
   if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
   if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);
   // Availability facets (Phase 6): derived ONLY from the raw stored

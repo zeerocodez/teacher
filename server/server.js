@@ -1986,9 +1986,9 @@ app.get('/api/teachers', async (req, res) => {
   // the response is { teachers: [slim records], total, page, pageSize }.
   // Engaged by the directory's own params (page/pageSize, or a
   // server-only filter such as q/experience/grade/stage/rateMin/sort/
-  // level); subject/city/mode on their own keep the legacy behaviour
-  // below.
-  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level']
+  // level/class); subject/city/mode on their own keep the legacy
+  // behaviour below.
+  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level', 'class']
     .some(k => req.query[k] !== undefined);
   if (wantsDirectoryPage) {
     const { page, pageSize } = parseDirectoryPagination(req.query);
