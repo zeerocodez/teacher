@@ -31,6 +31,7 @@ import { requestLevelForStage } from '../utils/goals';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
 import { teacherRateUsdMinor, effectiveRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
+import { useFxRates } from '../utils/useFxRates';
 
 export default function TutorDirectory({
   teachers: initialTeachers = [],
@@ -240,6 +241,11 @@ export default function TutorDirectory({
   // after signing in abroad) means "no price filter" here, never a
   // mismatched band.
   const USD_TIER_IDS = ['under_15', '15_30', 'above_30'];
+  // Live FX: client-side USD band filtering/sorting converts at the
+  // server's resolved rate when it has landed — the same rate the
+  // server filters and books by; until then the constant inside the
+  // helpers applies, as it did before this build.
+  const fx = useFxRates();
   const effectiveRateTier = viewerInternational
     ? (USD_TIER_IDS.includes(rateFilterTier) ? rateFilterTier : 'All')
     : (USD_TIER_IDS.includes(rateFilterTier) ? 'All' : rateFilterTier);
@@ -532,7 +538,7 @@ export default function TutorDirectory({
     if (effectiveRateTier !== 'All') {
       list = list.filter(t => {
         if (viewerInternational) {
-          const usd = effectiveRateUsdMinor(t);
+          const usd = effectiveRateUsdMinor(t, fx?.usdPerNgn);
           if (usd === null) return false;
           if (effectiveRateTier === 'under_15') return usd <= 1500;
           if (effectiveRateTier === '15_30') return usd > 1500 && usd <= 3000;
@@ -557,7 +563,7 @@ export default function TutorDirectory({
     list.sort((a, b) => {
       if (sortBy === 'rate_asc' || sortBy === 'rate_desc') {
         const rateOf = (t) => viewerInternational
-          ? (effectiveRateUsdMinor(t) || 0)
+          ? (effectiveRateUsdMinor(t, fx?.usdPerNgn) || 0)
           : (Number(t.rate) || 0);
         return sortBy === 'rate_asc' ? rateOf(a) - rateOf(b) : rateOf(b) - rateOf(a);
       }
@@ -579,7 +585,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, fx]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -1283,7 +1289,7 @@ export default function TutorDirectory({
                   <div className="text-left md:text-right">
                     {(() => {
                       const listIntlUsd = viewerInternational ? teacherRateUsdMinor(tutor) : null;
-                      const listIntlNgn = listIntlUsd !== null ? usdMinorToNgnMinor(listIntlUsd) : null;
+                      const listIntlNgn = listIntlUsd !== null ? usdMinorToNgnMinor(listIntlUsd, fx?.usdPerNgn) : null;
                       return listIntlUsd !== null ? (
                         <>
                           <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
@@ -1452,11 +1458,14 @@ export function TeacherCard({
     return `₦${val.toLocaleString()}`;
   };
 
+  // Live FX: the "≈ ₦X · charged in ₦" line under a USD headline rate
+  // converts at the server's resolved rate when it has landed.
+  const fx = useFxRates();
   const exp = getTutorExperience(tutor);
   const tutorId = tutor.username || tutor.uid || tutor.id;
   const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
   const intlUsdRate = viewerInternational ? teacherRateUsdMinor(tutor) : null;
-  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
+  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate, fx?.usdPerNgn) : null;
 
   return (
     <div

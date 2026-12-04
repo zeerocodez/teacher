@@ -2,9 +2,14 @@
 // The display/form sibling of server/lib/dualPricing.js. Teachers carry
 // a ₦ hourly rate (`rate`, kobo) and may set a USD international rate
 // (`rateUsd`, US cents): parents outside Nigeria are charged the USD
-// rate, converted to ₦ once at booking time at the platform FX (the
-// indicative constant in fxEquivalents.js — ₦1 ≈ $0.00065; minor-to-
-// minor the ratio is identical). Local parents always pay the ₦ rate.
+// rate, converted to ₦ once at booking time at the platform FX.
+// Live FX (4 Dec 2026): the platform FX is the rate the server's FX
+// service resolves (GET /api/fx, via useFxRates); the conversion
+// helpers below take it as an optional argument and default to the
+// indicative constant in fxEquivalents.js (₦1 ≈ $0.00065; minor-to-
+// minor the ratio is identical) — the same fallback the server uses,
+// so a display can never quote a different fallback than the booking
+// would. Local parents always pay the ₦ rate.
 import { INDICATIVE_FX_RATES } from './fxEquivalents.js';
 import { isNigeria } from './teacherCountries.js';
 
@@ -28,16 +33,20 @@ export function teacherRateUsdMinor(teacher) {
   return Math.round(rate);
 }
 
-export function usdMinorToNgnMinor(usdMinor) {
+export function usdMinorToNgnMinor(usdMinor, usdPerNgn = USD_PER_NGN) {
   const usd = Number(usdMinor);
+  const rate = Number(usdPerNgn);
   if (!Number.isFinite(usd) || usd <= 0) return null;
-  return Math.round(usd / USD_PER_NGN);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return Math.round(usd / rate);
 }
 
-export function ngnMinorToUsdMinor(ngnMinor) {
+export function ngnMinorToUsdMinor(ngnMinor, usdPerNgn = USD_PER_NGN) {
   const ngn = Number(ngnMinor);
+  const rate = Number(usdPerNgn);
   if (!Number.isFinite(ngn) || ngn <= 0) return null;
-  return Math.round(ngn * USD_PER_NGN);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return Math.round(ngn * rate);
 }
 
 const usdFormat = new Intl.NumberFormat('en-US', {
@@ -56,20 +65,21 @@ export function formatUsdMinor(usdMinor) {
 
 // The rate an international parent effectively pays, in USD cents:
 // the teacher's own USD rate when set, otherwise their ₦ rate
-// converted at the platform FX. Mirrors the server's
+// converted at the platform FX (the resolved live rate when the
+// caller supplies one). Mirrors the server's
 // effectiveRateUsdMinor (server/lib/dualPricing.js) — the directory's
 // USD price filter compares against exactly this, on both sides.
-export function effectiveRateUsdMinor(teacher) {
+export function effectiveRateUsdMinor(teacher, usdPerNgn = USD_PER_NGN) {
   const usd = teacherRateUsdMinor(teacher);
   if (usd !== null) return usd;
-  return ngnMinorToUsdMinor(Number(teacher?.rate));
+  return ngnMinorToUsdMinor(Number(teacher?.rate), usdPerNgn);
 }
 
 // "≈ $2.28" — a teacher's ₦ rate (kobo) expressed in USD at the
 // platform FX, so the gap between a local rate and global rates is
 // visible where the ₦ rate is set. Null when there is no real rate.
-export function formatNgnRateInUsd(ngnMinor) {
-  const cents = ngnMinorToUsdMinor(ngnMinor);
+export function formatNgnRateInUsd(ngnMinor, usdPerNgn = USD_PER_NGN) {
+  const cents = ngnMinorToUsdMinor(ngnMinor, usdPerNgn);
   if (cents === null) return null;
   return `≈ ${usdFormat.format(cents / 100)}`;
 }

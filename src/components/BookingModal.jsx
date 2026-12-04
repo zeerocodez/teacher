@@ -4,6 +4,7 @@ import { X, Calendar, Shield, Clock, CheckCircle2, Download, ExternalLink, Users
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
+import { useFxRates } from '../utils/useFxRates';
 import { slotStartMs } from '../utils/lessonTime';
 import {
   getUserTimezone,
@@ -81,13 +82,17 @@ export default function BookingModal({
   });
   const safeConvertMinor = typeof convertMinor === 'function' ? convertMinor : ((amountMinor) => Math.round(Number(amountMinor || 0) / 100));
 
+  // Live FX: the conversion mirrors the server's, at the server's
+  // resolved rate when it has landed (the constant inside the helper
+  // until then) — the total shown stays the total charged.
+  const fx = useFxRates();
   // Dual pricing: an international parent's per-lesson price is the
   // teacher's USD rate converted to ₦ at the platform FX — the same
   // computation the server runs (server/lib/dualPricing.js), so the
   // total shown here is the total the wallet is charged. No USD rate
   // set (or a local parent) ⇒ the ₦ rate, exactly as before.
   const intlUsdRate = viewerInternational ? teacherRateUsdMinor(teacher) : null;
-  const intlRateMinor = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
+  const intlRateMinor = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate, fx?.usdPerNgn) : null;
   const teacherRateMinor = intlRateMinor !== null ? intlRateMinor : (Number(teacher?.rate) || 400000);
   const baseActiveRateMinor = teacherRateMinor;
 

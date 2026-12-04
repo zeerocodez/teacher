@@ -11,16 +11,18 @@
 // reclassified into the higher price.
 //
 // Money stays ₦ inside, always. A USD-priced booking converts ONCE, at
-// booking time, at the platform FX constant — the same indicative rate
-// the tutor cards' "≈ $" display uses (src/utils/fxEquivalents.js:
-// ₦1 ≈ $0.00065, i.e. $1 ≈ ₦1,538.46). Minor-to-minor the ratio is
-// identical: 1 kobo = 0.00065 US cents. The converted ₦ amount is what
+// booking time, at the platform FX rate the live FX service resolves
+// (server/lib/fxRates.js — open.er-api.com, cached; the indicative
+// constant in src/utils/fxEquivalents.js, ₦1 ≈ $0.00065, is its
+// fallback floor). Minor-to-minor the ratio is identical: 1 kobo =
+// usdPerNgn US cents. The converted ₦ amount is what
 // enters escrow, takes the 85/15 commission split, lands in the teacher
 // wallet and pays out — every downstream path (release, decline/no-show
 // refunds) reads the stamped session `cost` in ₦ and never re-converts,
 // so a refund returns exactly the ₦ that was held. The booking record
-// is stamped with the USD rate and the FX used (see the booking routes)
-// so the conversion is auditable after the fact.
+// is stamped with the USD rate, the FX used and that rate's provenance
+// (source + fetched-at — see the booking routes) so the conversion is
+// auditable after the fact.
 //
 // A teacher with NO USD rate set is bookable internationally at their
 // ₦ rate — the fallback keeps every teacher in the global audience.
@@ -29,6 +31,9 @@ import { isNigeria } from '../../src/utils/teacherCountries.js';
 import { getTeacherRateMinor } from './security.js';
 
 // US dollars per ₦1 — the platform FX constant (fxEquivalents.js).
+// Since the live FX build this is the FALLBACK rate: conversions take
+// an explicit rate (resolved by server/lib/fxRates.js) and default to
+// the constant only when no resolved rate is supplied.
 export const USD_PER_NGN = INDICATIVE_FX_RATES.USD;
 
 // Sane ceiling for a teacher-set USD rate: $100,000/hr. The ₦ rate has
@@ -36,16 +41,20 @@ export const USD_PER_NGN = INDICATIVE_FX_RATES.USD;
 // mistyped values (an extra zero is a keystroke, not a price).
 export const MAX_RATE_USD_MINOR = 100_000 * 100;
 
-export function usdMinorToNgnMinor(usdMinor) {
+export function usdMinorToNgnMinor(usdMinor, usdPerNgn = USD_PER_NGN) {
   const usd = Number(usdMinor);
+  const rate = Number(usdPerNgn);
   if (!Number.isFinite(usd) || usd <= 0) return null;
-  return Math.round(usd / USD_PER_NGN);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return Math.round(usd / rate);
 }
 
-export function ngnMinorToUsdMinor(ngnMinor) {
+export function ngnMinorToUsdMinor(ngnMinor, usdPerNgn = USD_PER_NGN) {
   const ngn = Number(ngnMinor);
+  const rate = Number(usdPerNgn);
   if (!Number.isFinite(ngn) || ngn <= 0) return null;
-  return Math.round(ngn * USD_PER_NGN);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return Math.round(ngn * rate);
 }
 
 // The teacher's USD hourly rate in cents, or null when unset/unusable —
@@ -58,16 +67,17 @@ export function getTeacherRateUsdMinor(teacher) {
 
 // The rate an international parent effectively pays, in USD cents: the
 // teacher's own USD rate when set, otherwise their ₦ rate converted at
-// the platform FX. Null when the teacher has no usable rate at all.
+// the platform FX (the resolved live rate when the caller supplies
+// one). Null when the teacher has no usable rate at all.
 // Directory USD price filters compare against this, so a fallback
 // teacher filters by the price an international parent would actually
 // be charged for them — never by a number nobody pays.
-export function effectiveRateUsdMinor(teacher) {
+export function effectiveRateUsdMinor(teacher, usdPerNgn = USD_PER_NGN) {
   const usd = getTeacherRateUsdMinor(teacher);
   if (usd !== null) return usd;
   const ngn = getTeacherRateMinor(teacher);
   if (ngn === null) return null;
-  return ngnMinorToUsdMinor(ngn);
+  return ngnMinorToUsdMinor(ngn, usdPerNgn);
 }
 
 // Audience classification. A country is international only when it is
@@ -88,19 +98,33 @@ export function parentIsInternational(parentUser) {
 // stamp fields the booking routes persist on the session. A local
 // parent — or any parent booking a teacher with no USD rate — gets the
 // ₦ computation byte-for-byte (priceCurrency 'NGN', no stamp fields).
-export function computeBookingPricing(teacher, slots, { international = false } = {}) {
+//
+// `fx` is the snapshot resolved by server/lib/fxRates.js; the booking
+// routes always pass it. When it carries a usable usdPerNgn the
+// conversion runs at that rate and the pricing carries the rate's
+// provenance (fxSource / fxFetchedAt / fxStale) into the stamp. With
+// no fx supplied the conversion runs at the constant, exactly as
+// before the live FX build, and the stamp keeps its original shape.
+export function computeBookingPricing(teacher, slots, { international = false, fx = null } = {}) {
   if (!Array.isArray(slots) || slots.length === 0) return null;
   if (international) {
     const rateUsdMinor = getTeacherRateUsdMinor(teacher);
     if (rateUsdMinor !== null) {
-      const costPerSession = usdMinorToNgnMinor(rateUsdMinor);
+      const fxRate = Number(fx?.usdPerNgn);
+      const usdPerNgn = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : USD_PER_NGN;
+      const costPerSession = usdMinorToNgnMinor(rateUsdMinor, usdPerNgn);
       if (costPerSession !== null) {
         return {
           costPerSession,
           totalCost: costPerSession * slots.length,
           priceCurrency: 'USD',
           rateUsdMinor,
-          fxUsdPerNgn: USD_PER_NGN,
+          fxUsdPerNgn: usdPerNgn,
+          ...(fx ? {
+            fxSource: fx.source || null,
+            fxFetchedAt: fx.fetchedAt || null,
+            fxStale: !!fx.stale,
+          } : {}),
         };
       }
     }
@@ -112,12 +136,17 @@ export function computeBookingPricing(teacher, slots, { international = false } 
 
 // The session stamp for a USD-priced booking (spread into the insert);
 // a ₦ booking stamps nothing — its record is exactly today's shape.
+// When the pricing resolved its rate through the FX service, the stamp
+// also records where that rate came from and when it was fetched (a
+// stale rate stamps fxStale: true — the age is never hidden).
 export function bookingPriceStamp(pricing) {
   if (!pricing || pricing.priceCurrency !== 'USD') return {};
   return {
     priceCurrency: 'USD',
     rateUsdMinor: pricing.rateUsdMinor,
     fxUsdPerNgn: pricing.fxUsdPerNgn,
+    ...(pricing.fxSource !== undefined ? { fxSource: pricing.fxSource, fxFetchedAt: pricing.fxFetchedAt ?? null } : {}),
+    ...(pricing.fxStale ? { fxStale: true } : {}),
   };
 }
 

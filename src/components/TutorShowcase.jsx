@@ -3,6 +3,7 @@ import { ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
 import TrustShieldModal from './TrustShieldModal';
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
+import { useFxRates } from '../utils/useFxRates';
 
 /**
  * Homepage tutor showcase — replaces the full directory on the landing
@@ -30,6 +31,11 @@ export default function TutorShowcase({
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [trustModalTutor, setTrustModalTutor] = useState(null);
+  // Live FX: equivalents re-derive from the server's resolved rates
+  // when they land, from the RAW rate only (rawRate below) — never
+  // from the display default. Until then the fetch-time equivalent
+  // (constant fallback) stands.
+  const fx = useFxRates();
 
   const fetchShowcase = useCallback(async () => {
     setLoading(true);
@@ -47,6 +53,10 @@ export default function TutorShowcase({
         subjects: t.subjects || [],
         curricula: t.curricula || t.curriculums || [],
         rate: Number(t.rate) > 0 ? Number(t.rate) : 400000,
+        // The RAW server rate, kept beside the display default so the
+        // live-FX re-derivation at render time has the same honest
+        // input the fetch-time equivalent was computed from.
+        rawRate: Number(t.rate) > 0 ? Number(t.rate) : null,
         // Indicative £/$ equivalent for parents abroad (3 Dec 2026):
         // computed from the RAW server rate, before the display
         // default above — a teacher with no real rate on record gets
@@ -172,7 +182,7 @@ export default function TutorShowcase({
               <TeacherCard
                 key={tutor.id || tutor.uid}
                 tutor={tutor}
-                fxEquivalent={selectedCurrency === 'NGN' ? tutor.fxEquivalent : null}
+                fxEquivalent={selectedCurrency === 'NGN' ? (fx && tutor.rawRate ? formatIndicativeEquivalent(tutor.rawRate, fx.perNgn) : tutor.fxEquivalent) : null}
                 selectedCurrency={selectedCurrency}
                 formatCurrency={formatCurrency}
                 convertMinor={convertMinor}

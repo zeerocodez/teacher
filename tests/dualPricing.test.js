@@ -34,6 +34,14 @@ const { USD_RATE_BENCHMARK_HINT } = await import('../src/utils/dualPricing.js');
 const serverModule = await import('../server/server.js');
 const app = serverModule.default;
 
+// Live FX (4 Dec 2026): bookings and USD directory bands resolve their
+// rate through server/lib/fxRates.js. This file pins the CONSTANT-rate
+// behaviour, so the provider is forced down for the whole file — the
+// service's fallback ladder then lands on the fxEquivalents constant,
+// which doubles as evidence that an FX outage never changes a booking.
+const { __setFxProviderForTests } = await import('../server/lib/fxRates.js');
+__setFxProviderForTests(async () => { throw new Error('FX provider disabled in dualPricing tests'); });
+
 const SECRET = process.env.JWT_SECRET;
 const RUN = `dp${Date.now().toString(36)}`;
 const tokenFor = (uid, role) => jwt.sign({ uid, role, email: `${uid}@test.local` }, SECRET, { expiresIn: '1h' });

@@ -18,6 +18,7 @@ import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
 import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normalizeRateUsdMinorInput, normalizeRateUsdMajorInput } from './lib/dualPricing.js';
+import { getFxRates } from './lib/fxRates.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
@@ -1964,6 +1965,26 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
   });
 }
 
+// Live FX rates (Emmanuel, 4 Dec 2026): the public read of the one FX
+// service (server/lib/fxRates.js). Client displays fetch this — never
+// the provider directly — so a card's "≈ $" line and a booking's
+// conversion always come from the same resolved rate. The payload
+// states its own provenance (source + fetchedAt + stale) rather than
+// dressing a fallback up as live.
+app.get('/api/fx', async (req, res) => {
+  const fx = await getFxRates(db);
+  return res.json({
+    base: fx.base,
+    rates: fx.rates,
+    usdPerNgn: fx.usdPerNgn,
+    perNgn: fx.perNgn,
+    source: fx.source,
+    fetchedAt: fx.fetchedAt,
+    providerUpdatedAt: fx.providerUpdatedAt,
+    stale: fx.stale,
+  });
+});
+
 // GET vetted teachers list with filter supports
 app.get('/api/teachers', async (req, res) => {
   // Collection-integrity guard: the directory is only as truthful as the
@@ -2002,10 +2023,15 @@ app.get('/api/teachers', async (req, res) => {
   if (wantsDirectoryPage) {
     const { page, pageSize } = parseDirectoryPagination(req.query);
     const gradeOf = (t) => getTeacherGrade(t).grade;
-    const filtered = filterDirectoryTeachers(getPublicTeacherPool(), req.query, { gradeOf });
+    // Live FX: USD-mode filtering/sorting converts fallback ₦ rates at
+    // the FX service's resolved rate — the same rate bookings stamp —
+    // so the band a teacher appears in is the band they would be
+    // charged in. ₦ mode never touches the service.
+    const fx = String(req.query.rateCurrency || '').toUpperCase() === 'USD' ? await getFxRates(db) : null;
+    const filtered = filterDirectoryTeachers(getPublicTeacherPool(), req.query, { gradeOf, usdPerNgn: fx?.usdPerNgn });
     const aggregates = computeTeacherAggregates();
     const mapped = filtered.map(t => buildPublicTeacherRecord(t, aggregates));
-    const sorted = sortDirectoryTeachers(mapped, req.query.sort, { rateCurrency: req.query.rateCurrency });
+    const sorted = sortDirectoryTeachers(mapped, req.query.sort, { rateCurrency: req.query.rateCurrency, usdPerNgn: fx?.usdPerNgn });
     const total = sorted.length;
     const pageRecords = sorted.slice((page - 1) * pageSize, page * pageSize);
     return res.json({
@@ -5136,9 +5162,17 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     // rate when one is set, converted to ₦ once, here, at the platform
     // FX. Everyone else gets the ₦ computation exactly as before. The
     // resulting ₦ cost is the only figure money moves on below.
+    // Live FX (4 Dec 2026): the rate is the FX service's resolved rate
+    // (server/lib/fxRates.js), resolved only for the international
+    // audience that can price in USD — a local booking never waits on
+    // FX, and an FX outage degrades to the service's fallback ladder,
+    // never to a refused booking.
     const bookingParent = db.findOne('users', u => u.uid === parentId);
+    const bookingInternational = parentIsInternational(bookingParent);
+    const bookingFx = bookingInternational ? await getFxRates(db) : null;
     const pricing = computeBookingPricing(teacherProfile, bookingSlots, {
-      international: parentIsInternational(bookingParent)
+      international: bookingInternational,
+      fx: bookingFx,
     });
     if (!pricing) {
       return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };

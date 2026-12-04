@@ -243,7 +243,7 @@ export function matchesSearchQuery(teacher, q) {
 // Apply every directory filter to the (raw, gate-passed) pool. Runs BEFORE
 // pagination, so `total` always reflects the filtered set. rateMin/rateMax
 // are in minor units, matching how teacher `rate` is stored.
-export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
+export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn } = {}) {
   let list = Array.isArray(pool) ? [...pool] : [];
   if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
   if (query.mode) list = list.filter((t) => matchesModeFilter(t, query.mode));
@@ -292,11 +292,14 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
   // international parent would actually be charged, for every teacher,
   // so the filtered set stays truthful across mixed rate types. A
   // teacher with no usable rate at all never matches a USD range.
+  // Live FX (4 Dec 2026): the conversion runs at the rate the FX
+  // service resolved (the route passes it as `usdPerNgn`); absent one
+  // it defaults to the platform constant inside dualPricing.js.
   const rateMin = parseInt(query.rateMin, 10);
   const rateMax = parseInt(query.rateMax, 10);
   if (String(query.rateCurrency || '').toUpperCase() === 'USD') {
-    if (Number.isFinite(rateMin)) list = list.filter((t) => { const r = effectiveRateUsdMinor(t); return r !== null && r >= rateMin; });
-    if (Number.isFinite(rateMax)) list = list.filter((t) => { const r = effectiveRateUsdMinor(t); return r !== null && r <= rateMax; });
+    if (Number.isFinite(rateMin)) list = list.filter((t) => { const r = effectiveRateUsdMinor(t, usdPerNgn); return r !== null && r >= rateMin; });
+    if (Number.isFinite(rateMax)) list = list.filter((t) => { const r = effectiveRateUsdMinor(t, usdPerNgn); return r !== null && r <= rateMax; });
   } else {
     if (Number.isFinite(rateMin)) list = list.filter((t) => Number(t.rate) >= rateMin);
     if (Number.isFinite(rateMax)) list = list.filter((t) => Number(t.rate) <= rateMax);
@@ -308,13 +311,14 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf } = {}) {
 // reviewsCount telemetry) — mirrors TutorDirectory's sort orders. ───────────
 const EXPERIENCE_WEIGHT = { senior: 3, intermediate: 2, foundation: 1 };
 
-export function sortDirectoryTeachers(records, sort, { rateCurrency } = {}) {
+export function sortDirectoryTeachers(records, sort, { rateCurrency, usdPerNgn } = {}) {
   const list = Array.isArray(records) ? [...records] : [];
   // In USD mode the rate sorts order by the effective international
   // rate (own USD rate, else converted ₦ rate) — the same basis the
-  // USD range filter uses, so sort and filter never disagree.
+  // USD range filter uses, so sort and filter never disagree. The
+  // conversion uses the FX service's resolved rate when supplied.
   const rateOf = String(rateCurrency || '').toUpperCase() === 'USD'
-    ? (t) => effectiveRateUsdMinor(t) || 0
+    ? (t) => effectiveRateUsdMinor(t, usdPerNgn) || 0
     : (t) => Number(t.rate) || 0;
   switch (sort) {
     case 'rate_asc':

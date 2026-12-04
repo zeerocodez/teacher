@@ -575,7 +575,11 @@ test('homepage: indicative FX equivalents derive only from real rates (3 Dec 202
     'showcase must derive the equivalent from the raw rate only'
   );
   assert.ok(
-    showcase.includes("selectedCurrency === 'NGN' ? tutor.fxEquivalent : null"),
+    // Live FX (4 Dec 2026): the render re-derives the equivalent from
+    // the RAW rate at the server's resolved rates when they have
+    // landed (tutor.rawRate — never the display default), falling back
+    // to the fetch-time equivalent; still only beside the ₦ rate.
+    showcase.includes("selectedCurrency === 'NGN' ? (fx && tutor.rawRate ? formatIndicativeEquivalent(tutor.rawRate, fx.perNgn) : tutor.fxEquivalent) : null"),
     'equivalent must render only beside the ₦ rate'
   );
   const directory = readSrc('src/components/TutorDirectory.jsx');

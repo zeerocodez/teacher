@@ -13,6 +13,7 @@ import { hasPendingStartConfirmation, startConfirmationCopy } from '../utils/les
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
+import { useFxRates } from '../utils/useFxRates';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS, sanitizeGradeLevels } from '../utils/homeLevels';
@@ -43,6 +44,9 @@ export default function TeacherDashboard({
   gradesLog,
   onBack
 }) {
+  // Live FX: the rate-form ₦↔$ hints convert at the server's resolved
+  // rate when it has landed (the constant inside the helpers until then).
+  const fx = useFxRates();
   const [teacherProfile, setTeacherProfile] = useState(null);
   const [bookingRequests, setBookingRequests] = useState([]);
   const [activeSessions, setActiveSessions] = useState([]);
@@ -2101,9 +2105,9 @@ export default function TeacherDashboard({
                     {/* The ₦ rate in USD at the platform rate — the gap
                         between a local rate and global rates, visible
                         where the teacher prices their work. */}
-                    {rate > 0 && formatNgnRateInUsd(Math.round(rate * 100)) && (
+                    {rate > 0 && formatNgnRateInUsd(Math.round(rate * 100), fx?.usdPerNgn) && (
                       <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
-                        Your ₦ rate is {formatNgnRateInUsd(Math.round(rate * 100))} per hour at the platform rate.
+                        Your ₦ rate is {formatNgnRateInUsd(Math.round(rate * 100), fx?.usdPerNgn)} per hour at the platform rate.
                       </p>
                     )}
 
@@ -2124,7 +2128,7 @@ export default function TeacherDashboard({
                         <span className="font-sans text-2xs text-brand-charcoal/50 shrink-0">/ hour</span>
                       </div>
                       <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-relaxed">
-                        Parents outside Nigeria see and are charged this rate. You are still paid in ₦ — it converts at booking at the platform rate{Number(rateUsd) > 0 && usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) ? <> (your rate above is ≈ ₦{Math.round(usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100)) / 100).toLocaleString('en-US')}/hr before the 15% commission)</> : ''}. Leave blank to charge every parent your ₦ rate.
+                        Parents outside Nigeria see and are charged this rate. You are still paid in ₦ — it converts at booking at the platform rate{Number(rateUsd) > 0 && usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100), fx?.usdPerNgn) ? <> (your rate above is ≈ ₦{Math.round(usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100), fx?.usdPerNgn) / 100).toLocaleString('en-US')}/hr before the 15% commission)</> : ''}. Leave blank to charge every parent your ₦ rate.
                       </p>
                       <p className="font-sans text-[11px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2 mt-2 leading-relaxed">
                         {USD_RATE_BENCHMARK_HINT}

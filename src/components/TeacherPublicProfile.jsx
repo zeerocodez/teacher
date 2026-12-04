@@ -33,6 +33,7 @@ import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
+import { useFxRates } from '../utils/useFxRates';
 import { declaredGradeLevels, formatGradeLevels } from '../utils/homeLevels';
 
 export default function TeacherPublicProfile({
@@ -58,12 +59,15 @@ export default function TeacherPublicProfile({
 
   const [teacher, setTeacher] = useState(null);
 
+  // Live FX: the ₦ conversion below runs at the server's resolved
+  // rate when it has landed (the constant inside the helper until then).
+  const fx = useFxRates();
   // Dual pricing display: for an international viewer, the teacher's
   // USD rate (when set) is the headline price on the booking surfaces;
   // the ₦ amount it converts to — what the wallet is actually charged —
   // is shown with it. Teachers without a USD rate keep today's display.
   const intlUsdRate = viewerInternational ? teacherRateUsdMinor(teacher) : null;
-  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate) : null;
+  const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate, fx?.usdPerNgn) : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState([]);

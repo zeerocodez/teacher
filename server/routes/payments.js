@@ -11,6 +11,7 @@ import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
 import { verifyStripeSignature, generateArrivalPin, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational } from '../lib/dualPricing.js';
+import { getFxRates } from '../lib/fxRates.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
@@ -553,8 +554,13 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         // international parent (account country) is priced at the
         // teacher's USD rate converted at the platform FX; the escrow
         // split above still runs on the verified paid ₦ amount.
+        // Live FX (4 Dec 2026): converted at the FX service's resolved
+        // rate, exactly as the wallet path resolves it.
+        const cardInternational = parentIsInternational(parentRecord);
+        const cardFx = teacherRec && cardInternational ? await getFxRates(db) : null;
         const pricing = teacherRec ? computeBookingPricing(teacherRec, slots, {
-          international: parentIsInternational(parentRecord),
+          international: cardInternational,
+          fx: cardFx,
         }) : null;
         const costPerSession = pricing ? pricing.costPerSession : Math.floor(amountNgnMinor / slots.length);
         // Same level snapshot as the wallet booking path (gap audit

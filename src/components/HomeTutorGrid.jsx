@@ -4,6 +4,7 @@ import { TeacherCard } from './TutorDirectory';
 import HomePhoto from './HomePhoto';
 import TrustShieldModal from './TrustShieldModal';
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
+import { useFxRates } from '../utils/useFxRates';
 import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from '../utils/homeLevels';
 import { SUBJECT_GROUPS } from '../utils/subjectCatalogue';
 
@@ -115,6 +116,10 @@ export default function HomeTutorGrid({
   const priceTiers = viewerInternational ? PRICE_TIERS_USD : PRICE_TIERS;
   const effectivePriceTier = priceTiers.some(t => t.id === priceFilter) ? priceFilter : 'All';
   const [trustModalTutor, setTrustModalTutor] = useState(null);
+  // Live FX: the cards' indicative equivalents re-derive from the
+  // server's resolved rates when they land (the fetch-time value on
+  // each record is the constant fallback, so nothing waits on this).
+  const fx = useFxRates();
 
   // Only the newest request may write to the grid: a filter change
   // racing a slow "show more" response must never resurrect the old
@@ -369,7 +374,7 @@ export default function HomeTutorGrid({
               <div key={tutor.id || tutor.uid} className="tutor-card-lift">
                 <TeacherCard
                   tutor={tutor}
-                  fxEquivalent={selectedCurrency === 'NGN' ? tutor.fxEquivalent : null}
+                  fxEquivalent={selectedCurrency === 'NGN' ? (fx ? formatIndicativeEquivalent(tutor.rate, fx.perNgn) : tutor.fxEquivalent) : null}
                   selectedCurrency={selectedCurrency}
                   formatCurrency={formatCurrency}
                   convertMinor={convertMinor}

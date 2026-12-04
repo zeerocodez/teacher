@@ -15,6 +15,15 @@
  * Constants set 3 Dec 2026 (Emmanuel: correct these as rates move):
  *   GBP — ₦1 ≈ £0.0005   (£1 ≈ ₦2,000)
  *   USD — ₦1 ≈ $0.00065  ($1 ≈ ₦1,538)
+ *
+ * Live FX (4 Dec 2026): displays now pass the LIVE per-₦ rates the
+ * server's FX service resolved (GET /api/fx, via useFxRates) when
+ * they have them — formatIndicativeEquivalent's second argument.
+ * The constants below remain the fallback: before the live rates
+ * arrive, and whenever the service degrades to them, this is the
+ * rate a card shows. They are also the server FX service's floor
+ * (server/lib/fxRates.js), so display and booking can never split
+ * onto different fallbacks.
  */
 export const INDICATIVE_FX_RATES = {
   GBP: 0.0005,
@@ -39,12 +48,19 @@ const usdFormat = new Intl.NumberFormat('en-US', {
  * or null when there is no real rate to translate (absent, zero,
  * negative or non-numeric input). An equivalent is NEVER produced
  * from an invented figure: no real rate, no equivalent.
+ *
+ * `perNgnRates` is the live per-₦ rate map from GET /api/fx
+ * ({ GBP, USD, ... }); each currency falls back to the constant
+ * above when the live map lacks a usable figure for it, so a
+ * partial live payload can never blank or invent a line.
  */
-export function formatIndicativeEquivalent(ngnMinor) {
+export function formatIndicativeEquivalent(ngnMinor, perNgnRates = null) {
   const rate = Number(ngnMinor);
   if (!Number.isFinite(rate) || rate <= 0) return null;
   const naira = rate / 100;
-  const gbp = gbpFormat.format(naira * INDICATIVE_FX_RATES.GBP);
-  const usd = usdFormat.format(naira * INDICATIVE_FX_RATES.USD);
+  const gbpRate = Number(perNgnRates?.GBP);
+  const usdRate = Number(perNgnRates?.USD);
+  const gbp = gbpFormat.format(naira * (Number.isFinite(gbpRate) && gbpRate > 0 ? gbpRate : INDICATIVE_FX_RATES.GBP));
+  const usd = usdFormat.format(naira * (Number.isFinite(usdRate) && usdRate > 0 ? usdRate : INDICATIVE_FX_RATES.USD));
   return `≈ ${gbp} · ${usd} · charged in ₦`;
 }
