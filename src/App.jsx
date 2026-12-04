@@ -2391,7 +2391,7 @@ export default function App() {
             {[
               {
                 q: "What happens if the tutor doesn't show up?",
-                a: "You don't lose your money. Report the no-show from your parent dashboard and the escrow release is suspended immediately — the tutor is not paid for a lesson that never happened. A dispute ticket opens automatically and our team follows up with you."
+                a: "You don't lose your money. If your tutor hasn't arrived 20 minutes after the lesson's start time, a \"Report no-show\" option appears on the lesson in your parent dashboard. Report it, and the full amount held for that lesson goes straight back to your wallet — automatically. The tutor is not paid for a lesson that never happened, and the no-show goes on their record."
               },
               {
                 q: "How do I pay?",

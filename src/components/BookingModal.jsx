@@ -252,8 +252,9 @@ export default function BookingModal({
   // A slot renders unavailable when an ACTIVE booking for this teacher
   // overlaps its 60-minute window (mirrors the server rule in
   // server/lib/security.js). Cancelled / rejected / refunded / expired
-  // bookings free their slot; back-to-back hours do not block each other.
-  const INACTIVE_BOOKING_STATUSES = ['Cancelled', 'Rejected', 'Refunded', 'Expired'];
+  // bookings — and a teacher no-show, whose hold was refunded in full —
+  // free their slot; back-to-back hours do not block each other.
+  const INACTIVE_BOOKING_STATUSES = ['Cancelled', 'Rejected', 'Refunded', 'Expired', 'No Show'];
   // Slot starts come from the ONE shared implementation
   // (src/utils/lessonTime.js, mirroring the server rule) — this component
   // used to carry a private copy whose dateString-first reading placed

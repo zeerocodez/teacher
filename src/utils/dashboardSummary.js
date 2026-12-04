@@ -180,7 +180,7 @@ export function teacherBirdsEye({ bookingRequests, activeSessions, wallet, nowMs
 // Booking statuses that no longer hold a place (mirrors the server's
 // INACTIVE_BOOKING_STATUSES in server/lib/security.js): a cancelled or
 // refunded booking's price says nothing about what the family pays.
-const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired']);
+const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired', 'No Show']);
 
 // Wallet runway (gap audit P3, Emmanuel, 4 Dec 2026): "covers ~N more
 // lessons" — computed ONLY from the family's own booked lesson prices

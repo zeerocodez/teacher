@@ -42,7 +42,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { levelLabel } from '../utils/gradeLevels';
-import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
+import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy, teacherNoShowState } from '../utils/lessonHome';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
@@ -301,6 +301,35 @@ export default function ParentDashboard({
       }
     } catch (err) {
       alert("Network error submitting no-show report. Please verify connection and retry.");
+    }
+  };
+
+  // Teacher no-show (Emmanuel, 4 Dec 2026): the parent's remedy when
+  // the tutor never arrived — distinct from the legacy dispute-ticket
+  // report above. The server re-checks the start + 20-minute grace and
+  // the no-clock-in itself, closes the lesson as a No Show and refunds
+  // the full hold automatically; the success message shown here is the
+  // SERVER's, rendered only after the refund actually executed.
+  const handleReportTeacherNoShow = async (session) => {
+    const confirmed = window.confirm(
+      `Report ${session.teacherName} as a no-show for this lesson?\n\nThe full amount held in escrow for this lesson will be returned to your wallet, and a no-show will be recorded on the tutor's record. Only do this if your tutor truly did not arrive.`
+    );
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${session.id}/no-show/report-teacher`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`✓ ${data.message}`);
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to report the no-show'}`);
+      }
+    } catch (err) {
+      alert("Network error reporting the no-show. Please verify connection and retry.");
     }
   };
 
@@ -2012,7 +2041,7 @@ export default function ParentDashboard({
                           <span className={`font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider flex items-center gap-1.5 ${
                             session.status === 'Completed'
                               ? 'bg-brand-moss/15 border-brand-moss/30 text-brand-moss'
-                              : session.status === 'Disputed'
+                              : session.status === 'Disputed' || session.status === 'No Show'
                               ? 'bg-rose-100 border-rose-300 text-rose-800'
                               : 'bg-emerald-100 border-emerald-300 text-emerald-800'
                           }`}>
@@ -2020,6 +2049,8 @@ export default function ParentDashboard({
                               <>✓ Escrow Released to Teacher</>
                             ) : session.status === 'Disputed' ? (
                               <>⚠️ Escrow Disputed / Held</>
+                            ) : session.status === 'No Show' ? (
+                              <>↩️ No-Show — Refunded to Your Wallet</>
                             ) : (
                               <>🔒 Verified Escrow: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} Locked</>
                             )}
@@ -2098,8 +2129,60 @@ export default function ParentDashboard({
                           </div>
                         )}
 
-                        {/* In-Person Home Lesson Handshake PIN Box */}
-                        {session.status !== 'Completed' && (
+                        {/* Teacher no-show (Emmanuel, 4 Dec 2026): once
+                            the start + 20-minute grace has passed with
+                            no clock-in, the parent can report it — the
+                            full hold returns to their wallet
+                            automatically, and Reschedule stays visible
+                            as the kinder alternative. After the report
+                            the card states the refund from the stored
+                            record, which exists only because the
+                            refund executed. */}
+                        {teacherNoShowState(session).canReport && (
+                          <div className="mt-3 p-3.5 bg-rose-50 border-2 border-rose-300 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+                            <div>
+                              <span className="font-heading font-bold text-xs text-rose-900 block">
+                                ⏰ Your tutor hasn't arrived
+                              </span>
+                              <span className="text-[11px] text-rose-900/80 block mt-0.5">
+                                This lesson was due to start at {session.slot.time} and {session.teacherName} still hasn't clocked in. Report the no-show and the full {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} held for this lesson goes straight back to your wallet — or reschedule instead.
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleReportTeacherNoShow(session)}
+                                className="py-2 px-3.5 min-h-[44px] bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs cursor-pointer"
+                                title="Report that your tutor did not arrive — the amount held for this lesson returns to your wallet in full"
+                              >
+                                Report No-Show
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setReschedulingSession(session)}
+                                className="py-2 px-3.5 min-h-[44px] border border-brand-moss/30 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                                title="Move this lesson to another of the tutor's published times instead"
+                              >
+                                Reschedule
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {teacherNoShowState(session).reported && (
+                          <div className="mt-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <span className="font-heading font-bold text-xs text-emerald-900 block">
+                              No-show recorded — refunded
+                            </span>
+                            <span className="text-[11px] text-emerald-900/80 block mt-0.5">
+                              The full {formatCurrency(convertMinor(teacherNoShowState(session).amountRefunded || session.cost, selectedCurrency), selectedCurrency)} held for this lesson has been returned to your wallet. {session.teacherName} was not paid for this lesson.
+                            </span>
+                          </div>
+                        )}
+
+                        {/* In-Person Home Lesson Handshake PIN Box — never
+                            on a closed lesson: a no-show was refunded, so
+                            there is no arrival left to verify. */}
+                        {session.status !== 'Completed' && session.status !== 'No Show' && (
                           <div className="mt-3 p-3 bg-brand-cream/80 border border-brand-moss/15 rounded-xl flex items-center justify-between gap-3">
                             <div>
                               <div className="flex items-center gap-1.5">
@@ -2165,7 +2248,7 @@ export default function ParentDashboard({
                           ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
                           : session.status === 'Completed'
                           ? 'bg-brand-moss/10 border-brand-moss/20 text-brand-moss'
-                          : session.status === 'Disputed' || session.status === 'Rejected'
+                          : session.status === 'Disputed' || session.status === 'Rejected' || session.status === 'No Show'
                           ? 'bg-rose-50 border-rose-200 text-rose-800'
                           : 'bg-brand-moss/5 border-brand-moss/15 text-brand-moss'
                       }`}>
@@ -2268,6 +2351,12 @@ export default function ParentDashboard({
                             >
                               Reschedule
                             </button>
+                            {/* The legacy dispute-ticket report stays for
+                                every other state; once the no-show grace
+                                has passed, the banner above carries the
+                                real remedy (automatic full refund), so
+                                the two paths never compete on one card. */}
+                            {!teacherNoShowState(session).canReport && (
                             <button
                               type="button"
                               onClick={() => handleReportNoShow(session)}
@@ -2276,6 +2365,7 @@ export default function ParentDashboard({
                             >
                               Report No-Show
                             </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}

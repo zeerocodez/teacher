@@ -1606,9 +1606,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       const isApproved = ['Approve', 'ApproveGradeA', 'ApproveGradeB', 'ApproveFreemium', 'Activate'].includes(action);
       const newStatus = isApproved ? 'verified' : (action === 'Reject' || action === 'Suspend' ? 'rejected' : 'needs_revision');
       const newTier = action === 'ApproveGradeA' ? 'Grade A' : (action === 'ApproveGradeB' ? 'Grade B' : (action === 'ApproveFreemium' ? 'Freemium' : undefined));
-      
+      // ReinstateBookings touches ONLY the no-show pause — the
+      // teacher's status, verification and tier are not decisions here.
+      const isReinstateBookings = action === 'ReinstateBookings';
+
       setApplications(prev => prev.map(a => {
         if (a.uid === teacherUid || a.id === teacherUid) {
+          if (isReinstateBookings) return { ...a, bookingsPaused: false };
           return {
             ...a,
             status: newStatus,
@@ -1620,12 +1624,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }));
 
       if (selectedApp && (selectedApp.uid === teacherUid || selectedApp.id === teacherUid)) {
-        setSelectedApp(prev => ({
-          ...prev,
-          status: newStatus,
-          verified: isApproved,
-          tier: newTier || prev.tier
-        }));
+        setSelectedApp(prev => (isReinstateBookings
+          ? { ...prev, bookingsPaused: false }
+          : {
+            ...prev,
+            status: newStatus,
+            verified: isApproved,
+            tier: newTier || prev.tier
+          }));
       }
 
       const actionLabels = {
@@ -1636,7 +1642,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         RequestRevisions: "Requested Credential Revisions 🔄",
         Reject: "Application Declined ❌",
         Suspend: "Educator Profile Suspended ⏸️",
-        Activate: "Educator Profile Reactivated ✓"
+        Activate: "Educator Profile Reactivated ✓",
+        ReinstateBookings: "Bookings Reinstated — teacher can be booked again ✓"
       };
 
       triggerToast(actionLabels[action] || `Action '${action}' applied.`);
@@ -2294,6 +2301,97 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     {adminStats.pulse.signOffsPending.count > adminStats.pulse.signOffsPending.items.length && (
                       <span className="font-mono text-[9px] text-amber-700 block px-5 pb-4">
                         + {adminStats.pulse.signOffsPending.count - adminStats.pulse.signOffsPending.items.length} more waiting — the count and held total above cover all of them
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="font-mono text-[10px] uppercase tracking-wider text-amber-600 font-bold mt-3">
+                {adminStats ? 'Temporarily unavailable — retrying' : 'Connecting to live data…'}
+              </p>
+            )}
+          </div>
+
+          {/* Teacher no-shows (Emmanuel, 4 Dec 2026): the exceptions
+              half of the loop, beside the pulse — REPORTED no-shows
+              (parent reported; the hold was refunded in full and a
+              strike recorded) and SUSPECTED ones (confirmed lessons
+              past start + the 20-minute grace with no clock-in and no
+              report yet — the ones a silent parent would hide). From
+              /api/admin/stats `noShows`; a null block (sessions
+              collection unreadable) renders unavailable, never zeros. */}
+          <div>
+            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER NO-SHOWS</span>
+            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Lessons that never happened</h3>
+            {adminStats?.noShows ? (
+              <>
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.reported.count > 0 ? 'border-rose-300 ring-2 ring-rose-200/60' : 'border-brand-moss/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Reported no-shows</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.noShows.reported.count}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                      {adminStats.noShows.reported.count > 0
+                        ? `${formatCurrency(convertMinor(adminStats.noShows.reported.refundedMinor, selectedCurrency), selectedCurrency)} refunded to parents in full`
+                        : 'No parent has reported a no-show'}
+                    </span>
+                  </div>
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.suspected.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-brand-moss/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Suspected — awaiting a report</span>
+                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.noShows.suspected.count}</span>
+                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                      {adminStats.noShows.suspected.count > 0
+                        ? `${formatCurrency(convertMinor(adminStats.noShows.suspected.heldMinor, selectedCurrency), selectedCurrency)} still held in escrow`
+                        : 'No lesson is past its start without a clock-in'}
+                    </span>
+                  </div>
+                </div>
+                {adminStats.noShows.reported.items.length > 0 && (
+                  <div className="bg-rose-50/60 border border-rose-200 rounded-3xl shadow-sm overflow-hidden mt-4">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-rose-700 font-bold block px-5 pt-4">Reported — refunded in full, strike recorded</span>
+                    {adminStats.noShows.reported.items.map((item, i) => (
+                      <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-rose-200/60' : ''}`}>
+                        <span className="font-sans text-xs text-brand-charcoal/80">
+                          <b className="text-brand-moss">{item.teacherName || 'Tutor'}</b>
+                          {item.studentName ? <> · {item.studentName}</> : null}
+                          {item.subject ? <> · {item.subject}</> : null}
+                          {item.parentName ? <> · parent {item.parentName}</> : null}
+                          {item.strikeNumber ? <> · strike {item.strikeNumber}</> : null}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-rose-700 shrink-0">
+                          {formatCurrency(convertMinor(item.refundedMinor, selectedCurrency), selectedCurrency)} refunded
+                        </span>
+                      </div>
+                    ))}
+                    {adminStats.noShows.reported.count > adminStats.noShows.reported.items.length && (
+                      <span className="font-mono text-[9px] text-rose-700 block px-5 pb-4">
+                        + {adminStats.noShows.reported.count - adminStats.noShows.reported.items.length} more — the count and refunded total above cover all of them
+                      </span>
+                    )}
+                  </div>
+                )}
+                {adminStats.noShows.suspected.items.length > 0 && (
+                  <div className="bg-amber-50/60 border border-amber-200 rounded-3xl shadow-sm overflow-hidden mt-4">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-amber-700 font-bold block px-5 pt-4">Suspected — past start + 20 minutes, no clock-in, no report yet</span>
+                    {adminStats.noShows.suspected.items.map((item, i) => (
+                      <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-amber-200/60' : ''}`}>
+                        <span className="font-sans text-xs text-brand-charcoal/80">
+                          <b className="text-brand-moss">{item.teacherName || 'Tutor'}</b>
+                          {item.studentName ? <> · {item.studentName}</> : null}
+                          {item.subject ? <> · {item.subject}</> : null}
+                          {item.slotDay ? <> · {item.slotDay}{item.slotTime ? ` at ${item.slotTime}` : ''}</> : null}
+                          {ageLabel(item.overdueMs) ? <> · {ageLabel(item.overdueMs)} past the grace</> : null}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-amber-700 shrink-0">
+                          {item.heldMinor > 0
+                            ? `${formatCurrency(convertMinor(item.heldMinor, selectedCurrency), selectedCurrency)} held`
+                            : 'Escrow already released'}
+                        </span>
+                      </div>
+                    ))}
+                    {adminStats.noShows.suspected.count > adminStats.noShows.suspected.items.length && (
+                      <span className="font-mono text-[9px] text-amber-700 block px-5 pb-4">
+                        + {adminStats.noShows.suspected.count - adminStats.noShows.suspected.items.length} more — the count and held total above cover all of them
                       </span>
                     )}
                   </div>
@@ -3982,14 +4080,34 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               <button
                                 onClick={() => handleRespond(teacher.uid, isSuspended ? 'Activate' : 'Suspend')}
                                 className={`px-3 py-1.5 rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider border ${
-                                  isSuspended 
-                                    ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' 
+                                  isSuspended
+                                    ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                                     : 'border-rose-200 text-rose-600 hover:bg-rose-50'
                                 }`}
                               >
                                 {isSuspended ? 'Activate' : 'Suspend'}
                               </button>
                             </div>
+
+                            {/* No-show record (Emmanuel, 4 Dec 2026): the
+                                strike count is permanent; the pause it
+                                triggers at 2 strikes is cleared ONLY
+                                here, by reinstatement. */}
+                            {(teacher.noShowStrikes > 0 || teacher.bookingsPaused) && (
+                              <div className="flex items-center justify-between gap-3 pt-1">
+                                <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-rose-700">
+                                  {teacher.noShowStrikes || 0} no-show strike{(teacher.noShowStrikes || 0) === 1 ? '' : 's'}{teacher.bookingsPaused ? ' · bookings paused' : ''}
+                                </span>
+                                {teacher.bookingsPaused && (
+                                  <button
+                                    onClick={() => handleRespond(teacher.uid, 'ReinstateBookings')}
+                                    className="px-3 py-1.5 rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider border border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                  >
+                                    Reinstate Bookings
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       );

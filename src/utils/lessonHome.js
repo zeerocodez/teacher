@@ -8,7 +8,7 @@
 // maintain (status, classLink, arrivalPin, handshakeVerified, clockedIn,
 // lessonEnded, escrowReleased, communicationBook).
 
-import { getLessonTiming } from './lessonTime.js';
+import { getLessonTiming, slotStartMs } from './lessonTime.js';
 
 // The booking flow stamps this platform placeholder as a session's
 // classLink when the teacher has not provided a real meeting link (it is
@@ -74,6 +74,40 @@ export function startConfirmationCopy(session) {
   };
 }
 
+// ── Teacher no-show (Emmanuel, 4 Dec 2026) ──────────────────────────
+// The parent's remedy when the teacher never arrives: once the
+// lesson's start (the shared slotStartMs timeline — the same instant
+// the server's slotIntervalMs computes) plus a 20-minute grace has
+// passed with no clock-in by either method, the parent can report the
+// no-show and the escrow hold returns to their wallet IN FULL. This
+// helper mirrors the server rule (server/lib/noShow.js) so the card
+// offers the action in exactly the states the server will accept it;
+// the server re-checks everything regardless.
+export const NO_SHOW_GRACE_MINUTES = 20;
+
+export function teacherNoShowState(session, nowMs = Date.now()) {
+  if (!session) return { phase: 'unavailable', canReport: false, reported: false };
+  if (session.status === 'No Show') {
+    return {
+      phase: 'reported',
+      canReport: false,
+      reported: true,
+      amountRefunded: Number(session.noShow?.amountRefunded) || 0,
+    };
+  }
+  const confirmed = session.status === 'Scheduled' || session.status === 'Reschedule_Pending';
+  if (!confirmed) return { phase: 'unavailable', canReport: false, reported: false };
+  if (session.clockedIn === true || session.handshakeVerified === true || session.clockInTime) {
+    return { phase: 'started', canReport: false, reported: false };
+  }
+  const startMs = slotStartMs(session.slot);
+  if (startMs === null) return { phase: 'unavailable', canReport: false, reported: false };
+  const graceEndsMs = startMs + NO_SHOW_GRACE_MINUTES * 60000;
+  if (nowMs < startMs) return { phase: 'upcoming', canReport: false, reported: false, startMs, graceEndsMs };
+  if (nowMs < graceEndsMs) return { phase: 'grace', canReport: false, reported: false, startMs, graceEndsMs };
+  return { phase: 'reportable', canReport: true, reported: false, startMs, graceEndsMs };
+}
+
 // A Communication Book entry counts as a real lesson report only when
 // the teacher actually wrote it — auto-created placeholders (flagged, or
 // carrying the legacy filler sentence) are not the teacher's words.
@@ -100,12 +134,15 @@ export function hasRealCommBookEntry(session) {
 //   completed                 signed off / completed
 //   reschedule_pending        a reschedule request is open
 //   disputed                  a dispute holds the escrow
+//   no_show                   teacher never arrived; parent reported it
+//                             and the hold was refunded in full
 //   closed                    rejected / declined / refunded / cancelled
 export function deriveLessonState(session, nowMs = Date.now()) {
   if (!session) return { key: 'unknown', label: 'Lesson' };
   const status = session.status;
 
   if (status === 'Completed') return { key: 'completed', label: 'Completed' };
+  if (status === 'No Show') return { key: 'no_show', label: 'No-show — the amount held for this lesson was refunded to the parent’s wallet' };
   if (status === 'Disputed') return { key: 'disputed', label: 'Disputed — payment held while EduVistar reviews' };
   if (status === 'Rejected' || status === 'Declined' || status === 'Refunded' || status === 'Cancelled') {
     return { key: 'closed', label: 'Closed' };

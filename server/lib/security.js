@@ -150,13 +150,15 @@ export async function withLock(key, fn) {
 //    teacher is a conflict. Back-to-back slots (10:00–11:00, 11:00–12:00)
 //    do NOT conflict.
 //  - A booking stops blocking its slot only in a terminal-inactive status
-//    (cancelled, rejected/declined, refunded, expired). Every other status —
-//    including statuses this module does not know — fails closed and keeps
-//    blocking, so a future status can never silently free a paid slot.
+//    (cancelled, rejected/declined, refunded, expired, or a teacher
+//    no-show — the lesson will never happen and its hold was refunded in
+//    full). Every other status — including statuses this module does not
+//    know — fails closed and keeps blocking, so a future status can
+//    never silently free a paid slot.
 // ---------------------------------------------------------------------------
 export const SESSION_DURATION_MINUTES = 60;
 
-export const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired']);
+export const INACTIVE_BOOKING_STATUSES = new Set(['Cancelled', 'Rejected', 'Refunded', 'Expired', 'No Show']);
 
 export function isActiveBookingStatus(status) {
   return !INACTIVE_BOOKING_STATUSES.has(status);

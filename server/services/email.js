@@ -308,6 +308,21 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <p><a class="button" href="${APP_URL}/dashboard">Open Parent Portal</a></p>
       <p>Warm regards,<br>EduVista Billing</p>
     `);
+  } else if (templateName === 'teacher_no_show') {
+    const strikeLine = templateData.bookingsPaused
+      ? `This was no-show ${templateData.strikeNumber} on your record. Because it has reached the limit, new bookings on your account are paused until the EduVistar team reviews and reinstates them.`
+      : `This has been recorded as no-show ${templateData.strikeNumber} on your account. A further no-show will pause new bookings on your account pending review.`;
+    body = `Hello ${templateData.teacherName || 'Teacher'},\\n\\nYou did not arrive for ${templateData.studentName || 'your student'}'s ${templateData.subject || 'lesson'} (${templateData.slot?.day || 'scheduled day'} at ${templateData.slot?.time || 'scheduled time'}), and the parent reported a no-show after the 20-minute grace period.\\n\\nThe full ${templateData.formattedRefund} held in escrow for this lesson has been returned to the parent's wallet — no payment is due for this lesson.\\n\\n${strikeLine}\\n\\nIf you believe this was recorded in error, please contact EduVistar support.\\n\\nWarm regards,\\nEduVista Support`;
+    htmlBody = getHtmlWrapper(subject, `
+      <h2>No-Show Recorded</h2>
+      <p>Hello ${templateData.teacherName || 'Teacher'},</p>
+      <p>You did not arrive for <strong>${templateData.studentName || 'your student'}</strong>'s ${templateData.subject || 'lesson'} (${templateData.slot?.day || 'scheduled day'} at ${templateData.slot?.time || 'scheduled time'}), and the parent reported a no-show after the 20-minute grace period.</p>
+      <p>The full <strong>${templateData.formattedRefund}</strong> held in escrow for this lesson has been returned to the parent's wallet — no payment is due for this lesson.</p>
+      <p>${strikeLine}</p>
+      <p>If you believe this was recorded in error, please contact EduVistar support.</p>
+      <p><a class="button" href="${APP_URL}/dashboard">Open Teacher Dashboard</a></p>
+      <p>Warm regards,<br>EduVista Support</p>
+    `);
   } else if (templateName === 'session_completed') {
     body = `Hello Parent,\n\nYour private online lesson with tutor ${templateData.teacherName} is complete. The server classroom timer recorded a duration of 58 minutes. Escrow funds have been settled.\n\nView AI report: ${APP_URL}/dashboard/progress`;
     htmlBody = getHtmlWrapper(subject, `

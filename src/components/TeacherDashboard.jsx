@@ -1229,6 +1229,26 @@ export default function TeacherDashboard({
           </div>
         )}
 
+        {/* Bookings paused — under review (teacher no-show strikes,
+            Emmanuel, 4 Dec 2026): shown only while the pause the strike
+            limit imposed is in force. Existing lessons are unaffected;
+            an admin reinstates from the teacher view. */}
+        {teacherProfile?.bookingsPaused && (
+          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 shadow-xs flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+              <ShieldCheck className="w-5 h-5 text-rose-700" />
+            </div>
+            <div>
+              <span className="font-heading font-bold text-sm text-rose-950">
+                Bookings paused — under review
+              </span>
+              <p className="font-sans text-xs text-rose-900/80 mt-1 leading-relaxed max-w-2xl">
+                New bookings are paused following {teacherProfile.noShowStrikes || 2} recorded no-shows. Your existing lessons are unaffected, and the EduVistar team can reinstate your bookings after review. If you believe a no-show was recorded in error, please contact EduVistar support.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Identity verification pointer (Dojah) — a teacher who has just
             landed on the dashboard cannot miss the check further down the
             page. Self-hides while the feature is off, once verified, or in

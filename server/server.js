@@ -33,6 +33,7 @@ import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
 import { computeAdminPulse } from './lib/adminPulse.js';
+import { teacherNoShowEligibility, computeNoShowSummary, NO_SHOW_STATUS, NO_SHOW_STRIKE_LIMIT } from './lib/noShow.js';
 import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
 import { recordEscrowCronRun, readEscrowCronRun } from './lib/cronRuns.js';
 import { sendTutorRequestAcknowledgement } from './lib/tutorRequestEmail.js';
@@ -3298,6 +3299,15 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
       pulse: (blindSet.has('sessions') || blindSet.has('reviews'))
         ? null
         : computeAdminPulse({ sessions, reviews: db.find('reviews'), nowMs: Date.now() }),
+      // Teacher no-shows (Emmanuel, 4 Dec 2026): reported no-shows
+      // (refunded in full, strike recorded) and SUSPECTED ones —
+      // confirmed lessons past start + grace with no clock-in and no
+      // report, which a silent parent would otherwise hide from the
+      // operator. Computed by server/lib/noShow.js from the sessions
+      // collection; null when that collection is blind, like the pulse.
+      noShows: blindSet.has('sessions')
+        ? null
+        : computeNoShowSummary({ sessions, users, nowMs: Date.now() }),
       // System health (gap audit A6): the active database backend's
       // own name (server/db.js getActiveBackend — after the MongoDB
       // cutover this is the line that proves which store is live) and
@@ -4138,6 +4148,20 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
       };
       notifTitle = "Account Reactivated";
       notifMessage = "Your teacher account status has been reactivated. You are now active on the marketplace.";
+      break;
+    }
+    case 'ReinstateBookings': {
+      // No-show reinstatement (Emmanuel, 4 Dec 2026): clears ONLY the
+      // booking pause the strike limit imposed. The strike count and
+      // the per-strike history stay on the record permanently — a
+      // reinstated teacher who no-shows again is at the limit again.
+      updatedFields = {
+        bookingsPaused: false,
+        bookingsReinstatedAt: new Date().toISOString(),
+        bookingsReinstatedBy: req.user.uid
+      };
+      notifTitle = "Bookings Reinstated";
+      notifMessage = "Your EduVistar bookings have been reinstated — parents can book you again. Your no-show record remains on file, so please keep every confirmed lesson or cancel in good time.";
       break;
     }
     default: {
@@ -5027,6 +5051,13 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     if (!isApprovedTeacher(teacherProfile)) {
       return { error: { status: 403, message: "This teacher is not currently approved for bookings." } };
     }
+    // No-show pause (Emmanuel, 4 Dec 2026): a teacher whose recorded
+    // no-shows reached the strike limit takes no NEW bookings until an
+    // admin reinstates them. Existing bookings are untouched — this
+    // gate only refuses the creation of new ones.
+    if (teacherProfile.bookingsPaused) {
+      return { error: { status: 403, message: "This tutor is not currently taking new bookings. Please choose another tutor." } };
+    }
 
     // Academy readiness is NOT a booking condition (Emmanuel, 2 Dec
     // 2026 — the Part 2 booking gate and its grandfather window are
@@ -5323,6 +5354,151 @@ async function refundPendingBooking(session, { newStatus, reason }) {
       date: new Date().toISOString()
     });
     return { refunded: true, session: updated };
+  });
+}
+
+// ── Teacher no-show: full refund + strike (Emmanuel, 4 Dec 2026) ─────
+// A CONFIRMED lesson the teacher never clocked into, reported by the
+// parent once the platform start + 20-minute grace has passed
+// (eligibility: server/lib/noShow.js). The money reversal is
+// refundPendingBooking's reversal exactly — the hold returns IN FULL
+// and no commission is taken on a lesson that never happened — but the
+// state guard differs: this path serves confirmed sessions (Scheduled /
+// Reschedule_Pending), and the claim (terminal 'No Show' status + the
+// noShow record + auto-release disarmed) is stamped BEFORE any wallet
+// moves, the releaseSessionEscrow discipline, so a double report — or
+// a report racing a sign-off — can never refund twice or refund AND
+// release. The strike lands on the teacher record inside the same
+// locked step; at NO_SHOW_STRIKE_LIMIT strikes new bookings pause
+// until an admin reinstates them (pause only — never the history).
+async function executeTeacherNoShow(session, { reporterUid }) {
+  return withLock(`teacher-no-show:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (fresh.status === NO_SHOW_STATUS && fresh.noShow) {
+      return { refunded: false, alreadyReported: true, session: fresh, noShow: fresh.noShow };
+    }
+    const verdict = teacherNoShowEligibility(fresh);
+    if (!verdict.eligible) {
+      return { refunded: false, session: fresh, verdict };
+    }
+
+    const reportedAt = new Date().toISOString();
+
+    // The strike this report produces is part of the claim, computed
+    // before the session closes, so the session's noShow record and
+    // the teacher's own history can never disagree about it.
+    const teacher = db.findOne('teachers', t => t.uid === fresh.teacherId || t.id === fresh.teacherId);
+    const strikeNumber = (Number(teacher?.noShowStrikes) || 0) + 1;
+    const bookingsPaused = strikeNumber >= NO_SHOW_STRIKE_LIMIT;
+
+    const noShow = {
+      reportedBy: reporterUid,
+      reportedAt,
+      amountRefunded: fresh.cost,
+      strikeNumber,
+      teacherBookingsPaused: bookingsPaused,
+      reason: 'teacher_no_show'
+    };
+
+    // Claim BEFORE money moves.
+    const claimUpdates = {
+      status: NO_SHOW_STATUS,
+      noShow,
+      refundedAt: reportedAt,
+      refundReason: 'teacher_no_show',
+      autoReleaseAt: null
+    };
+    // An open start-confirmation request dies with the lesson: left
+    // 'Pending' it would keep the parent's "waiting on you" count and
+    // the lesson-home prompt pointing at a lesson that no longer runs.
+    if (fresh.startConfirmationRequest && fresh.startConfirmationRequest.status === 'Pending') {
+      claimUpdates.startConfirmationRequest = {
+        ...fresh.startConfirmationRequest,
+        status: 'NoShow',
+        resolvedBy: reporterUid,
+        resolvedAt: reportedAt
+      };
+    }
+    await db.update('sessions', fresh.id, claimUpdates);
+
+    // Reverse the escrow hold — identical to refundPendingBooking:
+    // wallet-funded holds sit in the parent's wallet escrow; the card
+    // path's split (teacher-escrow payout + admin commission) unwinds.
+    const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
+    const commissionRate = config.commissionRate || 15;
+    const commission = Math.round(fresh.cost * (commissionRate / 100));
+    const payout = fresh.cost - commission;
+
+    const parentWallet = db.findOne('wallets', w => w.uid === fresh.parentId);
+    const fundingSource = fresh.fundingSource
+      || (parentWallet && Number(parentWallet.escrow) >= fresh.cost ? 'wallet' : 'card');
+
+    if (fundingSource === 'wallet') {
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost,
+          escrow: Math.max(0, Number(parentWallet.escrow) - fresh.cost)
+        });
+      }
+    } else {
+      const teacherWallet = db.findOne('wallets', w => w.uid === fresh.teacherId);
+      if (teacherWallet) {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+          escrow: Math.max(0, Number(teacherWallet.escrow) - payout)
+        });
+      }
+      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
+      const adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
+      if (adminWallet) {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
+          balance: Math.max(0, Number(adminWallet.balance) - commission)
+        });
+      }
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost
+        });
+      } else {
+        await db.insert('wallets', { uid: fresh.parentId, balance: fresh.cost, escrow: 0 });
+      }
+    }
+
+    await db.insert('transactions', {
+      amount: fresh.cost,
+      amountMinorUnits: fresh.cost,
+      currency: "NGN",
+      commission: 0,
+      status: "refunded",
+      type: "booking_refund",
+      fromUserId: fresh.teacherId,
+      toUserId: fresh.parentId,
+      sessionId: fresh.id,
+      paymentProcessor: "escrow",
+      payoutStatus: "refunded",
+      refundReason: 'teacher_no_show',
+      date: reportedAt
+    });
+
+    // The strike itself: count + per-strike history on the teacher
+    // record, and the pause when the limit is reached.
+    if (teacher) {
+      const history = [...(Array.isArray(teacher.noShowHistory) ? teacher.noShowHistory : []), {
+        sessionId: fresh.id,
+        date: reportedAt,
+        amountRefunded: fresh.cost,
+        strikeNumber
+      }];
+      await db.update('teachers', teacher.id, {
+        noShowStrikes: strikeNumber,
+        noShowHistory: history,
+        ...(bookingsPaused && teacher.bookingsPaused !== true
+          ? { bookingsPaused: true, bookingsPausedAt: reportedAt, bookingsPausedReason: 'two_no_show_strikes' }
+          : {})
+      });
+    }
+
+    const updated = db.findOne('sessions', s => s.id === fresh.id);
+    return { refunded: true, session: updated, noShow, strikeNumber, bookingsPaused };
   });
 }
 
@@ -5651,6 +5827,12 @@ app.post('/api/sessions/:id/handshake/verify', handshakeRateLimiter, authenticat
     return res.status(403).json({ error: "Access denied. Not the assigned educator." });
   }
 
+  // A no-show session is closed and refunded: clocking it in would
+  // revive a lesson whose escrow has already gone back to the parent.
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to the parent, so it can no longer be clocked in." });
+  }
+
   if (!session.arrivalPin) {
     return res.status(400).json({ error: "This session has no arrival PIN set, so arrival cannot be verified. Please contact EduVistar support to issue a PIN before the lesson." });
   }
@@ -5763,6 +5945,12 @@ app.post('/api/sessions/:id/handshake/confirm', handshakeRateLimiter, authentica
     return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
   }
 
+  // A no-show session is closed and refunded — no confirmation can
+  // start it now.
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to your wallet, so it can no longer be started." });
+  }
+
   // Idempotent: a double-tap after the lesson already started (by either
   // method) is a success, not an error — the state the parent asked for
   // is already true.
@@ -5865,6 +6053,12 @@ app.post('/api/sessions/:id/departure/signoff', authenticateToken, requireRole([
 
   if (session.parentId !== req.user.uid) {
     return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+
+  // A no-show session was refunded in full: there is no lesson to sign
+  // off and no escrow left to release.
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to your wallet. There is nothing to sign off." });
   }
 
   const clockLog = session.clockLog || [];
@@ -6188,6 +6382,10 @@ app.post('/api/sessions/end', authenticateToken, requireRole(['Parent']), async 
     return res.status(403).json({ error: "Access forbidden. You are not the parent of this session." });
   }
 
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to your wallet. It cannot be completed." });
+  }
+
   if (session.status === "Completed") {
     return res.status(400).json({ error: "Session is already completed." });
   }
@@ -6283,6 +6481,7 @@ app.post('/api/sessions/:id/approve-escrow', authenticateToken, requireRole(['Pa
   if (!session) return res.status(404).json({ error: "Session not found." });
   if (session.parentId !== req.user.uid) return res.status(403).json({ error: "Access forbidden." });
   if (session.escrowReleased) return res.status(400).json({ error: "Escrow funds already released." });
+  if (session.status === NO_SHOW_STATUS) return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to your wallet. There is no escrow to release." });
   if (session.status === 'Disputed') return res.status(400).json({ error: "Cannot release escrow while under active dispute." });
 
   const result = await releaseSessionEscrow(session, 'parent_manual_approval');
@@ -6326,7 +6525,7 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
     return res.status(403).json({ error: "Access denied. You are not a participant in this session." });
   }
 
-  if (session.status === 'Completed' || session.status === 'Refunded' || session.status === 'Cancelled') {
+  if (session.status === 'Completed' || session.status === 'Refunded' || session.status === 'Cancelled' || session.status === NO_SHOW_STATUS) {
     return res.status(400).json({ error: `Cannot reschedule a ${session.status.toLowerCase()} session.` });
   }
 
@@ -6532,6 +6731,119 @@ app.post('/api/sessions/:id/reschedule/cancel', authenticateToken, async (req, r
   });
 });
 
+// POST Parent reports a TEACHER no-show (Teacher No-Show Flow,
+// Emmanuel, 4 Dec 2026). Distinct from the legacy /no-show/report
+// below: that endpoint opens a dispute ticket for either party's
+// attendance complaint and moves no money. This one is the parent's
+// remedy when the teacher never arrived — past the lesson's start +
+// 20-minute grace with no clock-in by either method, the report closes
+// the session as 'No Show', refunds the escrow hold to the parent's
+// wallet IN FULL automatically, and records a strike on the teacher
+// (executeTeacherNoShow above; eligibility in server/lib/noShow.js).
+app.post('/api/sessions/:id/no-show/report-teacher', authenticateToken, requireRole(['Parent']), async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (session.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+
+  // Idempotent: a repeat report returns the recorded outcome. The
+  // refund wording is rendered ONLY from this stored record — i.e.
+  // after the refund actually executed — never promised up front.
+  if (session.status === NO_SHOW_STATUS && session.noShow) {
+    return res.json({
+      success: true,
+      alreadyReported: true,
+      refunded: true,
+      amountRefunded: session.noShow.amountRefunded,
+      message: `The full ₦${(session.noShow.amountRefunded / 100).toLocaleString()} held for this lesson has been returned to your wallet.`,
+      session
+    });
+  }
+
+  const verdict = teacherNoShowEligibility(session);
+  if (!verdict.eligible) {
+    return res.status(400).json({ error: verdict.error, code: verdict.code });
+  }
+
+  const result = await executeTeacherNoShow(session, { reporterUid: req.user.uid });
+  if (!result.refunded) {
+    // Lost a race (a clock-in or a duplicate report landed first):
+    // answer from the fresh state, never with a false success.
+    if (result.alreadyReported && result.noShow) {
+      return res.json({
+        success: true,
+        alreadyReported: true,
+        refunded: true,
+        amountRefunded: result.noShow.amountRefunded,
+        message: `The full ₦${(result.noShow.amountRefunded / 100).toLocaleString()} held for this lesson has been returned to your wallet.`,
+        session: result.session
+      });
+    }
+    const freshVerdict = result.verdict || teacherNoShowEligibility(result.session);
+    return res.status(400).json({ error: freshVerdict.error || 'This lesson cannot be reported as a no-show.', code: freshVerdict.code });
+  }
+
+  const { noShow } = result;
+  const formattedRefund = `₦${(noShow.amountRefunded / 100).toLocaleString()}`;
+
+  // Teacher: in-app + email — the established session-event pattern.
+  await createNotification(
+    session.teacherId,
+    'teacher_no_show_recorded',
+    'No-Show Recorded — Lesson Refunded',
+    `You did not arrive for ${session.studentName || 'your student'}'s ${session.subject || 'lesson'} (${session.slot?.day || 'scheduled day'} at ${session.slot?.time || 'scheduled time'}). The parent reported a no-show and the full ${formattedRefund} held for the lesson has been returned to their wallet. This is no-show ${noShow.strikeNumber} on your record${noShow.teacherBookingsPaused ? ' — new bookings on your account are now paused pending review' : ''}.`
+  );
+  try {
+    const teacherUser = db.findOne('users', u => u.uid === session.teacherId);
+    if (teacherUser && teacherUser.email) {
+      sendTransactionalEmail(teacherUser.email, "EduVista: No-Show Recorded", "teacher_no_show", {
+        teacherName: session.teacherName,
+        studentName: session.studentName,
+        subject: session.subject,
+        slot: session.slot,
+        formattedRefund,
+        strikeNumber: noShow.strikeNumber,
+        bookingsPaused: noShow.teacherBookingsPaused
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send teacher no-show email:", err);
+  }
+
+  // Parent: in-app confirmation of the refund that just executed.
+  await createNotification(
+    session.parentId,
+    'no_show_refund_issued',
+    'No-Show Refunded to Your Wallet',
+    `Your tutor did not arrive for ${session.studentName || 'your child'}'s ${session.subject || 'lesson'}. The full ${formattedRefund} held for this lesson has been returned to your wallet.`
+  );
+
+  // Admins: an immediate alert; the landing's no-show lists (admin
+  // stats `noShows`) carry the running detail.
+  const admins = db.find('users', u => u.role === 'Admin');
+  for (const admin of admins) {
+    await createNotification(
+      admin.uid,
+      'teacher_no_show_recorded',
+      'Teacher No-Show — Auto-Refunded',
+      `${session.teacherName || 'A tutor'} did not arrive for a ${session.subject || 'lesson'} (${session.slot?.day || 'scheduled day'} at ${session.slot?.time || 'scheduled time'}). ${formattedRefund} was refunded to the parent in full. Strike ${noShow.strikeNumber} recorded${noShow.teacherBookingsPaused ? '; bookings now paused' : ''}.`
+    );
+  }
+
+  res.json({
+    success: true,
+    refunded: true,
+    amountRefunded: noShow.amountRefunded,
+    strikeNumber: noShow.strikeNumber,
+    teacherBookingsPaused: noShow.teacherBookingsPaused,
+    message: `The full ${formattedRefund} held for this lesson has been returned to your wallet.`,
+    session: result.session
+  });
+});
+
 // POST Report No-Show / Attendance Failure
 app.post('/api/sessions/:id/no-show/report', authenticateToken, async (req, res) => {
   const { id } = req.params;
@@ -6544,6 +6856,12 @@ app.post('/api/sessions/:id/no-show/report', authenticateToken, async (req, res)
   const isTeacher = session.teacherId === req.user.uid;
   if (!isParent && !isTeacher && req.user.role !== 'Admin') {
     return res.status(403).json({ error: "Access denied." });
+  }
+
+  // A session already closed by the teacher-no-show flow is terminal:
+  // this legacy ticket path must not overwrite its refunded state.
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "A no-show has already been recorded for this lesson and the amount held was refunded to the parent's wallet." });
   }
 
   const reporterRole = isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Admin');
