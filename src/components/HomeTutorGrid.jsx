@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Search, ArrowRight, BookOpen } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
+import HomePhoto from './HomePhoto';
 import TrustShieldModal from './TrustShieldModal';
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 import { HOME_LEVELS } from '../utils/homeLevels';
@@ -308,18 +309,23 @@ export default function HomeTutorGrid({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-up">
             {tutors.map((tutor) => (
-              <TeacherCard
-                key={tutor.id || tutor.uid}
-                tutor={tutor}
-                fxEquivalent={selectedCurrency === 'NGN' ? tutor.fxEquivalent : null}
-                selectedCurrency={selectedCurrency}
-                formatCurrency={formatCurrency}
-                convertMinor={convertMinor}
-                onBookClick={onBookClick}
-                onTeacherSelect={onTeacherSelect}
-                onWatchVideo={onWatchVideo}
-                onTrustClick={setTrustModalTutor}
-              />
+              // Premium polish (4 Dec 2026): the lift lives on this
+              // wrapper, not on the shared TeacherCard, so the full
+              // directory's cards keep their exact behaviour. CSS
+              // gates the motion to hover-capable desktops.
+              <div key={tutor.id || tutor.uid} className="tutor-card-lift">
+                <TeacherCard
+                  tutor={tutor}
+                  fxEquivalent={selectedCurrency === 'NGN' ? tutor.fxEquivalent : null}
+                  selectedCurrency={selectedCurrency}
+                  formatCurrency={formatCurrency}
+                  convertMinor={convertMinor}
+                  onBookClick={onBookClick}
+                  onTeacherSelect={onTeacherSelect}
+                  onWatchVideo={onWatchVideo}
+                  onTrustClick={setTrustModalTutor}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -352,19 +358,32 @@ export default function HomeTutorGrid({
             </button>
           )}
 
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 max-w-2xl w-full text-center shadow-sm">
-            <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Not sure who to pick?</h3>
-            <p className="font-sans text-sm text-brand-charcoal/70 leading-relaxed mb-5">
-              Tell us what your child needs — subject, level, home or online — and our education advisors will review your request and contact you with matches.
-            </p>
-            <button
-              type="button"
-              onClick={() => onRequestTutor && onRequestTutor()}
-              className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-clay/25"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Request a Tutor</span>
-            </button>
+          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 max-w-2xl w-full shadow-sm flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+            {/* Licensed scene (CREDITS.md): the moment the card is
+                about — a lesson landing well. Atmosphere only; the
+                advisors' promise in the text is the platform's own. */}
+            <HomePhoto
+              base="concierge-high-five"
+              widths={[480, 800]}
+              sizes="(max-width: 640px) 100vw, 224px"
+              alt="A young pupil high-fiving her home tutor over an open notebook"
+              className="relative block w-full sm:w-56 shrink-0 overflow-hidden rounded-[1.5rem] aspect-[4/3]"
+              imgClassName="absolute inset-0 h-full w-full object-cover"
+            />
+            <div>
+              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Not sure who to pick?</h3>
+              <p className="font-sans text-sm text-brand-charcoal/70 leading-relaxed mb-5">
+                Tell us what your child needs — subject, level, home or online — and our education advisors will review your request and contact you with matches.
+              </p>
+              <button
+                type="button"
+                onClick={() => onRequestTutor && onRequestTutor()}
+                className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-clay/25"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Request a Tutor</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

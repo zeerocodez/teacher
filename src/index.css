@@ -162,3 +162,74 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Homepage premium polish (4 Dec 2026) ──────────────────────────────────
+   Motion + depth for the italki-pattern homepage, CSS-first, on the
+   same brand palette. The global reduced-motion rule above flattens
+   every animation/transition below; Reveal.jsx additionally skips
+   its hidden state entirely for reduced-motion users, so no content
+   can ever be stranded invisible. */
+
+/* Reveal on scroll (see src/components/Reveal.jsx): a gentle rise,
+   once, the first time a section enters the viewport. */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* The ONE hero treatment: a slow, quiet zoom on the hero photo. */
+@keyframes hero-kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+.hero-photo-zoom {
+  animation: hero-kenburns 22s ease-in-out infinite alternate;
+}
+
+/* Soft warm glow behind the hero headline — depth without banding,
+   so the cream hero flows straight into the cream grid below. */
+.hero-glow {
+  background: radial-gradient(62% 52% at 50% 0%, rgba(184, 74, 38, 0.09), rgba(184, 74, 38, 0) 70%);
+}
+
+/* FAQ accordion: the answer now animates open/closed on the
+   grid-rows axis instead of snapping in and out of the DOM. */
+.faq-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.faq-answer.open {
+  grid-template-rows: 1fr;
+}
+.faq-answer > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Tutor cards lift on hover — pointer-fine desktops only, so touch
+   scrolling on phones never fights a transform. */
+@media (hover: hover) and (min-width: 1024px) {
+  .tutor-card-lift {
+    transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .tutor-card-lift:hover {
+    transform: translateY(-6px);
+  }
+}
+
+/* Mobile "Find a tutor" bar entrance (see MobileFindTutorBar in
+   App.jsx): rises once when it first appears. */
+@keyframes bar-rise {
+  from { transform: translateY(120%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.find-tutor-bar {
+  animation: bar-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}

@@ -34,6 +34,8 @@ import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import BrandLogo from './components/BrandLogo';
 import HomeReviews from './components/HomeReviews';
+import Reveal from './components/Reveal';
+import HomePhoto from './components/HomePhoto';
 import { HOME_LEVELS } from './utils/homeLevels';
 import { getTeacherAvatar } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
@@ -107,6 +109,84 @@ function ModalLoadingFallback() {
           <span className="font-mono text-xs uppercase tracking-wider text-brand-moss font-bold">EB</span>
         </div>
         <span className="font-sans text-[10px] text-brand-moss font-bold uppercase tracking-wider">Loading secure panel...</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Mobile "Find a tutor" bar (homepage premium polish, 4 Dec 2026).
+ * Deliberately NOT the 2 Dec sticky dock: that dock carried three
+ * actions (Find Tutors / Request Tutor / WhatsApp) and was removed
+ * on Emmanuel's directive. This bar carries ONE action — the page's
+ * primary one — appears only after the hero has scrolled away, is
+ * dismissible for the session, and hides itself while the tutor
+ * grid or the footer is on screen and whenever any modal is open
+ * (the parent passes `suppressed`), so it never covers the footer
+ * or a modal's actions. Mobile only (lg:hidden), 44px+ targets.
+ */
+function MobileFindTutorBar({ suppressed, onFind }) {
+  const [pastHero, setPastHero] = useState(false);
+  const [covering, setCovering] = useState(false);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem('eduvista_findbar_dismissed') === '1'; } catch { return false; }
+  });
+
+  useEffect(() => {
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.9);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Hide while the grid or the footer is on screen: the bar's whole
+  // job is to take you TO the grid, and it must never sit on the
+  // footer. One observer over both elements, keyed by element id.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) seen.add(entry.target); else seen.delete(entry.target);
+      }
+      setCovering(seen.size > 0);
+    }, { threshold: 0.04 });
+    const grid = document.getElementById('marketplace');
+    const footer = document.querySelector('footer');
+    if (grid) io.observe(grid);
+    if (footer) io.observe(footer);
+    return () => io.disconnect();
+  }, []);
+
+  if (suppressed || dismissed || !pastHero || covering) return null;
+
+  const dismiss = () => {
+    setDismissed(true);
+    try { sessionStorage.setItem('eduvista_findbar_dismissed', '1'); } catch { /* private mode — dismissal lasts the render session */ }
+  };
+
+  return (
+    <div
+      className="find-tutor-bar fixed inset-x-4 z-40 lg:hidden"
+      style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+    >
+      <div className="flex items-center gap-2 bg-brand-moss text-white rounded-full pl-5 pr-1.5 py-1.5 shadow-2xl shadow-brand-moss/40 border border-white/10">
+        <span className="font-sans text-sm font-semibold flex-1 leading-tight">Looking for a tutor?</span>
+        <button
+          type="button"
+          onClick={onFind}
+          className="min-h-[44px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-5 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+        >
+          Find a tutor
+        </button>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss"
+          className="min-w-[44px] min-h-[44px] shrink-0 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
     </div>
   );
@@ -1893,12 +1973,14 @@ export default function App() {
         )}
         <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' ? 'hidden' : ''}>
           {/* Hero (italki-pattern redesign, Emmanuel 4 Dec 2026): one
-          headline, one subline, one search bar. The cinematic
-          full-screen photo hero is gone — there are no stock people
-          anywhere on this page; the real teachers are the grid
-          directly below. */}
-      <section className="bg-brand-cream px-6 md:px-16 lg:px-24 pt-14 pb-12 sm:pt-20 sm:pb-16 border-b border-brand-moss/10">
-        <div className="max-w-3xl mx-auto text-center">
+          headline, one subline, one search bar. Premium polish (same
+          day): one framed, licensed photo under the search — a real
+          tutoring scene, credited in public/images/home/CREDITS.md.
+          It is atmosphere, never a claimed EduVistar teacher or
+          student; the real teachers are the grid directly below. */}
+      <section className="relative bg-brand-cream px-6 md:px-16 lg:px-24 pt-14 pb-12 sm:pt-20 sm:pb-16 border-b border-brand-moss/10">
+        <div aria-hidden="true" className="hero-glow pointer-events-none absolute inset-0" />
+        <div className="relative max-w-3xl mx-auto text-center">
           <h1 className="font-heading font-bold text-brand-moss text-4xl sm:text-5xl md:text-6xl tracking-tight flex flex-col gap-2">
             <span className="hero-fade block leading-tight">{t('heroTitleFirst')}</span>
             <span className="hero-fade font-drama italic font-light text-brand-clay text-5xl sm:text-6xl md:text-7xl block leading-tight">
@@ -1961,6 +2043,27 @@ export default function App() {
             {' '}and the form starts by asking who the lessons are for.
           </p>
         </div>
+
+        {/* Hero photo: the page's one piece of photography above the
+            fold. Framed (never full-bleed), with the slow Ken Burns
+            zoom as the hero's single motion treatment, a reserved
+            aspect box (no layout shift) and a soft moss gradient at
+            its foot so it settles into the page. Preloaded from
+            index.html; the largest WebP is ~64 KB. */}
+        <div className="hero-fade relative max-w-5xl mx-auto mt-12 sm:mt-14">
+          <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-brand-moss/20 ring-1 ring-brand-moss/10 aspect-[4/3] sm:aspect-[16/8]">
+            <HomePhoto
+              base="hero-tutor-lesson"
+              widths={[800, 1600]}
+              sizes="(max-width: 768px) 100vw, 1024px"
+              eager
+              alt="A tutor working through a workbook with a young pupil during a home lesson"
+              className="absolute inset-0 block h-full w-full"
+              imgClassName="hero-photo-zoom h-full w-full object-cover"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-moss/25 via-transparent to-transparent" />
+          </div>
+        </div>
       </section>
 
       {/* The tutor grid IS the homepage (italki pattern): the live
@@ -1993,28 +2096,47 @@ export default function App() {
             </h2>
           </div>
 
+          {/* Supporting photo (licensed, CREDITS.md): learning at the
+              family table — the home end of the three steps below. */}
+          <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-brand-moss/10 ring-1 ring-brand-moss/10 aspect-[16/10] sm:aspect-[21/9] mb-12">
+            <HomePhoto
+              base="steps-family-learning"
+              widths={[800, 1400]}
+              sizes="(max-width: 768px) 100vw, 1152px"
+              alt="A mother and grandmother reading a book together with a young girl at home"
+              className="absolute inset-0 block h-full w-full"
+              imgClassName="h-full w-full object-cover object-[50%_28%]"
+            />
+          </Reveal>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-              <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pick a tutor</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                Browse the tutors above by subject, level and price. Every profile shows the tutor's grade and the vetting checklist behind it, so you can check before you book.
-              </p>
-            </div>
-            <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-              <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pay into escrow</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                Top up your wallet by card or bank transfer and book the lesson. That lesson's fee is held in escrow — it is not handed to the tutor upfront, and it is never released for a lesson that doesn't happen.
-              </p>
-            </div>
-            <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-              <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn — then the money moves</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                The lesson happens at home or online, and your tutor writes up what was covered afterwards. Sign off in your dashboard and the payment is released — or it releases automatically 24 hours later.
-              </p>
-            </div>
+            <Reveal className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pick a tutor</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  Browse the tutors above by subject, level and price. Every profile shows the tutor's grade and the vetting checklist behind it, so you can check before you book.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={120} className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pay into escrow</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  Top up your wallet by card or bank transfer and book the lesson. That lesson's fee is held in escrow — it is not handed to the tutor upfront, and it is never released for a lesson that doesn't happen.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={240} className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn — then the money moves</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  The lesson happens at home or online, and your tutor writes up what was covered afterwards. Sign off in your dashboard and the payment is released — or it releases automatically 24 hours later.
+                </p>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -2023,29 +2145,33 @@ export default function App() {
           escrow on every lesson, and grades/vetting in the open. */}
       <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-12">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div className="flex gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
-              <ShieldCheck className="w-6 h-6" />
+          <Reveal>
+            <div className="flex gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-heading font-bold text-lg text-white">Escrow Protection for Lessons</h3>
+                <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
+                  Your lesson fee waits in escrow and is released to the tutor only after the lesson happens — on your sign-off, or automatically 24 hours later. If the lesson never happens, the money is never released.
+                </p>
+                <p className="font-sans text-[11px] text-brand-cream/55 mt-2">Charged in naira or USD — your bank converts</p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-heading font-bold text-lg text-white">Escrow Protection for Lessons</h3>
-              <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
-                Your lesson fee waits in escrow and is released to the tutor only after the lesson happens — on your sign-off, or automatically 24 hours later. If the lesson never happens, the money is never released.
-              </p>
-              <p className="font-sans text-[11px] text-brand-cream/55 mt-2">Charged in naira or USD — your bank converts</p>
+          </Reveal>
+          <Reveal delay={120}>
+            <div className="flex gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-heading font-bold text-lg text-white">Grades &amp; vetting in the open</h3>
+                <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
+                  Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the checklist behind it on their profile: government ID, degree and CV checked by our admin team. A tutor still being vetted is labelled Provisional, never dressed up as verified.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="flex gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 text-brand-clay-light">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-heading font-bold text-lg text-white">Grades &amp; vetting in the open</h3>
-              <p className="font-sans text-brand-cream/80 text-sm leading-relaxed mt-1">
-                Every tutor carries a public grade — Grade A, Grade B, or Provisional — with the checklist behind it on their profile: government ID, degree and CV checked by our admin team. A tutor still being vetted is labelled Provisional, never dressed up as verified.
-              </p>
-            </div>
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -2063,7 +2189,8 @@ export default function App() {
             </p>
           </div>
 
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm mb-6">
+          <Reveal className="mb-6">
+          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm">
             <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-5">Subjects our tutors teach</h3>
             <div className="flex flex-wrap gap-2.5">
               {[
@@ -2100,6 +2227,7 @@ export default function App() {
               ))}
             </div>
           </div>
+          </Reveal>
 
           {/* New subjects (2 Dec 2026 expansion): languages, music, tech
               skills, exam prep and digital/AI/sales skills. These are
@@ -2107,6 +2235,7 @@ export default function App() {
               every one — each chip opens the request form with the
               subject selected so the demand is captured and matched as
               tutors join. */}
+          <Reveal>
           <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm">
             <h3 className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold mb-2">New subjects you can request</h3>
             <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed mb-6">
@@ -2132,6 +2261,7 @@ export default function App() {
               ))}
             </div>
           </div>
+          </Reveal>
         </div>
       </section>
 
@@ -2146,8 +2276,21 @@ export default function App() {
           asks curriculum + timezone). The pillar copy stays in i18n
           for the surfaces that still use it. */}
       <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-10 border-b border-brand-moss/10">
+        <Reveal>
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="text-center sm:text-left">
+          {/* Supporting photo (licensed, CREDITS.md): learning at a
+              table with a laptop — the online end of the banner's
+              promise. Hidden on the smallest screens so the strip
+              stays slim there. */}
+          <HomePhoto
+            base="diaspora-online-lesson"
+            widths={[480, 800]}
+            sizes="(max-width: 1024px) 208px, 256px"
+            alt="A parent helping his daughter learn at a table with a laptop by a bright window"
+            className="hidden sm:block relative w-52 lg:w-64 shrink-0 overflow-hidden rounded-[1.5rem] ring-1 ring-white/15 aspect-[4/3]"
+            imgClassName="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="text-center sm:text-left sm:flex-1">
             <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay-light font-bold block mb-2">{t('intlEyebrow')}</span>
             <p className="font-heading font-bold text-xl sm:text-2xl text-white leading-snug">
               {t('intlTitleFirst')} {t('intlTitleSecond')}
@@ -2162,6 +2305,7 @@ export default function App() {
             <span>{t('intlCta')}</span>
           </button>
         </div>
+        </Reveal>
       </section>
 
       {/* FAQ — the six questions parents and adult learners ask most */}
@@ -2215,12 +2359,13 @@ export default function App() {
             ].map((item, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
+                <Reveal key={idx} delay={idx * 60}>
                 <div
-                  key={idx}
                   className="bg-brand-cream/20 border border-brand-moss/10 rounded-[1.5rem] overflow-hidden transition-all duration-300"
                 >
                   <button
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
                     className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-brand-moss text-base hover:bg-brand-cream/10 transition-colors cursor-pointer"
                   >
                     <span>{item.q}</span>
@@ -2228,12 +2373,19 @@ export default function App() {
                       +
                     </span>
                   </button>
-                  {isOpen && (
-                    <div className="py-4 px-6 border-t border-brand-moss/5 bg-white font-sans text-sm text-brand-charcoal/80 leading-relaxed">
-                      {item.a}
+                  {/* Smooth accordion (premium polish, 4 Dec 2026):
+                      the answer stays mounted and animates on the
+                      grid-rows axis (.faq-answer in index.css)
+                      instead of snapping in and out of the DOM. */}
+                  <div className={`faq-answer ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen}>
+                    <div>
+                      <div className="py-4 px-6 border-t border-brand-moss/5 bg-white font-sans text-sm text-brand-charcoal/80 leading-relaxed">
+                        {item.a}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
+                </Reveal>
               );
             })}
           </div>
@@ -2383,8 +2535,19 @@ export default function App() {
       </Suspense>
 
       {/* The mobile sticky action dock (Find Tutors / Request Tutor /
-          WhatsApp) was removed 2 Dec on Emmanuel's directive — the hero
-          carries the two actions and the header carries Log in / Sign up. */}
+          WhatsApp) was removed 2 Dec on Emmanuel's directive. Its
+          replacement (premium polish, 4 Dec 2026, also Emmanuel's
+          commission) is MobileFindTutorBar above: ONE action only,
+          after the hero, dismissible, and hidden around the grid,
+          the footer and every modal — nothing like the old dock's
+          three always-on buttons. */}
+      <MobileFindTutorBar
+        suppressed={
+          currentView !== 'home' ||
+          isBookingOpen || isAuthOpen || isRequestTutorOpen || isChatOpen || isPrivacyOpen
+        }
+        onFind={() => scrollToHomeSection('marketplace')}
+      />
 
       {/* Real-time Toast Notifications */}
       {activeToast && (
