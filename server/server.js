@@ -3256,11 +3256,25 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     // (the client renders an unknown state) rather than a placeholder figure.
     const approvalRate = totalProcessed > 0 ? Math.round((approvedTeachers / totalProcessed) * 100) : null;
 
+    // Growth deltas (gap audit A5): sign-ups inside the current
+    // Africa/Lagos Monday-start week, from the records' own createdAt
+    // stamps — the same week window the money view resolves. A record
+    // with no readable stamp belongs to no week and is never counted.
+    const weekWindow = resolveMoneyPeriod({ period: 'week' }, new Date());
+    const inThisWeek = (v) => {
+      const t = v ? Date.parse(v) : NaN;
+      return Number.isFinite(t) && t >= weekWindow.startMs && t < weekWindow.endMs;
+    };
+    const newTeachersThisWeek = teachers.filter(t => inThisWeek(t.createdAt)).length;
+    const newParentsThisWeek = parentUsers.filter(u => inThisWeek(u.createdAt)).length;
+
     res.json({
       approvedTeachers: fig('teachers', approvedTeachers),
       pendingTeachers: fig('teachers', pendingTeachers),
       totalTeachers: fig('teachers', teachers.length),
       registeredParents: fig('users', registeredParents),
+      newTeachersThisWeek: fig('teachers', newTeachersThisWeek),
+      newParentsThisWeek: fig('users', newParentsThisWeek),
       activeStudents: fig('students', activeStudents),
       slaWarnings: 0,
       approvalRate: fig('teachers', approvalRate),

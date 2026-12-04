@@ -1891,7 +1891,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const failedPayouts = payouts.filter(p => p.status === 'Failed');
   const openDisputes = disputes.filter(d => d.status === 'Pending' || d.status === 'Open');
   const unassignedRequests = tutorRequests.filter(r => (!r.assignedTeacherId || r.matchApprovalStatus === 'Awaiting Approval') && r.status !== 'Closed' && r.status !== 'Matched');
-  const overdueRequests = unassignedRequests.filter(r => requestAge(r).overdue);
+  // Landing completions (gap audit A1/A2): the combined backlog above
+  // mixes two different operator actions — split them for the queue
+  // surfaces. "Awaiting your match decision" (a tutor is proposed and
+  // only the admin's Approve/Disapprove is outstanding) is disjoint
+  // from "nobody assigned yet"; together they sum to the combined
+  // count the Requests tab label keeps using.
+  const matchApprovalRequests = tutorRequests.filter(r => r.matchApprovalStatus === 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched');
+  const unassignedOnlyRequests = tutorRequests.filter(r => !r.assignedTeacherId && r.matchApprovalStatus !== 'Awaiting Approval' && r.status !== 'Closed' && r.status !== 'Matched');
+  const overdueOnlyRequests = unassignedOnlyRequests.filter(r => requestAge(r).overdue);
+  // The ₦ actually waiting on the payout decision (A2): summed from
+  // the same payouts feed the queue renders — count alone hid the size.
+  const pendingPayoutsTotal = pendingPayouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const oldestWaitLabel = (timestamps) => {
     const valid = timestamps.map(t => new Date(t).getTime()).filter(Number.isFinite);
     if (valid.length === 0) return null;
@@ -2026,10 +2037,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
-          {/* Status strip (admin simplification, 3 Dec 2026): the five
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+          {/* Status strip (admin simplification, 3 Dec 2026): the
               action queues, each one tap from its queue. Every count is
-              derived above from the same feeds the queues render. */}
+              derived above from the same feeds the queues render. Six
+              cards since 4 Dec 2026 (gap audit A1): match approvals —
+              a decision only the admin can make — stand as their own
+              queue instead of hiding inside Requests Unassigned. */}
           <button
             type="button"
             onClick={() => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); })}
@@ -2057,8 +2071,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{pendingPayouts.length}</span>
             {failedPayouts.length > 0 ? (
               <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{failedPayouts.length} failed — action required</span>
+            ) : pendingPayouts.length > 0 ? (
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{formatCurrency(convertMinor(pendingPayoutsTotal, selectedCurrency), selectedCurrency)} waiting · {oldestWaitLabel(pendingPayouts.map(p => p.date)) || ''}</span>
             ) : (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(pendingPayouts.map(p => p.date)) || 'Queue cleared'}</span>
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">Queue cleared</span>
             )}
           </button>
           <button
@@ -2076,12 +2092,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
           >
             <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Requests Unassigned</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{unassignedRequests.length}</span>
-            {overdueRequests.length > 0 ? (
-              <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{overdueRequests.length} overdue &gt;4h</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{unassignedOnlyRequests.length}</span>
+            {overdueOnlyRequests.length > 0 ? (
+              <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{overdueOnlyRequests.length} overdue &gt;4h</span>
             ) : (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(unassignedRequests.map(r => r.submittedAt || r.createdAt)) || 'Queue cleared'}</span>
+              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(unassignedOnlyRequests.map(r => r.submittedAt || r.createdAt)) || 'Queue cleared'}</span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => goToQueue('requests')}
+            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+          >
+            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Match Approvals</span>
+            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{matchApprovalRequests.length}</span>
+            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{matchApprovalRequests.length > 0 ? (oldestWaitLabel(matchApprovalRequests.map(r => r.submittedAt || r.createdAt)) || 'Awaiting your decision') : 'Queue cleared'}</span>
           </button>
         </div>
       </div>
@@ -2151,6 +2176,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">What needs you</h3>
             <p className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/50 mt-2">
               {adminStats?.approvedTeachers ?? '—'} approved teachers · {adminStats?.registeredParents ?? '—'} registered parents · {adminStats?.activeStudents ?? '—'} active students
+              {adminStats?.newTeachersThisWeek != null && adminStats?.newParentsThisWeek != null
+                ? ` · +${adminStats.newTeachersThisWeek} teachers, +${adminStats.newParentsThisWeek} parents this week`
+                : ''}
             </p>
           </div>
 
@@ -2158,9 +2186,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             {[
               { title: 'Teacher vetting', count: pendingApps.length, sub: oldestWaitLabel(pendingApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); }) },
               { title: 'Academy practicals to mark', count: practicalQueue.length, sub: oldestWaitLabel(practicalQueue.map(i => i.submittedAt)), go: () => goToQueue('people', () => setPeopleTab('teachers')) },
-              { title: 'Payout requests', count: pendingPayouts.length, sub: failedPayouts.length > 0 ? `${failedPayouts.length} failed — action required` : oldestWaitLabel(pendingPayouts.map(p => p.date)), go: () => goToQueue('money', () => setMoneyTab('finance')) },
+              { title: 'Payout requests', count: pendingPayouts.length, sub: failedPayouts.length > 0 ? `${failedPayouts.length} failed — action required` : (pendingPayouts.length > 0 ? `${formatCurrency(convertMinor(pendingPayoutsTotal, selectedCurrency), selectedCurrency)} waiting · ${oldestWaitLabel(pendingPayouts.map(p => p.date)) || ''}` : null), go: () => goToQueue('money', () => setMoneyTab('finance')) },
               { title: 'Disputes open', count: openDisputes.length, sub: oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)), go: () => goToQueue('money', () => setMoneyTab('disputes')) },
-              { title: 'Concierge requests unassigned', count: unassignedRequests.length, sub: overdueRequests.length > 0 ? `${overdueRequests.length} overdue >4h` : oldestWaitLabel(unassignedRequests.map(r => r.submittedAt || r.createdAt)), go: () => goToQueue('requests') },
+              { title: 'Concierge requests unassigned', count: unassignedOnlyRequests.length, sub: overdueOnlyRequests.length > 0 ? `${overdueOnlyRequests.length} overdue >4h` : oldestWaitLabel(unassignedOnlyRequests.map(r => r.submittedAt || r.createdAt)), go: () => goToQueue('requests') },
+              { title: 'Match approvals awaiting decision', count: matchApprovalRequests.length, sub: oldestWaitLabel(matchApprovalRequests.map(r => r.submittedAt || r.createdAt)), go: () => goToQueue('requests') },
               { title: 'ID check exceptions', count: idExceptionApps.length, sub: oldestWaitLabel(idExceptionApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('id_exceptions'); }) }
             ].map((row, i) => (
               <button
