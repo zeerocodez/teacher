@@ -60,12 +60,22 @@ const notificationsFor = (uid, type) => db.find('notifications', n => n.userId =
 const clockEvents = (session, event) => (session.clockLog || []).filter(e => e.event === event);
 
 function slotMinutesAgo(minutesAgo) {
+  // The Africa/Lagos wall clock of the target instant — the frame
+  // slotIntervalMs reads since the 4 Dec 2026 time-anchor fix (this
+  // formatter was UTC-based before it, when the anchor was).
   const start = new Date(Date.now() - minutesAgo * 60000);
-  const dateString = start.toISOString().slice(0, 10);
-  let h = start.getUTCHours();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(start);
+  const v = {};
+  for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateString = `${v.year}-${pad(v.month)}-${pad(v.day)}`;
+  let h = v.hour % 24;
   const meridiem = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
-  const time = `${h}:${String(start.getUTCMinutes()).padStart(2, '0')} ${meridiem}`;
+  const time = `${h}:${pad(v.minute)} ${meridiem}`;
   return { day: 'Test Day', dateString, time, durationMinutes: 60 };
 }
 

@@ -56,18 +56,34 @@ const PAYOUT = 425000; // 85% after the default 15% commission
 const walletOf = (uid) => db.findOne('wallets', w => w.uid === uid);
 const sessionOf = (id) => db.findOne('sessions', s => s.id === id);
 
+// Slots are expressed the way real bookings store them: the
+// Africa/Lagos wall clock of the target instant — the frame
+// slotIntervalMs / slotStartMs read since the 4 Dec 2026 time-anchor
+// fix (this formatter was UTC-based before it, when the anchor was).
+function lagosParts(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date);
+  const v = {};
+  for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+  return v;
+}
+const pad2 = (n) => String(n).padStart(2, '0');
 function slotMinutesAgo(minutesAgo) {
   const start = new Date(Date.now() - minutesAgo * 60000);
-  const dateString = start.toISOString().slice(0, 10);
-  let h = start.getUTCHours();
+  const v = lagosParts(start);
+  const dateString = `${v.year}-${pad2(v.month)}-${pad2(v.day)}`;
+  let h = v.hour % 24;
   const meridiem = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
-  const time = `${h}:${String(start.getUTCMinutes()).padStart(2, '0')} ${meridiem}`;
+  const time = `${h}:${pad2(v.minute)} ${meridiem}`;
   return { day: 'Test Day', dateString, time, durationMinutes: 60 };
 }
 function slotInFuture(daysAhead) {
   const start = new Date(Date.now() + daysAhead * 24 * 3600000);
-  return { day: 'Test Day', dateString: start.toISOString().slice(0, 10), time: '9:00 AM', durationMinutes: 60 };
+  const v = lagosParts(start);
+  return { day: 'Test Day', dateString: `${v.year}-${pad2(v.month)}-${pad2(v.day)}`, time: '9:00 AM', durationMinutes: 60 };
 }
 
 const ids = {};

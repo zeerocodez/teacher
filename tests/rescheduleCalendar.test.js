@@ -139,11 +139,14 @@ test('countdown: the 15:50 WAT screenshot reading is the canonical rule, agreed 
   const clientStart = lessonTime.slotStartMs(slot);
   const serverStart = serverSecurity.slotIntervalMs(slot).start;
   assert.equal(clientStart, serverStart);
-  // The classroom card's "STARTS IN 20H 09M" is exactly what the shared
-  // rule renders at the screenshot moment — no slip between the two
-  // implementations (the wrong-DAY bug the 4 Dec fix repaired would
-  // have read ~1H 36M / a day short, as the countdown test file pins).
-  assert.equal(lessonTime.formatStartsIn(clientStart - nowMs), '20h 09m');
+  // RE-PINNED 4 Dec 2026 (time-anchor fix): the card read "STARTS IN
+  // 20H 09M" at the screenshot moment because the shared rule anchored
+  // the slot to UTC — an hour MORE than the true wait. Reading the
+  // wall time in Africa/Lagos, the same moment renders 19H 09M, the
+  // true remaining time to Sat 11:00 Lagos that Emmanuel verified by
+  // hand. (The wrong-DAY bug the earlier 4 Dec fix repaired would
+  // have read ~1H 36M / a day short, as the countdown test file pins.)
+  assert.equal(lessonTime.formatStartsIn(clientStart - nowMs), '19h 09m');
 });
 
 // ── Endpoint flow: request → validate → accept applies the slot ───────

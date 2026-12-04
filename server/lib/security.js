@@ -204,14 +204,79 @@ export function parseDisplayDayMs(day) {
   return Date.UTC(Number(m[3]), month, d);
 }
 
-// The slot's calendar day as a UTC-midnight timestamp, or null. The
-// display day wins when it carries a full calendar date (changed 4 Dec
-// 2026 — it is the date the parent saw and picked, and old records exist
-// whose dateString was shifted a day early by a toISOString conversion in
-// the booking client); otherwise the ISO dateString ("2026-12-08")
-// rules, exactly as before. Weekday-only labels ("Wednesday") place
-// nothing, as before.
-export function slotDayStartMs(slot) {
+// ── The platform timezone anchor (changed 4 Dec 2026, Emmanuel's
+// decision — fix BOTH sides, client and server) ──────────────────────
+// A slot's day + time is a WALL time in the platform zone,
+// Africa/Lagos: "Sat, Dec 5, 2026, 11:00 AM" is the instant 11:00 in
+// Lagos (10:00 UTC). The previous rule read the same strings on a
+// zone-naive UTC anchor, so every Lagos lesson sat an hour later
+// inside the platform than the time the parent and teacher actually
+// agreed — the countdown overstated the wait by ~1h and every server
+// gate (lesson end, overlap, reminders, the no-show grace) keyed off
+// the shifted instant. Wall times are converted with the Intl-based
+// offset computation below — the same algorithm src/utils/timezone.js
+// uses for Google Calendar invites, so invites and gates agree —
+// never by assuming the runtime's own zone.
+export const PLATFORM_TIME_ZONE = 'Africa/Lagos';
+
+// Offset (ms) of `timeZone`'s wall clock from UTC at an instant,
+// computed from Intl parts. Kept in step with the identical helper in
+// src/utils/lessonTime.js (and the one in src/utils/timezone.js).
+function zoneOffsetMs(timeZone, utcMs) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(utcMs));
+    const v = {};
+    for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+    const asUtc = Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
+    return asUtc - Math.floor(utcMs / 1000) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+// The UTC instant (ms) of a wall-clock time read in `timeZone`.
+// Two-pass, so the offset in force at the answer decides (a DST edge —
+// Lagos has none, but the algorithm stays honest). Kept in step with
+// the identical helper in src/utils/lessonTime.js.
+function wallTimeToUtcMs(year, month, day, hours, minutes, timeZone = PLATFORM_TIME_ZONE) {
+  const guess = Date.UTC(year, month, day, hours, minutes);
+  let utcMs = guess - zoneOffsetMs(timeZone, guess);
+  utcMs = guess - zoneOffsetMs(timeZone, utcMs);
+  return utcMs;
+}
+
+// The platform-zone midnight at or before an instant — the frame the
+// day-based sweeps (lesson reminders) select in. Falls back to the
+// UTC frame if the zone cannot be resolved, so a sweep never dies on
+// a timezone lookup.
+export function platformDayStartMs(instantMs) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: PLATFORM_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(new Date(instantMs));
+    const v = {};
+    for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+    if (v.year && v.month && v.day) return wallTimeToUtcMs(v.year, v.month - 1, v.day, 0, 0);
+  } catch { /* fall through to the UTC frame */ }
+  const d = new Date(instantMs);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+// The slot's picked calendar date as a UTC-midnight timestamp, or
+// null — a DATE IDENTITY, not an instant on the timeline (readers
+// that need the date itself, like the admin pulse's y/m/d match, use
+// this; readers that need the instant use slotDayStartMs). The
+// display day wins when it carries a full calendar date (changed 4
+// Dec 2026 — it is the date the parent saw and picked, and old
+// records exist whose dateString was shifted a day early by a
+// toISOString conversion in the booking client); otherwise the ISO
+// dateString ("2026-12-08") rules, exactly as before. Weekday-only
+// labels ("Wednesday") place nothing, as before.
+export function slotCalendarDayMs(slot) {
   if (!slot || typeof slot !== 'object') return null;
   const fromDay = parseDisplayDayMs(slot.day);
   if (fromDay !== null) return fromDay;
@@ -220,6 +285,16 @@ export function slotDayStartMs(slot) {
     if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   }
   return null;
+}
+
+// The instant the slot's calendar day begins on the platform
+// timeline: midnight of the picked date in Africa/Lagos (23:00 UTC
+// the previous day), or null when the slot carries no readable date.
+export function slotDayStartMs(slot) {
+  const cal = slotCalendarDayMs(slot);
+  if (cal === null) return null;
+  const d = new Date(cal);
+  return wallTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0);
 }
 
 // [startMs, endMs) for a slot, or null when the slot cannot be placed on a
@@ -306,7 +381,7 @@ export function validateProposedSlot(teacher, proposedSlot, { now = new Date(), 
   const [year, month, day] = dateString.split('-').map(Number);
   const dayStart = Date.UTC(year, month - 1, day);
   // Past-date guard with a day's slack: the platform timeline is
-  // UTC-anchored (see slotIntervalMs) while pickers work on the
+  // Lagos-anchored (see slotIntervalMs) while pickers work on the
   // teacher's wall clock, so a hard UTC-midnight cut would reject
   // legitimate same-day picks near midnight in served zones. A date a
   // full day or more behind UTC today is backdated in every zone the

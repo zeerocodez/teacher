@@ -9,7 +9,10 @@
 // 06:00 UTC → /api/cron/escrow-release), so this sweep piggybacks on it
 // as an isolated section, like the digest / doc-reminder / activation /
 // commission sweeps before it. "Day before" is therefore the grain:
-// sessions whose slot falls on the NEXT UTC calendar day. The notify
+// sessions whose slot falls on the NEXT Africa/Lagos calendar day
+// (the platform frame — slot days resolve in Lagos since the 4 Dec
+// 2026 time-anchor fix; 06:00 UTC is 07:00 in Lagos, so "tomorrow" is
+// already well-defined when the sweep runs). The notify
 // layer's dedupe keys (one per session per party) make re-runs and
 // multi-instance overlaps harmless, and structuring the selection as a
 // pure function of (sessions, dayStart) means a finer trigger (an
@@ -22,22 +25,21 @@
 // nothing and writes nothing.
 
 import { db as defaultDb } from '../db.js';
-import { slotDayStartMs } from './security.js';
+import { slotDayStartMs, platformDayStartMs } from './security.js';
 import { isWhatsAppNotifyEnabled } from './whatsapp/provider.js';
 import { notifyWhatsApp } from './whatsapp/notify.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function utcDayStartMs(date) {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
 // Sessions due a reminder on the run for `now`: status 'Scheduled'
 // (confirmed by the teacher — a still-pending booking has its own
 // accept/decline flow and is not yet a lesson to remind about) whose
-// slot day is exactly the next UTC calendar day.
+// slot day is exactly the next Africa/Lagos calendar day. Both sides
+// of the comparison are Lagos midnights (slotDayStartMs /
+// platformDayStartMs in server/lib/security.js), so the equality is
+// frame-consistent.
 export function selectSessionsForReminder(sessions, now = new Date()) {
-  const tomorrowStart = utcDayStartMs(now) + DAY_MS;
+  const tomorrowStart = platformDayStartMs(now.getTime()) + DAY_MS;
   return (Array.isArray(sessions) ? sessions : []).filter((s) => {
     if (!s || s.status !== 'Scheduled') return false;
     const dayStart = slotDayStartMs(s.slot);

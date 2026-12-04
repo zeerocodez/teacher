@@ -60,20 +60,36 @@ const walletOf = (uid) => db.findOne('wallets', w => w.uid === uid);
 const sessionOf = (id) => db.findOne('sessions', s => s.id === id);
 
 // A slot whose start is `minutesAgo` minutes before now, expressed exactly
-// the way real bookings store it (ISO dateString + 12h time, UTC-based —
-// the same interpretation slotIntervalMs and the client util share).
+// the way real bookings store it (ISO dateString + 12h time on the
+// Africa/Lagos wall clock — the frame slotIntervalMs and the client
+// util share since the 4 Dec 2026 time-anchor fix; this formatter was
+// UTC-based before the fix, when the anchor was UTC too).
+function lagosParts(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date);
+  const v = {};
+  for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+  return v;
+}
 function slotMinutesAgo(minutesAgo) {
   const start = new Date(Date.now() - minutesAgo * 60000);
-  const dateString = start.toISOString().slice(0, 10);
-  let h = start.getUTCHours();
+  const v = lagosParts(start);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateString = `${v.year}-${pad(v.month)}-${pad(v.day)}`;
+  let h = v.hour % 24;
   const meridiem = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
-  const time = `${h}:${String(start.getUTCMinutes()).padStart(2, '0')} ${meridiem}`;
+  const time = `${h}:${pad(v.minute)} ${meridiem}`;
   return { day: 'Test Day', dateString, time, durationMinutes: 60 };
 }
 function slotInFuture(daysAhead) {
   const start = new Date(Date.now() + daysAhead * 24 * 3600000);
-  return { day: 'Test Day', dateString: start.toISOString().slice(0, 10), time: '9:00 AM', durationMinutes: 60 };
+  const v = lagosParts(start);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateString = `${v.year}-${pad(v.month)}-${pad(v.day)}`;
+  return { day: 'Test Day', dateString, time: '9:00 AM', durationMinutes: 60 };
 }
 
 const ids = {};
@@ -170,7 +186,8 @@ test('unit: client slotStartMs is identical to server slotIntervalMs', () => {
 });
 
 test('unit: lesson phases and countdown formatting', () => {
-  const start = Date.UTC(2027, 0, 12, 9, 0, 0);
+  // 9:00 AM Lagos = 08:00 UTC (time-anchor fix, 4 Dec 2026).
+  const start = Date.UTC(2027, 0, 12, 8, 0, 0);
   const session = { slot: { dateString: '2027-01-12', time: '9:00 AM' }, durationMinutes: 60 };
   assert.equal(getLessonTiming(session, start - 60000).phase, 'before');
   assert.equal(getLessonTiming(session, start).phase, 'live');

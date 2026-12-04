@@ -3,11 +3,20 @@
 //
 // Every lesson is exactly 60 minutes (Emmanuel, 2 Dec 2026) and its start
 // is the booked slot's start. The slot → timestamp conversion mirrors the
-// canonical server rule (slotIntervalMs in server/lib/security.js): the
-// slot's calendar day as a UTC-midnight timestamp plus the slot's
-// time-of-day in minutes. Do not "improve" this to local time — both
-// sides must agree with the server, not with the viewer's timezone
-// arithmetic.
+// canonical server rule (slotIntervalMs in server/lib/security.js).
+//
+// WHICH INSTANT a slot names (changed 4 Dec 2026, Emmanuel's decision —
+// fix BOTH sides): the slot's day + time is a WALL time in the platform
+// zone, Africa/Lagos — "Sat, Dec 5, 2026, 11:00 AM" is 11:00 in Lagos
+// (10:00 UTC). The previous rule anchored the same strings to UTC
+// midnight, so the platform's instant sat an hour after the time the
+// parent and teacher agreed: the countdown overstated the wait by ~1h
+// and the server's gates keyed off the shifted instant. This is NOT
+// the viewer's local time either — a parent in London and a teacher in
+// Lagos must still see the same instant; both sides convert the wall
+// time in Africa/Lagos, with the Intl-based offset computation the
+// server uses (and that utils/timezone.js uses for calendar invites,
+// so invites and countdowns agree).
 //
 // WHICH date is the slot's calendar day (changed 4 Dec 2026): the display
 // day ("Sat, Dec 5, 2026") is what the parent actually saw and picked, so
@@ -30,8 +39,10 @@ const DISPLAY_DAY_MONTHS = {
 
 // The display day's UTC-midnight timestamp, parsed from the label's own
 // components ("Sat, Dec 5, 2026" / "Saturday, December 5, 2026"), or null
-// when the label carries no full calendar date. Kept in step with the
-// identical helper in server/lib/security.js.
+// when the label carries no full calendar date. This is the calendar
+// DATE's identity; slotStartMs converts it into the platform-zone
+// instant below. Kept in step with the identical helper in
+// server/lib/security.js.
 export function parseDisplayDayMs(day) {
   if (typeof day !== 'string') return null;
   const m = /([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})/.exec(day);
@@ -43,8 +54,44 @@ export function parseDisplayDayMs(day) {
   return Date.UTC(Number(m[3]), month, d);
 }
 
+// ── Platform-zone conversion (kept in step with server/lib/security.js)
+// The platform zone every slot wall time is expressed in.
+export const PLATFORM_TIME_ZONE = 'Africa/Lagos';
+
+// Offset (ms) of `timeZone`'s wall clock from UTC at an instant,
+// computed from Intl parts. Identical to the server helper (and to
+// the one in utils/timezone.js, which calendar invites use).
+function zoneOffsetMs(timeZone, utcMs) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(utcMs));
+    const v = {};
+    for (const p of parts) if (p.type !== 'literal') v[p.type] = Number(p.value);
+    const asUtc = Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
+    return asUtc - Math.floor(utcMs / 1000) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+// The UTC instant (ms) of a wall-clock time read in `timeZone`.
+// Two-pass, so the offset in force at the answer decides.
+function wallTimeToUtcMs(year, month, day, hours, minutes, timeZone = PLATFORM_TIME_ZONE) {
+  const guess = Date.UTC(year, month, day, hours, minutes);
+  let utcMs = guess - zoneOffsetMs(timeZone, guess);
+  utcMs = guess - zoneOffsetMs(timeZone, utcMs);
+  return utcMs;
+}
+
 // The slot's scheduled start as epoch ms, or null when the slot cannot be
-// placed on a timeline (legacy records with unparseable day/time).
+// placed on a timeline (legacy records with unparseable day/time). The
+// resolved calendar day (display day wins, else the ISO dateString) is
+// read as a wall date in Africa/Lagos: its Lagos midnight plus the
+// slot's time-of-day — for Lagos (UTC+1, no DST) the same instant
+// wallTimeToUtcMs computes for the full wall time.
 export function slotStartMs(slot) {
   if (!slot || !slot.time) return null;
   const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(slot.time).trim());
@@ -53,12 +100,14 @@ export function slotStartMs(slot) {
   const meridiem = m[3] ? m[3].toUpperCase() : null;
   if (meridiem) hours = (hours % 12) + (meridiem === 'PM' ? 12 : 0);
   else if (hours > 23) return null;
-  let dayStart = parseDisplayDayMs(slot.day);
-  if (dayStart === null && slot.dateString) {
+  let calendarDay = parseDisplayDayMs(slot.day);
+  if (calendarDay === null && slot.dateString) {
     const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(slot.dateString);
-    if (dm) dayStart = Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
+    if (dm) calendarDay = Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
   }
-  if (dayStart === null) return null;
+  if (calendarDay === null) return null;
+  const d = new Date(calendarDay);
+  const dayStart = wallTimeToUtcMs(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0);
   return dayStart + (hours * 60 + Number(m[2])) * 60000;
 }
 

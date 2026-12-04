@@ -330,13 +330,23 @@ test('escrow: confirmed + awaiting-release holds count gross; sign-off release m
   await db.insert('wallets', { uid: PARENT, balance: 0, escrow: 3500 });
   await db.insert('wallets', { uid: TEACHER_UID, balance: 0, escrow: 0 });
 
+  // A slot 35 minutes in the past, expressed on the Africa/Lagos
+  // wall clock — the frame slotIntervalMs reads since the 4 Dec 2026
+  // time-anchor fix (UTC-based before it, when the anchor was).
   const start = new Date(Date.now() - 35 * 60000);
-  let h = start.getUTCHours();
+  const lagosParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(start);
+  const lv = {};
+  for (const p of lagosParts) if (p.type !== 'literal') lv[p.type] = Number(p.value);
+  const pad = (n) => String(n).padStart(2, '0');
+  let h = lv.hour % 24;
   const meridiem = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
   const pastSlot = {
-    day: 'Test Day', dateString: start.toISOString().slice(0, 10),
-    time: `${h}:${String(start.getUTCMinutes()).padStart(2, '0')} ${meridiem}`, durationMinutes: 60,
+    day: 'Test Day', dateString: `${lv.year}-${pad(lv.month)}-${pad(lv.day)}`,
+    time: `${h}:${pad(lv.minute)} ${meridiem}`, durationMinutes: 60,
   };
   const baseSeed = {
     teacherId: TEACHER_UID, teacherName: 'Tess Teacher', parentId: PARENT, studentName: 'Tunde',

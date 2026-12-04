@@ -153,9 +153,10 @@ function resolveDateParts(dateString) {
 /**
  * Convert a wall-clock time expressed in `fromTz` (e.g. the teacher's
  * stored timezone) into the viewer's zone `toTz`. Display-only: the
- * platform's lesson-timing engine stays zone-naive by design (see
- * utils/lessonTime.js) — this exists so both sides can READ the same
- * slot in their own clock with the zone labelled.
+ * platform's lesson-timing engine reads slot wall times in
+ * Africa/Lagos, the platform zone (see utils/lessonTime.js, changed
+ * 4 Dec 2026) — this exists so both sides can READ the same slot in
+ * their own clock with the zone labelled.
  */
 export function convertZoneTime(timeStr, dateString = null, fromTz = 'Africa/Lagos', toTz = getUserTimezone()) {
   const { hours, minutes } = parseTimeString(timeStr);

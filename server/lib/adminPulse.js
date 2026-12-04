@@ -13,9 +13,9 @@
 //     booking value, so a refunded/expired booking never inflates it.
 //   - Lessons today: active-status sessions whose slot calendar date
 //     IS Lagos today. The slot's calendar day comes from the canonical
-//     slotDayStartMs (display day wins over dateString, exactly as the
-//     timing engine reads it); its UTC y/m/d is the calendar date the
-//     parent picked, compared against Lagos today's y/m/d.
+//     slotCalendarDayMs (display day wins over dateString, exactly as
+//     the timing engine reads it); its UTC y/m/d is the calendar date
+//     the parent picked, compared against Lagos today's y/m/d.
 //   - Reviews today: 'reviews' whose business stamp (`date`, the field
 //     the insert writes) — createdAt as fallback — falls in the window.
 //   - Sign-offs pending: sessions with lessonEnded === true and status
@@ -28,7 +28,7 @@
 // adminMoney's resolveMoneyPeriod — one boundary definition for the
 // whole admin surface, never a second hand-rolled offset.
 import { resolveMoneyPeriod, lagosYmd } from './adminMoney.js';
-import { isActiveBookingStatus, slotDayStartMs } from './security.js';
+import { isActiveBookingStatus, slotCalendarDayMs } from './security.js';
 
 // A record's business timestamp: the preferred field first, the db
 // insert stamp as fallback. Unparseable/missing → null (the record
@@ -63,7 +63,7 @@ export function computeAdminPulse({ sessions = [], reviews = [], nowMs = Date.no
 
   const lessonsToday = sessions.filter(s => {
     if (!s || !isActiveBookingStatus(s.status)) return false;
-    const dayStart = slotDayStartMs(s.slot);
+    const dayStart = slotCalendarDayMs(s.slot);
     if (dayStart === null) return false;
     const d = new Date(dayStart);
     return d.getUTCFullYear() === todayYmd.y &&

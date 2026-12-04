@@ -479,8 +479,20 @@ test('academy: a granted enrolment confirms to the teacher on WhatsApp', async (
 test('reminders: only tomorrow\'s Scheduled lessons, both parties, deduped on re-run', async () => {
   const now = new Date();
   const dayMs = 24 * 60 * 60 * 1000;
-  const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + dayMs).toISOString().slice(0, 10);
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10);
+  // The reminder sweep selects in the Africa/Lagos frame (time-anchor
+  // fix, 4 Dec 2026), so today/tomorrow here are Lagos calendar
+  // dates. Lagos has no DST: +24h advances the Lagos date by exactly
+  // one day, at any hour the suite happens to run.
+  const lagosYmd = (d) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(d);
+    const v = {};
+    for (const p of parts) if (p.type !== 'literal') v[p.type] = p.value;
+    return `${v.year}-${v.month}-${v.day}`;
+  };
+  const today = lagosYmd(now);
+  const tomorrow = lagosYmd(new Date(now.getTime() + dayMs));
   const mk = (id, status, dateString) => ({
     id, parentId: PARENT, teacherId: TEACHER, teacherName: 'Ada Teacher',
     studentName: 'Kid', subject: 'Mathematics', status, cost: RATE,
