@@ -24,11 +24,14 @@ const html = readSrc('index.html');
 const credits = readSrc('public/images/home/CREDITS.md');
 const reveal = readSrc('src/components/Reveal.jsx');
 
+// Photo pins updated 4 Dec 2026: all four scenes swapped to African /
+// Black models in the same roles (Emmanuel's direction), each new
+// photo licence-verified on its own Pexels page that day.
 const PHOTOS = [
-  { base: 'hero-tutor-lesson', widths: [800, 1600], photographer: 'Kindel Media', page: 'black-tutor-with-workbook-talking-to-schoolgirl-in-house-7979768' },
-  { base: 'steps-family-learning', widths: [800, 1400], photographer: 'Werner Pfennig', page: 'women-teaching-a-young-girl-6482273' },
-  { base: 'diaspora-online-lesson', widths: [480, 800], photographer: 'Mikhail Nilov', page: 'a-parent-teaching-his-daughter-8121115' },
-  { base: 'concierge-high-five', widths: [480, 800], photographer: 'Gustavo Fring', page: 'cute-schoolgirl-doing-homework-with-help-of-tutor-4173105' },
+  { base: 'hero-tutor-lesson', widths: [800, 1600], photographer: 'Katerina Holmes', page: 'black-teacher-standing-near-desk-and-pointing-at-pupils-copybook-5905478' },
+  { base: 'steps-family-learning', widths: [800, 1400], photographer: 'RDNE Stock project', page: 'a-family-sitting-on-the-couch-7951657' },
+  { base: 'diaspora-online-lesson', widths: [480, 800], photographer: 'Katerina Holmes', page: 'photo/5905709' },
+  { base: 'concierge-high-five', widths: [480, 800], photographer: 'Katerina Holmes', page: 'photo/5905918' },
 ];
 
 test('premium polish: every homepage photo is credited with its Pexels page + licence', () => {

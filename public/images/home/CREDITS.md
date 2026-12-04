@@ -14,11 +14,17 @@ locally resized/cropped derivatives (WebP + JPEG) of the originals.
 
 | File base | Photographer | Pexels photo page | Used as |
 |---|---|---|---|
-| `hero-tutor-lesson` | Kindel Media | https://www.pexels.com/photo/black-tutor-with-workbook-talking-to-schoolgirl-in-house-7979768/ | Hero — a tutor working through a workbook with a young pupil at home (orig. 6720×4480) |
-| `steps-family-learning` | Werner Pfennig | https://www.pexels.com/photo/women-teaching-a-young-girl-6482273/ | How It Works — a mother and grandmother teaching a young girl with a book at home (orig. 6720×4480) |
-| `diaspora-online-lesson` | Mikhail Nilov | https://www.pexels.com/photo/a-parent-teaching-his-daughter-8121115/ | Learning From Abroad banner — a parent helping his daughter learn at a table with a laptop (orig. 7952×5304) |
-| `concierge-high-five` | Gustavo Fring | https://www.pexels.com/photo/cute-schoolgirl-doing-homework-with-help-of-tutor-4173105/ | Tutor-grid concierge card — a pupil high-fiving her home tutor (orig. 3960×2640) |
+| `hero-tutor-lesson` | Katerina Holmes | https://www.pexels.com/photo/black-teacher-standing-near-desk-and-pointing-at-pupils-copybook-5905478/ | Hero — a tutor guiding a young pupil through his open workbook at a desk (orig. 5881×3921) |
+| `steps-family-learning` | RDNE Stock project | https://www.pexels.com/photo/a-family-sitting-on-the-couch-7951657/ | How It Works — a mother and grandmother reading a book together with a young girl at home (orig. 6367×4245) |
+| `diaspora-online-lesson` | Katerina Holmes | https://www.pexels.com/photo/5905709/ | Learning From Abroad banner — a young pupil in a video lesson, her tutor smiling on the laptop screen (orig. 6000×4000) |
+| `concierge-high-five` | Katerina Holmes | https://www.pexels.com/photo/5905918/ | Tutor-grid concierge card — a pupil high-fiving his tutor over an open workbook (orig. 5809×3873) |
+
+Swap note (4 Dec 2026): all four scenes were replaced with African /
+Black models in the same roles, at Emmanuel's direction — a platform
+shipping Africa to the world illustrates itself with African faces.
+Each replacement was licence-verified on its own Pexels photo page
+the same day, under the same standard as the originals.
 
 Variants: each base ships at two widths (see the filenames), as
 progressive JPEG (quality 82) and WebP (quality 78). The hero's
-largest WebP is ~64 KB; nothing below the fold loads eagerly.
+largest WebP is ~71 KB; nothing below the fold loads eagerly.

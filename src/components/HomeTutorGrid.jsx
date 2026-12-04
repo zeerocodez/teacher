@@ -368,7 +368,7 @@ export default function HomeTutorGrid({
               base="concierge-high-five"
               widths={[480, 800]}
               sizes="(max-width: 640px) 100vw, 224px"
-              alt="A young pupil high-fiving her home tutor over an open notebook"
+              alt="A young pupil high-fiving his tutor over an open workbook"
               className="relative block w-full sm:w-56 shrink-0 overflow-hidden rounded-[1.5rem] aspect-[4/3]"
               imgClassName="absolute inset-0 h-full w-full object-cover"
             />

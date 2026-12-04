@@ -2109,7 +2109,7 @@ export default function App() {
               widths={[800, 1600]}
               sizes="(max-width: 768px) 100vw, 1024px"
               eager
-              alt="A tutor working through a workbook with a young pupil during a home lesson"
+              alt="A tutor guiding a young pupil through his open workbook at a desk"
               className="absolute inset-0 block h-full w-full"
               imgClassName="hero-photo-zoom h-full w-full object-cover"
             />
@@ -2148,8 +2148,8 @@ export default function App() {
             </h2>
           </div>
 
-          {/* Supporting photo (licensed, CREDITS.md): learning at the
-              family table — the home end of the three steps below. */}
+          {/* Supporting photo (licensed, CREDITS.md): learning at
+              home — the home end of the three steps below. */}
           <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-brand-moss/10 ring-1 ring-brand-moss/10 aspect-[16/10] sm:aspect-[21/9] mb-12">
             <HomePhoto
               base="steps-family-learning"
@@ -2214,7 +2214,7 @@ export default function App() {
             base="diaspora-online-lesson"
             widths={[480, 800]}
             sizes="(max-width: 1024px) 208px, 256px"
-            alt="A parent helping his daughter learn at a table with a laptop by a bright window"
+            alt="A young pupil at her desk in a video lesson, her tutor smiling on the laptop screen"
             className="hidden sm:block relative w-52 lg:w-64 shrink-0 overflow-hidden rounded-[1.5rem] ring-1 ring-white/15 aspect-[4/3]"
             imgClassName="absolute inset-0 h-full w-full object-cover"
           />
