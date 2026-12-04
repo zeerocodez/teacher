@@ -50,10 +50,16 @@ test('A: chunk detection matches the real stale-chunk messages', () => {
 });
 
 test('A: chunk detection matches the lazy-boundary default-export TypeError (4 Dec 2026 live crash)', () => {
-  // The exact error from Emmanuel's phone after the italki-redesign deploy:
-  // the cached bundle's lazy import resolved to a module with no default
-  // export, and React.lazy threw reading `.default`. Same stale-session
-  // cause as the fetch failures — it must get the same one-reload recovery.
+  // The exact error from Emmanuel's phone (11:54 and again 17:25, 4 Dec
+  // 2026). Root cause found the same day: NOT a stale bundle — when a
+  // lazy chunk's fetch failed, Vite's preload helper let this app's own
+  // 'vite:preloadError' listener preventDefault the failure, which
+  // RESOLVED the import to undefined; React.lazy stored the undefined as
+  // the loaded module and threw reading `.default`. The listener no
+  // longer preventDefaults and lazyWithRecovery converts an undefined
+  // resolution into a chunk error, but sessions still running the
+  // pre-fix build manufacture this signature — it must keep classifying
+  // as a chunk failure so those sessions get the one-reload recovery.
   assert.equal(
     isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'default')")),
     true
@@ -174,6 +180,114 @@ test('A: the preloadError listener is installed and the boundary tries recovery 
   assert.match(readSrc('src/main.jsx'), /installChunkRecovery\(\)/);
   const boundary = readSrc('src/components/ErrorBoundary.jsx');
   assert.match(boundary, /tryRecoverFromChunkError\(error\)/);
+});
+
+// ── Part A2: the undefined-resolution root cause (4 Dec 2026, 17:25) ─────
+// Emmanuel's phone crashed on a PLAIN homepage load in the then-current
+// bundle: the carrier aborted the HomeTutorGrid chunk fetch, Vite's
+// preload helper dispatched 'vite:preloadError', this app's listener
+// preventDefault()ed it (Vite then RESOLVES the import to undefined),
+// React.lazy stored undefined as the module and threw
+// "Cannot read properties of undefined (reading 'default')" — and the
+// boundary's recovery was refused because the listener had already spent
+// the one guarded reload. The pins below lock the two-part fix: the
+// listener never preventDefaults, and lazyWithRecovery treats an
+// undefined/null resolution as the chunk failure it really is. Fresh
+// module imports (query-string cache-busts) give each test its own
+// default recovery instance, so the one-reload guard starts clean.
+
+const flushAsync = async () => {
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+};
+
+// One React.lazy read pass, in Suspense terms: { kind: 'value' } when the
+// module's default export comes back, { kind: 'throw' } with the thrown
+// thenable (still loading / recovering) or error (failed) otherwise.
+function driveLazy(component) {
+  try {
+    return { kind: 'value', value: component._init(component._payload) };
+  } catch (thrown) {
+    return { kind: 'throw', value: thrown };
+  }
+}
+
+test('A2: chunkRecovery never calls preventDefault (source pin for the root cause)', () => {
+  assert.equal(/\.preventDefault\s*\(/.test(readSrc('src/utils/chunkRecovery.js')), false);
+});
+
+test('A2: the preloadError listener starts recovery but leaves the event unprevented', async () => {
+  const fresh = await import('../src/utils/chunkRecovery.js?case=listener');
+  let handler = null;
+  const fakeWin = {
+    addEventListener: (name, fn) => { if (name === 'vite:preloadError') handler = fn; },
+  };
+  assert.equal(fresh.installChunkRecovery(fakeWin), true);
+  assert.equal(typeof handler, 'function');
+
+  let preventDefaultCalls = 0;
+  const event = {
+    payload: CHUNK_ERR(),
+    defaultPrevented: false,
+    preventDefault() { preventDefaultCalls += 1; this.defaultPrevented = true; },
+  };
+  handler(event);
+
+  // Vite resolves the import to undefined when the event is prevented —
+  // the listener must let the real chunk error throw instead.
+  assert.equal(preventDefaultCalls, 0);
+  assert.equal(event.defaultPrevented, false);
+  // …while still doing its recovery job: the listener consumed the one
+  // guarded reload (a no-op navigation in Node, but the guard stamped),
+  // so a second recovery attempt inside the window is refused.
+  assert.equal(fresh.tryRecoverFromChunkError(CHUNK_ERR()), false);
+});
+
+test('A2: a lazy import resolving to undefined suspends under recovery — never the default TypeError', async () => {
+  const fresh = await import('../src/utils/chunkRecovery.js?case=lazy-undefined-recover');
+  const Comp = fresh.lazyWithRecovery(() => Promise.resolve(undefined));
+
+  const first = driveLazy(Comp);
+  assert.equal(first.kind, 'throw');
+  assert.equal(typeof first.value?.then, 'function'); // pending promise, per Suspense protocol
+
+  await flushAsync();
+  const second = driveLazy(Comp);
+  // The recovery reload was triggered and the payload left pending
+  // (never-settling promise): still suspending — NOT a resolved
+  // component, and NOT the manufactured 'default' TypeError that
+  // stranded the user on the error panel.
+  assert.equal(second.kind, 'throw');
+  assert.equal(typeof second.value?.then, 'function');
+  assert.doesNotMatch(String(second.value?.message || ''), /reading 'default'/);
+});
+
+test('A2: a lazy import resolving to undefined surfaces a classified chunk error once the guard is spent', async () => {
+  const fresh = await import('../src/utils/chunkRecovery.js?case=lazy-undefined-spent');
+  // Spend the one guarded reload up front (e.g. the reload already
+  // happened and the carrier aborted the chunk again).
+  assert.equal(fresh.tryRecoverFromChunkError(CHUNK_ERR()), true);
+
+  const Comp = fresh.lazyWithRecovery(() => Promise.resolve(undefined));
+  driveLazy(Comp);
+  await flushAsync();
+  const settled = driveLazy(Comp);
+  assert.equal(settled.kind, 'throw');
+  assert.ok(settled.value instanceof Error);
+  assert.match(settled.value.message, /Failed to fetch dynamically imported module/);
+  assert.equal(isChunkLoadError(settled.value), true);
+  assert.doesNotMatch(settled.value.message, /reading 'default'/);
+});
+
+test('A2: a lazy import resolving to a real module still returns its default export', async () => {
+  const fresh = await import('../src/utils/chunkRecovery.js?case=lazy-ok');
+  const Real = () => null;
+  const Comp = fresh.lazyWithRecovery(() => Promise.resolve({ default: Real }));
+  driveLazy(Comp);
+  await flushAsync();
+  const settled = driveLazy(Comp);
+  assert.equal(settled.kind, 'value');
+  assert.equal(settled.value, Real);
 });
 
 // ── Part B: application completeness (the dashboard entry condition) ──────
