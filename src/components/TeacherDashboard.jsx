@@ -650,6 +650,55 @@ export default function TeacherDashboard({
     }
   };
 
+  // Reschedule proposals (Emmanuel, 4 Dec 2026): the classroom card
+  // rendered only the raw status ("✓ Reschedule_Pending") — no proposed
+  // time, no explanation, no action, a dead end. Accept/Decline answer
+  // the other side's proposal from the card's pending panel; Cancel
+  // withdraws the teacher's own proposal. Errors surface exactly like
+  // the booking-respond handler above: the server's message in an
+  // alert, local state untouched on failure, fetchData() on success.
+  const handleRescheduleRespond = async (sessionId, action) => {
+    try {
+      const response = await fetch(`${API_BASE}/sessions/${sessionId}/reschedule/respond`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ action })
+      });
+      if (response.ok) {
+        fetchData();
+        alert(action === 'Accept'
+          ? '✓ New time accepted — the lesson now runs at the proposed time.'
+          : 'Reschedule declined — the original lesson time stands.');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || `Could not ${action === 'Accept' ? 'accept' : 'decline'} the reschedule. Please try again.`);
+      }
+    } catch (err) {
+      console.error('Error responding to reschedule:', err);
+      alert('⚠️ Network error: Could not process the reschedule response. Please check your network and retry.');
+    }
+  };
+
+  const handleRescheduleCancel = async (sessionId) => {
+    try {
+      const response = await fetch(`${API_BASE}/sessions/${sessionId}/reschedule/cancel`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({})
+      });
+      if (response.ok) {
+        fetchData();
+        alert('✓ Your reschedule proposal was withdrawn — the original lesson time stands.');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || 'Could not withdraw the reschedule proposal. Please try again.');
+      }
+    } catch (err) {
+      console.error('Error cancelling reschedule:', err);
+      alert('⚠️ Network error: Could not withdraw the reschedule proposal. Please check your network and retry.');
+    }
+  };
+
   const toggleSubject = (subj) => {
     setSelectedSubjects(prev =>
       prev.includes(subj) ? prev.filter(s => s !== subj) : [...prev, subj]
@@ -1262,8 +1311,8 @@ export default function TeacherDashboard({
                           <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-0.5 uppercase">
                             {session.slot.day} · {session.slot.time} ({sessionZoneAbbr(session)}) · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
                           </span>
-                          <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-1 uppercase">
-                            ✓ {session.status}
+                          <span className={`font-mono text-[9px] font-bold block mt-1 uppercase ${session.status === 'Reschedule_Pending' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            {session.status === 'Reschedule_Pending' ? '⏳ Reschedule pending' : `✓ ${session.status}`}
                           </span>
 
                           {/* Live lesson clock + end-lesson (shared with the parent's card) */}
@@ -1379,6 +1428,49 @@ export default function TeacherDashboard({
                           </button>
                         </div>
                       </div>
+
+                      {/* Reschedule proposal panel: a pending proposal says
+                          what is proposed and what the teacher can do about
+                          it — the card previously showed only the raw
+                          status string and left the teacher at a dead end
+                          (Emmanuel, 4 Dec 2026). */}
+                      {session.rescheduleRequest && session.rescheduleRequest.status === 'Pending_Approval' && (
+                        <div className="w-full p-3 bg-amber-50 border border-amber-200 rounded-xl text-left animate-fade-in">
+                          {session.rescheduleRequest.proposedBy === currentUser?.uid ? (
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                              <p className="text-[11px] text-amber-900 leading-snug">
+                                <b>⏳ You proposed a new time</b> — <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b> (currently {session.slot.day} at {session.slot.time}). Waiting for the parent to respond.
+                              </p>
+                              <button
+                                onClick={() => handleRescheduleCancel(session.id)}
+                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer shrink-0"
+                              >
+                                Cancel Request
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                              <p className="text-[11px] text-amber-900 leading-snug">
+                                <b>⏳ {session.rescheduleRequest.requesterName || 'The parent'} proposed a new time</b> — <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b> (currently {session.slot.day} at {session.slot.time}).{session.rescheduleRequest.reason ? <> Reason: "{session.rescheduleRequest.reason}".</> : null}
+                              </p>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  onClick={() => handleRescheduleRespond(session.id, 'Accept')}
+                                  className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+                                >
+                                  Accept New Time
+                                </button>
+                                <button
+                                  onClick={() => handleRescheduleRespond(session.id, 'Decline')}
+                                  className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                                >
+                                  Decline
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Ended-lesson banner: payment now waits on the parent's confirmation */}
                       {session.lessonEnded && session.status !== 'Completed' && (

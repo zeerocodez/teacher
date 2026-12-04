@@ -4627,7 +4627,13 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
 
   // Compute dynamic stats
   const completedSessions = teacherSessions.filter(s => s.status === 'Completed');
-  const activeEscrowSessions = teacherSessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation');
+  // 'Reschedule_Pending' belongs in this list: the lesson is still
+  // booked and its escrow still locked — an open proposal to move it
+  // does not release the money. Without it, a paid booking vanished
+  // from the teacher's escrow and session counts for as long as a
+  // reschedule sat unanswered (Emmanuel, 4 Dec 2026: a ₦10 booking
+  // in escrow read ₦0 on the teacher's own cards).
+  const activeEscrowSessions = teacherSessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending');
   
   const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
   const commissionRate = config.commissionRate || 15;
@@ -6081,6 +6087,13 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
     return res.status(400).json({ error: `Cannot reschedule a ${session.status.toLowerCase()} session.` });
   }
 
+  // One open proposal at a time: a second request would silently
+  // replace the proposal the other side is still deciding on. The
+  // proposer must withdraw the open one first (reschedule/cancel).
+  if (session.rescheduleRequest && session.rescheduleRequest.status === 'Pending_Approval') {
+    return res.status(400).json({ error: "A reschedule proposal is already waiting for a response. Withdraw it before proposing another time." });
+  }
+
   const requesterRole = isParent ? 'Parent' : (isTeacher ? 'Teacher' : 'Admin');
   const recipientUid = isParent ? session.teacherId : session.parentId;
   const requesterUser = db.findOne('users', u => u.uid === req.user.uid);
@@ -6092,6 +6105,11 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
     requesterRole,
     requesterName,
     originalSlot: session.slot,
+    // The status the session carried before this proposal, so a
+    // withdrawal can restore it exactly (a proposal made while the
+    // booking was still 'Pending Confirmation' must not confirm the
+    // booking by being withdrawn).
+    previousStatus: session.status,
     proposedSlot: slotToStore,
     reason: reason ? sanitizeText(reason) : 'Schedule adjustment requested',
     status: 'Pending_Approval',
@@ -6209,6 +6227,66 @@ app.post('/api/sessions/:id/reschedule/respond', authenticateToken, async (req, 
       slot: session.slot
     });
   }
+});
+
+// POST Withdraw a pending reschedule request (the proposer only — the
+// other participant's remedy is Decline). Until this endpoint existed
+// a proposer was locked into their proposal: the dashboards could show
+// it pending but offered no way back (Emmanuel, 4 Dec 2026).
+app.post('/api/sessions/:id/reschedule/cancel', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  if (!session.rescheduleRequest || session.rescheduleRequest.status !== 'Pending_Approval') {
+    return res.status(400).json({ error: "No pending reschedule request for this session." });
+  }
+
+  if (session.rescheduleRequest.proposedBy !== req.user.uid && req.user.role !== 'Admin') {
+    return res.status(403).json({ error: "Only the person who proposed this reschedule can withdraw it." });
+  }
+
+  const history = session.rescheduleHistory || [];
+  const withdrawer = db.findOne('users', u => u.uid === req.user.uid);
+  const withdrawerName = withdrawer?.displayName || 'The other party';
+
+  const resolvedRequest = {
+    ...session.rescheduleRequest,
+    status: 'Cancelled',
+    resolvedAt: new Date().toISOString(),
+    resolvedBy: req.user.uid,
+    notes: 'Proposal withdrawn by its proposer.'
+  };
+  history.push(resolvedRequest);
+
+  // Restore the status the session carried before the proposal —
+  // recorded on the request itself at creation; legacy proposals
+  // without it fall back to 'Scheduled', the state the respond paths
+  // also restore.
+  const restoredStatus = session.rescheduleRequest.previousStatus || 'Scheduled';
+
+  await db.update('sessions', session.id, {
+    status: restoredStatus,
+    rescheduleRequest: resolvedRequest,
+    rescheduleHistory: history
+  });
+
+  // Notify the participant who was waiting to respond.
+  const recipientUid = session.rescheduleRequest.proposedBy === session.parentId
+    ? session.teacherId
+    : session.parentId;
+  await createNotification(
+    recipientUid,
+    'reschedule_cancelled',
+    'Reschedule Proposal Withdrawn',
+    `${withdrawerName} withdrew the proposal to move the session on ${session.slot?.day || 'scheduled date'}. The original time slot remains active.`
+  );
+
+  res.json({
+    success: true,
+    message: "Reschedule proposal withdrawn. Original session slot preserved.",
+    slot: session.slot
+  });
 });
 
 // POST Report No-Show / Attendance Failure

@@ -361,6 +361,29 @@ export default function ParentDashboard({
     }
   };
 
+  // Withdraw the parent's own pending proposal (Emmanuel, 4 Dec 2026):
+  // the pending banner used to leave the proposer with no way back —
+  // no waiting explanation, no cancel. Mirrors the respond handler's
+  // shape: server error surfaced, dashboard refreshed only on success.
+  const handleCancelReschedule = async (sessionId) => {
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}/reschedule/cancel`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("✓ Reschedule proposal withdrawn. The original class time stands.");
+        fetchDashboard();
+      } else {
+        alert(`Error: ${data.error || 'Failed to withdraw reschedule proposal'}`);
+      }
+    } catch (err) {
+      alert("Network error withdrawing reschedule proposal. Please retry.");
+    }
+  };
+
   // Open the review step for a completed lesson (Phase 3). Before this
   // build the review modal existed but NOTHING ever opened it — which is
   // why the platform had zero reviews. It is now opened by sign-off,
@@ -2079,7 +2102,7 @@ export default function ParentDashboard({
                       <span className={`font-mono text-[9px] font-bold py-1 px-3 rounded-full border uppercase tracking-wider ${
                         session.status === 'Scheduled'
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : session.status === 'Pending Confirmation'
+                          : session.status === 'Pending Confirmation' || session.status === 'Reschedule_Pending'
                           ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
                           : session.status === 'Completed'
                           ? 'bg-brand-moss/10 border-brand-moss/20 text-brand-moss'
@@ -2087,7 +2110,7 @@ export default function ParentDashboard({
                           ? 'bg-rose-50 border-rose-200 text-rose-800'
                           : 'bg-brand-moss/5 border-brand-moss/15 text-brand-moss'
                       }`}>
-                        {session.status}
+                        {session.status === 'Reschedule_Pending' ? 'Reschedule Pending' : session.status}
                       </span>
   
                       <div className="flex gap-2">
@@ -2213,18 +2236,38 @@ export default function ParentDashboard({
                         )}
                       </div>
 
-                      {/* Reschedule Proposal Alert Banner */}
+                      {/* Reschedule Proposal Alert Banner — written for the
+                          person looking at it: the proposer sees what they
+                          proposed, that they are waiting on the tutor, and
+                          a way to withdraw it; the responder sees the
+                          proposal and the Accept/Decline actions. */}
                       {session.rescheduleRequest && session.rescheduleRequest.status === 'Pending_Approval' && (
                         <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left w-full animate-fade-in">
                           <div>
                             <span className="font-heading font-bold text-2xs uppercase tracking-wider text-amber-900 block">
                               ⏳ Reschedule Proposal Pending
                             </span>
-                            <p className="text-[11px] text-amber-800 mt-0.5">
-                              {session.rescheduleRequest.requesterName} proposed moving to: <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b>. Reason: "{session.rescheduleRequest.reason}".
-                            </p>
+                            {session.rescheduleRequest.proposedBy === currentUser?.uid ? (
+                              <p className="text-[11px] text-amber-800 mt-0.5">
+                                You proposed moving to: <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b> — waiting for your tutor to respond. The current time ({session.slot.day} at {session.slot.time}) stays in place until they accept.
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-amber-800 mt-0.5">
+                                {session.rescheduleRequest.requesterName} proposed moving to: <b>{session.rescheduleRequest.proposedSlot?.day} at {session.rescheduleRequest.proposedSlot?.time}</b>. Reason: "{session.rescheduleRequest.reason}".
+                              </p>
+                            )}
                           </div>
-                          {session.rescheduleRequest.proposedBy !== currentUser?.uid && (
+                          {session.rescheduleRequest.proposedBy === currentUser?.uid ? (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleCancelReschedule(session.id)}
+                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                              >
+                                Cancel Request
+                              </button>
+                            </div>
+                          ) : (
                             <div className="flex items-center gap-2 shrink-0">
                               <button
                                 type="button"

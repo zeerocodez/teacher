@@ -373,13 +373,13 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
                   <Calendar className="w-5 h-5 text-brand-clay" /> Upcoming Scheduled Sessions
                 </h3>
                 
-                {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation').length === 0 ? (
+                {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').length === 0 ? (
                   <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
                     No upcoming scheduled sessions. Ask your parent to book a slot from the marketplace.
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation').slice(0, 3).map((session, idx) => {
+                    {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').slice(0, 3).map((session, idx) => {
                       return (
                         <div key={session.id || idx} className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                           <div>
@@ -392,7 +392,7 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                                   : 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
                               }`}>
-                                {session.status}
+                                {session.status === 'Reschedule_Pending' ? 'Reschedule requested' : session.status}
                               </span>
                             </div>
                             <h4 className="font-heading font-bold text-brand-moss text-sm">
