@@ -1,19 +1,22 @@
-// ── Teacher Documentation Reminder Emails ──────────────────────────────────
-// Emails teachers whose vetting documentation is still incomplete, listing
-// exactly what THEY still have to provide, and points them at their
-// dashboard to finish. Runs from the existing daily escrow cron (see
-// maybeRunDocReminders in server.js) and from an admin manual trigger.
+// ── Teacher Application Reminder Emails ────────────────────────────────────
+// Emails teachers whose APPLICATION is still incomplete, listing exactly
+// which stages THEY still have to finish, and points them at their
+// dashboard to complete it. Runs from the existing daily escrow cron
+// (see maybeRunDocReminders in server.js) and from an admin manual
+// trigger.
+//
+// History: this sweep began as a DOCUMENTATION reminder (ID / degree /
+// CV uploads). The 5 Dec 2026 verification redesign retired document
+// vetting — documents can be faked — so the reminder now lists the
+// outstanding stages of the staged application, computed by the shared
+// application module. The exported names keep their historical shape
+// (computeMissingDocItems etc.) because admin tooling and tests import
+// them; what they compute is application stages.
 //
 // Honesty contract:
-//   - Missing items are computed from DIRECT field presence on the teacher
-//     record: an uploaded document counts as DONE even before an admin
-//     verifies it. This email is only ever about what the teacher can still
-//     do themselves — never about admin-side states ("verified by admin"
-//     is not something a teacher can act on, so it is never listed). This
-//     deliberately does NOT reuse the grade module's docChecked fallback,
-//     where an absent document field on an approved teacher counts as
-//     checked (documents held in admin records) — right for grading,
-//     wrong for a "please upload this" email.
+//   - Missing items are the application's own unmet stages — only ever
+//     things the teacher can still do themselves, never admin-side
+//     states ("approved by admin" is not listed).
 //   - Seed/demo fixture accounts never receive reminders.
 //   - At most one reminder per teacher per 7 days (lastDocReminderAt stamp
 //     on the teacher record); an admin-triggered run may force past the
@@ -21,12 +24,11 @@
 //   - With no mail provider configured, nothing is sent and the summary
 //     says so (skippedNoProvider) instead of pretending.
 
-import { MIN_BIO_CHARS } from '../../src/utils/bioRule.js';
-import { isPhotoStandardMet } from '../../src/utils/teacherGrade.js';
+import { getApplicationProgress } from '../../src/utils/teacherApplication.js';
 import { sendTransactionalEmail, isMailConfigured } from '../services/email.js';
 
 export const DOC_REMINDER_COOLDOWN_DAYS = 7;
-export const DOC_REMINDER_SUBJECT = 'Complete your EduVistar teacher documentation';
+export const DOC_REMINDER_SUBJECT = 'Complete your EduVistar teacher application';
 
 // Accounts guaranteed by the seed/bootstrap code in server.js — fixtures
 // for local flows and demos, never real teachers waiting on vetting.
@@ -41,13 +43,6 @@ const FIXTURE_EMAIL_DOMAIN = '@eduvista.com';
 const INACTIVE_STATUSES = new Set(['rejected', 'deleted', 'suspended', 'disabled', 'banned']);
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
-
-// A document counts as present only when it is a real hosted URL — the
-// same rule as src/utils/vettingPrechecks.js (blob:/data: URLs are dead
-// outside the uploader's browser and never count).
-function hasRealDocUrl(v) {
-  return typeof v === 'string' && v.trim().length > 0 && !v.startsWith('blob:') && !v.startsWith('data:');
-}
 
 function isRealEmail(v) {
   const s = str(v);
@@ -70,29 +65,15 @@ export function hasSocialLink(teacher) {
   return false;
 }
 
-// Plain-English list of what this teacher still has to provide, in the
-// order the vetting dossier presents them. Empty array = nothing the
-// teacher can act on is missing.
+// Plain-English list of what this teacher still has to finish: the
+// unmet stages of the staged application, in application order, each
+// with its detail line. Empty array = the application is complete — nothing
+// the teacher can act on is missing.
 export function computeMissingDocItems(teacher) {
-  const t = teacher || {};
-  const missing = [];
-
-  // A teacher whose identity is already verified automatically (Dojah
-  // NIN + selfie, server-written `verification` record) has satisfied the
-  // Government ID requirement — never nag them to upload the document.
-  const idAutoVerified = Boolean(t.verification && typeof t.verification === 'object' && t.verification.status === 'verified');
-  if (!hasRealDocUrl(t.govIdUrl ?? t.govId) && !idAutoVerified) missing.push('Government ID');
-  if (!hasRealDocUrl(t.degreeUrl ?? t.degree)) missing.push('Degree / qualification');
-  if (!hasRealDocUrl(t.cvUrl)) missing.push('CV');
-  if (!hasSocialLink(t)) missing.push('A social or professional profile link (e.g. LinkedIn)');
-  if (!isPhotoStandardMet(t)) missing.push('A profile photo that meets the standard (a clear headshot in good light)');
-  if (!hasRealDocUrl(t.videoUrl)) missing.push('Your intro video');
-  if (str(t.name).length < 3) missing.push('Your full name on your profile');
-  if (str(t.bio).length < MIN_BIO_CHARS) missing.push(`A short bio about yourself (at least ${MIN_BIO_CHARS} characters)`);
-  if (!(Array.isArray(t.subjects) && t.subjects.length > 0)) missing.push('The subjects you teach');
-  if (!(Number(t.rate) > 0)) missing.push('Your hourly rate');
-
-  return missing;
+  const progress = getApplicationProgress(teacher || {});
+  return progress.stages
+    .filter((s) => !s.met)
+    .map((s) => `${s.label} — ${s.detail}`);
 }
 
 export function isFixtureTeacher(teacher) {

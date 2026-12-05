@@ -339,7 +339,8 @@ export default function TeacherPublicProfile({
   const teacherAvatarSrc = getTeacherAvatar(teacher.avatar, teacher.name);
 
   // ALL trust wording on this page derives from the teacher's grade —
-  // Grade A/B may be called verified; Freemium is provisional, never verified.
+  // Grade A/B may be called verified; a teacher with no grade (application
+  // incomplete) never is.
   const trust = getTrustDisplay(teacher);
 
   // The rating shown in the header (Phase 3): the server's honest
@@ -356,11 +357,16 @@ export default function TeacherPublicProfile({
       : null);
 
   // Badge pills derive from the grade too, never from the raw badges array
-  // alone: a record can carry a stale 'badge-verified' while the teacher is
-  // still Provisional, and that pill must never render as VERIFIED for them.
-  const displayBadges = (teacher.badges || []).filter(Boolean).map(badge =>
-    badge === 'badge-verified' && !trust.verified ? 'badge-provisional' : badge
-  );
+  // alone: a record can carry a stale 'badge-verified' while the teacher's
+  // application is incomplete, and that pill must never render as VERIFIED
+  // for them. 'badge-bg-checked' is filtered OUT entirely (5 Dec 2026):
+  // the platform no longer performs background/document checks, so the
+  // pill would claim a check that does not exist.
+  const displayBadges = (teacher.badges || []).filter(Boolean)
+    .filter(badge => badge !== 'badge-bg-checked')
+    .map(badge =>
+      badge === 'badge-verified' && !trust.verified ? 'badge-provisional' : badge
+    );
 
   // The public rate card's booking button hands over to the booking panel:
   // on mobile that panel lives behind the Booking tab, so switch to it
@@ -834,8 +840,8 @@ export default function TeacherPublicProfile({
             Other platforms say "verified". EduVistar shows you the checklist.
           </p>
           <p className="mt-1 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
-            {getTeacherGrade(teacher).grade === 'Freemium'
-              ? 'This teacher is PROVISIONAL (Freemium): vetting is not complete and they are not verified. The checklist below shows openly what is still outstanding.'
+            {getTeacherGrade(teacher).grade === null
+              ? 'This teacher has not completed the EduVistar application yet, so they are not verified and are not featured in the directory. The checklist below shows openly what is still outstanding.'
               : 'This grade is worked out from the checklist below — the same criteria, checked the same way, for every teacher on EduVistar.'}
           </p>
           <div className="mt-4"><GradeCriteriaList teacher={teacher} /></div>

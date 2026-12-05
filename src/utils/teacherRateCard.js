@@ -12,7 +12,8 @@
 //    `rate` as minor units (server/lib/security.js getTeacherRateMinor).
 //    The card therefore prints rate / 100, formatted as ₦.
 //  - the grade badge follows getTeacherGrade() semantics: Grade A/B carry
-//    "verified" wording; a Freemium/Provisional teacher NEVER does.
+//    the grade wording; a teacher with no grade (application incomplete)
+//    NEVER does.
 //  - every "why parents choose" point is emitted ONLY when its signal is
 //    actually true on the record (see buildWhyPoints). Nothing is invented:
 //    no ratings, no review counts, no student counts, no free-trial or
@@ -21,6 +22,7 @@
 //    send) is the platform point on the card.
 
 import { getTeacherGrade, hasAcademyCertification } from './teacherGrade.js';
+import { isRegistrationComplete } from './teacherApplication.js';
 import { getInitials } from './avatar.js';
 import { realPhotoSrc } from './shareCard.js';
 import { teacherProfileUrl, normalizeUsername } from './teacherUsername.js';
@@ -51,19 +53,22 @@ function cityOf(t) {
 // ── Trust Shield ──────────────────────────────────────────────────────────
 // The teacher's own dashboard payload is the RAW record — it carries no
 // trustShield. The shield exists only on the public payload, where the
-// server DERIVES it in buildPublicTeacherRecord (server/server.js) from
-// `verified`, `tier` and `lessonModes`. The card derives it from those
-// same source fields with the same formulas, so the card can never claim
-// more than the teacher's public profile already shows. A record that
-// does carry a trustShield (public/slim payloads) is used as-is.
+// server DERIVES it in buildPublicTeacherRecord (server/server.js). Under
+// the 5 Dec 2026 model the derivation is registration completeness (the
+// completed application IS the verification — no document checks exist
+// to report) plus lesson modes for the home flag. The card derives it
+// from the same facts with the same formulas, so the card can never
+// claim more than the teacher's public profile already shows. A record
+// that does carry a trustShield (public/slim payloads) is used as-is.
 export function deriveTrustShield(teacher) {
   const t = teacher || {};
   const modes = lessonModesOf(t);
+  const complete = isRegistrationComplete(t);
   return {
-    identityVerified: !!t.verified,
-    credentialsVerified: !!t.verified && (t.tier === 'Grade A' || t.tier === 'Grade B'),
-    homeLessonCleared: !!t.verified && modes.includes('home'),
-    interviewPassed: !!t.verified && t.tier === 'Grade A',
+    identityVerified: complete,
+    credentialsVerified: complete,
+    homeLessonCleared: complete && modes.includes('home'),
+    interviewPassed: complete,
   };
 }
 
@@ -121,9 +126,13 @@ export function buildWhyPoints(teacher) {
   const points = [];
   const exams = examSpecialisms(t.curricula);
   if (exams.length > 0) points.push(`${joinExams(exams)} exam-prep specialist`);
-  if (shield.identityVerified) points.push('Government ID verified by EduVistar');
-  if (shield.credentialsVerified) points.push('Degree & credentials verified');
-  if (shield.homeLessonCleared) points.push('Home-lesson documents reviewed by our admin team');
+  // Why-point wording follows what the shield flags MEAN under the
+  // 5 Dec 2026 model: the completed application is the verification.
+  // The old document-check wordings (ID verified / degree verified /
+  // documents reviewed) described checks that no longer exist.
+  if (shield.identityVerified) points.push('Completed the full EduVistar application');
+  if (shield.credentialsVerified) points.push('Written interview & intro video on file');
+  if (shield.homeLessonCleared) points.push('Offers home lessons');
   if (hasAcademyCertification(t)) points.push('EduVistar Academy Certified');
   points.push(PLATFORM_WHY_POINT);
   return points.slice(0, 4);
@@ -154,11 +163,11 @@ export function buildHookLine(teacher) {
 
 // ── Grade badge ───────────────────────────────────────────────────────────
 // Wording mirrors the approved card design and getTeacherGrade labels.
-// Freemium/Provisional gets NO "verified" wording anywhere — the pill
-// simply names the platform.
+// A teacher with no grade (application incomplete) gets NO grade wording
+// anywhere — the pill simply names the platform.
 function badgeFor(grade) {
-  if (grade === 'Grade A') return { text: '✓ ELITE VERIFIED · GRADE A', kind: 'gold' };
-  if (grade === 'Grade B') return { text: '✓ VERIFIED PROFESSIONAL · GRADE B', kind: 'emerald' };
+  if (grade === 'Grade A') return { text: '✓ ACADEMY CERTIFIED · GRADE A', kind: 'gold' };
+  if (grade === 'Grade B') return { text: '✓ VERIFIED TEACHER · GRADE B', kind: 'emerald' };
   return { text: 'EDUVISTAR TUTOR', kind: 'neutral' };
 }
 

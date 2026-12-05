@@ -1,6 +1,6 @@
 # EduVistar (EduVista Africa)
 
-> EduVistar is a Nigerian tutoring marketplace where parents hire private tutors whose vetting is public. Every tutor carries a published grade — Grade A Elite Verified, Grade B Verified Professional, or Freemium Provisional — with the full vetting checklist visible on their profile. Lesson fees are held in escrow and released only when the lesson happens, and parents receive a written Communication Book report after every lesson.
+> EduVistar is a Nigerian tutoring marketplace where parents hire private tutors whose verification is public. Every tutor in the directory carries a published grade — Grade B Verified Teacher, or Grade A Academy Certified — earned by completing the full staged application (the questions, a written interview answer and an intro video); Grade A adds completion of the EduVistar Academy course. Lesson fees are held in escrow and released only when the lesson happens, and parents receive a written Communication Book report after every lesson.
 
 ## What EduVistar is
 
@@ -17,9 +17,9 @@
 
 ## Tutor grades (public, criteria in the open)
 
-- Grade A — Elite Verified: identity, degree, CV and background check verified; intro video and photo to standard; Elite Teachers Academy certified; and either 5+ years of experience or a 4.8+ rating from at least 10 real parent reviews.
-- Grade B — Verified Professional: identity, degree and CV checked by the admin team during vetting; complete profile; photo to standard.
-- Freemium — Provisional: registered but vetting is NOT complete. A Provisional tutor is never described as verified, and the outstanding items are listed openly on their profile.
+- Grade B — Verified Teacher: the teacher completed the full EduVistar application — the staged questions, the written interview answer and the intro video — and was approved. The application is the verification: EduVistar does not vet by uploaded documents, which can be faked.
+- Grade A — Academy Certified: everything Grade B requires, plus completion of the EduVistar Academy course. The course is the only difference between the two grades.
+- A teacher whose application is not complete is not featured in the directory.
 
 ## Pricing
 
@@ -28,14 +28,14 @@
 
 ## For teachers
 
-- Teachers join EduVistar, complete vetting (government ID, degree, CV, photo and intro-video standards), earn their public grade, set their own rates and schedules, and are paid from escrow after each delivered lesson. Academy certification through the Elite Teachers Academy is one requirement for Grade A.
+- Teachers join EduVistar, complete the staged application (the questions, a written interview answer and a YouTube intro video — no document uploads), are approved, set their own rates and schedules, and are paid from escrow after each delivered lesson. Completing the EduVistar Academy course upgrades a teacher from Grade B to Grade A.
 
 ## Key links
 
 - Homepage: https://eduvistar.com/
 - Tutor directory: https://eduvistar.com/#marketplace
 - How grades work: https://eduvistar.com/#protocol
-- Elite Teachers Academy: https://eduvistar.com/#academy
+- EduVistar Academy: https://eduvistar.com/#academy
 
 ## Contact
 

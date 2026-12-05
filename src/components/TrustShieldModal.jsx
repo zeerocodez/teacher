@@ -1,64 +1,43 @@
 import React from 'react';
-import { X, ShieldCheck, CheckCircle2, UserCheck, GraduationCap, Home, Video } from 'lucide-react';
-import { getTeacherGrade, isVideoStandardMet } from '../utils/teacherGrade';
+import { X, ShieldCheck, ClipboardCheck, GraduationCap } from 'lucide-react';
+import { getTeacherGrade } from '../utils/teacherGrade';
 
+// The Trust Shield under the 5 Dec 2026 verification model: exactly
+// two statements can be true of a teacher, and this modal shows those
+// two — the completed application (Grade B) and the Academy course
+// (Grade A). The old document-check rows (ID/NIN, degree audits,
+// home-lesson document review, audition) described checks the new
+// model does not perform — documents can be faked, so the application
+// questions and the intro video are the verification — and they are
+// gone rather than reworded.
 export default function TrustShieldModal({ isOpen, onClose, tutor }) {
   if (!isOpen || !tutor) return null;
 
-  const isHomeTutor = Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home');
-
-  // Every status below is DERIVED from this tutor's actual record — the
-  // shared grade module's criteria (which read the trustShield flags, real
-  // document signals and admin approval). A check that has not happened is
-  // shown honestly as "Not yet verified", never as passed.
-  const criteria = Object.fromEntries(getTeacherGrade(tutor).criteria.map(c => [c.key, c.met]));
-  const NOT_YET = 'Not yet verified';
-  const notYetDesc = 'This check has not been completed for this tutor yet.';
-  const statusFor = (met, okText) => (met ? okText : NOT_YET);
+  const g = getTeacherGrade(tutor);
+  const criteria = Object.fromEntries(g.criteria.map(c => [c.key, c.met]));
   const badgeFor = (met) => (met ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+  const statusFor = (met, okText) => (met ? okText : 'Not yet');
 
   const trustTiers = [
     {
-      icon: UserCheck,
-      title: "Government ID & NIN Verification",
-      met: criteria.identity === true,
-      status: statusFor(criteria.identity, "Verified ✓"),
-      badgeColor: badgeFor(criteria.identity),
-      desc: criteria.identity
-        ? "Identity verified against the Nigerian National Identity Management Commission (NIMC) or international passport with biometric face-match."
-        : notYetDesc
+      icon: ClipboardCheck,
+      title: "Application & Video Interview",
+      met: criteria.application === true,
+      status: statusFor(criteria.application, "Complete ✓"),
+      badgeColor: badgeFor(criteria.application),
+      desc: criteria.application
+        ? "This teacher completed the full EduVistar application — the staged questions, the written interview answer and the intro video — and was approved. That application is the verification: EduVistar does not vet by documents, which can be faked."
+        : "This teacher's application is not complete yet, so they are not featured in the directory."
     },
     {
       icon: GraduationCap,
-      title: "Academic Degrees & Certifications",
-      met: criteria.degree === true,
-      status: statusFor(criteria.degree, "Audited ✓"),
-      badgeColor: badgeFor(criteria.degree),
-      desc: criteria.degree
-        ? "University transcripts, B.Sc / B.Ed certificates, and teaching credentials have been independently checked by EduVista administrators."
-        : notYetDesc
-    },
-    {
-      icon: Home,
-      title: "Home-Lesson Documents Review",
-      met: isHomeTutor ? criteria.background === true : null,
-      status: isHomeTutor ? statusFor(criteria.background, "Reviewed ✓") : "N/A (Online Only)",
-      badgeColor: isHomeTutor ? badgeFor(criteria.background) : "bg-brand-moss/10 text-brand-moss",
-      desc: !isHomeTutor
-        ? "Educator teaches exclusively online. In-person home visits are disabled, so no home-lesson document review is required for online-only delivery."
-        : criteria.background
-        ? "This tutor's home-lesson documents have been reviewed by our admin team."
-        : notYetDesc
-    },
-    {
-      icon: Video,
-      title: "Pedagogy & Teaching Audition",
-      met: isVideoStandardMet(tutor),
-      status: statusFor(isVideoStandardMet(tutor), "Passed ✓"),
-      badgeColor: badgeFor(isVideoStandardMet(tutor)),
-      desc: isVideoStandardMet(tutor)
-        ? "Assessed for clarity of communication, patience, curriculum mastery (WAEC, British, American), and engagement style."
-        : notYetDesc
+      title: "EduVistar Academy Course",
+      met: criteria.academy === true,
+      status: statusFor(criteria.academy, "Completed ✓"),
+      badgeColor: badgeFor(criteria.academy),
+      desc: criteria.academy
+        ? "This teacher completed the EduVistar Academy course — the only difference between Grade A and Grade B."
+        : "Not yet completed. The Academy course is the only step between Grade B and Grade A."
     }
   ];
 
@@ -79,13 +58,13 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
             <ShieldCheck className="w-7 h-7" />
           </div>
           <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
-            EduVista Vetting Standard
+            EduVistar Verification
           </span>
           <h3 className="font-heading font-extrabold text-xl text-brand-moss">
             {tutor.name}'s Trust Shield
           </h3>
           <p className="text-[11px] text-brand-charcoal/65 mt-1">
-            Each row shows the live status of that check for this tutor — nothing is marked passed until it has actually been verified.
+            Two things can be true of a teacher here — a completed application, and the Academy course. Both are shown exactly as they stand.
           </p>
         </div>
 

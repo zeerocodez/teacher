@@ -3053,19 +3053,19 @@ export default function TeacherDashboard({
                   <TeacherGradeBadge teacher={{ ...teacherProfile, avatar, videoUrl }} showWhy={false} size="lg" />
                 </div>
                 <p className="mt-2 font-sans text-xs text-brand-charcoal/70 leading-relaxed">
-                  This is the exact grade parents see on your profile, with the same checklist. Grades are worked out from your verified documents, video, photo and record — nothing is hidden.
+                  This is the exact grade parents see on your profile, with the same checklist. Grades are worked out from your application — the staged questions, your written interview answer and your intro video — plus the Academy course for Grade A. Nothing is hidden.
                 </p>
                 <div className="mt-4">
                   <GradeCriteriaList teacher={{ ...teacherProfile, avatar, videoUrl }} />
                 </div>
                 {(() => {
                   const g = getTeacherGrade({ ...teacherProfile, avatar, videoUrl });
-                  if (!g.nextGrade) return <p className="mt-3 font-sans text-xs font-bold text-amber-700">You hold the highest grade — Grade A. Keep your documents and Academy certification current.</p>;
+                  if (!g.nextGrade) return <p className="mt-3 font-sans text-xs font-bold text-amber-700">You hold the highest grade — Grade A. Keep your application and Academy certification current.</p>;
                   return (
                     <div className="mt-4 rounded-xl bg-brand-cream/60 border border-brand-moss/10 px-4 py-3">
                       <p className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">How to reach {g.nextGrade}</p>
                       {g.missingForNext.length === 0
-                        ? <p className="font-sans text-xs text-brand-charcoal/70 mt-1">You meet every criterion — your grade updates when an admin confirms your tier, or automatically from your record.</p>
+                        ? <p className="font-sans text-xs text-brand-charcoal/70 mt-1">You meet every criterion — your grade updates automatically from your record.</p>
                         : <ul className="mt-1.5 list-disc pl-4 space-y-1">{g.missingForNext.map(m => <li key={m.key} className="font-sans text-xs text-brand-charcoal/80">{m.label}</li>)}</ul>}
                     </div>
                   );

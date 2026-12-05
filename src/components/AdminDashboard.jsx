@@ -50,6 +50,7 @@ import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
+import { getApplicationProgress } from '../utils/teacherApplication';
 import { levelLabel } from '../utils/gradeLevels';
 import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
@@ -1645,9 +1646,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
       const isApproved = ['Approve', 'ApproveGradeA', 'ApproveGradeB', 'ApproveFreemium', 'Activate'].includes(action);
       const newStatus = isApproved ? 'verified' : (action === 'Reject' || action === 'Suspend' ? 'rejected' : 'needs_revision');
-      const newTier = action === 'ApproveGradeA' ? 'Grade A' : (action === 'ApproveGradeB' ? 'Grade B' : (action === 'ApproveFreemium' ? 'Freemium' : undefined));
+      // Grades are DERIVED, never decided (5 Dec 2026): every approval
+      // action is the same plain approval — the grade follows from the
+      // application + Academy facts on the record.
       // ReinstateBookings touches ONLY the no-show pause — the
-      // teacher's status, verification and tier are not decisions here.
+      // teacher's status and verification are not decisions here.
       const isReinstateBookings = action === 'ReinstateBookings';
 
       setApplications(prev => prev.map(a => {
@@ -1656,8 +1659,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           return {
             ...a,
             status: newStatus,
-            verified: isApproved,
-            tier: newTier || a.tier
+            verified: isApproved
           };
         }
         return a;
@@ -1669,16 +1671,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           : {
             ...prev,
             status: newStatus,
-            verified: isApproved,
-            tier: newTier || prev.tier
+            verified: isApproved
           }));
       }
 
       const actionLabels = {
-        ApproveGradeA: "Elevated to Grade A Elite VVIP Tutor 👑",
-        ApproveGradeB: "Approved as Grade B Verified Tutor 🛡️",
-        ApproveFreemium: "Approved as Standard Educator 🆓",
-        Approve: "Approved as Verified Tutor ✓",
+        ApproveGradeA: "Application Approved ✓",
+        ApproveGradeB: "Application Approved ✓",
+        ApproveFreemium: "Application Approved ✓",
+        Approve: "Application Approved ✓",
         RequestRevisions: "Requested Credential Revisions 🔄",
         Reject: "Application Declined ❌",
         Suspend: "Educator Profile Suspended ⏸️",
@@ -1702,7 +1703,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   const handleRequestMoreInfo = (teacherUid) => {
-    const reason = prompt("Enter specific documents or revisions required from candidate:", "Please re-upload a clear government ID and recent university certificate.");
+    const reason = prompt("Enter what the candidate still needs to complete in their application:", "Please complete the outstanding sections of your application — check your progress bar for what is missing.");
     if (!reason) return;
     handleRespond(teacherUid, 'RequestRevisions', reason);
   };
@@ -3766,56 +3767,52 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         )}
                       </div>
 
-                      {/* 1-CLICK TIER APPROVAL & DECISION ACTION SUITE */}
+                      {/* APPLICATION PROGRESS — the staged application's
+                          own stages (5 Dec 2026 model): which are complete
+                          and which are outstanding, derived server-side
+                          rules via the shared module. */}
+                      {(() => {
+                        const progress = getApplicationProgress(selectedApp);
+                        return (
+                          <div className="pt-4 border-t border-brand-moss/10">
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold mb-2">
+                              APPLICATION PROGRESS — {progress.percent}% COMPLETE{progress.complete ? ' · READY TO FEATURE' : ''}
+                            </span>
+                            <ul className="space-y-1.5">
+                              {progress.stages.map(s => (
+                                <li key={s.key} className="flex items-start gap-2 text-[11px] font-sans">
+                                  <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-brand-clay font-bold'}>{s.met ? '✓' : '○'}</span>
+                                  <span className="text-brand-charcoal/85"><b>{s.label}</b> — {s.met ? 'complete' : 'outstanding'}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            <p className="text-[10px] font-sans text-brand-charcoal/55 mt-2">
+                              Grade is derived, never assigned: complete application = Grade B; + Academy course = Grade A. Only complete, approved applications are featured in the directory.
+                            </p>
+                          </div>
+                        );
+                      })()}
+
+                      {/* APPLICATION DECISION SUITE — one approval (5 Dec
+                          2026): grades are derived from the record, so
+                          there are no tier buttons anymore. */}
                       <div className="space-y-3 pt-4 border-t border-brand-moss/10">
                         <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">
-                          ADMINISTRATIVE TIER DECISION SUITE
+                          APPLICATION DECISION
                         </span>
 
-                        {/* Top Tier Approval Buttons */}
                         <div className="grid grid-cols-1 gap-2.5">
-                          {/* Option 1: Grade A Elite VVIP */}
                           <button
-                            onClick={() => handleRespond(selectedApp.uid, 'ApproveGradeA')}
+                            onClick={() => handleRespond(selectedApp.uid, 'Approve')}
                             disabled={loading}
-                            className="w-full btn-magnetic py-3 px-4 bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-md transition-all group"
-                          >
-                            <span className="flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 text-amber-200 animate-spin" />
-                              <span>👑 Approve as Grade A Elite VVIP</span>
-                            </span>
-                            <span className="font-mono text-[9px] bg-white/20 px-2 py-0.5 rounded text-white font-normal">
-                              ₦100k+/mo Floor
-                            </span>
-                          </button>
-
-                          {/* Option 2: Grade B Verified */}
-                          <button
-                            onClick={() => handleRespond(selectedApp.uid, 'ApproveGradeB')}
-                            disabled={loading}
-                            className="w-full btn-magnetic py-2.5 px-4 bg-brand-moss hover:bg-brand-moss/95 text-white rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-md transition-all"
+                            className="w-full btn-magnetic py-3 px-4 bg-brand-moss hover:bg-brand-moss/95 text-white rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-md transition-all"
                           >
                             <span className="flex items-center gap-2">
                               <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                              <span>🛡️ Approve as Grade B Verified Tutor</span>
+                              <span>🛡️ Approve Application</span>
                             </span>
                             <span className="font-mono text-[9px] bg-white/10 px-2 py-0.5 rounded text-white/80 font-normal">
-                              Standard Vetted
-                            </span>
-                          </button>
-
-                          {/* Option 3: Standard Freemium */}
-                          <button
-                            onClick={() => handleRespond(selectedApp.uid, 'ApproveFreemium')}
-                            disabled={loading}
-                            className="w-full py-2.5 px-4 bg-white border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between transition-all"
-                          >
-                            <span className="flex items-center gap-2">
-                              <UserCheck className="w-4 h-4 text-brand-clay" />
-                              <span>🆓 Approve as Standard (Freemium)</span>
-                            </span>
-                            <span className="font-mono text-[9px] text-brand-charcoal/50 font-normal">
-                              Open Profile
+                              Grade follows the record
                             </span>
                           </button>
                         </div>
@@ -3904,9 +3901,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-brand-moss/5">
                   {[
                     { id: 'all', label: `All Grades (${applications.length})` },
-                    { id: 'grade_a', label: `👑 Grade A Elite (${applications.filter(a => a.tier === 'Grade A' || a.isEliteVip || (a.badges || []).includes('badge-grade-a')).length})` },
-                    { id: 'grade_b', label: `🛡️ Grade B Verified (${applications.filter(a => (a.tier === 'Grade B' || a.verified) && !a.isEliteVip && !(a.badges || []).includes('badge-grade-a')).length})` },
-                    { id: 'freemium', label: `🆓 Standard (${applications.filter(a => a.tier === 'Freemium').length})` }
+                    { id: 'grade_a', label: `👑 Grade A (${applications.filter(a => a.tier === 'Grade A').length})` },
+                    { id: 'grade_b', label: `🛡️ Grade B (${applications.filter(a => a.tier === 'Grade B').length})` },
+                    { id: 'incomplete', label: `○ Incomplete (${applications.filter(a => a.tier === 'Incomplete').length})` }
                   ].map(tab => (
                     <button
                       key={tab.id}
@@ -3944,16 +3941,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   }
 
                   if (directoryFilter === 'grade_a') {
-                    return t.tier === 'Grade A' || t.isEliteVip || (t.badges || []).includes('badge-grade-a');
+                    return t.tier === 'Grade A';
                   }
                   if (directoryFilter === 'grade_b') {
-                    return (t.tier === 'Grade B' || t.verified) && !t.isEliteVip && !(t.badges || []).includes('badge-grade-a');
+                    return t.tier === 'Grade B';
                   }
                   if (directoryFilter === 'pending') {
                     return t.status === 'pending_approval' || t.status === 'onboarding';
                   }
-                  if (directoryFilter === 'freemium') {
-                    return t.tier === 'Freemium';
+                  if (directoryFilter === 'incomplete') {
+                    return t.tier === 'Incomplete';
                   }
                   return true;
                 });
@@ -3979,7 +3976,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filtered.map(teacher => {
-                      const isGradeA = teacher.tier === 'Grade A' || teacher.isEliteVip || (teacher.badges || []).includes('badge-grade-a');
+                      const teacherGrade = getTeacherGrade(teacher).grade;
+                      const isGradeA = teacherGrade === 'Grade A';
                       const isPending = teacher.status === 'pending_approval' || teacher.status === 'onboarding';
                       const isSuspended = teacher.status === 'suspended';
 
@@ -4022,7 +4020,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   ? 'bg-amber-50 border-amber-200 text-amber-700'
                                   : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                               }`}>
-                                {isGradeA ? '👑 Grade A' : isPending ? '⏳ Pending' : '🛡️ Grade B'}
+                                {isGradeA ? '👑 Grade A' : isPending ? '⏳ Pending' : teacherGrade === 'Grade B' ? '🛡️ Grade B' : '○ Application Incomplete'}
                               </span>
                             </div>
 
@@ -4102,36 +4100,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               <Clipboard className="w-3.5 h-3.5" /> Inspect Dossier & Credentials
                             </button>
 
-                            {/* 1-Click Promote / Demote */}
+                            {/* Approval — grades are derived (5 Dec 2026),
+                                so there is exactly one approval action. */}
                             <div className="flex gap-2">
-                              {isPending ? (
-                                <>
-                                  <button
-                                    onClick={() => handleRespond(teacher.uid, 'ApproveGradeB')}
-                                    className="flex-1 py-1.5 bg-brand-moss hover:bg-brand-moss/90 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
-                                  >
-                                    Approve B
-                                  </button>
-                                  <button
-                                    onClick={() => handleRespond(teacher.uid, 'ApproveGradeA')}
-                                    className="flex-1 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
-                                  >
-                                    Elevate A 👑
-                                  </button>
-                                </>
-                              ) : isGradeA ? (
+                              {isPending && (
                                 <button
-                                  onClick={() => handleRespond(teacher.uid, 'ApproveGradeB')}
-                                  className="flex-1 py-1.5 border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
+                                  onClick={() => handleRespond(teacher.uid, 'Approve')}
+                                  className="flex-1 py-1.5 bg-brand-moss hover:bg-brand-moss/90 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
                                 >
-                                  Demote to Grade B
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => handleRespond(teacher.uid, 'ApproveGradeA')}
-                                  className="flex-1 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
-                                >
-                                  👑 Promote to Grade A Elite
+                                  Approve Application
                                 </button>
                               )}
 
@@ -5767,7 +5744,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                       </span>
                                       {m.provisional && (
                                         <span className="font-mono text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 uppercase tracking-wide">
-                                          Provisional
+                                          Application incomplete
                                         </span>
                                       )}
                                       <span className="font-mono text-[9px] text-brand-charcoal/45">

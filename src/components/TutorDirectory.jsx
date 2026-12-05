@@ -87,7 +87,7 @@ export default function TutorDirectory({
   const [selectedStage, setSelectedStage] = useState(() => savedFilters?.selectedStage ?? 'All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
   const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
   const [selectedExperience, setSelectedExperience] = useState(() => savedFilters?.selectedExperience ?? 'All');
-  const [selectedGrade, setSelectedGrade] = useState(() => savedFilters?.selectedGrade ?? 'All'); // 'All' | 'Grade A' | 'Grade B' | 'Freemium' — via the ONE shared grade module
+  const [selectedGrade, setSelectedGrade] = useState(() => savedFilters?.selectedGrade ?? 'All'); // 'All' | 'Grade A' | 'Grade B' — via the ONE shared grade module
   const [selectedAvailability, setSelectedAvailability] = useState(() => savedFilters?.selectedAvailability ?? []); // subset of ['evenings','weekends'] — declared-grid facets only (utils/availability)
   const [rateFilterTier, setRateFilterTier] = useState(() => savedFilters?.rateFilterTier ?? 'All'); // 'All' | 'under_3500' | '3500_5000' | 'above_5000' | 'custom'
   const [maxHourlyRate, setMaxHourlyRate] = useState(() => savedFilters?.maxHourlyRate ?? 15000); // in standard NGN units
@@ -617,7 +617,7 @@ export default function TutorDirectory({
             Tutor Directory — Grades in the Open
           </h2>
           <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
-            Other platforms say "verified". We show you the checklist: every tutor here carries a public grade — Grade A, Grade B, or Provisional — and every profile lists, item by item, what has been checked and what is still outstanding. Every lesson is paid through escrow, released only after the lesson happens.
+            Other platforms say "verified". We show you the checklist: every tutor here completed the full application — the staged questions, a written interview answer and an intro video — and carries a public grade: Grade B, or Grade A for teachers who also completed the EduVistar Academy course. Every lesson is paid through escrow, released only after the lesson happens.
           </p>
         </div>
 

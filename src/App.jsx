@@ -2308,7 +2308,7 @@ export default function App() {
               },
               {
                 q: "How do I know the tutor is really qualified?",
-                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the checklist behind it: government ID, degree and CV checked by our admin team, photo and intro-video standards, and for Grade A, home-lesson documents reviewed by our admin team and Elite Teachers Academy certification. Grade A and Grade B tutors have completed vetting. A tutor still being vetted is labelled Provisional, with the missing items listed openly on their profile."
+                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the two facts behind it. Grade B means the tutor completed the full application — the staged questions, a written interview answer and an intro video — and was approved. Grade A means all of that, plus they completed the EduVistar Academy course. EduVistar does not vet by documents, which can be faked — the application and the video are the verification. A teacher whose application is not complete is not featured in the directory at all."
               },
               {
                 q: "Can I change my child's tutor?",

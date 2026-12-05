@@ -3,7 +3,7 @@ import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, 
 import { getTeacherAvatar, handleAvatarError, getTeacherCardCover } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { isBioValid } from '../utils/bioRule';
-import { getTeacherGrade, getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
+import { getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
 
 export default function Marketplace({ 
   teachers = [], 
@@ -206,7 +206,7 @@ export default function Marketplace({
           Find Your Perfect Instructor
         </h2>
         <p className="font-sans text-sm text-brand-charcoal/70 mt-3 max-w-xl mx-auto">
-          Every educator is publicly graded — Grade A, Grade B or Provisional — and the full vetting checklist is visible on each profile, so you can see exactly what has been checked before you book.
+          Every educator here completed the full EduVistar application and is publicly graded — Grade B, or Grade A for those who also completed the Academy course — and the checklist behind the grade is visible on each profile, so you can see exactly what stands behind it before you book.
         </p>
       </div>
 
@@ -482,7 +482,6 @@ export default function Marketplace({
           const formattedStandardRate = formatCurrency(convertedStandardRate, selectedCurrency);
           const teacherId = teacher.username || teacher.uid || teacher.id;
           const trust = getTrustDisplay(teacher);
-          const backgroundMet = getTeacherGrade(teacher).criteria.find(c => c.key === 'background')?.met === true;
           const cover = getTeacherCardCover(teacher);
 
           return (
@@ -568,13 +567,10 @@ export default function Marketplace({
                             </span>
                           );
                         }
-                        if (badge === 'badge-bg-checked' && backgroundMet) {
-                          return (
-                            <span key={badge} className="bg-amber-50/80 border border-brand-clay/30 text-brand-clay font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full shadow-sm flex items-center gap-1 whitespace-nowrap">
-                              <ShieldCheck className="w-2.5 h-2.5 text-brand-clay fill-brand-clay/10" /> DOCUMENTS REVIEWED
-                            </span>
-                          );
-                        }
+                        // 'badge-bg-checked' renders NOTHING (5 Dec 2026):
+                        // document review and background screening were
+                        // retired by the redesign, so that pill would claim
+                        // a check that does not exist.
                         return null;
                       })}
                     </div>
