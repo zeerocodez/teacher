@@ -1642,9 +1642,9 @@ export default function ParentDashboard({
                           <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <p className="text-[11px] text-amber-900 leading-snug">
                               {session.endedByRole === 'Teacher' ? (
-                                <><b>Ended by your tutor</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Please confirm the lesson to release payment — or report an issue if it was not delivered.</>
+                                <><b>Ended by your tutor</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Sign off to release {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} from escrow to {session.teacherName} and complete this lesson — or report an issue if it was not delivered.</>
                               ) : (
-                                <><b>You ended this lesson</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Confirm the lesson to release payment to your tutor.</>
+                                <><b>You ended this lesson</b> after {session.lessonElapsedMinutes ?? 0} of 60 minutes. Sign off to release {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} from escrow to {session.teacherName} and complete this lesson.</>
                               )}
                             </p>
                             <button
@@ -1653,7 +1653,7 @@ export default function ParentDashboard({
                               className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
                               title="Sign off that lesson was delivered and release escrow to educator"
                             >
-                              <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
+                              <CheckCircle2 className="w-3 h-3" /> Sign Off & Release Payment
                             </button>
                           </div>
                         )}
@@ -1717,7 +1717,7 @@ export default function ParentDashboard({
                                 className="py-2 px-3.5 min-h-[44px] bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs cursor-pointer"
                                 title="Report that your tutor did not arrive — the amount held for this lesson returns to your wallet in full"
                               >
-                                Report No-Show
+                                Report Teacher No-Show
                               </button>
                               <button
                                 type="button"
@@ -1893,9 +1893,9 @@ export default function ParentDashboard({
                               <button
                                 disabled
                                 className="py-1.5 px-3 min-h-[44px] bg-brand-charcoal/10 text-brand-charcoal/40 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center cursor-not-allowed"
-                                title="Waiting for teacher to submit the class link"
+                                title="Your tutor adds the lesson link — you'll be able to join from here once it's set. Nothing is needed from you."
                               >
-                                Link Pending
+                                Waiting for {session.teacherName}'s class link
                               </button>
                             )}
                             <button
@@ -1923,18 +1923,18 @@ export default function ParentDashboard({
                               type="button"
                               onClick={() => handleReportNoShow(session)}
                               className="py-1.5 px-3 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
-                              title="Report educator absence or no-show"
+                              title="Report that your tutor did not arrive — the full amount held for this lesson returns to your wallet"
                             >
-                              Report No-Show
+                              Report Teacher No-Show
                             </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}
                               className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
-                              title="Sign off that lesson was delivered and release escrow to educator"
+                              title={`Sign off to release the payment held in escrow to ${session.teacherName} and complete this lesson`}
                             >
-                              <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
+                              <CheckCircle2 className="w-3 h-3" /> Sign Off & Release Payment
                             </button>
                             <button
                               onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : onOpenChat(session)}
@@ -1944,6 +1944,15 @@ export default function ParentDashboard({
                               <UserCheck className="w-4 h-4" />
                             </button>
                           </div>
+                        )}
+                        {/* Waiting-on-the-tutor state, stated plainly: the
+                            lesson cannot be joined until the tutor adds
+                            the class link, and nothing is needed from the
+                            parent (persona review §9, row 2). */}
+                        {!hasUsableClassLink(session) && (
+                          <p className="text-[11px] text-brand-charcoal/55 mt-2">
+                            Your tutor adds the lesson link. You'll be able to join from here once it's set — nothing is needed from you.
+                          </p>
                         )}
                       </div>
 
@@ -3206,8 +3215,13 @@ export default function ParentDashboard({
                   disabled={topupLoading}
                   className="btn-magnetic w-full py-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2"
                 >
-                  {topupLoading ? 'Processing Checkout...' : 'Authorize Wallet Deposit'}
+                  {topupLoading ? 'Processing…' : 'Top Up Wallet'}
                 </button>
+                {topupMethod === 'paystack' && (
+                  <p className="text-[11px] text-brand-charcoal/55 text-center leading-relaxed">
+                    You'll pay on Paystack's secure page. Your wallet is credited with the amount Paystack verifies.
+                  </p>
+                )}
               </form>
             </div>
 

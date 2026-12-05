@@ -1436,19 +1436,28 @@ export default function TeacherDashboard({
                           </>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 w-full md:w-auto">
-                        <button
-                          onClick={() => handleBookingRespond(request.id, 'Confirm')}
-                          className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          onClick={() => handleBookingRespond(request.id, 'Reject')}
-                          className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] border border-brand-clay hover:bg-brand-clay hover:text-white text-brand-clay rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-all duration-300"
-                        >
-                          Reject
-                        </button>
+                      <div className="w-full md:w-auto">
+                        <div className="flex items-center gap-3 w-full md:w-auto">
+                          <button
+                            onClick={() => handleBookingRespond(request.id, 'Confirm')}
+                            className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
+                          >
+                            Confirm Booking
+                          </button>
+                          <button
+                            onClick={() => handleBookingRespond(request.id, 'Reject')}
+                            className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] border border-brand-clay hover:bg-brand-clay hover:text-white text-brand-clay rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-all duration-300"
+                          >
+                            Decline Booking
+                          </button>
+                        </div>
+                        {/* What each choice does, stated on the card
+                            (persona review §9, rows 6–7): confirming
+                            schedules the lesson and holds the parent's
+                            payment; declining charges nothing. */}
+                        <p className="text-[10px] text-brand-charcoal/55 leading-relaxed mt-2 md:text-right">
+                          Confirming schedules this lesson and holds the parent's payment in escrow. Declining notifies the parent and nothing is charged.
+                        </p>
                       </div>
                     </div>
                     );
@@ -1499,7 +1508,12 @@ export default function TeacherDashboard({
                           
                           <div className="mt-3 w-full sm:w-80 min-w-0">
                             {(!hasUsableClassLink(session) && session.status !== 'Completed') ? (
-                              <div className="flex gap-2">
+                              <div>
+                                {/* The parent is waiting on this link —
+                                    say so, and say what happens until it
+                                    is added (persona review §9, row 8). */}
+                                <span className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss block mb-1.5">Add Your Class Link</span>
+                                <div className="flex gap-2">
                                 <input
                                   type="url"
                                   placeholder="Paste Class Link (e.g. Zoom/Meet)"
@@ -1514,6 +1528,10 @@ export default function TeacherDashboard({
                                 >
                                   Submit Link
                                 </button>
+                                </div>
+                                <p className="text-[10px] text-brand-charcoal/55 leading-relaxed mt-1.5">
+                                  The parent can't join until you add a link — paste your meeting link (e.g. Jitsi, Zoom, Google Meet).
+                                </p>
                               </div>
                             ) : hasUsableClassLink(session) ? (
                               <div className="w-full text-[10px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 px-3 py-2 rounded-xl truncate">
@@ -1631,7 +1649,7 @@ export default function TeacherDashboard({
                               className="py-2 px-3.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm"
                               title="End class, log how session went, and assign homework for parent"
                             >
-                              <BookOpen className="w-3.5 h-3.5" /> Complete & Log Note
+                              <BookOpen className="w-3.5 h-3.5" /> End Lesson & Log Note
                             </button>
                           )}
                           {session.status === 'Completed' && (
@@ -3042,7 +3060,7 @@ export default function TeacherDashboard({
                   </div>
                   {teacherProfile?.bankAccount ? (
                     <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
-                      Paid to your account on file: <strong className="text-brand-moss">{teacherProfile.bankAccount.bankName || 'Bank'} {teacherProfile.bankAccount.accountNumberMasked}</strong> ({teacherProfile.bankAccount.accountName}).
+                      Paid to your account on file: <strong className="text-brand-moss">{teacherProfile.bankAccount.bankName || 'Bank'} {teacherProfile.bankAccount.accountNumberMasked}</strong> ({teacherProfile.bankAccount.accountName}). Requests are approved by EduVistar admin; the transfer fee is charged to the platform's Paystack balance, not to you.
                     </p>
                   ) : (
                     <p className="font-sans text-[11px] font-bold text-amber-700 leading-relaxed">
@@ -3689,6 +3707,11 @@ export default function TeacherDashboard({
               <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
                 Student: <strong className="text-brand-moss">{commSession.studentName}</strong> · Subject: <strong>{commSession.subject}</strong>
               </p>
+              {commSession.status !== 'Completed' && (
+                <p className="font-sans text-[11px] text-brand-charcoal/55 mt-1.5 leading-relaxed">
+                  Ends the lesson now and sends your note to the parent. The parent then signs off to release payment.
+                </p>
+              )}
             </div>
 
             {commSuccessMsg && (

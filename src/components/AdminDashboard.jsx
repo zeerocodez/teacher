@@ -2634,6 +2634,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </p>
                       )}
                     </div>
+                    <p className="font-sans text-[11px] text-brand-charcoal/55 leading-relaxed">
+                      Moves the retained commission{moneyData?.totals?.commissionBalance != null ? ` (${fmt(moneyData.totals.commissionBalance)})` : ''} to the Morichcare account configured on the server. It answers "not configured" until the sweep account is set.
+                    </p>
                   </div>
 
                   <div>
@@ -2685,9 +2688,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   disabled={bulkApproving}
                   className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {bulkApproving ? 'Approving…' : 'Bulk Approve'}
+                  {bulkApproving ? 'Approving…' : 'Approve All Pending'}
                 </button>
               </div>
+              <p className="font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+                Approve All Pending approves every pending request in this queue. Each sends real money from the Paystack balance — check the balance below first.
+              </p>
 
               {/* What approvals actually draw on (Emmanuel, 5 Dec 2026):
                   the Paystack available balance. It settles on business
@@ -2811,7 +2817,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
                           >
                             <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
-                            {transferringPayoutId === pay.id ? 'Disbursing...' : 'Disburse via Paystack ⚡'}
+                            {transferringPayoutId === pay.id ? 'Sending…' : `Approve & Send ${formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}`}
                           </button>
                         ) : (
                           <button
@@ -2825,8 +2831,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           onClick={() => handlePayoutAction(pay.id, 'Rejected')}
                           className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
                         >
-                          Reject Payout
+                          Reject & Refund
                         </button>
+                        {/* What each action does with real money, stated
+                            on the row (persona review §9, rows 10–11). */}
+                        <p className="w-full text-right font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+                          Approving sends {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)} from the Paystack balance (shown above) to {pay.name}'s bank. If the balance can't cover it, nothing is sent and the amount returns to the teacher's wallet. Rejecting returns the amount to {pay.name}'s EduVistar wallet — nothing leaves the platform.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -2882,8 +2893,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <button
                             onClick={() => handleEarlyEscrowRelease(hold.id)}
                             className="font-mono text-[8px] uppercase tracking-wider bg-brand-moss text-white px-2 py-1 rounded-lg hover:bg-brand-moss/90 font-bold"
+                            title={`Releases this lesson's escrow to ${hold.teacherName} immediately, skipping the rest of the 24h cooling window`}
                           >
-                            Release Early
+                            Release Escrow Now
                           </button>
                         </div>
                       </div>
@@ -2989,8 +3001,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     disabled={isRequestingAdminPayout || adminWalletBalance <= 0}
                     className="w-full py-2.5 bg-brand-clay hover:bg-brand-clay/90 disabled:bg-brand-charcoal/20 text-white rounded-xl font-heading font-bold uppercase text-[10px] tracking-wider transition-colors"
                   >
-                    {isRequestingAdminPayout ? 'Processing...' : 'Withdraw Funds'}
+                    {isRequestingAdminPayout ? 'Processing...' : 'Request Withdrawal'}
                   </button>
+                  <p className="font-sans text-[10px] text-brand-charcoal/50 leading-relaxed">
+                    Requests this amount from the admin wallet as a payout to the account selected above — the request joins the payout queue.
+                  </p>
                   {adminPayoutMessage && (
                     <div className="text-center font-mono text-[9px] font-bold mt-2 animate-pulse text-emerald-600">
                       {adminPayoutMessage}

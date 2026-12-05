@@ -87,8 +87,11 @@ test('simplification: the honest structure is in place', () => {
   // Bulk Approve is wired to the real per-payout respond endpoint
   assert.ok(admin.includes('handleBulkApprovePayouts'), 'bulk approve handler missing');
   assert.ok(admin.includes("/respond`"), 'respond endpoint call missing');
-  // Freeze relabelled to what it does
-  assert.ok(admin.includes('Reject Payout'), 'Reject Payout action missing');
+  // Freeze relabelled to what it does.
+  // RE-PINNED (persona build item 4, 5 Dec 2026): the action-clarity pass
+  // renamed the button once more — 'Reject Payout' → 'Reject & Refund' —
+  // so the label states the refund consequence (PERSONA review §9, row 11).
+  assert.ok(admin.includes('Reject & Refund'), 'Reject & Refund action missing');
   assert.ok(admin.includes("p.status === 'rejected' ? 'Rejected'"), 'rejected status mapping missing');
   // One teachers list with a status filter
   assert.ok(admin.includes('showTeacherQueue'), 'unified teacher status filter missing');
