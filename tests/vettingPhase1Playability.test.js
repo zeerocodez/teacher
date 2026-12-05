@@ -195,7 +195,11 @@ test('onboarding validates the pasted YouTube link in-form and gates Submit', ()
   assert.match(src, /youtubeInvalid/);
   assert.match(src, /introVideoYoutubeUrl/);
   // Submit is disabled while the pasted YouTube link cannot play.
-  assert.match(src, /disabled=\{loading \|\| !recordLoaded \|\| !agreedToTerms \|\| youtubeInvalid \|\| interviewTooShort\}/);
+  // Re-pinned 5 Dec 2026 (profile save feedback): the expression gains
+  // `submitSaved` — after a successful save the button stays disabled
+  // in its "✓ Application Saved" state during the hand-over pause.
+  // Every original disabling condition is unchanged.
+  assert.match(src, /disabled=\{loading \|\| submitSaved \|\| !recordLoaded \|\| !agreedToTerms \|\| youtubeInvalid \|\| interviewTooShort\}/);
   // The spec's intro-video brief stays visible at capture.
   assert.match(src, /INTRO_VIDEO_BRIEF/);
 });
