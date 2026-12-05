@@ -57,10 +57,11 @@ export function lagosDateString(date = new Date()) {
 }
 
 // ── Showcase selection ───────────────────────────────────────────────────────
-// Grade weights: Grade A teachers surface most often, Grade B next,
-// Freemium least — but every pooled teacher keeps a non-zero chance every
-// day, so the whole pool cycles through over time.
-export const GRADE_WEIGHTS = { 'Grade A': 3, 'Grade B': 2, 'Freemium': 1 };
+// Grade weights: Grade A teachers surface most often, Grade B next —
+// but every pooled teacher keeps a non-zero chance every day, so the
+// whole pool cycles through over time. (5 Dec 2026: the pool holds
+// only the two grades — an incomplete application is never pooled.)
+export const GRADE_WEIGHTS = { 'Grade A': 3, 'Grade B': 2 };
 
 // Weighted sampling WITHOUT replacement (Efraimidis–Spirakis: each record
 // draws key = u^(1/weight) from the seeded PRNG; the top `count` keys win).
@@ -74,7 +75,7 @@ export function selectShowcaseTeachers(pool, { dateString, count = 8, gradeOf } 
   if (records.length <= count) return records;
   const rng = mulberry32(hashSeedString(`eduvistar-showcase:${dateString}`));
   const keyed = records.map((record) => {
-    const grade = gradeOf ? gradeOf(record) : 'Freemium';
+    const grade = gradeOf ? gradeOf(record) : 'Grade B';
     const weight = GRADE_WEIGHTS[grade] ?? 1;
     const u = Math.max(rng(), Number.EPSILON);
     return { record, key: Math.pow(u, 1 / weight) };
@@ -373,6 +374,12 @@ export const SLIM_TEACHER_FIELDS = [
   'badges', 'certifications',
   'trustShield', 'backgroundCheckVerified', 'backgroundVerified',
   'yearsExperience', 'experienceYears', 'experience',
+  // The 5 Dec 2026 application model: the server-computed stage
+  // booleans + completion flag (from buildPublicTeacherRecord) and the
+  // YouTube intro link, so a slim record derives the same grade as the
+  // full record (teacherApplication.js input contract).
+  'introVideoYoutubeUrl', 'applicationStages', 'registrationComplete',
+  'applicationProgress', 'grade', 'academyCompleted',
 ];
 
 export function toSlimTeacherRecord(record, { includeBio = false } = {}) {

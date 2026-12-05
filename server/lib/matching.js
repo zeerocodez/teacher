@@ -14,8 +14,8 @@
 //   - The teacher must be admin-approved (verified flag or a verified /
 //     active / approved status). Teachers still pending approval, rejected
 //     or suspended are NEVER matched — they are not bookable.
-//   - Approved teachers whose grade is Freemium (Provisional — vetting
-//     criteria still incomplete) ARE included, but score low on grade and
+//   - Approved teachers with NO grade yet (application incomplete under
+//     the 5 Dec 2026 model) ARE included, but score zero on grade and
 //     are flagged `provisional: true` so an admin sees the caveat.
 //   - Subject: at least one requested subject must match (teacher subjects
 //     or curricula), with synonym expansion for the concierge wizard's
@@ -172,8 +172,8 @@ function hasAvailability(teacher) {
   return Object.values(a).some(slots => Array.isArray(slots) && slots.length > 0);
 }
 
-const GRADE_SCORE = { 'Grade A': 25, 'Grade B': 18, 'Freemium': 6 };
-const GRADE_RANK = { 'Grade A': 3, 'Grade B': 2, 'Freemium': 1 };
+const GRADE_SCORE = { 'Grade A': 25, 'Grade B': 18 };
+const GRADE_RANK = { 'Grade A': 3, 'Grade B': 2 };
 
 // ── Main entry ──────────────────────────────────────────────────────────────
 // request: a tutor_requests record (subjects[], lessonMode, locationCity,
@@ -209,7 +209,7 @@ export function matchTutorsForRequest(request, teachers, { limit = 5 } = {}) {
 
     const gradeInfo = getTeacherGrade(teacher);
     const grade = gradeInfo.grade;
-    const provisional = grade === 'Freemium';
+    const provisional = grade === null;
     const rateMajor = Number(teacher.rate) > 0 ? Number(teacher.rate) / 100 : null;
     const rating = Number(teacher.rating);
     const reviewsCount = Number(teacher.reviewsCount ?? teacher.reviews?.length ?? 0);
@@ -243,7 +243,7 @@ export function matchTutorsForRequest(request, teachers, { limit = 5 } = {}) {
     if (taughtList.length > 0) reasons.push(`Teaches ${taughtList.slice(0, 3).join(', ')}`);
     else if (matchedSubjects.length > 0) reasons.push(`Curriculum fit for ${matchedSubjects.map(r => r.subject).slice(0, 2).join(', ')}`);
     reasons.push(gradeInfo.label);
-    if (provisional) reasons.push('Provisional — vetting incomplete, review before assigning');
+    if (provisional) reasons.push('Application incomplete — not featured publicly, review before assigning');
     if (needsHome) {
       if (teacherAreaMatch(teacher, areaNorm)) reasons.push(`Based near ${req.locationArea}, ${req.locationCity}`);
       else if (teacherServesCity(teacher, cityNorm)) reasons.push(`Serves ${req.locationCity} home lessons`);

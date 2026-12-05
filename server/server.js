@@ -59,6 +59,8 @@ import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
+import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
+import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
@@ -1785,6 +1787,14 @@ function sanitizePublicTeacher(t, extra = {}) {
     // outcomes, verified legal name) is owner/admin data — public callers
     // get only the derived boolean below.
     verification,
+    // The application record (5 Dec 2026 verification model): the
+    // written interview answer is the teacher's private application
+    // text, and the per-subject qualification notes are application
+    // data — public callers get the derived stage booleans
+    // (applicationStages / registrationComplete) instead, never the
+    // raw text.
+    interviewAnswer,
+    subjectQualifications,
     // Rename bookkeeping (share kit): previous usernames stay reserved and
     // keep resolving server-side, but the alias list itself is not public
     // data — the teacher sees it in their own dashboard response and
@@ -1894,7 +1904,17 @@ function getPublicTeacherPool() {
     const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
     const hasSubjects = Array.isArray(t.subjects) && t.subjects.length > 0;
     const hasRate = Number(t.rate) > 0;
-    return Boolean(hasName && hasBio && hasSubjects && hasRate);
+    if (!(hasName && hasBio && hasSubjects && hasRate)) return false;
+    // Featuring gate (Emmanuel, 5 Dec 2026 — the verification
+    // redesign): the directory features ONLY teachers whose staged
+    // application is complete (src/utils/teacherApplication.js derives
+    // it from the stored stage data), and never a teacher the
+    // unfeature-all purge has flipped off. Completing the application
+    // clears the flag in the save paths, so re-registration
+    // re-features automatically.
+    if (!isRegistrationComplete(t)) return false;
+    if (t.featured === false) return false;
+    return true;
   });
 }
 
@@ -1930,19 +1950,39 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
 
   const safeLessonModes = Array.isArray(t.lessonModes) && t.lessonModes.length > 0 ? t.lessonModes : ['online'];
 
+  // Verification model (5 Dec 2026): the derived application truth,
+  // computed from the FULL record here so public/slim payloads carry
+  // the stage booleans (their private raw fields are stripped by
+  // sanitizePublicTeacher) and every client surface derives the same
+  // grade the server does.
+  const applicationStages = applicationStageBooleans(t);
+  const registrationComplete = Object.values(applicationStages).every(Boolean);
+  const applicationProgress = getApplicationProgress(t);
+
   return sanitizePublicTeacher(t, {
     attendanceRate,
     completedSessionsCount: completedCount,
     reviewsCount,
     rating,
     lessonModes: safeLessonModes,
+    applicationStages,
+    registrationComplete,
+    applicationProgress: {
+      completedCount: applicationProgress.completedCount,
+      totalCount: applicationProgress.totalCount,
+      percent: applicationProgress.percent,
+    },
+    grade: getTeacherGrade(t).grade,
     cities: Array.isArray(t.cities) && t.cities.length > 0 ? t.cities : (t.location ? [t.location.split(',')[0].trim()] : ['Online']),
     neighborhoods: Array.isArray(t.neighborhoods) && t.neighborhoods.length > 0 ? t.neighborhoods : [],
+    // Trust Shield under the 5 Dec model: the completed application
+    // IS the verification (questions + video — no document checks
+    // exist to report). The flags state exactly that and nothing more.
     trustShield: {
-      identityVerified: !!t.verified,
-      credentialsVerified: !!t.verified && (t.tier === 'Grade A' || t.tier === 'Grade B'),
-      homeLessonCleared: !!t.verified && safeLessonModes.includes('home'),
-      interviewPassed: !!t.verified && t.tier === 'Grade A'
+      identityVerified: registrationComplete,
+      credentialsVerified: registrationComplete,
+      homeLessonCleared: registrationComplete && safeLessonModes.includes('home'),
+      interviewPassed: registrationComplete
     },
     // Phase 6 honesty flag: the availability grid below is the stored
     // grid when the teacher declared one, and a display default when
@@ -2919,7 +2959,16 @@ app.get('/api/teachers/:uid', (req, res) => {
   if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
+  // Featuring gate (5 Dec 2026): same rule as by-username — a public
+  // profile resolves only for a featured teacher.
+  if (!isRegistrationComplete(teacher) || teacher.featured === false) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  const uidProfileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
+    applicationStages: uidProfileStages,
+    registrationComplete: true,
+    grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -2978,7 +3027,16 @@ app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher'
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience } = req.body;
+  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl } = req.body;
+  // The application (5 Dec 2026): a submitted intro-video link must be
+  // a playable YouTube URL — refused at capture, never stored.
+  const profileYouTubeUrl = typeof introVideoYoutubeUrl === 'string' ? introVideoYoutubeUrl.trim() : '';
+  if (profileYouTubeUrl) {
+    const verdict = validateYouTubeIntroUrl(profileYouTubeUrl);
+    if (!verdict.ok) {
+      return res.status(400).json({ error: verdict.error });
+    }
+  }
   // Dual pricing: the optional USD international rate (minor units /
   // cents, like `rate`). Absent keeps the stored value; an explicit
   // unusable value is refused, never silently stored.
@@ -3035,7 +3093,15 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       languages: Array.isArray(languages) ? languages : ['English'],
       bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
-      videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : '',
+      // The application fields (5 Dec 2026), sanitized via the shared
+      // module; the YouTube link mirrors into videoUrl for playback.
+      qualification: sanitizeQualificationText(qualification) ?? '',
+      qualificationInstitution: sanitizeQualificationText(qualificationInstitution) ?? '',
+      subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? {},
+      examBodies: sanitizeExamBodies(examBodies) ?? [],
+      interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? '',
+      introVideoYoutubeUrl: profileYouTubeUrl,
+      videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : ''),
       classroomLink: classroomLink !== undefined ? classroomLink : '',
       recordingTool: recordingTool !== undefined ? recordingTool : 'recordly.site',
       availability: availability || {},
@@ -3102,7 +3168,17 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     languages: Array.isArray(languages) ? languages : teacher.languages,
     bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
-    videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl,
+    // The application fields (5 Dec 2026): an absent field keeps the
+    // value on record; a submitted one is stored sanitized. A new
+    // YouTube link also mirrors into videoUrl so the profile plays
+    // the application video.
+    qualification: sanitizeQualificationText(qualification) ?? teacher.qualification,
+    qualificationInstitution: sanitizeQualificationText(qualificationInstitution) ?? teacher.qualificationInstitution,
+    subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? teacher.subjectQualifications,
+    examBodies: sanitizeExamBodies(examBodies) ?? teacher.examBodies,
+    interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? teacher.interviewAnswer,
+    introVideoYoutubeUrl: profileYouTubeUrl || teacher.introVideoYoutubeUrl || "",
+    videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl),
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
     recordingTool: recordingTool !== undefined ? recordingTool : teacher.recordingTool,
     availability: availability !== undefined ? availability : teacher.availability,
@@ -3121,6 +3197,14 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     yearsExperience: submittedYears !== null ? submittedYears : teacher.yearsExperience
   });
 
+  // Re-featuring (5 Dec 2026): same rule as the onboard path — the
+  // purge flag clears in the save path when the saved record is
+  // registration-complete.
+  let finalProfileRecord = updated;
+  if (updated && updated.featured === false && isRegistrationComplete(updated)) {
+    finalProfileRecord = await db.update('teachers', teacher.id, { featured: true, unfeaturedAt: null }) || updated;
+  }
+
   const user = db.findOne('users', u => u.uid === uid || u.id === uid);
   if (user) {
     const userUpdates = {};
@@ -3134,8 +3218,8 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
 
   // Same masking rule as the dashboard/onboard payloads: a stored payout
   // bank account is represented to clients only by its masked view.
-  const { bankDetails: _profileBankDetails, ...updatedForClient } = updated;
-  res.json({ ...updatedForClient, bankAccount: bankAccountView(updated) });
+  const { bankDetails: _profileBankDetails, ...updatedForClient } = finalProfileRecord;
+  res.json({ ...updatedForClient, bankAccount: bankAccountView(finalProfileRecord) });
 });
 
 // POST waitlist submission
@@ -3157,7 +3241,19 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl } = req.body;
+  // The application (5 Dec 2026 verification model): the intro video
+  // is submitted as a YouTube link. A provided link that is not a
+  // playable YouTube URL is refused at capture — never stored — with
+  // the same guidance the form shows. An absent/blank field keeps the
+  // link already on record (handled in the update below).
+  const submittedYouTubeUrl = typeof introVideoYoutubeUrl === 'string' ? introVideoYoutubeUrl.trim() : '';
+  if (submittedYouTubeUrl) {
+    const verdict = validateYouTubeIntroUrl(submittedYouTubeUrl);
+    if (!verdict.ok) {
+      return res.status(400).json({ error: verdict.error });
+    }
+  }
   // Dual pricing: the optional USD international rate (minor units /
   // cents — the payload builder converts from the form's dollars, like
   // `rate`). An explicit unusable value fails the submit honestly.
@@ -3318,9 +3414,24 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     // optional, and a client that does not offer the picker yet must
     // not erase a teacher's classes on an unrelated re-onboard.
     gradeLevels: sanitizeGradeLevels(gradeLevels) ?? (teacher.gradeLevels || []),
-    languages: languages || [],
+    languages: Array.isArray(languages) && languages.length > 0 ? languages : (teacher.languages || []),
     availability: availability || {},
-    videoUrl: videoUrl ? decodeVideoUrl(videoUrl) : "",
+    // The application fields (5 Dec 2026): sanitized through the
+    // shared module, stored only in their clean forms. A field the
+    // client did not submit (undefined → sanitizer null) keeps the
+    // value already on record; a submitted value — including an
+    // explicit clear — is stored as sanitized.
+    qualification: sanitizeQualificationText(qualification) ?? (teacher.qualification || ""),
+    qualificationInstitution: sanitizeQualificationText(qualificationInstitution) ?? (teacher.qualificationInstitution || ""),
+    subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? (teacher.subjectQualifications || {}),
+    examBodies: sanitizeExamBodies(examBodies) ?? (teacher.examBodies || []),
+    interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? (teacher.interviewAnswer || ""),
+    // The YouTube intro link: a submitted valid link replaces; blank
+    // keeps the one on record. The playable profile video mirrors the
+    // YouTube link whenever one is on record after this save, so the
+    // public profile plays the application video.
+    introVideoYoutubeUrl: submittedYouTubeUrl || (teacher.introVideoYoutubeUrl || ""),
+    videoUrl: submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : ""),
     avatar: avatar || teacher.avatar,
     // Onboarding documents persist (Emmanuel, 4 Dec 2026): a submitted
     // URL replaces the saved document; a blank/absent field KEEPS the
@@ -3341,6 +3452,17 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     verified: false
   });
 
+  // Re-featuring (5 Dec 2026): a teacher the purge unfeatured is
+  // re-featured automatically the moment their saved record is
+  // registration-complete — the flag clears here, in the save path,
+  // never by a client claim. (The public pool ALSO requires the
+  // admin-approved status this submit just reset to pending_approval,
+  // so the teacher surfaces only once approval lands, as before.)
+  let finalRecord = updated;
+  if (updated && updated.featured === false && isRegistrationComplete(updated)) {
+    finalRecord = await db.update('teachers', teacher.id, { featured: true, unfeaturedAt: null }) || updated;
+  }
+
   // Notify Admins of the new registration
   const adminUsers = db.find('users', u => u.role === 'Admin');
   for (const admin of adminUsers) {
@@ -3359,8 +3481,8 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // auth path its payload is what capability checks see.
   // The response carries the masked bank view, never the stored details
   // (same rule as the dashboard payload: the full number stays server-side).
-  const { bankDetails: _onboardBankDetails, ...updatedForClient } = updated;
-  const updatedWithBankView = { ...updatedForClient, bankAccount: bankAccountView(updated) };
+  const { bankDetails: _onboardBankDetails, ...updatedForClient } = finalRecord;
+  const updatedWithBankView = { ...updatedForClient, bankAccount: bankAccountView(finalRecord) };
 
   const accountUser = db.findOne('users', u => u.uid === uid);
   if (accountUser && !hasCapability(accountUser, 'Teacher')) {
@@ -3969,17 +4091,13 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
       const isPending = t.status === 'pending_approval' || t.status === 'onboarding' || t.status === 'needs_revision' || t.status === 'info_requested';
       const cleanAvatar = getTeacherAvatar(t.avatar, t.name);
       
-      // Determine tier
-      let tier = t.tier;
-      if (!tier) {
-        if (t.isEliteVip || (t.badges || []).includes('badge-ai-cert') || (t.badges || []).includes('badge-grade-a')) {
-          tier = 'Grade A';
-        } else if (t.verified || t.status === 'verified' || t.status === 'active' || (t.badges || []).includes('badge-verified')) {
-          tier = 'Grade B';
-        } else {
-          tier = isPending ? 'Pending' : 'Freemium';
-        }
-      }
+      // Tier display (admin only): DERIVED from the record under the
+      // 5 Dec 2026 model — never the stored tier, which no longer
+      // means anything. Pending applications show as Pending; an
+      // approved teacher with an incomplete application shows as
+      // Incomplete.
+      const derivedGrade = getTeacherGrade(t).grade;
+      const tier = derivedGrade || (isPending ? 'Pending' : 'Incomplete');
 
       return {
         ...t,
@@ -4231,52 +4349,33 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
   let notifTitle = "Application Updated";
   let notifMessage = "";
 
+  // Approval (5 Dec 2026 verification model): an admin decision
+  // approves the APPLICATION — it never confers a grade. The grade is
+  // derived from facts (application complete → Grade B; + Academy
+  // completion → Grade A), so the legacy grade-named actions
+  // (ApproveGradeA / ApproveGradeB / ApproveFreemium, kept as accepted
+  // action names for client compatibility) all perform the SAME plain
+  // approval: no tier write (tier is the subscription plan), no grade
+  // or Academy badges granted, no VIP flags.
   switch (action) {
     case 'Approve':
-    case 'ApproveGradeB': {
-      if (!teacher.name || teacher.name.trim().length < 3 || !Array.isArray(teacher.subjects) || teacher.subjects.length === 0) {
-        return res.status(400).json({ error: "Cannot verify teacher: onboarding details incomplete. Teacher must complete profile and select subjects." });
-      }
-      const existingBadges = teacher.badges || [];
-      const badges = [...new Set([...existingBadges, 'badge-verified', 'badge-grade-b'])].filter(b => b !== 'badge-grade-a');
-      updatedFields = {
-        status: 'verified',
-        verified: true,
-        tier: 'Grade B',
-        isEliteVip: false,
-        badges
-      };
-      notifTitle = "Teacher Profile Verified - Grade B Verified";
-      notifMessage = "Congratulations! Your application on EduVista has been approved as Grade B Verified Tutor. Your profile is now live for global parents!";
-      break;
-    }
-    case 'ApproveGradeA': {
-      if (!teacher.name || teacher.name.trim().length < 3 || !Array.isArray(teacher.subjects) || teacher.subjects.length === 0) {
-        return res.status(400).json({ error: "Cannot verify teacher: onboarding details incomplete. Teacher must complete profile and select subjects." });
-      }
-      const existingBadges = teacher.badges || [];
-      const badges = [...new Set([...existingBadges, 'badge-verified', 'badge-grade-a', 'badge-ai-cert'])];
-      updatedFields = {
-        status: 'verified',
-        verified: true,
-        tier: 'Grade A',
-        isEliteVip: true,
-        isVipTeacher: true,
-        badges
-      };
-      notifTitle = "VIP Elevation - Grade A Elite VVIP Tutor";
-      notifMessage = "Outstanding! You have been vetted and elevated to Grade A Elite VVIP Tutor status on EduVista with priority platform positioning.";
-      break;
-    }
+    case 'ApproveGradeB':
+    case 'ApproveGradeA':
     case 'ApproveFreemium': {
+      if (!teacher.name || teacher.name.trim().length < 3 || !Array.isArray(teacher.subjects) || teacher.subjects.length === 0) {
+        return res.status(400).json({ error: "Cannot verify teacher: onboarding details incomplete. Teacher must complete profile and select subjects." });
+      }
+      const existingBadges = teacher.badges || [];
+      const badges = [...new Set([...existingBadges, 'badge-verified'])];
       updatedFields = {
         status: 'verified',
         verified: true,
-        tier: 'Freemium',
-        isEliteVip: false
+        isEliteVip: false,
+        isVipTeacher: false,
+        badges
       };
-      notifTitle = "Teacher Profile Approved - Standard Educator";
-      notifMessage = "Your educator onboarding has been completed and verified as a Standard Educator.";
+      notifTitle = "Teacher Profile Verified";
+      notifMessage = "Congratulations! Your application on EduVistar has been approved. Your grade is worked out from your completed application (Grade B) and the Academy course (Grade A) — it is shown on your profile and in your dashboard.";
       break;
     }
     case 'RequestRevisions':
@@ -4597,7 +4696,18 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
   if (!isApprovedTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
+  // Featuring gate (5 Dec 2026): a public profile resolves only for a
+  // featured teacher — application complete and not unfeatured by the
+  // re-registration purge. An unfeatured teacher's link answers the
+  // same 404 as an unknown one until they complete the application.
+  if (!isRegistrationComplete(teacher) || teacher.featured === false) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  const profileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
+    applicationStages: profileStages,
+    registrationComplete: true,
+    grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -7749,6 +7859,49 @@ app.post('/api/admin/video-url-backfill', authenticateToken, requireRole(['Admin
   } catch (err) {
     console.error("Video URL backfill error:", err);
     res.status(500).json({ error: "Failed to run intro-video URL backfill." });
+  }
+});
+
+// POST Unfeature-all (Admin only) — the 5 Dec 2026 re-registration
+// purge (VERIFICATION_PROCESS_SPEC.md §4), the in-production twin of
+// scripts/unfeature-all-teachers.js. Body { apply: true } writes;
+// anything else (including an absent body) is a DRY-RUN: the plan is
+// computed with the shared lib (server/lib/unfeatureTeachers.js) and
+// returned for review — the legacy-featured set with each teacher's
+// session counts and wallet figures — and nothing is written. Apply
+// re-plans against the live records at call time, flips ONLY
+// `featured`/`unfeaturedAt` on each planned record, and is idempotent
+// (a second apply plans zero changes). No record is ever deleted.
+app.post('/api/admin/teachers/unfeature-all', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const apply = req.body?.apply === true;
+    const teachers = db.find('teachers');
+    const plan = planUnfeatureAll(teachers, {
+      sessions: db.find('sessions'),
+      wallets: db.find('wallets'),
+    });
+    if (!apply) {
+      return res.json({
+        success: true,
+        apply: false,
+        scanned: teachers.length,
+        changes: plan.changes,
+        alreadyUnfeatured: plan.alreadyUnfeatured,
+        notFeaturedCount: plan.notFeatured.length,
+      });
+    }
+    const applied = await executeUnfeatureAll(plan, (id, updates) => db.update('teachers', id, updates));
+    res.json({
+      success: true,
+      apply: true,
+      scanned: teachers.length,
+      updated: applied.length,
+      alreadyUnfeatured: plan.alreadyUnfeatured.length,
+      notFeaturedCount: plan.notFeatured.length,
+    });
+  } catch (err) {
+    console.error("Unfeature-all error:", err);
+    res.status(500).json({ error: "Failed to run the unfeature-all operation." });
   }
 });
 

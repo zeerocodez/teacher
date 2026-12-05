@@ -1,0 +1,262 @@
+// ── EduVistar Teacher Application — the Tuteria-type verification ───────────
+// (Emmanuel, 5 Dec 2026 — VERIFICATION_PROCESS_SPEC.md. This module
+// SUPERSEDES the 3 Dec vetting package and the old grade ladder's
+// document criteria.)
+//
+// The verification IS the application: a staged set of QUESTIONS plus an
+// intro video, exactly like Tuteria's tutor application. There is NO
+// document vetting anywhere in this model — documents can be faked, so
+// ID / degree / CV uploads retired from the flow (documents already
+// stored stay in admin records, unshown, and count for nothing here).
+//
+// Completion is DERIVED from the stored stage data on the teacher
+// record — never a client-set flag — so the server, the directory gate
+// and the teacher's own progress view all read the same truth:
+//
+//   Stage 1  Personal information · Tutoring location · Your
+//            qualifications · Tutoring profile · Add your subjects
+//   Stage 2  Interview: the written story answer + the intro video,
+//            submitted as a YouTube link pasted into the field we
+//            provide (Emmanuel's brief, verbatim in the spec §2).
+//   Stage 3  The Academy course option — NOT a completion stage: it is
+//            what turns a complete Grade B application into Grade A
+//            (see teacherGrade.js). Grade B is fully bookable without it.
+//
+// A legacy uploaded intro video (Cloudinary file in `videoUrl`) stays
+// on the record as media but does NOT satisfy the video stage: the new
+// process requires the YouTube link in `introVideoYoutubeUrl`, from
+// everyone, exactly as Emmanuel directed ("The teacher should send us
+// a video via YouTube. We create a link for them to paste the link.").
+//
+// INPUT CONTRACT: the stage derivation reads the raw record fields.
+// Public/slim records strip private fields (the interview answer text,
+// WhatsApp), so the server computes the stage booleans from the full
+// record and attaches them as `applicationStages` (plus
+// `registrationComplete`); when that object is present it is the stage
+// truth and the raw fields are not consulted. One implementation, two
+// input shapes — the grade a parent sees on a card is the grade the
+// server derived from the full record.
+
+import { isBioValid, isBioWithinMax } from './bioRule.js';
+import { applicationYearsExperience } from './yearsExperience.js';
+import { hasDeclaredAvailability } from './availability.js';
+import { getPlayableVideoSource, isRealTeacherAvatar } from './avatar.js';
+
+// ── YouTube link validation ─────────────────────────────────────────────────
+// The video stage accepts exactly one thing: a real YouTube link the
+// platform player can embed (watch / embed / shorts / live / youtu.be).
+// Anything else — a Vimeo link, a direct file, a file-hosting page — is
+// refused at capture with guidance, the same capture-time strictness
+// validateIntroVideoUrl applies to the legacy field.
+export function parseYouTubeVideoId(url) {
+  if (typeof url !== 'string') return null;
+  const clean = url.trim();
+  if (!clean || clean.startsWith('blob:') || clean.startsWith('data:')) return null;
+  const m = clean.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+  return m ? m[1] : null;
+}
+
+export function isYouTubeVideoUrl(url) {
+  if (!parseYouTubeVideoId(url)) return false;
+  const src = getPlayableVideoSource(url);
+  return Boolean(src && src.kind === 'youtube');
+}
+
+export function validateYouTubeIntroUrl(url) {
+  const value = typeof url === 'string' ? url.trim() : '';
+  if (!value) {
+    return { ok: false, code: 'empty', error: 'Paste the YouTube link to your intro video — record the video, upload it to YouTube, then paste the link here.' };
+  }
+  if (!isYouTubeVideoUrl(value)) {
+    return { ok: false, code: 'not-youtube', error: 'That link is not a playable YouTube video link. Upload your intro video to YouTube and paste the video link (youtube.com/watch?v=… or youtu.be/…) here.' };
+  }
+  return { ok: true };
+}
+
+// ── The interview question + video brief (spec §2, verbatim) ────────────────
+export const INTERVIEW_QUESTION = 'Share a story or personal experience that has influenced your perspective to tutoring. How would you use this experience to inspire and educate a student who is struggling to find interest in the subjects you teach?';
+
+export const INTRO_VIDEO_BRIEF = 'Create a short video introducing yourself. Tell us your name, years of experience, where you are from, what makes you unique, and how you will use your knowledge and experience to create an extraordinary learning experience for your students. Recording Guidelines: Keep your video within 2 minutes. Place your camera on a tripod or stable support; do not hold your phone while recording. Be natural, confident, and let your personality shine!';
+
+// A real story answer is substantive prose, not a sentence fragment.
+// The floor is deliberately modest — it exists so an empty or token
+// answer cannot complete the stage, not to judge the answer's quality.
+export const MIN_INTERVIEW_ANSWER_CHARS = 100;
+export const MAX_INTERVIEW_ANSWER_CHARS = 4000;
+
+// Exam bodies a teacher can declare preparation for (spec §2 Stage 1.3).
+export const EXAM_BODIES = [
+  'WAEC', 'NECO', 'JAMB', 'Common Entrance', 'BECE', 'IGCSE', 'IB',
+  'SAT', 'IELTS', 'TOEFL', '11+', 'Cambridge Checkpoint',
+];
+
+// Languages offered in the application (the record's own list wins —
+// a language already on a record renders even if unlisted here).
+export const APPLICATION_LANGUAGES = [
+  'English', 'Yoruba', 'Igbo', 'Hausa', 'Nigerian Pidgin', 'French',
+  'Spanish', 'Arabic', 'German', 'Mandarin', 'Portuguese', 'Italian',
+];
+
+// ── Field sanitizers (the server stores ONLY what these return) ─────────────
+const cleanStr = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+export function sanitizeExamBodies(value) {
+  if (!Array.isArray(value)) return null;
+  const known = new Set(EXAM_BODIES);
+  return [...new Set(value.filter(v => known.has(v)))];
+}
+
+export function sanitizeSubjectQualifications(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const [subject, basis] of Object.entries(value)) {
+    const cleanSubject = cleanStr(subject, 80);
+    const cleanBasis = cleanStr(basis, 200);
+    if (cleanSubject && cleanBasis) out[cleanSubject] = cleanBasis;
+    if (Object.keys(out).length >= 60) break;
+  }
+  return out;
+}
+
+export function sanitizeInterviewAnswer(value) {
+  if (typeof value !== 'string') return null;
+  return value.trim().slice(0, MAX_INTERVIEW_ANSWER_CHARS);
+}
+
+export function sanitizeQualificationText(value) {
+  if (typeof value !== 'string') return null;
+  return value.trim().slice(0, 160);
+}
+
+// ── Stage derivation ────────────────────────────────────────────────────────
+function hasText(v) {
+  return typeof v === 'string' && v.trim().length > 0;
+}
+
+function photoOk(t) {
+  if (t?.photoStandardMet === true) return true;
+  return isRealTeacherAvatar(t?.avatar || t?.photoURL || t?.photo);
+}
+
+function deriveStages(t) {
+  const subjects = Array.isArray(t?.subjects) ? t.subjects : [];
+  const qualifications = (t?.subjectQualifications && typeof t.subjectQualifications === 'object' && !Array.isArray(t.subjectQualifications))
+    ? t.subjectQualifications
+    : {};
+  const everySubjectQualified = subjects.length > 0
+    ? subjects.every(s => hasText(qualifications[s]))
+    : false;
+  const years = applicationYearsExperience(t || {});
+  const cities = Array.isArray(t?.cities) ? t.cities : [];
+  const languages = Array.isArray(t?.languages) ? t.languages : [];
+
+  return [
+    {
+      key: 'personal',
+      label: 'Personal information',
+      minutes: 2,
+      met: Boolean(
+        hasText(t?.name) && String(t.name).trim().length >= 3 &&
+        hasText(t?.whatsapp || t?.phone) &&
+        languages.length > 0 &&
+        (hasText(t?.location) || cities.length > 0) &&
+        photoOk(t || {})
+      ),
+      detail: 'Name, WhatsApp number, where you are based, languages and a clear profile photo.',
+    },
+    {
+      key: 'location',
+      label: 'Tutoring location',
+      minutes: 1,
+      met: Boolean(
+        Array.isArray(t?.lessonModes) && t.lessonModes.length > 0 &&
+        (cities.length > 0 || hasText(t?.location))
+      ),
+      detail: 'The cities you cover and how you teach — online, home lessons, or both.',
+    },
+    {
+      key: 'qualifications',
+      label: 'Your qualifications',
+      minutes: 3,
+      met: Boolean(
+        years !== null &&
+        hasText(t?.qualification) &&
+        hasText(t?.qualificationInstitution) &&
+        everySubjectQualified
+      ),
+      detail: 'Years of experience, your highest qualification and its institution, and how you are qualified for each subject you teach.',
+    },
+    {
+      key: 'profile',
+      label: 'Tutoring profile',
+      minutes: 2,
+      met: Boolean(
+        isBioValid(t?.bio) && isBioWithinMax(t?.bio) &&
+        Number(t?.rate) > 0 &&
+        hasDeclaredAvailability(t || {})
+      ),
+      detail: 'Your bio, hourly rate and the availability you declared.',
+    },
+    {
+      key: 'subjects',
+      label: 'Add your subjects',
+      minutes: 3,
+      met: subjects.length > 0,
+      detail: 'At least one subject you teach.',
+    },
+    {
+      key: 'interview',
+      label: 'Interview answer',
+      minutes: 2,
+      met: typeof t?.interviewAnswer === 'string' && t.interviewAnswer.trim().length >= MIN_INTERVIEW_ANSWER_CHARS,
+      detail: 'Your written answer to the interview question.',
+    },
+    {
+      key: 'video',
+      label: 'Intro video (YouTube)',
+      minutes: 1,
+      met: isYouTubeVideoUrl(t?.introVideoYoutubeUrl),
+      detail: 'Your intro video on YouTube, linked from the application. An uploaded video file does not count — the process asks for the YouTube link.',
+    },
+  ];
+}
+
+// The stage list for any record shape: a server-computed
+// `applicationStages` booleans object (public/slim records) wins over
+// raw-field derivation, per the input contract above.
+export function getApplicationStages(teacher) {
+  const t = teacher || {};
+  const derived = deriveStages(t);
+  const precomputed = (t.applicationStages && typeof t.applicationStages === 'object' && !Array.isArray(t.applicationStages))
+    ? t.applicationStages
+    : null;
+  if (!precomputed) return derived;
+  return derived.map(s => ({ ...s, met: precomputed[s.key] === true }));
+}
+
+export function isRegistrationComplete(teacher) {
+  if (!teacher) return false;
+  if (typeof teacher.registrationComplete === 'boolean' && teacher.applicationStages) {
+    return teacher.registrationComplete;
+  }
+  return getApplicationStages(teacher).every(s => s.met);
+}
+
+export function getApplicationProgress(teacher) {
+  const stages = getApplicationStages(teacher);
+  const completedCount = stages.filter(s => s.met).length;
+  return {
+    stages,
+    completedCount,
+    totalCount: stages.length,
+    percent: Math.round((completedCount / stages.length) * 100),
+    complete: completedCount === stages.length,
+    missing: stages.filter(s => !s.met),
+  };
+}
+
+// The booleans object the server attaches to public records (see the
+// input contract): stage key → met. Computed from the FULL record.
+export function applicationStageBooleans(teacher) {
+  return Object.fromEntries(deriveStages(teacher || {}).map(s => [s.key, s.met]));
+}

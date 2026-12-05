@@ -3,16 +3,33 @@
 // and AdminDashboard so a teacher's grade, and WHY they hold it, is identical
 // everywhere a parent, teacher or admin looks.
 //
-// Grades:
-//   Grade A  — Elite Verified
-//   Grade B  — Verified Professional
-//   Freemium — Provisional (vetting incomplete — NEVER labelled "verified")
+// THE MODEL (Emmanuel, 5 Dec 2026 — VERIFICATION_PROCESS_SPEC.md; this
+// supersedes the 3 Dec vetting package and the old grade ladder):
 //
-// No criterion is ever fabricated: every `met` flag is derived from fields
-// actually present on the teacher record.
+//   Grade B  — the normal teacher: the full Tuteria-type application
+//              (staged questions + written interview answer + intro
+//              video as a YouTube link) is complete. The application IS
+//              the verification — there is NO document vetting, because
+//              documents can be faked.
+//   Grade A  — Grade B + completed the EduVistar Academy course. Course
+//              completion is the ONLY difference between the grades, and
+//              Grade A stays the highest grade.
+//
+// A teacher whose application is incomplete holds NO grade (grade:
+// null) and is not featured in the public directory. The grade is
+// DERIVED from facts on the record — the staged application's stored
+// data (src/utils/teacherApplication.js) and the server's own Academy
+// completion state. No admin-set tier, badge or flag can stand in for
+// either fact: `tier` is the teacher's subscription plan, never a
+// grade, and the Academy marker is written only by the server's
+// Academy sync from verified module progress (server/server.js
+// syncTeacherAcademyState).
+//
+// Ratings, reviews and lesson history are shown as their own facts on
+// profiles; they are NEVER grade inputs in this model.
 
-import { MIN_BIO_CHARS } from './bioRule.js';
 import { isPlayableIntroVideoUrl } from './avatar.js';
+import { getApplicationProgress } from './teacherApplication.js';
 
 function hasUrl(v) {
   return typeof v === 'string' && v.trim().length > 0 && !v.startsWith('blob:') && !v.startsWith('data:');
@@ -23,27 +40,25 @@ function badgesOf(t) {
   if (Array.isArray(t?.certifications)) b.push(...t.certifications.map(x => String(x).toLowerCase()));
   return b;
 }
+// Academy completion — the server's own verified state ONLY: the
+// `academyCompleted` flag and the 'badge-academy-grad' badge are both
+// written exclusively by syncTeacherAcademyState from real module
+// progress records. Nothing else (an admin approval action, a generic
+// 'certified'/'elite' badge, a stored tier) confers it.
 export function hasAcademyCertification(t) {
-  const badges = badgesOf(t);
-  return badges.some(b => b.includes('academy') || b.includes('ai-cert') || b.includes('ai_cert') || b.includes('certified') || b.includes('elite'));
+  if (t?.academyCompleted === true) return true;
+  return badgesOf(t).includes('badge-academy-grad');
 }
-// Playable intro video (Vetting Adjustment Phase 1 — spec §2.1/§6): the
-// teacher's videoUrl is a real hosted URL that the shared player can
-// actually play — a recognised YouTube/Vimeo embed or a direct media
-// file. A pasted file-hosting PAGE link (a Google Drive view page, a
-// Dropbox share page) is a real hosted URL but is NOT playable, so it
-// does not count here even though the presence-only check above does.
-// DEFINITION ONLY in Phase 1: no grade criterion reads this helper yet
-// (the Grade B criterion change is a later phase). The capture forms
-// validate with the same underlying test (validateIntroVideoUrl in
-// avatar.js), so the supply of new videos is fixed before any standard
-// is judged against it.
+// Playable intro video: the teacher's videoUrl is a real hosted URL
+// that the shared player can actually play — a recognised YouTube/
+// Vimeo embed or a direct media file. Kept for the surfaces that render
+// or describe the profile's video media. NOTE: this describes the
+// media on the profile; the APPLICATION's video stage is stricter and
+// reads only the YouTube link (teacherApplication.js).
 export function hasPlayableIntroVideo(teacher) {
   return isPlayableIntroVideoUrl(teacher?.videoUrl);
 }
 export function isVideoStandardMet(t) {
-  // Explicit admin/system flag wins; otherwise a real hosted video counts as
-  // submitted-to-standard only when the teacher declared the standard on upload.
   if (t?.videoStandardMet === true) return true;
   if (t?.videoMeetsStandard === true) return true;
   return false;
@@ -54,12 +69,9 @@ export function isPhotoStandardMet(t) {
   // A real hosted photo (not a placeholder/monogram/unsplash stock) counts.
   return hasUrl(a) && !/unsplash|ui-avatars|placeholder|placehold/i.test(a);
 }
-// Automated identity verification (Dojah, Phase 1): the teacher record's
-// `verification` object is written ONLY by the server-side verification
-// service after a provider check against the national identity database.
-// A 'verified' overall status means the NIN resolved AND the live selfie
-// matched the government record (combined check, or NIN + liveness as
-// separate passes). 'review' / 'failed' / 'pending' never count.
+// Automated identity verification (Dojah): retained as a RECORD FACT
+// some admin surfaces read. It is not a grade input in the 5 Dec model —
+// the application questions + video are the verification.
 export function hasAutomatedIdentityVerification(t) {
   return Boolean(
     t && t.verification && typeof t.verification === 'object' &&
@@ -73,132 +85,84 @@ export function yearsExperienceOf(t) {
 
 export function getTeacherGrade(teacher) {
   const t = teacher || {};
-  const verifiedStatus = t.verified === true || ['verified', 'active', 'approved'].includes(String(t.status || '').toLowerCase());
-  const rating = Number(t.rating);
-  const reviewsCount = Number(t.reviewsCount ?? t.reviews?.length ?? 0);
-  const years = yearsExperienceOf(t);
+  const progress = getApplicationProgress(t);
+  const complete = progress.complete;
   const academy = hasAcademyCertification(t);
-  const videoSubmitted = hasUrl(t.videoUrl);
-  const videoStandard = isVideoStandardMet(t);
-  const photoOk = isPhotoStandardMet(t);
-  const shield = (t.trustShield && typeof t.trustShield === 'object') ? t.trustShield : {};
-  const backgroundOk = t.backgroundCheckVerified === true || t.backgroundVerified === true || shield.homeLessonCleared === true;
-  const profileComplete = Boolean(
-    (t.name && String(t.name).trim().length >= 3) &&
-    (t.bio && String(t.bio).trim().length >= MIN_BIO_CHARS) &&
-    Array.isArray(t.subjects) && t.subjects.length > 0 &&
-    Number(t.rate) > 0
-  );
 
-  // Document criteria — grounded in how this platform actually vets.
-  // Admin reviews the ID / degree / CV in the vetting panel and approves the
-  // teacher (status -> verified); the documents themselves live in admin
-  // records and are NOT exposed on the public teacher record, and the
-  // trustShield credentialsVerified/interviewPassed flags are never written
-  // by any code path. So a document counts as checked when ANY real signal
-  // says so: the Trust Shield flag, a real hosted document URL on the record
-  // (admin/own-profile contexts), or admin approval itself when the field is
-  // simply absent from this view of the record. A junk blob:/data: value in
-  // the field is a broken record and never counts.
-  const docChecked = (value, shieldFlag) => {
-    if (shieldFlag === true) return true;
-    if (hasUrl(value)) return true;
-    if (value === undefined || value === null || value === '') return verifiedStatus;
-    return false;
-  };
-  const docDetail = (value, shieldFlag, onFileText, label) => {
-    if (hasUrl(value)) return onFileText;
-    if (shieldFlag === true) return `${label} verified on the teacher's Trust Shield.`;
-    if ((value === undefined || value === null || value === '') && verifiedStatus) return `${label} checked by admin during vetting (document held in admin records, not shown publicly).`;
-    return `${label} not yet verified.`;
-  };
-
-  const idAutoVerified = hasAutomatedIdentityVerification(t);
+  // The public checklist (spec §3): the two true statements, nothing
+  // else. Stage-level detail lives in getApplicationProgress and is
+  // what the teacher/admin progress views render.
   const criteria = [
-    { key: 'identity', label: 'Government ID verified', met: idAutoVerified || docChecked(t.govIdUrl ?? t.govId, shield.identityVerified), detail: idAutoVerified ? 'Identity verified automatically against the national identity database (NIN check + selfie match).' : docDetail(t.govIdUrl ?? t.govId, shield.identityVerified, 'ID document on file and checked during vetting.', 'Government ID') },
-    { key: 'degree', label: 'Degree / qualification verified', met: docChecked(t.degreeUrl ?? t.degree, shield.credentialsVerified), detail: docDetail(t.degreeUrl ?? t.degree, shield.credentialsVerified, 'Degree certificate on file and checked during vetting.', 'Degree / qualification') },
-    { key: 'cv', label: 'CV verified by admin', met: docChecked(t.cvUrl, shield.credentialsVerified), detail: docDetail(t.cvUrl, shield.credentialsVerified, 'CV on file and reviewed during vetting.', 'CV') },
-    { key: 'video', label: 'Intro video meets the EduVistar standard (~1 minute, teaching on camera, clean background, clear audio)', met: videoSubmitted, detail: videoSubmitted ? (videoStandard ? 'Intro video submitted and declared to the EduVistar standard.' : 'Intro video on profile.') : 'No intro video submitted yet (required for Grade A).' },
-    { key: 'photo', label: 'High-quality profile photo (clear headshot, good light)', met: photoOk, detail: photoOk ? 'Profile photo meets the quality standard.' : 'A clear, high-quality headshot is still needed.' },
-    { key: 'profile', label: 'Profile complete (bio, subjects, rate, availability)', met: profileComplete, detail: profileComplete ? 'Profile is complete.' : 'Profile is missing bio, subjects, rate or other essentials.' },
-    { key: 'status', label: 'Admin-approved / verified status', met: verifiedStatus, detail: verifiedStatus ? 'Approved by the EduVistar vetting team.' : 'Awaiting admin approval.' },
-    { key: 'academy', label: 'Elite Teachers Academy certified', met: academy, detail: academy ? 'Academy certification badge earned.' : 'Academy certification not yet earned (required for Grade A).' },
-    { key: 'experience', label: '5+ years teaching experience', met: years >= 5, detail: years > 0 ? `${years} year${years === 1 ? '' : 's'} of experience on record.` : 'Experience not yet recorded.' },
-    { key: 'rating', label: 'Rating 4.8+ from at least 10 parent reviews', met: Number.isFinite(rating) && rating >= 4.8 && reviewsCount >= 10, detail: reviewsCount > 0 ? `Current rating ${Number.isFinite(rating) ? rating : '—'} from ${reviewsCount} review${reviewsCount === 1 ? '' : 's'}.` : 'No parent reviews yet — this criterion cannot be met without real reviews.' },
-    // Promise audit (3 Dec 2026, EV-B5): this criterion was labelled
-    // "Background / home-lesson clearance" — no background-check
-    // provider exists; what actually happens is an admin review of the
-    // teacher's home-lesson documents during vetting. The label now
-    // says exactly that. The criterion KEY ('background') and the met
-    // logic are unchanged — only the wording was dishonest.
-    { key: 'background', label: 'Home-lesson documents reviewed by our admin team', met: backgroundOk, detail: backgroundOk ? 'Home-lesson documents reviewed by our admin team.' : 'Home-lesson documents not yet reviewed by our admin team (required for Grade A).' },
+    {
+      key: 'application',
+      label: 'Completed the full EduVistar application and video interview',
+      met: complete,
+      detail: complete
+        ? 'Every application stage is complete — personal information, tutoring location, qualifications, profile, subjects, the written interview answer and the YouTube intro video.'
+        : `Application in progress: ${progress.completedCount} of ${progress.totalCount} stages complete. Still outstanding: ${progress.missing.map(s => s.label).join(', ')}.`,
+    },
+    {
+      key: 'academy',
+      label: 'Completed the EduVistar Academy course',
+      met: complete && academy,
+      detail: academy
+        ? 'Academy course completed — this is the only difference between Grade A and Grade B.'
+        : 'Academy course not yet completed. It is the only step between Grade B and Grade A.',
+    },
   ];
-  const byKey = Object.fromEntries(criteria.map(c => [c.key, c.met]));
 
-  // Grade B = fully vetted: admin-approved, documents checked during
-  // vetting, complete profile, photo to standard. The intro video gates
-  // Grade A (the elite showcase tier), not Grade B.
-  const gradeBCriteria = ['identity', 'degree', 'cv', 'photo', 'profile', 'status'];
-  const meetsB = gradeBCriteria.every(k => byKey[k]);
-  const meetsA = meetsB && byKey.academy && byKey.background && byKey.video && (byKey.experience || byKey.rating);
-
-  let derived = 'Freemium';
-  if (meetsA) derived = 'Grade A';
-  else if (meetsB) derived = 'Grade B';
-
-  // An explicit admin-set GRADE wins as the displayed grade — but criteria
-  // are still returned so the WHY is always visible. NOTE: `tier` on this
-  // platform is primarily the teacher's subscription plan ('Freemium',
-  // 'Premium', ...), so plan values must NEVER be read as a grade override;
-  // only an explicit 'Grade A' / 'Grade B' value counts.
-  const explicit = typeof t.tier === 'string' ? t.tier.trim() : '';
-  const explicitGrade = /grade\s*a/i.test(explicit) ? 'Grade A' : /grade\s*b/i.test(explicit) ? 'Grade B' : null;
-  const grade = explicitGrade || derived;
-  const adminOverride = Boolean(explicitGrade && explicitGrade !== derived);
-
-  const label = grade === 'Grade A' ? 'Grade A — Elite Verified' : grade === 'Grade B' ? 'Grade B — Verified Professional' : 'Freemium — Provisional';
+  const grade = complete ? (academy ? 'Grade A' : 'Grade B') : null;
+  const label = grade === 'Grade A'
+    ? 'Grade A — Academy Certified'
+    : grade === 'Grade B'
+      ? 'Grade B — Verified Teacher'
+      : 'Application Incomplete';
   const colour = grade === 'Grade A' ? 'gold' : grade === 'Grade B' ? 'emerald' : 'neutral';
 
   let nextGrade = null;
   let missingForNext = [];
-  if (grade === 'Freemium') {
+  if (!complete) {
     nextGrade = 'Grade B';
-    missingForNext = criteria.filter(c => gradeBCriteria.includes(c.key) && !c.met);
-  } else if (grade === 'Grade B') {
+    missingForNext = progress.missing.map(s => ({
+      key: `stage:${s.key}`,
+      label: s.label,
+      met: false,
+      detail: s.detail,
+    }));
+  } else if (!academy) {
     nextGrade = 'Grade A';
-    missingForNext = criteria.filter(c => ['academy', 'background', 'video'].includes(c.key) && !c.met);
-    if (!byKey.experience && !byKey.rating) {
-      missingForNext.push({ key: 'experienceOrRating', label: 'Either 5+ years experience OR a 4.8+ rating from 10+ reviews', met: false, detail: 'Grade A requires the experience criterion or the rating criterion.' });
-    }
+    missingForNext = criteria.filter(c => c.key === 'academy');
   }
 
-  return { grade, label, colour, criteria, nextGrade, missingForNext, derivedGrade: derived, adminOverride, verified: grade !== 'Freemium' };
+  return {
+    grade,
+    label,
+    colour,
+    criteria,
+    nextGrade,
+    missingForNext,
+    derivedGrade: grade,
+    adminOverride: false,
+    verified: grade !== null,
+    applicationProgress: progress,
+  };
 }
 
-// ── Provisional sublabel, derived from the REAL unmet criteria ─────────────
-// A provisional teacher's gap is named only when exactly ONE group of
-// Grade-B criteria is unmet; otherwise the label stays honestly generic.
-// (Before this, every provisional teacher was labelled "Credentials Pending"
-// even when their ID/degree/CV were verified and the actual gap was the
-// photo, the profile, or admin approval.)
-const PROVISIONAL_GAP_GROUPS = [
-  { keys: ['identity', 'degree', 'cv'], label: 'Credentials Pending' },
-  { keys: ['photo'], label: 'Photo Pending' },
-  { keys: ['profile'], label: 'Profile Incomplete' },
-  { keys: ['status'], label: 'Awaiting Admin Approval' },
-];
+// ── Incomplete-application sublabel, from the REAL outstanding stages ──────
+// Names the single outstanding stage when there is exactly one;
+// otherwise stays honestly generic with the count.
 export function getProvisionalSublabel(missingForNext) {
-  const unmetKeys = new Set((missingForNext || []).filter(c => !c.met).map(c => c.key));
-  const unmetGroups = PROVISIONAL_GAP_GROUPS.filter(gr => gr.keys.some(k => unmetKeys.has(k)));
-  if (unmetGroups.length === 1) return `Provisional — ${unmetGroups[0].label}`;
-  return 'Provisional — Vetting Incomplete';
+  const missing = (missingForNext || []).filter(c => !c.met);
+  if (missing.length === 1) return `Application Incomplete — ${missing[0].label} outstanding`;
+  if (missing.length > 1) return `Application Incomplete — ${missing.length} stages outstanding`;
+  return 'Application Incomplete';
 }
 
 // ── Trust display wording, derived from the grade ───────────────────────────
 // The ONLY source of "verified" wording for profile surfaces. Grade A/B
-// teachers are verified; Freemium teachers are provisional and must never be
-// labelled verified anywhere. Components render these strings instead of
-// hard-coding their own trust claims.
+// teachers are verified (their application is complete — the application
+// IS the verification); a teacher with an incomplete application is
+// never labelled verified anywhere.
 export function getTrustDisplay(teacher) {
   const g = getTeacherGrade(teacher);
   const verified = g.verified;
@@ -208,16 +172,15 @@ export function getTrustDisplay(teacher) {
     label: g.label,
     verified,
     provisionalSublabel,
-    vettingStatus: verified ? 'Verified Profile' : 'Provisional — Vetting in Progress',
-    educatorLabel: verified ? 'Verified Educator' : 'Provisional Educator',
-    credentialsLabel: verified ? 'Vetted Credentials' : provisionalSublabel,
-    activityLabel: verified ? 'Verified & Active' : 'Provisional — Vetting in Progress',
+    vettingStatus: verified ? 'Verified Profile' : 'Application in Progress',
+    educatorLabel: verified ? 'Verified Educator' : 'Teacher — Application Incomplete',
+    credentialsLabel: verified ? 'Application Verified' : provisionalSublabel,
+    activityLabel: verified ? 'Verified & Active' : 'Application in Progress',
   };
 }
 
 export const GRADE_EXPLAINER = [
-  { grade: 'Grade A', label: 'Grade A — Elite Verified', text: 'Our highest trust level. Identity, degree and CV verified, home-lesson documents reviewed by our admin team, intro video and photo to standard, Elite Teachers Academy certified, and either 5+ years of experience or a 4.8+ rating from at least 10 real parent reviews.' },
-  { grade: 'Grade B', label: 'Grade B — Verified Professional', text: 'Fully vetted and approved to teach. Identity, degree and CV checked by our admin team during vetting, a complete profile, and a photo that meets the standard.' },
-  { grade: 'Freemium', label: 'Freemium — Provisional', text: 'Registered but vetting is not complete. A Freemium teacher is NOT verified — documents, video or approval are still outstanding, which is why the missing items are listed openly.' },
+  { grade: 'Grade A', label: 'Grade A — Academy Certified', text: 'Grade B, plus completed the EduVistar Academy course. The Academy course is the only difference between Grade A and Grade B.' },
+  { grade: 'Grade B', label: 'Grade B — Verified Teacher', text: 'Completed the full EduVistar application and video interview. The application questions and the intro video are the verification — EduVistar does not vet teachers by documents, which can be faked.' },
 ];
 export default getTeacherGrade;
