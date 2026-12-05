@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
-import { Sparkles, ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, Video, Calendar, BookOpen, User, ExternalLink } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, GraduationCap } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
-import { getTeacherAvatar, handleAvatarError, validateIntroVideoUrl } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimensions, probeVideoDuration, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
-import IntroVideoScript from './IntroVideoScript';
+import { checkPhotoDimensions, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
@@ -17,6 +16,24 @@ import BankAccountForm from './BankAccountForm';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
+import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, getApplicationProgress } from '../utils/teacherApplication';
+
+// ── The application (Emmanuel, 5 Dec 2026 — the Tuteria-type process) ───────
+// Seven sections in three stages, mirroring Tuteria's tutor application:
+//   Stage 1 — Personal information · Tutoring location · Your
+//             qualifications · Tutoring profile · Add your subjects
+//   Stage 2 — Interview: the written answer + the YouTube intro video
+//   Stage 3 — The Academy course option (Grade A) + review & submit
+// There are NO document uploads: documents can be faked, so the
+// questions and the video are the verification. Completion is derived
+// server-side from the stored stage data (utils/teacherApplication.js)
+// — the progress shown here is computed with the very same derivation,
+// from the form's current values, so what the teacher sees is what the
+// server will derive on save.
+const TOTAL_STEPS = 7;
+const STEP_LABELS = ['Personal', 'Location', 'Qualifications', 'Profile', 'Subjects', 'Interview', 'Course'];
+
+const parseList = (text) => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Live FX: the rate-form ₦↔$ hints convert at the server's resolved
@@ -37,50 +54,47 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // to erase the value the persisted record just supplied.
   const draftStr = draftStrValue;
   const draftArr = draftArrValue;
-  const draftStep = draft && Number.isInteger(draft.step) ? Math.min(Math.max(draft.step, 1), 4) : 1;
+  const draftStep = draft && Number.isInteger(draft.step) ? Math.min(Math.max(draft.step, 1), TOTAL_STEPS) : 1;
   const [step, setStep] = useState(draftStep);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isAgreementOpen, setIsAgreementOpen] = useState(false);
 
-  // Step 1: Personal Info
+  // Section 1: Personal Info
   const [name, setName] = useState(() => draftStr(draft?.name, currentUser?.displayName || ''));
   const [username, setUsername] = useState(() => draftStr(draft?.username, ''));
   const [location, setLocation] = useState(() => draftStr(draft?.location, 'Lagos, Nigeria'));
   const [whatsapp, setWhatsapp] = useState(() => draftStr(draft?.whatsapp, ''));
   const [linkedin, setLinkedin] = useState(() => draftStr(draft?.linkedin, ''));
   const [socialLinks, setSocialLinks] = useState(() => (draft?.socialLinks && typeof draft.socialLinks === 'object' && !Array.isArray(draft.socialLinks) ? draft.socialLinks : { instagram: '', x: '', facebook: '', tiktok: '', youtube: '' }));
-  const [videoStandardDeclared, setVideoStandardDeclared] = useState(() => draft?.videoStandardDeclared ?? false);
-  const [videoDurationOk, setVideoDurationOk] = useState(() => draft?.videoDurationOk ?? false);
-  const [bio, setBio] = useState(() => draftStr(draft?.bio, ''));
+  const [languages, setLanguages] = useState(() => draftArr(draft?.languages, ['English']));
   const [avatar, setAvatar] = useState(() => draftStr(draft?.avatar, currentUser?.avatar || ''));
 
-  // Step 2: Subjects & Curriculums
-  const [selectedSubjects, setSelectedSubjects] = useState(() => draftArr(draft?.selectedSubjects, []));
-  const [customSubjectInput, setCustomSubjectInput] = useState(() => draftStr(draft?.customSubjectInput, ''));
-  const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
-  const [selectedGradeLevels, setSelectedGradeLevels] = useState(() => draftArr(draft?.selectedGradeLevels, []));
-
-  // Step 3: Rates, Lesson Modes & Availability
-  const [currency, setCurrency] = useState(() => draftStr(draft?.currency, 'NGN'));
+  // Section 2: Tutoring location
   const [lessonModes, setLessonModes] = useState(() => draftArr(draft?.lessonModes, ['online']));
+  const [citiesText, setCitiesText] = useState(() => draftStr(draft?.citiesText, ''));
+  const [neighborhoodsText, setNeighborhoodsText] = useState(() => draftStr(draft?.neighborhoodsText, ''));
   const [timezone, setTimezone] = useState(() => draftStr(draft?.timezone, 'Africa/Lagos'));
-  const [classroomLink, setClassroomLink] = useState(() => draftStr(draft?.classroomLink, ''));
-  const [recordingTool, setRecordingTool] = useState(() => draftStr(draft?.recordingTool, ''));
+
+  // Section 3: Qualifications
+  const [yearsExperience, setYearsExperience] = useState(() => draft?.yearsExperience ?? '');
+  const [qualification, setQualification] = useState(() => draftStr(draft?.qualification, ''));
+  const [qualificationInstitution, setQualificationInstitution] = useState(() => draftStr(draft?.qualificationInstitution, ''));
+  const [examBodies, setExamBodies] = useState(() => draftArr(draft?.examBodies, []));
+
+  // Section 4: Tutoring profile (bio, rates, availability, classes)
+  const [bio, setBio] = useState(() => draftStr(draft?.bio, ''));
+  const [currency, setCurrency] = useState(() => draftStr(draft?.currency, 'NGN'));
   const [rate, setRate] = useState(() => (Number.isFinite(draft?.rate) ? draft.rate : 4000)); // ₦4,000 hourly default
   // Dual pricing: the optional USD international rate, in dollars as
   // typed. Blank = not set — deliberately NO default: the teacher
   // chooses freely (guidance sits beside the field, nothing is
   // pre-filled for them).
   const [rateUsd, setRateUsd] = useState(() => draftStr(draft?.rateUsd, ''));
-  const [yearsExperience, setYearsExperience] = useState(() => draft?.yearsExperience ?? '');
-  // Payout bank account (Build 4): verified in-place by BankAccountForm.
-  // Deliberately NOT part of the continuity draft above — an account
-  // number is a sensitive field and is never persisted to local storage;
-  // a resumed wizard simply asks for it again (or shows the account
-  // already on file from the persisted record).
-  const [bankFormState, setBankFormState] = useState({ status: 'empty', details: null });
+  const [selectedGradeLevels, setSelectedGradeLevels] = useState(() => draftArr(draft?.selectedGradeLevels, []));
+  const [classroomLink, setClassroomLink] = useState(() => draftStr(draft?.classroomLink, ''));
+  const [recordingTool, setRecordingTool] = useState(() => draftStr(draft?.recordingTool, ''));
   const [availability, setAvailability] = useState(() => (draft?.availability && typeof draft.availability === 'object' && !Array.isArray(draft.availability) ? draft.availability : {
     Monday: [],
     Tuesday: [],
@@ -90,6 +104,23 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     Saturday: [],
     Sunday: []
   }));
+  // Payout bank account (Build 4): verified in-place by BankAccountForm.
+  // Deliberately NOT part of the continuity draft — an account number
+  // is a sensitive field and is never persisted to local storage; a
+  // resumed wizard simply asks for it again (or shows the account
+  // already on file from the persisted record).
+  const [bankFormState, setBankFormState] = useState({ status: 'empty', details: null });
+
+  // Section 5: Subjects & curricula + the per-subject qualification basis
+  const [selectedSubjects, setSelectedSubjects] = useState(() => draftArr(draft?.selectedSubjects, []));
+  const [customSubjectInput, setCustomSubjectInput] = useState(() => draftStr(draft?.customSubjectInput, ''));
+  const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
+  const [subjectQualifications, setSubjectQualifications] = useState(() => (draft?.subjectQualifications && typeof draft.subjectQualifications === 'object' && !Array.isArray(draft.subjectQualifications) ? draft.subjectQualifications : {}));
+
+  // Section 6: Interview — written answer + YouTube intro video
+  const [interviewAnswer, setInterviewAnswer] = useState(() => draftStr(draft?.interviewAnswer, ''));
+  const [introVideoYoutubeUrl, setIntroVideoYoutubeUrl] = useState(() => draftStr(draft?.introVideoYoutubeUrl, ''));
+  const [videoStandardDeclared, setVideoStandardDeclared] = useState(() => draft?.videoStandardDeclared ?? false);
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const hourlySlots = ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM'];
@@ -104,11 +135,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     });
   };
 
-  // Step 4: Uploads (hosted URLs only — never file objects)
-  const [videoUrl, setVideoUrl] = useState(() => draftStr(draft?.videoUrl, ''));
-  const [govIdUrl, setGovIdUrl] = useState(() => draftStr(draft?.govIdUrl, ''));
-  const [degreeUrl, setDegreeUrl] = useState(() => draftStr(draft?.degreeUrl, ''));
-  const [cvUrl, setCvUrl] = useState(() => draftStr(draft?.cvUrl, ''));
+  const toggleFromList = (setter) => (value) => {
+    setter(prev => prev.includes(value) ? prev.filter(x => x !== value) : [...prev, value]);
+  };
+  const toggleLanguage = toggleFromList(setLanguages);
+  const toggleExamBody = toggleFromList(setExamBodies);
+  const toggleGradeLevel = toggleFromList(setSelectedGradeLevels);
+  const toggleSubject = toggleFromList(setSelectedSubjects);
+  const toggleCurriculum = toggleFromList(setSelectedCurricula);
 
   // Session continuity: persist the wizard's step + entries as they
   // change, and stamp the draft closed on a deliberate unmount (Back,
@@ -117,18 +151,21 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   useEffect(() => {
     saveFlowDraft('onboarding', {
       open: true, step, name, username, location, whatsapp, linkedin,
-      socialLinks, videoStandardDeclared, videoDurationOk, bio, avatar,
-      selectedSubjects, customSubjectInput, selectedCurricula, selectedGradeLevels,
-      currency, lessonModes, timezone,
-      classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
-      videoUrl, govIdUrl, degreeUrl, cvUrl,
+      socialLinks, languages, avatar,
+      lessonModes, citiesText, neighborhoodsText, timezone,
+      yearsExperience, qualification, qualificationInstitution, examBodies,
+      bio, currency, rate, rateUsd, selectedGradeLevels,
+      classroomLink, recordingTool, availability,
+      selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
+      interviewAnswer, introVideoYoutubeUrl, videoStandardDeclared,
     });
-  }, [step, name, username, location, whatsapp, linkedin, socialLinks,
-      videoStandardDeclared, videoDurationOk, bio, avatar,
-      selectedSubjects, customSubjectInput, selectedCurricula, selectedGradeLevels,
-      currency, lessonModes, timezone,
-      classroomLink, recordingTool, rate, rateUsd, yearsExperience, availability,
-      videoUrl, govIdUrl, degreeUrl, cvUrl]);
+  }, [step, name, username, location, whatsapp, linkedin, socialLinks, languages, avatar,
+      lessonModes, citiesText, neighborhoodsText, timezone,
+      yearsExperience, qualification, qualificationInstitution, examBodies,
+      bio, currency, rate, rateUsd, selectedGradeLevels,
+      classroomLink, recordingTool, availability,
+      selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
+      interviewAnswer, introVideoYoutubeUrl, videoStandardDeclared]);
 
   useEffect(() => {
     return () => {
@@ -137,7 +174,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       }
     };
   }, []);
-  
+
   const [uploadingState, setUploadingState] = useState({ type: null, progress: 0 });
   // Profile photo awaiting the teacher's best-photo confirmation (modal).
   const [pendingPhoto, setPendingPhoto] = useState(null);
@@ -157,12 +194,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      if (type === 'video') {
-        const duration = await probeVideoDuration(file);
-        const check = checkVideoDuration(duration);
-        if (!check.ok) { alert(check.message); e.target.value = ''; return; }
-        setVideoDurationOk(true);
-      }
       if (type === 'image') {
         // Existing validation runs FIRST, on the original file.
         const dims = await probeImageDimensions(file);
@@ -227,18 +258,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setWhatsapp(draftStr(d.whatsapp, whatsapp));
     setLinkedin(draftStr(d.linkedin, linkedin));
     if (d.socialLinks && typeof d.socialLinks === 'object' && !Array.isArray(d.socialLinks)) setSocialLinks(d.socialLinks);
-    if (typeof d.videoStandardDeclared === 'boolean') setVideoStandardDeclared(d.videoStandardDeclared);
-    if (typeof d.videoDurationOk === 'boolean') setVideoDurationOk(d.videoDurationOk);
-    setBio(draftStr(d.bio, bio));
+    setLanguages(draftArr(d.languages, languages));
     setAvatar(draftStr(d.avatar, avatar));
-    setSelectedSubjects(draftArr(d.selectedSubjects, selectedSubjects));
-    setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
-    setSelectedGradeLevels(draftArr(d.selectedGradeLevels, selectedGradeLevels));
-    setCurrency(draftStr(d.currency, currency));
     setLessonModes(draftArr(d.lessonModes, lessonModes));
+    setCitiesText(draftStr(d.citiesText, citiesText));
+    setNeighborhoodsText(draftStr(d.neighborhoodsText, neighborhoodsText));
     setTimezone(draftStr(d.timezone, timezone));
-    setClassroomLink(draftStr(d.classroomLink, classroomLink));
-    setRecordingTool(draftStr(d.recordingTool, recordingTool));
+    if (d.yearsExperience !== undefined && String(d.yearsExperience).trim()) setYearsExperience(d.yearsExperience);
+    setQualification(draftStr(d.qualification, qualification));
+    setQualificationInstitution(draftStr(d.qualificationInstitution, qualificationInstitution));
+    setExamBodies(draftArr(d.examBodies, examBodies));
+    setBio(draftStr(d.bio, bio));
+    setCurrency(draftStr(d.currency, currency));
     // The draft rate is the form's ₦4,000 default whenever the wizard
     // was merely opened — it may only win when the persisted record
     // has no rate of its own, never over the teacher's real rate.
@@ -246,13 +277,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // The USD rate follows the same rule in spirit: a draft value wins
     // only when it carries something (draftStrValue semantics).
     if (typeof d.rateUsd === 'string' && d.rateUsd.trim()) setRateUsd(d.rateUsd);
-    if (d.yearsExperience !== undefined && String(d.yearsExperience).trim()) setYearsExperience(d.yearsExperience);
+    setSelectedGradeLevels(draftArr(d.selectedGradeLevels, selectedGradeLevels));
+    setClassroomLink(draftStr(d.classroomLink, classroomLink));
+    setRecordingTool(draftStr(d.recordingTool, recordingTool));
     if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability) && hasAnySlot(d.availability)) setAvailability(d.availability);
-    setVideoUrl(draftStr(d.videoUrl, videoUrl));
-    setGovIdUrl(draftStr(d.govIdUrl, govIdUrl));
-    setDegreeUrl(draftStr(d.degreeUrl, degreeUrl));
-    setCvUrl(draftStr(d.cvUrl, cvUrl));
-    if (Number.isInteger(d.step)) setStep(Math.min(Math.max(d.step, 1), 4));
+    setSelectedSubjects(draftArr(d.selectedSubjects, selectedSubjects));
+    setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
+    if (d.subjectQualifications && typeof d.subjectQualifications === 'object' && !Array.isArray(d.subjectQualifications)) setSubjectQualifications(d.subjectQualifications);
+    setInterviewAnswer(draftStr(d.interviewAnswer, interviewAnswer));
+    setIntroVideoYoutubeUrl(draftStr(d.introVideoYoutubeUrl, introVideoYoutubeUrl));
+    if (typeof d.videoStandardDeclared === 'boolean') setVideoStandardDeclared(d.videoStandardDeclared);
+    if (Number.isInteger(d.step)) setStep(Math.min(Math.max(d.step, 1), TOTAL_STEPS));
   };
 
   // Load the teacher's own persisted record and prefill every field
@@ -266,24 +301,29 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setWhatsapp(s.whatsapp);
     setLinkedin(s.linkedin);
     setSocialLinks(s.socialLinks);
-    setBio(s.bio);
+    setLanguages(s.languages);
     setAvatar(s.avatar);
-    setSelectedSubjects(s.subjects);
-    setSelectedCurricula(s.curricula);
-    setSelectedGradeLevels(s.gradeLevels);
-    setCurrency(s.currency);
     setLessonModes(s.lessonModes);
+    setCitiesText(s.cities.join(', '));
+    setNeighborhoodsText(s.neighborhoods.join(', '));
     setTimezone(s.timezone);
-    setClassroomLink(s.classroomLink);
-    setRecordingTool(s.recordingTool);
+    setYearsExperience(s.yearsExperience);
+    setQualification(s.qualification);
+    setQualificationInstitution(s.qualificationInstitution);
+    setExamBodies(s.examBodies);
+    setBio(s.bio);
+    setCurrency(s.currency);
     setRate(s.rate);
     setRateUsd(s.rateUsd);
-    setYearsExperience(s.yearsExperience);
+    setSelectedGradeLevels(s.gradeLevels);
+    setClassroomLink(s.classroomLink);
+    setRecordingTool(s.recordingTool);
     setAvailability(s.availability);
-    setVideoUrl(s.videoUrl);
-    setGovIdUrl(s.govIdUrl);
-    setDegreeUrl(s.degreeUrl);
-    setCvUrl(s.cvUrl);
+    setSelectedSubjects(s.subjects);
+    setSelectedCurricula(s.curricula);
+    setSubjectQualifications(s.subjectQualifications);
+    setInterviewAnswer(s.interviewAnswer);
+    setIntroVideoYoutubeUrl(s.introVideoYoutubeUrl);
     if (s.videoStandardMet) setVideoStandardDeclared(true);
     // The continuity draft (unsaved edits) is newer than the record —
     // it wins wherever it actually carries an edit (see the overlay
@@ -330,55 +370,44 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // The offered subjects are the canonical catalogue (utils/subjectCatalogue.js) —
   // school subjects plus the 2 Dec 2026 expansion groups. Rendered grouped below.
   const availableSubjects = ALL_SUBJECTS;
-  // The offered curricula are the canonical list (utils/curricula.js) —
-  // the school systems a teacher can declare, shared with the request
-  // flow and enforced by the server on save. The old chip list mixed
-  // exam boards (WAEC, JAMB) and age bands in as "curricula"; values
-  // like those already on a record still render below as removable
-  // chips (they are the record's own words), but only canonical values
-  // are stored from this save on.
+  // The offered curricula are the canonical list (utils/curricula.js).
   const availableCurricula = CURRICULA;
+  // Languages offered in the application, plus any already on the
+  // teacher's record (their own words render even if unlisted).
+  const availableLanguages = [...new Set([...APPLICATION_LANGUAGES, ...languages])];
 
-  const toggleSubject = (s) => {
-    setSelectedSubjects(prev =>
-      prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]
-    );
-  };
+  // Live application progress, computed with the SAME derivation the
+  // server applies to the saved record (utils/teacherApplication.js),
+  // over the form's current values — the Tuteria-style "% complete".
+  const formProgress = getApplicationProgress({
+    name,
+    whatsapp,
+    languages,
+    location,
+    cities: parseList(citiesText),
+    avatar,
+    lessonModes,
+    yearsExperience: normalizeYearsExperience(yearsExperience),
+    qualification,
+    qualificationInstitution,
+    subjectQualifications,
+    bio,
+    rate: Math.round((Number(rate) || 0) * 100),
+    availability,
+    subjects: selectedSubjects,
+    interviewAnswer,
+    introVideoYoutubeUrl,
+  });
 
-  const toggleCurriculum = (c) => {
-    setSelectedCurricula(prev =>
-      prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]
-    );
-  };
-
-  const toggleGradeLevel = (g) => {
-    setSelectedGradeLevels(prev =>
-      prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]
-    );
-  };
+  const youtubeVerdict = introVideoYoutubeUrl.trim() ? validateYouTubeIntroUrl(introVideoYoutubeUrl) : null;
+  const youtubeInvalid = Boolean(youtubeVerdict && !youtubeVerdict.ok);
+  const interviewTooShort = interviewAnswer.trim().length < MIN_INTERVIEW_ANSWER_CHARS;
 
   const handleNext = () => {
     setError('');
     if (step === 1) {
       if (!name) {
         setError('Please fill out your display name.');
-        return;
-      }
-      if (!isBioValid(bio)) {
-        setError(bioErrorMessage(bio));
-        return;
-      }
-      if (!isBioWithinMax(bio)) {
-        setError(bioTooLongMessage(bio));
-        return;
-      }
-      if (!whatsapp) {
-        setError('Please provide your WhatsApp number.');
-        return;
-      }
-      const socialCheck = validateSocialLinks({ ...socialLinks, ...(linkedin ? { linkedin } : {}) });
-      if (!socialCheck.valid) {
-        setError(socialCheck.error);
         return;
       }
       if (!username) {
@@ -389,12 +418,59 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Username can only contain lowercase letters, numbers, and hyphens.');
         return;
       }
+      if (!whatsapp) {
+        setError('Please provide your WhatsApp number.');
+        return;
+      }
+      if (languages.length === 0) {
+        setError('Please select at least one language you teach in.');
+        return;
+      }
+      if (!avatar) {
+        setError('Please add a clear profile photo — parents see it on your profile.');
+        return;
+      }
+      const socialCheck = validateSocialLinks({ ...socialLinks, ...(linkedin ? { linkedin } : {}) });
+      if (!socialCheck.valid) {
+        setError(socialCheck.error);
+        return;
+      }
     }
-    if (step === 2 && selectedSubjects.length === 0) {
-      setError('Please select at least one subject to proceed.');
-      return;
+    if (step === 2) {
+      if (lessonModes.length === 0) {
+        setError('Please choose how you deliver lessons — online, home tutoring, or both.');
+        return;
+      }
     }
     if (step === 3) {
+      // Years of experience is teacher-declared and required: the
+      // application cannot go forward without it. The field is
+      // prefilled from the teacher's record when a value exists, so
+      // this only stops teachers who have never stated one.
+      if (normalizeYearsExperience(yearsExperience) === null) {
+        setError(String(yearsExperience).trim()
+          ? `Years of teaching experience must be a whole number between 0 and ${MAX_YEARS_EXPERIENCE}.`
+          : 'Please enter your years of teaching experience.');
+        return;
+      }
+      if (!qualification.trim()) {
+        setError('Please state your highest qualification (e.g. B.Ed, B.Sc, NCE, M.Ed).');
+        return;
+      }
+      if (!qualificationInstitution.trim()) {
+        setError('Please state the institution that awarded your highest qualification.');
+        return;
+      }
+    }
+    if (step === 4) {
+      if (!isBioValid(bio)) {
+        setError(bioErrorMessage(bio));
+        return;
+      }
+      if (!isBioWithinMax(bio)) {
+        setError(bioTooLongMessage(bio));
+        return;
+      }
       if (!rate || rate <= 0) {
         setError('Please enter a valid hourly rate.');
         return;
@@ -408,20 +484,35 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           return;
         }
       }
-      // Years of experience is teacher-declared and required: the
-      // application cannot go forward for approval without it. The
-      // field is prefilled from the teacher's record when a value
-      // exists, so this only stops teachers who have never stated
-      // one — it never asks anyone to re-enter a saved value.
-      if (normalizeYearsExperience(yearsExperience) === null) {
-        setError(String(yearsExperience).trim()
-          ? `Years of teaching experience must be a whole number between 0 and ${MAX_YEARS_EXPERIENCE}.`
-          : 'Please enter your years of teaching experience.');
-        return;
-      }
       const hasSlots = Object.values(availability).some(slots => slots.length > 0);
       if (!hasSlots) {
         setError('Please select at least one available hour slot on the booking calendar.');
+        return;
+      }
+    }
+    if (step === 5) {
+      if (selectedSubjects.length === 0) {
+        setError('Please select at least one subject to proceed.');
+        return;
+      }
+      const missingBasis = selectedSubjects.find(s => !String(subjectQualifications[s] || '').trim());
+      if (missingBasis) {
+        setError(`Please say how you are qualified to teach ${missingBasis} — a degree, a certification, or your years teaching it.`);
+        return;
+      }
+    }
+    if (step === 6) {
+      if (interviewTooShort) {
+        setError(`Please write a fuller answer to the interview question (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) — your story is part of how parents and our team get to know you.`);
+        return;
+      }
+      const verdict = validateYouTubeIntroUrl(introVideoYoutubeUrl);
+      if (!verdict.ok) {
+        setError(verdict.error);
+        return;
+      }
+      if (!videoStandardDeclared) {
+        setError('Please confirm your video follows the recording guidelines in the brief.');
         return;
       }
     }
@@ -443,19 +534,24 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setError('You started entering bank details — verify the account name, or clear the bank fields to continue without a payout account for now.');
       return;
     }
-    // Vetting Phase 1 (playability at capture): a pasted video link that
-    // cannot actually play — e.g. a file-hosting page link — must never be
-    // stored as the intro video. It is refused here, at capture, with
-    // guidance, instead of failing later in front of a parent.
-    const videoVerdict = validateIntroVideoUrl(videoUrl);
-    if (!videoVerdict.ok) {
-      setError(videoVerdict.error);
+    // The interview stage gates the submit: the written answer and a
+    // playable YouTube link are required from everyone (5 Dec 2026).
+    if (interviewTooShort) {
+      setError(`Please complete your interview answer (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) before submitting.`);
+      setStep(6);
+      return;
+    }
+    const verdict = validateYouTubeIntroUrl(introVideoYoutubeUrl);
+    if (!verdict.ok) {
+      setError(verdict.error);
+      setStep(6);
       return;
     }
     // Bio maximum: refuse here with the exact overage rather than
     // letting the submit fail at the server.
     if (!isBioWithinMax(bio)) {
       setError(bioTooLongMessage(bio));
+      setStep(4);
       return;
     }
     setLoading(true);
@@ -471,7 +567,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       whatsapp,
       linkedin,
       socialLinks,
-      videoStandardMet: videoDurationOk || videoStandardDeclared,
+      videoStandardMet: videoStandardDeclared,
       currency,
       rate, // major units — the builder converts to minor units
       rateUsd, // dollars as typed — the builder converts to cents
@@ -485,11 +581,16 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       gradeLevels: selectedGradeLevels,
       availability,
       lessonModes,
-      videoUrl,
+      languages,
+      cities: parseList(citiesText),
+      neighborhoods: parseList(neighborhoodsText),
+      qualification,
+      qualificationInstitution,
+      subjectQualifications,
+      examBodies,
+      interviewAnswer,
+      introVideoYoutubeUrl,
       avatar,
-      govIdUrl,
-      degreeUrl,
-      cvUrl,
       // Only present when the bank form verified an account in this
       // session; the server re-verifies before storing. Absent = keep
       // whatever account is already on record (possibly none).
@@ -521,42 +622,58 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     }
   };
 
-  // Live capture validation for the pasted video link (Vetting Phase 1):
-  // shown under the URL field and gates the Submit button below.
-  const videoUrlVerdict = videoUrl.trim() ? validateIntroVideoUrl(videoUrl) : null;
-  const videoUrlInvalid = Boolean(videoUrlVerdict && !videoUrlVerdict.ok);
+  const chipClass = (active) => `min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
+    active
+      ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
+      : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
+  }`;
+  const inputClass = "w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm";
+  const labelClass = "font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2";
 
   return (
     <section className="relative py-28 px-6 md:px-16 lg:px-24 bg-brand-cream min-h-screen flex items-center justify-center">
       {onBack && (
-        <button 
-          onClick={onBack} 
+        <button
+          onClick={onBack}
           className="absolute top-6 left-6 sm:left-12 py-2.5 px-5 bg-white/90 hover:bg-white backdrop-blur-md text-brand-moss font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-brand-moss/10 shadow-md transition-all"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>
       )}
       <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] w-full max-w-2xl p-8 md:p-12 shadow-2xl relative overflow-y-auto max-h-[85vh]">
-        
-        {/* Step Progress Indicators */}
-        <div className="flex justify-between items-center mb-8 border-b border-brand-moss/5 pb-6">
-          {[1, 2, 3, 4].map(s => (
-            <div key={s} className="flex items-center gap-2">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
-                step === s 
-                  ? 'bg-brand-moss text-white shadow-md' 
-                  : step > s 
-                  ? 'bg-brand-clay text-white' 
-                  : 'bg-brand-moss/5 border border-brand-moss/10 text-brand-moss/40'
-              }`}>
-                {s}
-              </div>
-              <span className={`hidden sm:inline font-mono text-[9px] uppercase tracking-wider ${step === s ? 'text-brand-moss font-bold' : 'text-brand-moss/45'}`}>
-                {s === 1 ? 'Personal' : s === 2 ? 'Subjects' : s === 3 ? 'Pricing' : 'Video & Review'}
-              </span>
-              {s < 4 && <div className="hidden sm:block w-8 h-px bg-brand-moss/10" />}
-            </div>
-          ))}
+
+        {/* Application progress — the Tuteria shape: stages + % complete,
+            computed with the server's own derivation. */}
+        <div className="mb-8 border-b border-brand-moss/5 pb-6">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <span className="font-heading font-bold text-sm text-brand-moss">Your application progress</span>
+            <span className="font-mono text-xs font-bold text-brand-clay">{formProgress.percent}% complete</span>
+          </div>
+          <div className="w-full bg-brand-moss/10 rounded-full h-2 overflow-hidden">
+            <div className="bg-brand-clay h-2 rounded-full transition-all duration-500" style={{ width: `${formProgress.percent}%` }} />
+          </div>
+          <div className="flex justify-between items-start mt-5">
+            {STEP_LABELS.map((label, i) => {
+              const s = i + 1;
+              return (
+                <div key={label} className="flex items-center gap-2">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
+                    step === s
+                      ? 'bg-brand-moss text-white shadow-md'
+                      : step > s
+                      ? 'bg-brand-clay text-white'
+                      : 'bg-brand-moss/5 border border-brand-moss/10 text-brand-moss/40'
+                  }`}>
+                    {s}
+                  </div>
+                  <span className={`hidden lg:inline font-mono text-[9px] uppercase tracking-wider ${step === s ? 'text-brand-moss font-bold' : 'text-brand-moss/45'}`}>
+                    {label}
+                  </span>
+                  {s < TOTAL_STEPS && <div className="hidden lg:block w-4 h-px bg-brand-moss/10" />}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {error && (
@@ -584,30 +701,30 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           </div>
         )}
 
-        {/* Step 1: Personal Info */}
+        {/* Section 1: Personal information */}
         {step === 1 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Step 1 // Profile Info</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Tell us about yourself</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">This information will be displayed publicly on your teacher profile page.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 1 of 5 · ~2 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Personal information</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Tell us about yourself. This information will be displayed publicly on your teacher profile page.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Display Name</label>
+                  <label className={labelClass}>Display Name</label>
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className={inputClass}
                     placeholder="e.g. Dr. Chidi Johnson"
                   />
                 </div>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Public Username</label>
+                  <label className={labelClass}>Public Username</label>
                   <div className="relative flex items-center">
                     <span className="absolute left-4 font-mono text-brand-charcoal/40">@</span>
                     <input
@@ -619,43 +736,43 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       placeholder="adebayo-maths"
                     />
                   </div>
-                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Your profile URL: eduvista.africa/teacher/{username || 'username'}</span>
+                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Your profile URL: eduvistar.com/teacher/{username || 'username'}</span>
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Physical Location</label>
+                <label className={labelClass}>Where are you from? (City, Country)</label>
                 <input
                   type="text"
                   required
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                  className={inputClass}
                   placeholder="e.g. Lagos, Nigeria"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">WhatsApp Number</label>
+                  <label className={labelClass}>WhatsApp Number</label>
                   <input
                     type="tel"
                     required
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className={inputClass}
                     placeholder="+234 800 000 0000"
                   />
                 </div>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Social / Professional Profiles — at least ONE required</label>
+                  <label className={labelClass}>Social / Professional Profiles — at least ONE required</label>
                   <p className="text-[10px] text-brand-charcoal/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — any one active profile counts.</p>
                   <div className="space-y-2">
                     <input
                       type="url"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className={inputClass}
                       placeholder="LinkedIn — https://linkedin.com/in/username (optional)"
                     />
                     {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
@@ -664,7 +781,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                         type="url"
                         value={socialLinks[n.key] || ''}
                         onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
-                        className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                        className={inputClass}
                         placeholder={`${n.label} profile URL (optional)`}
                       />
                     ))}
@@ -673,13 +790,27 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Profile Avatar</label>
+                <label className={labelClass}>Languages you teach in</label>
+                <div className="flex flex-wrap gap-2">
+                  {availableLanguages.map(lang => {
+                    const active = languages.includes(lang);
+                    return (
+                      <button key={lang} type="button" onClick={() => toggleLanguage(lang)} aria-pressed={active} className={chipClass(active)}>
+                        {active ? '✓ ' : ''}{lang}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Profile Photo — a clear headshot, good light</label>
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 rounded-full overflow-hidden border border-brand-moss/20 shrink-0">
-                    <img 
-                      src={getTeacherAvatar(avatar, name || currentUser?.displayName)} 
-                      alt="Avatar Preview" 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={getTeacherAvatar(avatar, name || currentUser?.displayName)}
+                      alt="Avatar Preview"
+                      className="w-full h-full object-cover"
                       onError={handleAvatarError(name || currentUser?.displayName)}
                     />
                   </div>
@@ -695,9 +826,194 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Section 2: Tutoring location */}
+        {step === 2 && (
+          <div className="space-y-6 animate-fade-up">
+            <div>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 2 of 5 · ~1 min</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Tutoring location</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Where you teach from, and how you deliver lessons.</p>
+            </div>
+
+            <div className="space-y-6 font-sans text-xs">
+              <div>
+                <label className={labelClass}>Lesson Delivery Modes</label>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                  Choose how you wish to deliver lessons. If you do not choose in-person home tutoring, you will not be matched for home visits.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                    <input
+                      type="checkbox"
+                      checked={lessonModes.includes('online')}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setLessonModes(prev => [...new Set([...prev, 'online'])]);
+                        } else if (lessonModes.length > 1) {
+                          setLessonModes(prev => prev.filter(m => m !== 'online'));
+                        }
+                      }}
+                      className="mt-0.5 accent-brand-clay"
+                    />
+                    <div>
+                      <span className="font-heading font-bold text-xs text-brand-moss block">💻 Online Virtual Classes</span>
+                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Live 1-on-1 video lessons via EduVistar Classroom / Zoom for students globally.</span>
+                    </div>
+                  </label>
+
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                    <input
+                      type="checkbox"
+                      checked={lessonModes.includes('home')}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setLessonModes(prev => [...new Set([...prev, 'home'])]);
+                        } else if (lessonModes.length > 1) {
+                          setLessonModes(prev => prev.filter(m => m !== 'home'));
+                        }
+                      }}
+                      className="mt-0.5 accent-brand-clay"
+                    />
+                    <div>
+                      <span className="font-heading font-bold text-xs text-brand-moss block">🏡 In-Person Home Tutoring</span>
+                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Physical visits to student residences in your local city.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Cities you cover</label>
+                  <input
+                    type="text"
+                    value={citiesText}
+                    onChange={(e) => setCitiesText(e.target.value)}
+                    className={inputClass}
+                    placeholder="e.g. Lagos, Abuja"
+                  />
+                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Separate cities with commas.</span>
+                </div>
+                <div>
+                  <label className={labelClass}>Neighbourhoods (for home lessons)</label>
+                  <input
+                    type="text"
+                    value={neighborhoodsText}
+                    onChange={(e) => setNeighborhoodsText(e.target.value)}
+                    className={inputClass}
+                    placeholder="e.g. Lekki, Ikoyi, Ikeja"
+                  />
+                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Separate neighbourhoods with commas.</span>
+                </div>
+              </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Tutor Biography (Bio) — About You</label>
+                <label className={labelClass}>Timezone</label>
+                <select
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="Africa/Lagos">West Africa Time (WAT)</option>
+                  <option value="Africa/Nairobi">East Africa Time (EAT)</option>
+                  <option value="Africa/Johannesburg">South Africa Standard Time (SAST)</option>
+                  <option value="Europe/London">Greenwich Mean Time (GMT)</option>
+                  <option value="America/New_York">Eastern Standard Time (EST)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Section 3: Your qualifications */}
+        {step === 3 && (
+          <div className="space-y-6 animate-fade-up">
+            <div>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 3 of 5 · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Your qualifications</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Answer in your own words — we verify teachers by their answers and their video, never by uploaded documents, which can be faked.</p>
+            </div>
+
+            <div className="space-y-4 font-sans text-xs">
+              <div>
+                <label className={labelClass}>Years of Teaching Experience</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  max={MAX_YEARS_EXPERIENCE}
+                  step="1"
+                  value={yearsExperience}
+                  onChange={(e) => setYearsExperience(e.target.value)}
+                  placeholder="e.g. 7"
+                  className={inputClass}
+                />
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                  Your total years of teaching experience. This is required — your application cannot be completed without it.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Highest Qualification</label>
+                  <input
+                    type="text"
+                    required
+                    value={qualification}
+                    onChange={(e) => setQualification(e.target.value)}
+                    className={inputClass}
+                    placeholder="e.g. B.Ed Mathematics, M.Sc Physics, NCE"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Awarding Institution</label>
+                  <input
+                    type="text"
+                    required
+                    value={qualificationInstitution}
+                    onChange={(e) => setQualificationInstitution(e.target.value)}
+                    className={inputClass}
+                    placeholder="e.g. University of Lagos"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Exam bodies you prepare students for</label>
+                <div className="flex flex-wrap gap-2">
+                  {EXAM_BODIES.map(body => {
+                    const active = examBodies.includes(body);
+                    return (
+                      <button key={body} type="button" onClick={() => toggleExamBody(body)} aria-pressed={active} className={chipClass(active)}>
+                        {active ? '✓ ' : ''}{body}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                  Pick every exam you prepare students for. In the next sections you will also say, for each subject you teach, how you are qualified to teach it.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Section 4: Tutoring profile */}
+        {step === 4 && (
+          <div className="space-y-6 animate-fade-up">
+            <div>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 4 of 5 · ~2 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Tutoring profile</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Your bio, your rates and when you teach — the profile parents book from.</p>
+            </div>
+
+            <div className="space-y-6 font-sans text-xs">
+              <div>
+                <label className={labelClass}>Tutor Biography (Bio) — About You</label>
                 <textarea
                   required
                   minLength={MIN_BIO_CHARS}
@@ -718,228 +1034,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <p className="font-sans text-[11px] text-brand-clay mt-1">{bioTooLongMessage(bio)}</p>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Subjects & Curricula */}
-        {step === 2 && (
-          <div className="space-y-6 animate-fade-up">
-            <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Step 2 // Mastery</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Select Taught Subjects & Curriculums</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Select the disciplines and academic levels you specialize in instructing.</p>
-            </div>
-
-            <div className="space-y-6 font-sans text-xs">
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Taught Subjects</label>
-                <div className="space-y-4">
-                  {SUBJECT_GROUPS.map(group => (
-                    <div key={group.id}>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
-                      <div className="flex flex-wrap gap-2">
-                        {group.subjects.map(s => {
-                          const active = selectedSubjects.includes(s);
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => toggleSubject(s)}
-                              className={`py-2.5 px-4 rounded-xl border font-sans text-xs transition-all duration-300 ${
-                                active
-                                  ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-                                  : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
-                              }`}
-                            >
-                              {active ? '✓ ' : ''}{s}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  {selectedSubjects.filter(s => !availableSubjects.includes(s)).length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleSubject(s)}
-                          className="py-2.5 px-4 rounded-xl border font-sans text-xs transition-all duration-300 border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold"
-                        >
-                          ✓ {s}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="mt-3 flex gap-2 max-w-sm">
-                  <input
-                    type="text"
-                    placeholder="Other subject (e.g. Tech Skills)"
-                    value={customSubjectInput}
-                    onChange={(e) => setCustomSubjectInput(e.target.value)}
-                    className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const val = customSubjectInput.trim();
-                      if (val) {
-                        if (!selectedSubjects.includes(val)) {
-                          setSelectedSubjects(prev => [...prev, val]);
-                        }
-                        setCustomSubjectInput('');
-                      }
-                    }}
-                    className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Supported Curriculums</label>
-                <div className="flex flex-wrap gap-2">
-                  {availableCurricula.map(c => {
-                    const active = selectedCurricula.includes(c);
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => toggleCurriculum(c)}
-                        className={`py-2.5 px-4 rounded-xl border font-sans text-xs transition-all duration-300 ${
-                          active
-                            ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-                            : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
-                        }`}
-                      >
-                        {active ? '✓ ' : ''}{c}
-                      </button>
-                    );
-                  })}
-                  {selectedCurricula.filter(c => !availableCurricula.includes(c)).map(c => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => toggleCurriculum(c)}
-                      className="py-2.5 px-4 rounded-xl border font-sans text-xs transition-all duration-300 border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold"
-                    >
-                      ✓ {c}
-                    </button>
-                  ))}
-                </div>
-                {/* No free-text adder: curricula come from the canonical
-                    list only ("Other" covers anything unlisted) — the
-                    server stores canonical values and nothing else. */}
-                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
-                  Pick every school system you can teach. If yours is not listed, choose "Other".
-                </p>
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Classes You Teach</label>
-                <div className="flex flex-wrap gap-2">
-                  {DECLARABLE_GRADE_LEVELS.map(g => {
-                    const active = selectedGradeLevels.includes(g.id);
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => toggleGradeLevel(g.id)}
-                        aria-pressed={active}
-                        className={`min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
-                          active
-                            ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-                            : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
-                        }`}
-                      >
-                        {active ? '✓ ' : ''}{g.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {/* Optional, never a gate: a teacher may complete
-                    onboarding without declaring. Until they do, the
-                    directory's class filter reads their stages above;
-                    once they declare, the declaration is what parents
-                    filtering by class match — exactly, class by class. */}
-                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
-                  Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Rates & Availability */}
-        {step === 3 && (
-          <div className="space-y-6 animate-fade-up">
-            <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Step 3 // Logistics</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Rates & Availability Slots</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Set your hourly tuition fee and configure initial booking window times.</p>
-            </div>
-
-            <div className="space-y-6 font-sans text-xs">
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Lesson Delivery Modes</label>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
-                  Choose how you wish to deliver lessons. If you do not choose in-person home tutoring, you will not be matched for home visits.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
-                    <input
-                      type="checkbox"
-                      checked={lessonModes.includes('online')}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setLessonModes(prev => [...new Set([...prev, 'online'])]);
-                        } else {
-                          if (lessonModes.length > 1) {
-                            setLessonModes(prev => prev.filter(m => m !== 'online'));
-                          }
-                        }
-                      }}
-                      className="mt-0.5 accent-brand-clay"
-                    />
-                    <div>
-                      <span className="font-heading font-bold text-xs text-brand-moss block">💻 Online Virtual Classes</span>
-                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Live 1-on-1 video lessons via EduVista Classroom / Zoom for students globally.</span>
-                    </div>
-                  </label>
-
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
-                    <input
-                      type="checkbox"
-                      checked={lessonModes.includes('home')}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setLessonModes(prev => [...new Set([...prev, 'home'])]);
-                        } else {
-                          if (lessonModes.length > 1) {
-                            setLessonModes(prev => prev.filter(m => m !== 'home'));
-                          }
-                        }
-                      }}
-                      className="mt-0.5 accent-brand-clay"
-                    />
-                    <div>
-                      <span className="font-heading font-bold text-xs text-brand-moss block">🏡 In-Person Home Tutoring</span>
-                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Physical visits to student residences in your local city. Requires address & guarantor clearance.</span>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Hourly Rate</label>
+                <label className={labelClass}>Hourly Rate</label>
                 <div className="relative flex items-center">
-                  <select 
-                    value={currency} 
-                    onChange={(e) => setCurrency(e.target.value)} 
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
                     className="absolute left-0 bg-transparent text-brand-moss font-heading font-bold pl-3 pr-2 py-3 focus:outline-none border-r border-brand-moss/10"
                   >
                     <option value="NGN">₦ NGN</option>
@@ -955,9 +1056,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                   <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
                 </div>
-                {/* The ₦ rate in USD at the platform rate — the gap
-                    between a local rate and global rates, made visible
-                    where the teacher sets their price. */}
                 {Number(rate) > 0 && formatNgnRateInUsd(Math.round(Number(rate) * 100), fx?.usdPerNgn) && (
                   <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
                     Your ₦ rate is {formatNgnRateInUsd(Math.round(Number(rate) * 100), fx?.usdPerNgn)} per hour at the platform rate.
@@ -966,7 +1064,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">International Rate (USD) — Optional</label>
+                <label className={labelClass}>International Rate (USD) — Optional</label>
                 <div className="relative flex items-center">
                   <span className="absolute left-0 text-brand-moss font-heading font-bold pl-3 pr-2 py-3 border-r border-brand-moss/10">$ USD</span>
                   <input
@@ -989,78 +1087,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Teaching Experience</label>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  max={MAX_YEARS_EXPERIENCE}
-                  step="1"
-                  value={yearsExperience}
-                  onChange={(e) => setYearsExperience(e.target.value)}
-                  placeholder="e.g. 7"
-                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                />
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
-                  Your total years of teaching experience. Our vetting team checks this against your CV during approval, and 5+ years counts toward Grade A — Elite Verified.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Timezone</label>
-                  <select
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  >
-                    <option value="Africa/Lagos">West Africa Time (WAT)</option>
-                    <option value="Africa/Nairobi">East Africa Time (EAT)</option>
-                    <option value="Africa/Johannesburg">South Africa Standard Time (SAST)</option>
-                    <option value="Europe/London">Greenwich Mean Time (GMT)</option>
-                    <option value="America/New_York">Eastern Standard Time (EST)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Preferred Classroom Link</label>
-                  <input
-                    type="url"
-                    value={classroomLink}
-                    onChange={(e) => setClassroomLink(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                    placeholder="https://zoom.us/j/..."
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Recording Tool Preference</label>
-                  <input
-                    type="text"
-                    value={recordingTool}
-                    onChange={(e) => setRecordingTool(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                    placeholder="e.g. Recordly.site, Zoom Cloud"
-                  />
-                </div>
-              </div>
-
-              {/* Payout bank account (Build 4): optional here — payouts
-                  stay paused until a verified account is on file, here
-                  or later from the dashboard's Payout Settings. */}
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Payout Bank Account <span className="font-sans normal-case tracking-normal text-brand-charcoal/50">(optional — or add it later from your dashboard)</span></label>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
-                  The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
-                </p>
-                <BankAccountForm
-                  mode="collect"
-                  getAuthHeaders={getAuthHeaders}
-                  savedAccount={persistedRecord?.bankAccount || null}
-                  onStateChange={setBankFormState}
-                />
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Weekly Booking Hours Calendar</label>
+                <label className={labelClass}>Weekly Booking Hours Calendar</label>
                 <p className="font-sans text-[11px] text-brand-charcoal/60 mb-4">
                   Select the hours you are available to teach for each day of the week.
                 </p>
@@ -1094,156 +1121,315 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   })}
                 </div>
               </div>
+
+              <div>
+                <label className={labelClass}>Classes You Teach</label>
+                <div className="flex flex-wrap gap-2">
+                  {DECLARABLE_GRADE_LEVELS.map(g => {
+                    const active = selectedGradeLevels.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => toggleGradeLevel(g.id)}
+                        aria-pressed={active}
+                        className={chipClass(active)}
+                      >
+                        {active ? '✓ ' : ''}{g.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                  Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Preferred Classroom Link</label>
+                  <input
+                    type="url"
+                    value={classroomLink}
+                    onChange={(e) => setClassroomLink(e.target.value)}
+                    className={inputClass}
+                    placeholder="https://zoom.us/j/..."
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Recording Tool Preference</label>
+                  <input
+                    type="text"
+                    value={recordingTool}
+                    onChange={(e) => setRecordingTool(e.target.value)}
+                    className={inputClass}
+                    placeholder="e.g. Recordly.site, Zoom Cloud"
+                  />
+                </div>
+              </div>
+
+              {/* Payout bank account (Build 4): optional here — payouts
+                  stay paused until a verified account is on file, here
+                  or later from the dashboard's Payout Settings. */}
+              <div>
+                <label className={labelClass}>Payout Bank Account <span className="font-sans normal-case tracking-normal text-brand-charcoal/50">(optional — or add it later from your dashboard)</span></label>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                  The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
+                </p>
+                <BankAccountForm
+                  mode="collect"
+                  getAuthHeaders={getAuthHeaders}
+                  savedAccount={persistedRecord?.bankAccount || null}
+                  onStateChange={setBankFormState}
+                />
+              </div>
             </div>
           </div>
         )}
 
-        {/* Step 4: Video Upload & Final Review */}
-        {step === 4 && (
+        {/* Section 5: Add your subjects */}
+        {step === 5 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Step 4 // Certification</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Video Intro & Verification Review</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Provide your intro video (about 1 minute, to the standard below) and vetting credentials to complete your application.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 5 of 5 · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Add your subjects</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Select the disciplines and academic levels you specialize in instructing — and say how you are qualified for each subject.</p>
+            </div>
+
+            <div className="space-y-6 font-sans text-xs">
+              <div>
+                <label className={labelClass}>Taught Subjects</label>
+                <div className="space-y-4">
+                  {SUBJECT_GROUPS.map(group => (
+                    <div key={group.id}>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {group.subjects.map(s => {
+                          const active = selectedSubjects.includes(s);
+                          return (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => toggleSubject(s)}
+                              className={chipClass(active)}
+                            >
+                              {active ? '✓ ' : ''}{s}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {selectedSubjects.filter(s => !availableSubjects.includes(s)).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => toggleSubject(s)}
+                          className={chipClass(true)}
+                        >
+                          ✓ {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="mt-3 flex gap-2 max-w-sm">
+                  <input
+                    type="text"
+                    placeholder="Other subject (e.g. Tech Skills)"
+                    value={customSubjectInput}
+                    onChange={(e) => setCustomSubjectInput(e.target.value)}
+                    className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = customSubjectInput.trim();
+                      if (val) {
+                        if (!selectedSubjects.includes(val)) {
+                          setSelectedSubjects(prev => [...prev, val]);
+                        }
+                        setCustomSubjectInput('');
+                      }
+                    }}
+                    className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {selectedSubjects.length > 0 && (
+                <div>
+                  <label className={labelClass}>How are you qualified to teach each subject?</label>
+                  <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                    For each subject: a degree, a certification, or your years teaching it. These answers are part of your verification.
+                  </p>
+                  <div className="space-y-3">
+                    {selectedSubjects.map(s => (
+                      <div key={s}>
+                        <span className="font-heading font-bold text-[11px] text-brand-moss block mb-1">{s}</span>
+                        <input
+                          type="text"
+                          value={subjectQualifications[s] || ''}
+                          onChange={(e) => setSubjectQualifications(prev => ({ ...prev, [s]: e.target.value }))}
+                          className={inputClass}
+                          placeholder="e.g. B.Ed in this subject · TRCN certified · 6 years teaching it"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className={labelClass}>Supported Curriculums</label>
+                <div className="flex flex-wrap gap-2">
+                  {availableCurricula.map(c => {
+                    const active = selectedCurricula.includes(c);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => toggleCurriculum(c)}
+                        className={chipClass(active)}
+                      >
+                        {active ? '✓ ' : ''}{c}
+                      </button>
+                    );
+                  })}
+                  {selectedCurricula.filter(c => !availableCurricula.includes(c)).map(c => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => toggleCurriculum(c)}
+                      className={chipClass(true)}
+                    >
+                      ✓ {c}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                  Pick every school system you can teach. If yours is not listed, choose "Other".
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Section 6: Interview — written answer + YouTube intro video */}
+        {step === 6 && (
+          <div className="space-y-6 animate-fade-up">
+            <div>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 2 · Interview Process · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">The interview</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Well done — you are almost there. Answer one question in writing and submit your intro video to complete your application.</p>
+            </div>
+
+            <div className="space-y-6 font-sans text-xs">
+              <div>
+                <label className={labelClass}>Interview Question</label>
+                <p className="font-sans text-sm text-brand-charcoal/85 leading-relaxed bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-4 py-3">
+                  {INTERVIEW_QUESTION}
+                </p>
+                <textarea
+                  required
+                  value={interviewAnswer}
+                  onChange={(e) => setInterviewAnswer(e.target.value.slice(0, MAX_INTERVIEW_ANSWER_CHARS))}
+                  placeholder="Write your answer here — your story, in your own words…"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-36 resize-none text-sm leading-relaxed mt-3"
+                />
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="font-sans text-[11px] text-brand-charcoal/55">
+                    At least {MIN_INTERVIEW_ANSWER_CHARS} characters — a real story, not a sentence.
+                  </span>
+                  <span className={`font-mono text-[11px] font-bold ${!interviewTooShort ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                    {interviewAnswer.trim().length} / {MIN_INTERVIEW_ANSWER_CHARS}+
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Intro Video — YouTube Link</label>
+                <div className="mb-3 rounded-xl bg-brand-cream/50 border border-brand-moss/10 px-4 py-3 text-[12px] leading-relaxed text-brand-charcoal/80">
+                  {INTRO_VIDEO_BRIEF}
+                </div>
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-2">
+                  Record your video, upload it to YouTube, then paste the link here.
+                </p>
+                <div className="relative flex items-center">
+                  <span className="font-sans font-bold text-[10px] uppercase text-brand-charcoal/40 bg-brand-cream/30 border border-brand-moss/10 px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
+                  <input
+                    type="url"
+                    placeholder="https://www.youtube.com/watch?v=…"
+                    value={introVideoYoutubeUrl}
+                    onChange={(e) => setIntroVideoYoutubeUrl(e.target.value)}
+                    aria-invalid={youtubeInvalid}
+                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-r-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                  />
+                </div>
+                {youtubeInvalid && (
+                  <p role="alert" className="text-xs font-sans text-red-800 bg-red-50 border border-red-200 rounded-xl px-4 py-3 leading-relaxed mt-2">
+                    {youtubeVerdict.error}
+                  </p>
+                )}
+                <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer mt-3">
+                  <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
+                  <span>I confirm my video follows the brief: within 2 minutes, camera on a tripod or stable support (not hand-held), and it introduces me — my name, experience, where I am from, what makes me unique, and how I will create an extraordinary learning experience.</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Section 7: The Academy option + review & submit */}
+        {step === 7 && (
+          <div className="space-y-6 animate-fade-up">
+            <div>
+              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 3 · The Course Option</span>
+              <h2 className="font-heading font-bold text-2xl text-brand-moss">Review & submit</h2>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">One last look — then your application goes in for approval.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Government ID (NIN/Passport)</label>
-                  <div className="relative border border-dashed border-brand-moss/30 rounded-xl p-3 text-center bg-brand-cream/10">
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      onChange={(e) => handleFileUpload(e, 'raw', setGovIdUrl)}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="text-xs text-brand-moss font-bold">
-                      {govIdUrl ? 'ID Uploaded ✓' : (uploadingState.type === 'raw' ? `Uploading ${uploadingState.progress}%` : 'Upload ID Document')}
-                    </div>
-                  </div>
+              {/* The Academy option: the ONLY difference between the grades. */}
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="w-5 h-5 text-amber-600" />
+                  <span className="font-heading font-bold text-sm text-brand-moss">Become a Grade A teacher — the Academy course</span>
                 </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">CV / Resume</label>
-                  <div className="relative border border-dashed border-brand-moss/30 rounded-xl p-3 text-center bg-brand-cream/10">
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      onChange={(e) => handleFileUpload(e, 'raw', setCvUrl)}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="text-xs text-brand-moss font-bold">
-                      {cvUrl ? 'CV Uploaded ✓' : (uploadingState.type === 'raw' ? `Uploading ${uploadingState.progress}%` : 'Upload Resume')}
-                    </div>
-                  </div>
-                </div>
+                <p className="font-sans text-xs text-brand-charcoal/75 leading-relaxed mt-2">
+                  Submitting this application makes you a <b>Grade B</b> teacher once approved. The only step up is the
+                  EduVistar Academy course (₦50,000 certification): complete it and you become <b>Grade A</b> — the
+                  highest grade. It is optional, it never blocks your bookings as Grade B, and you can take it any
+                  time from your dashboard's AI Academy tab.
+                </p>
+                {persistedRecord?.academyCompleted === true && (
+                  <p className="font-sans text-xs font-bold text-emerald-700 mt-2">✓ You have completed the Academy course — you qualify for Grade A once this application is approved.</p>
+                )}
               </div>
 
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">University Degree / Qualifications</label>
-                <div className="relative border border-dashed border-brand-moss/30 rounded-xl p-3 text-center bg-brand-cream/10">
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    onChange={(e) => handleFileUpload(e, 'raw', setDegreeUrl)}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                  <div className="text-xs text-brand-moss font-bold">
-                    {degreeUrl ? 'Qualifications Uploaded ✓' : (uploadingState.type === 'raw' ? `Uploading ${uploadingState.progress}%` : 'Upload Credentials')}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Video Introduction (Upload or URL)</label>
-                <div className="mb-3 rounded-xl bg-brand-cream/50 border border-brand-moss/10 px-4 py-3 text-[11px] text-brand-charcoal/75">
-                  <strong className="text-brand-moss">The EduVistar video standard:</strong>
-                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
-                    {VIDEO_STANDARD.checklist.map((item, i) => <li key={i}>{item}</li>)}
-                  </ul>
-                  <div className="mt-2 pt-2 border-t border-brand-moss/10">
-                    <IntroVideoScript />
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-brand-moss/10 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>No video yet? Recordly is a free screen recorder that runs in your browser — record your intro with it, then upload the file below.</span>
-                    <a
-                      href="https://recordly.site"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] font-bold text-brand-clay underline decoration-brand-clay/40 underline-offset-2"
-                    >
-                      Open Recordly <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                  <span className="block mt-1">File uploads are length-checked automatically (45–75 seconds). Photo standard: {PHOTO_STANDARD.checklist.join(' ')}</span>
-                </div>
-                <div className="space-y-3">
-                  {/* Cloudinary File Upload Box */}
-                  <div className="border border-dashed border-brand-moss/30 hover:border-brand-clay/50 rounded-2xl p-5 bg-brand-cream/10 transition-colors text-center relative">
-                    <input
-                      type="file"
-                      accept="video/*"
-                      onChange={(e) => handleFileUpload(e, 'video', setVideoUrl)}
-                      disabled={uploadingState.type === 'video'}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <Video className="w-8 h-8 text-brand-clay" />
-                      <span className="font-heading font-bold text-xs text-brand-moss">
-                        {uploadingState.type === 'video' ? `Uploading to Cloudinary: ${uploadingState.progress}%` : "Drag & Drop or Click to Upload Intro Video"}
-                      </span>
-                      <span className="font-sans text-[10px] text-brand-charcoal/50">MP4, WebM up to 50MB</span>
-                    </div>
-                    
-                    {/* Progress Bar */}
-                    {uploadingState.type === 'video' && (
-                      <div className="w-full bg-brand-moss/10 rounded-full h-1.5 mt-3 overflow-hidden">
-                        <div className="bg-brand-clay h-1.5 rounded-full transition-all duration-300" style={{ width: `${uploadingState.progress}%` }} />
-                      </div>
-                    )}
-                  </div>
-
-                  <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer">
-                    <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
-                    <span>I confirm my intro video follows the standard above: 1 minute — I introduce myself, then teach — camera steady with no shake, clean background, good light and clear audio.</span>
-                  </label>
-
-                  {/* Manual URL input fallback */}
-                  <div className="relative flex items-center">
-                    <span className="font-sans font-bold text-[10px] uppercase text-brand-charcoal/40 bg-brand-cream/30 border border-brand-moss/10 px-3 py-3 rounded-l-xl border-r-0">URL</span>
-                    <input
-                      type="url"
-                      placeholder="Or paste video URL (e.g. YouTube, Cloudinary, etc.)"
-                      value={videoUrl}
-                      onChange={(e) => setVideoUrl(e.target.value)}
-                      aria-invalid={videoUrlInvalid}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-r-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                    />
-                  </div>
-                  {videoUrlInvalid && (
-                    <p role="alert" className="text-xs font-sans text-red-800 bg-red-50 border border-red-200 rounded-xl px-4 py-3 leading-relaxed">
-                      {videoUrlVerdict.error}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Review summary cards */}
+              {/* Review summary — the application's own stages, honestly stated. */}
               <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-5 space-y-3 text-brand-moss leading-relaxed">
                 <div className="flex items-center gap-2 border-b border-brand-moss/5 pb-2">
                   <ShieldCheck className="w-5 h-5 text-brand-clay" />
-                  <span className="font-heading font-bold text-sm">Application Summary Review</span>
+                  <span className="font-heading font-bold text-sm">Application Summary — {formProgress.percent}% complete</span>
                 </div>
-                <div className="text-[11px] grid grid-cols-2 gap-y-2 gap-x-4">
+                <ul className="space-y-1.5">
+                  {formProgress.stages.map(s => (
+                    <li key={s.key} className="flex items-start gap-2 text-xs">
+                      <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-brand-clay font-bold'}>{s.met ? '✓' : '○'}</span>
+                      <span className="text-brand-charcoal/85"><b>{s.label}</b> — {s.met ? 'complete' : 'still outstanding'}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="text-[11px] grid grid-cols-2 gap-y-2 gap-x-4 pt-2 border-t border-brand-moss/5">
                   <div>Tutor Name: <b>{name}</b></div>
                   <div>Hourly rate: <b>₦{rate}/hr</b></div>
                   <div>International rate: <b>{Number(rateUsd) > 0 ? `$${Number(rateUsd).toLocaleString('en-US')}/hr` : 'Not set — ₦ rate applies to everyone'}</b></div>
                   <div>Subjects count: <b>{selectedSubjects.length} selected</b></div>
-                  <div>Curriculums: <b>{selectedCurricula.length} selected</b></div>
-                  <div className="col-span-2">Government ID: <b className="truncate block max-w-xs">{govIdUrl ? 'Uploaded' : 'Missing'}</b></div>
-                  <div className="col-span-2">University Degree: <b className="truncate block max-w-xs">{degreeUrl ? 'Uploaded' : 'Missing'}</b></div>
-                  <div className="col-span-2">CV / Resume: <b className="truncate block max-w-xs">{cvUrl ? 'Uploaded' : 'Missing'}</b></div>
                 </div>
               </div>
 
@@ -1258,7 +1444,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 />
                 <label htmlFor="agreeToTerms" className="cursor-pointer text-brand-charcoal/80 select-none">
                   I agree to the{" "}
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setIsAgreementOpen(true)}
                     className="text-brand-clay font-bold underline hover:text-brand-moss transition-colors"
@@ -1285,7 +1471,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             </button>
           )}
 
-          {step < 4 ? (
+          {step < TOTAL_STEPS ? (
             <button
               onClick={handleNext}
               type="button"
@@ -1296,7 +1482,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           ) : (
             <button
               onClick={handleSubmit}
-              disabled={loading || !recordLoaded || !videoUrl || videoUrlInvalid || !govIdUrl || !degreeUrl || !cvUrl || !agreedToTerms}
+              disabled={loading || !recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort}
               className="flex-1 py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-brand-clay/10 transition-all disabled:opacity-40"
             >
               {loading ? 'Submitting Application...' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />

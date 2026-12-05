@@ -127,6 +127,22 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     degreeUrl: str(t.degreeUrl),
     cvUrl: str(t.cvUrl),
     videoStandardMet: t.videoStandardMet === true,
+    // The application fields (5 Dec 2026 verification model): carried
+    // in from the record exactly like everything else — a teacher
+    // re-registering confirms what we hold instead of retyping it.
+    // The two NEW elements (interview answer, YouTube link) prefill
+    // too when a previous save stored them; blank means "not yet
+    // done", and the stages stay incomplete until they are real.
+    languages: Array.isArray(t.languages) && t.languages.length > 0 ? [...t.languages] : ['English'],
+    cities: Array.isArray(t.cities) ? [...t.cities] : [],
+    neighborhoods: Array.isArray(t.neighborhoods) ? [...t.neighborhoods] : [],
+    qualification: str(t.qualification),
+    qualificationInstitution: str(t.qualificationInstitution),
+    subjectQualifications: (t.subjectQualifications && typeof t.subjectQualifications === 'object' && !Array.isArray(t.subjectQualifications)) ? { ...t.subjectQualifications } : {},
+    examBodies: Array.isArray(t.examBodies) ? [...t.examBodies] : [],
+    interviewAnswer: str(t.interviewAnswer),
+    introVideoYoutubeUrl: str(t.introVideoYoutubeUrl),
+    academyCompleted: t.academyCompleted === true,
   };
 }
 
@@ -193,10 +209,30 @@ export function buildOnboardPayload(form, persisted) {
     // above) is submitted as-is: the array IS the declaration,
     // including an emptied one, which un-declares.
     gradeLevels: Array.isArray(f.gradeLevels) ? f.gradeLevels : [],
-    languages: ['English'],
+    // Languages are the teacher's declared list (5 Dec 2026: captured
+    // in the application, no longer hardcoded); a form with none
+    // selected keeps the persisted list.
+    languages: Array.isArray(f.languages) && f.languages.length > 0
+      ? f.languages
+      : (Array.isArray(p.languages) && p.languages.length > 0 ? p.languages : ['English']),
     availability,
     lessonModes: f.lessonModes,
-    videoUrl: keepStr(f.videoUrl, p.videoUrl),
+    cities: Array.isArray(f.cities) && f.cities.length > 0 ? f.cities : (Array.isArray(p.cities) ? p.cities : []),
+    neighborhoods: Array.isArray(f.neighborhoods) ? f.neighborhoods : (Array.isArray(p.neighborhoods) ? p.neighborhoods : []),
+    // The application fields (5 Dec 2026): the form's values win; a
+    // blank form field keeps the persisted one (the builder's standing
+    // rule), so a re-submit can never erase a stored answer. The
+    // playable profile video mirrors the YouTube application link
+    // whenever the form carries one.
+    qualification: keepStr(f.qualification, p.qualification),
+    qualificationInstitution: keepStr(f.qualificationInstitution, p.qualificationInstitution),
+    subjectQualifications: (f.subjectQualifications && typeof f.subjectQualifications === 'object' && Object.keys(f.subjectQualifications).length > 0)
+      ? f.subjectQualifications
+      : (p.subjectQualifications || {}),
+    examBodies: Array.isArray(f.examBodies) && f.examBodies.length > 0 ? f.examBodies : (Array.isArray(p.examBodies) ? p.examBodies : []),
+    interviewAnswer: keepStr(f.interviewAnswer, p.interviewAnswer),
+    introVideoYoutubeUrl: keepStr(f.introVideoYoutubeUrl, p.introVideoYoutubeUrl),
+    videoUrl: keepStr(f.introVideoYoutubeUrl, keepStr(f.videoUrl, p.videoUrl)),
     avatar: keepStr(f.avatar, p.avatar),
     govIdUrl: keepStr(f.govIdUrl, p.govIdUrl),
     degreeUrl: keepStr(f.degreeUrl, p.degreeUrl),
