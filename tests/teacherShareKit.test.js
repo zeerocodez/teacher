@@ -11,12 +11,17 @@
 // (real data only — no ratings/counts/prices).
 //
 // The HTTP tests boot the real Express app against a throwaway data dir,
-// following the same harness as tests/sameAccount.test.js.
+// following the same harness as tests/sameAccount.test.js. One harness
+// duty is specific to this file: the /teacher/:username route under test
+// serves the built SPA shell, so before() ensures dist/index.html exists
+// (see ensureSpaTemplate) — otherwise the alias-redirect test's result
+// depends on whether someone happened to build the tree first.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { execSync } from 'child_process';
 import jwt from 'jsonwebtoken';
 
 process.env.VERCEL = '1';
@@ -42,6 +47,28 @@ const SECRET = process.env.JWT_SECRET;
 const RUN = `sk${Date.now().toString(36)}`;
 const tokenFor = (uid, role) => jwt.sign({ uid, role, email: `${uid}@test.local` }, SECRET, { expiresIn: '1h' });
 
+// GET /teacher/:username serves the SPA shell from dist/index.html and —
+// by design, so a deployment without a build never serves a half-page —
+// falls through to a 404 when that template cannot be read. dist/ is
+// gitignored, so a fresh clone has no template: the alias-redirect test
+// below then failed with "404 !== 301" in unbuilt trees and passed in
+// built ones, which read as an intermittent flake across suite runs
+// (both 4 Dec baseline reports hit it; every post-build run passed).
+// The fix is harness isolation, not a weaker assertion: when the template
+// is missing, build the real one (the same artifact production serves)
+// before booting the app. CI builds before testing, so there this is a
+// no-op; the assertions themselves are unchanged.
+function ensureSpaTemplate() {
+  const templatePath = path.join(root, 'dist', 'index.html');
+  if (!fs.existsSync(templatePath)) {
+    execSync('npm run build', { cwd: root, stdio: 'inherit' });
+  }
+  assert.ok(
+    fs.existsSync(templatePath),
+    'dist/index.html must exist for the /teacher/:username tests',
+  );
+}
+
 let server;
 let base;
 const api = async (method, url, { token, body, redirect = 'follow' } = {}) => {
@@ -65,6 +92,7 @@ const T2 = `${RUN}_t2`; // tries to claim T1's names
 const PARENT = `${RUN}_parent`;
 
 before(async () => {
+  ensureSpaTemplate();
   await serverModule.ensureDb();
   server = app.listen(0);
   await new Promise(r => server.once('listening', r));
