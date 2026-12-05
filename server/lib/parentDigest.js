@@ -112,12 +112,25 @@ export function assembleParentDigestFacts(db, parentId, windowStart, windowEnd) 
     const sessionsWithRealEntry = new Set(realEntries.map((cb) => cb.sessionId));
     const reportsPending = group.completed.filter((s) => !sessionsWithRealEntry.has(s.id)).length;
 
+    // Assignment matching is ownership-scoped (Phase 6, 5 Dec 2026):
+    // the digest is EMAILED to the parent, so a name-only match could
+    // post another family's child's grades to this inbox. Stamped
+    // records decide by their stamps; unstamped legacy records match
+    // only inside this family's own linkage — the name confirmed by
+    // one of this child's own teachers (from the group's sessions).
+    const groupTeacherIds = new Set(group.completed.map((s) => s.teacherId).filter(Boolean));
     const graded = allAssignments
-      .filter((a) =>
-        str(a.studentName).toLowerCase() === group.studentName.toLowerCase() &&
-        a.status === 'Graded' &&
-        typeof a.grade?.score === 'number' &&
-        inWindow(a.updatedAt || a.createdAt, startMs, endMs))
+      .filter((a) => {
+        if (a.studentId) { if (!group.studentId || a.studentId !== group.studentId) return false; }
+        else if (a.parentId) {
+          if (a.parentId !== parentId) return false;
+          if (str(a.studentName).toLowerCase() !== group.studentName.toLowerCase()) return false;
+        }
+        else if (!(groupTeacherIds.has(a.teacherId) && str(a.studentName).toLowerCase() === group.studentName.toLowerCase())) return false;
+        return a.status === 'Graded' &&
+          typeof a.grade?.score === 'number' &&
+          inWindow(a.updatedAt || a.createdAt, startMs, endMs);
+      })
       .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
       .map((a) => ({ title: str(a.title) || 'Assignment', score: a.grade.score, feedback: clip(a.grade?.feedback, 200) }));
     const averageScore = graded.length > 0

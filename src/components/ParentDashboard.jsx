@@ -1353,7 +1353,7 @@ export default function ParentDashboard({
               </div>
               <div>
                 <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block">
-                  Escrow Balance
+                  Wallet Balance
                 </span>
                 <span className="font-heading font-bold text-xs text-emerald-700">
                   {formatCurrency(convertMinor(parentWalletBalance, selectedCurrency), selectedCurrency)}
@@ -2045,12 +2045,26 @@ export default function ParentDashboard({
                               ? 'bg-rose-100 border-rose-300 text-rose-800'
                               : 'bg-emerald-100 border-emerald-300 text-emerald-800'
                           }`}>
+                            {/* Badge honesty (5 Dec 2026): each claim keys
+                                on the FACT it states — release on the
+                                session's escrowReleased flag (a completed
+                                lesson whose release has not landed yet
+                                says so, never "released"), refund on the
+                                recorded no-show refund amount. */}
                             {session.status === 'Completed' ? (
-                              <>✓ Escrow Released to Teacher</>
+                              session.escrowReleased ? (
+                                <>✓ Escrow Released to Teacher</>
+                              ) : (
+                                <>⏳ Lesson Completed — Release in Progress</>
+                              )
                             ) : session.status === 'Disputed' ? (
                               <>⚠️ Escrow Disputed / Held</>
                             ) : session.status === 'No Show' ? (
-                              <>↩️ No-Show — Refunded to Your Wallet</>
+                              Number(session.noShow?.amountRefunded) > 0 ? (
+                                <>↩️ No-Show — Refunded to Your Wallet</>
+                              ) : (
+                                <>↩️ No-Show Recorded — Refund in Progress</>
+                              )
                             ) : (
                               <>🔒 Verified Escrow: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} Locked</>
                             )}
@@ -2088,7 +2102,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}
-                              className="py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                              className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
                               title="Sign off that lesson was delivered and release escrow to educator"
                             >
                               <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
@@ -2240,7 +2254,7 @@ export default function ParentDashboard({
                       </div>
                     </div>
                     
-                    <div className="flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-end">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 self-stretch sm:self-auto justify-between sm:justify-end w-full sm:w-auto">
                       <span className={`font-mono text-[9px] font-bold py-1 px-3 rounded-full border uppercase tracking-wider ${
                         session.status === 'Scheduled'
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -2255,7 +2269,7 @@ export default function ParentDashboard({
                         {session.status === 'Reschedule_Pending' ? 'Reschedule Pending' : session.status}
                       </span>
   
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {session.status === 'Completed' && (
                           <>
                             <button
@@ -2263,7 +2277,7 @@ export default function ParentDashboard({
                                 setSelectedClockSession(session);
                                 setIsClockLogOpen(true);
                               }}
-                              className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 hover:bg-brand-moss/10 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1"
+                              className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 hover:bg-brand-moss/10 px-3.5 py-1.5 min-h-[44px] rounded-full transition-colors flex items-center gap-1"
                             >
                               <Clipboard className="w-3.5 h-3.5" /> Clock Log
                             </button>
@@ -2272,7 +2286,7 @@ export default function ParentDashboard({
                                 setDisputeSession(session);
                                 setIsDisputeOpen(true);
                               }}
-                              className="font-heading font-bold text-2xs uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 px-3 py-1.5 rounded-full transition-colors flex items-center gap-1"
+                              className="font-heading font-bold text-2xs uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 px-3.5 py-1.5 min-h-[44px] rounded-full transition-colors flex items-center gap-1"
                             >
                               <AlertOctagon className="w-3 h-3" /> Dispute
                             </button>
@@ -2280,7 +2294,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('communication_book')}
-                                className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-clay bg-brand-clay/10 border border-brand-clay/20 hover:bg-brand-clay hover:text-white px-3 py-1.5 rounded-full transition-all flex items-center gap-1 cursor-pointer"
+                                className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-clay bg-brand-clay/10 border border-brand-clay/20 hover:bg-brand-clay hover:text-white px-3.5 py-1.5 min-h-[44px] rounded-full transition-all flex items-center gap-1 cursor-pointer"
                                 title="View tutor's class review and homework note"
                               >
                                 <BookOpen className="w-3 h-3" /> 📖 Class Note
@@ -2291,14 +2305,14 @@ export default function ParentDashboard({
                                 can still review from here; a reviewed lesson
                                 says so instead of offering the step again. */}
                             {session.reviewId ? (
-                              <span className="font-heading font-bold text-2xs uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full flex items-center gap-1">
+                              <span className="font-heading font-bold text-2xs uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 min-h-[44px] rounded-full flex items-center gap-1">
                                 <Star className="w-3 h-3" /> Reviewed
                               </span>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => openReviewForSession(session)}
-                                className="font-heading font-bold text-2xs uppercase tracking-wider text-white bg-brand-clay hover:bg-brand-moss px-3.5 py-2 min-h-[36px] rounded-full transition-colors flex items-center gap-1 cursor-pointer"
+                                className="font-heading font-bold text-2xs uppercase tracking-wider text-white bg-brand-clay hover:bg-brand-moss px-3.5 py-2 min-h-[44px] rounded-full transition-colors flex items-center gap-1 cursor-pointer"
                                 title="Rate this lesson — your review appears on the tutor's public profile"
                               >
                                 <Star className="w-3 h-3" /> Leave a Review
@@ -2323,14 +2337,14 @@ export default function ParentDashboard({
                                 href={session.classLink}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="py-1.5 px-3 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
+                                className="py-1.5 px-3 min-h-[44px] flex items-center justify-center bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
                               >
                                 Join Session
                               </a>
                             ) : (
                               <button
                                 disabled
-                                className="py-1.5 px-3 bg-brand-charcoal/10 text-brand-charcoal/40 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center cursor-not-allowed"
+                                className="py-1.5 px-3 min-h-[44px] bg-brand-charcoal/10 text-brand-charcoal/40 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center cursor-not-allowed"
                                 title="Waiting for teacher to submit the class link"
                               >
                                 Link Pending
@@ -2338,7 +2352,7 @@ export default function ParentDashboard({
                             )}
                             <button
                               onClick={() => handleAddToGoogleCalendar(session)}
-                              className="py-1.5 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
+                              className="py-1.5 px-3 min-h-[44px] border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
                               title="Add session to your Google Calendar"
                             >
                               Add to Calendar
@@ -2346,7 +2360,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => setReschedulingSession(session)}
-                              className="py-1.5 px-3 border border-brand-moss/20 hover:border-brand-clay text-brand-moss hover:text-brand-clay rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] border border-brand-moss/20 hover:border-brand-clay text-brand-moss hover:text-brand-clay rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                               title="Request to reschedule this class session"
                             >
                               Reschedule
@@ -2360,7 +2374,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleReportNoShow(session)}
-                              className="py-1.5 px-3 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                               title="Report educator absence or no-show"
                             >
                               Report No-Show
@@ -2369,14 +2383,14 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}
-                              className="py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                               title="Sign off that lesson was delivered and release escrow to educator"
                             >
                               <CheckCircle2 className="w-3 h-3" /> Sign Off Escrow
                             </button>
                             <button
                               onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : onOpenChat(session)}
-                              className="btn-magnetic w-9 h-9 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors cursor-pointer"
+                              className="btn-magnetic w-11 h-11 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors cursor-pointer"
                               title="View Teacher Profile"
                             >
                               <UserCheck className="w-4 h-4" />

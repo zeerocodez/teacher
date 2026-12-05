@@ -219,32 +219,11 @@ export default function Academy({
       if (cached) {
         setForumThreads(JSON.parse(cached));
       } else {
-        const initialForum = [
-          {
-            id: "thread_1",
-            title: "Tips for WAEC Biology syllabus preparation",
-            content: "Has anyone integrated Notion dashboards to track student drawings of the nervous system? Students struggle with cell division structures.",
-            authorName: "Mr. Adebayo Okafor",
-            authorRole: "Teacher",
-            createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-            likes: 4,
-            comments: [
-              { id: "c_1", authorName: "Ms. Aminata Diallo", content: "Yes, I created a Notion table where students drop their sketches. Highly recommended!", createdAt: new Date().toISOString() }
-            ]
-          },
-          {
-            id: "thread_2",
-            title: "Best practices for pricing IGCSE math coaching",
-            content: "Should I structure my rates differently for weekend intense study groups vs standard weekly homework reviews? What are parents expecting?",
-            authorName: "Mr. Kofi Mensah",
-            authorRole: "Teacher",
-            createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-            likes: 6,
-            comments: []
-          }
-        ];
-        setForumThreads(initialForum);
-        localStorage.setItem('academy_forum_posts', JSON.stringify(initialForum));
+        // No fabricated fallback threads (Phase 7 audit, 5 Dec 2026):
+        // this branch used to invent two forum threads authored by
+        // the demo teacher with fake likes and comments and cache
+        // them as if real. An unreachable forum is an empty forum.
+        setForumThreads([]);
       }
     } finally {
       setForumLoading(false);
@@ -1673,7 +1652,7 @@ export default function Academy({
                     
                     <div className="py-2 border-b-2 border-brand-clay/40 max-w-md mx-auto">
                       <h4 className="font-heading font-bold text-2xl md:text-3xl text-brand-moss tracking-tight">
-                        {currentUser.displayName || "Adebayo Okafor"}
+                        {currentUser.displayName || "Your Name"}
                       </h4>
                     </div>
 

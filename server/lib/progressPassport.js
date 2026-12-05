@@ -130,12 +130,23 @@ export function buildLearnerPassport(db, student) {
   const attendanceTotal = completed.length + cancelled.length;
   const arrivalVerified = completed.filter((s) => s.clockedIn === true || s.handshakeVerified === true).length;
 
-  // Homework: assignments carry no student id anywhere in the product —
-  // they are matched by the learner's name, exactly as the parent
-  // dashboard and the digest already match them.
+  // Homework: assignments are matched inside this learner's own
+  // linkage (Phase 6, 5 Dec 2026) — the parentId/studentId stamps when
+  // present, otherwise the learner's name confirmed by one of the
+  // learner's OWN teachers (from the sessions above). The old rule
+  // matched by name across the whole platform, so a same-named
+  // stranger's graded homework (titles and scores) could land in this
+  // child's downloadable passport.
   const nameKey = str(student.name).toLowerCase();
+  const learnerTeacherIds = new Set(sessions.map((s) => s.teacherId).filter(Boolean));
   const assignments = nameKey
-    ? db.find('assignments', (a) => a && str(a.studentName).toLowerCase() === nameKey)
+    ? db.find('assignments', (a) => {
+      if (!a) return false;
+      if (a.parentId && a.parentId !== student.parentUid) return false;
+      if (a.studentId) return String(a.studentId) === String(student.uid) || String(a.studentId) === String(student.id);
+      if (a.parentId) return str(a.studentName).toLowerCase() === nameKey;
+      return learnerTeacherIds.has(a.teacherId) && str(a.studentName).toLowerCase() === nameKey;
+    })
     : [];
   const gradedWork = assignments
     .filter((a) => a.status === 'Graded' && typeof a.grade?.score === 'number')

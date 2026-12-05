@@ -1513,7 +1513,7 @@ export default function TeacherDashboard({
                                     setHandshakeInputSessionId(handshakeInputSessionId === session.id ? null : session.id);
                                     setHandshakePin('');
                                   }}
-                                  className="py-2 px-3.5 bg-white border border-amber-400 text-amber-700 hover:bg-amber-50 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                  className="py-2 px-3.5 min-h-[44px] bg-white border border-amber-400 text-amber-700 hover:bg-amber-50 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
                                   title="Parent not on their dashboard? Enter their 4-digit arrival PIN instead"
                                 >
                                   <KeyRound className="w-3.5 h-3.5" /> Use PIN Instead
@@ -1524,7 +1524,7 @@ export default function TeacherDashboard({
                                 <button
                                   onClick={() => handleRequestStartConfirmation(session.id)}
                                   disabled={startRequestSessionId === session.id}
-                                  className="py-2 px-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+                                  className="py-2 px-3.5 min-h-[44px] bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
                                   title="Ask the parent to confirm the lesson start with one tap"
                                 >
                                   📍 {startRequestSessionId === session.id ? 'Sending…' : startConfirmationCopy(session).teacherAction}
@@ -1534,7 +1534,7 @@ export default function TeacherDashboard({
                                     setHandshakeInputSessionId(handshakeInputSessionId === session.id ? null : session.id);
                                     setHandshakePin('');
                                   }}
-                                  className="py-2 px-3.5 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                                  className="py-2 px-3.5 min-h-[44px] bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
                                   title="Parent not on their dashboard? Enter their 4-digit arrival PIN instead"
                                 >
                                   <KeyRound className="w-3.5 h-3.5" /> Enter PIN
@@ -1546,7 +1546,7 @@ export default function TeacherDashboard({
                           {session.status !== 'Completed' && session.status !== 'Disputed' && (
                             <button
                               onClick={() => handleOpenCommBook(session)}
-                              className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm"
+                              className="py-2 px-3.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm"
                               title="End class, log how session went, and assign homework for parent"
                             >
                               <BookOpen className="w-3.5 h-3.5" /> Complete & Log Note
@@ -1556,7 +1556,7 @@ export default function TeacherDashboard({
                             <>
                               <button
                                 onClick={() => handleOpenCommBook(session)}
-                                className="py-2 px-3 bg-brand-clay/10 border border-brand-clay/20 text-brand-clay hover:bg-brand-clay hover:text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="py-2 px-3 min-h-[44px] bg-brand-clay/10 border border-brand-clay/20 text-brand-clay hover:bg-brand-clay hover:text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 cursor-pointer"
                                 title="View or update Communication Book entry"
                               >
                                 <BookOpen className="w-3.5 h-3.5" /> 📖 Communication Note
@@ -1566,7 +1566,7 @@ export default function TeacherDashboard({
                                   setSelectedClockSession(session);
                                   setIsClockLogOpen(true);
                                 }}
-                                className="py-2 px-3 bg-brand-moss/5 border border-brand-moss/10 rounded-xl font-heading font-bold text-2xs text-brand-moss hover:bg-brand-clay hover:text-white transition-all flex items-center gap-1.5"
+                                className="py-2 px-3 min-h-[44px] bg-brand-moss/5 border border-brand-moss/10 rounded-xl font-heading font-bold text-2xs text-brand-moss hover:bg-brand-clay hover:text-white transition-all flex items-center gap-1.5"
                               >
                                 <Clock className="w-3.5 h-3.5" /> Clock Log
                               </button>
@@ -1574,7 +1574,7 @@ export default function TeacherDashboard({
                           )}
                           <button
                             onClick={() => onOpenChat(session)}
-                            className="btn-magnetic w-9 h-9 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors"
+                            className="btn-magnetic w-11 h-11 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors"
                           >
                             <MessageSquare className="w-4.5 h-4.5" />
                           </button>

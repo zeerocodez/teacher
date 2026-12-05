@@ -6,7 +6,10 @@
 //     available balance of PARENT wallets only (teacher and admin
 //     wallets in the fixture must not inflate it); held in escrow sums
 //     escrow over every wallet (the /api/admin/stats definition);
-//     commission balance is the admin wallet (uid 'admin_1').
+//     retained commission balance is the LEDGER's unswept settled
+//     commission (5 Dec 2026 contract change: commission is retained
+//     until the manual release; the admin wallet balance — credited
+//     at release time by other paths — is no longer the source).
 //   - Period flows are Africa/Lagos calendar windows, half-open
 //     [start, end): top-ups count only money that actually credited
 //     (flagged wallet_topup records excluded, DVA deposits included);
@@ -135,7 +138,7 @@ const TX = [
   { id: 'tx_reset', type: 'admin_balance_reset', amount: -500000, fromUserId: 'mv_parent_a', toUserId: 'system', date: oneHourAgo },
   // Escrow releases: settled ones carry the split; r5 is not settled.
   { id: 'tx_r1', type: 'escrow_release', status: 'settled', amount: 100000, commission: 15000, payout: 85000, date: oneHourAgo },
-  { id: 'tx_r2', type: 'escrow_release', status: 'settled', amount: 200000, commission: 30000, payout: 170000, date: twoDaysAgo },
+  { id: 'tx_r2', type: 'escrow_release', status: 'settled', amount: 200000, commission: 30000, payout: 170000, date: twoDaysAgo, commissionSweepId: 'cmsweep_fixture_swept' },
   { id: 'tx_r3', type: 'escrow_release', status: 'settled', amount: 40000, commission: 5000, payout: 35000, date: iso(nowMs - 29 * DAY) },
   { id: 'tx_r4', type: 'escrow_release', status: 'settled', amount: 999000, commission: 99900, payout: 899100, date: iso(nowMs - 31 * DAY) },
   { id: 'tx_r5', type: 'escrow_release', status: 'pending', amount: 777000, commission: 77700, payout: 699300, date: oneHourAgo },
@@ -237,7 +240,7 @@ test('totals: parent balances exclude teacher, admin and orphan wallets', async 
   assert.deepEqual(json.unavailableCollections, []);
   assert.equal(json.totals.parentWalletBalances, 800000, 'two parent wallets only');
   assert.equal(json.totals.heldInEscrow, 100555, 'escrow summed over every wallet (stats definition)');
-  assert.equal(json.totals.commissionBalance, 777000, 'admin_1 wallet balance');
+  assert.equal(json.totals.commissionBalance, 119900, 'unswept settled commission from the ledger: 15000 + 5000 + 99900 (tx_r2 already swept, pending tx_r5 excluded; the ₦7,770 admin wallet balance is NOT the source)');
   assert.equal(json.commissionRate, 15);
 });
 
@@ -302,6 +305,7 @@ test('degraded: a blind transactions collection nulls only its own figures', asy
     assert.equal(json.flows.topupsReceived, null);
     assert.equal(json.flows.escrowReleased, null);
     assert.equal(json.flows.commissionEarned, null);
+    assert.equal(json.totals.commissionBalance, null, 'retained commission is ledger-fed: blind transactions nulls it too');
     assert.equal(json.revenue.mrr, null);
     assert.equal(json.revenue.commissionMonthToDate, null);
     // Figures fed by healthy collections stay real — never zeroed.

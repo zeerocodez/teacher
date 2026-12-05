@@ -46,7 +46,7 @@ import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionE
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { ALL_SUBJECTS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
-import { SEED_TEACHERS } from './data/seedTeachers';
+
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
@@ -355,8 +355,15 @@ export default function App() {
   const [activeToast, setActiveToast] = useState(null);
   const prevUnreadCountRef = useRef(0);
 
-  // Vetted Teachers Database state (Source of Truth initialized with all 18 authentic verified educators)
-  const [teachers, setTeachers] = useState(SEED_TEACHERS);
+  // Vetted Teachers Database state — the API is the only source of
+  // truth (Phase 7 audit, 5 Dec 2026). This state used to initialise
+  // from the SEED_TEACHERS snapshot and was only replaced when the
+  // API returned a non-empty list, so with the verification gate
+  // live (directory intentionally empty until teachers re-register)
+  // the homepage kept presenting the seed snapshot as the current
+  // verified directory. It now starts empty and mirrors the API
+  // exactly, including an empty result.
+  const [teachers, setTeachers] = useState([]);
 
   // Booking Modal Trigger State
   const [selectedTeacherForBooking, setSelectedTeacherForBooking] = useState(null);
@@ -443,7 +450,7 @@ export default function App() {
       let latestTeachers = [];
       if (teachersRes.ok) {
         const teachersData = await teachersRes.json();
-        if (Array.isArray(teachersData) && teachersData.length > 0) {
+        if (Array.isArray(teachersData)) {
           latestTeachers = teachersData.map(t => ({
             ...t,
             id: t.uid || t.id,
@@ -451,6 +458,9 @@ export default function App() {
             curriculums: t.curricula || t.curriculums || [],
             reviews: t.reviews || []
           }));
+          // An empty array is a real answer (the verification gate's
+          // directory is empty until teachers re-register) — it
+          // replaces state exactly like a non-empty one.
           setTeachers(latestTeachers);
         }
       }

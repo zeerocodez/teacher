@@ -54,6 +54,7 @@
 
 import { isActiveBookingStatus } from './security.js';
 import { isValidSeriesDateString } from './recurringSeries.js';
+import { sumUnsweptCommission } from './commissionSweep.js';
 
 export const MONEY_TIMEZONE = 'Africa/Lagos';
 export const MONEY_COLLECTIONS = ['wallets', 'users', 'transactions', 'sessions', 'payout_requests', 'platform_config'];
@@ -197,8 +198,15 @@ export function computeAdminMoney(db, { startMs, endMs, nowMs, blindSet = new Se
   // Held in escrow: the exact definition GET /api/admin/stats uses —
   // the escrow balance summed over every wallet.
   const heldInEscrow = sumBy(wallets, (w) => w.escrow);
-  const adminWallet = wallets.find((w) => w.uid === 'admin_1');
-  const commissionBalance = adminWallet ? (Number(adminWallet.balance) || 0) : 0;
+  // Retained commission (5 Dec 2026, Emmanuel's directive): commission
+  // is RETAINED on the platform until the admin releases it to the
+  // owner's bank account with the Money view's "Release commission to
+  // bank" button. The figure that must reconcile is therefore the
+  // LEDGER's unswept settled commission (the exact sum the sweep will
+  // move — server/lib/commissionSweep.js), not the admin wallet's
+  // balance: the wallet is credited at release time, the ledger is
+  // what has actually been earned and not yet swept.
+  const commissionBalance = sumUnsweptCommission(transactions);
 
   // ── Period flows ──
   const topupsReceived = sumBy(
@@ -237,7 +245,7 @@ export function computeAdminMoney(db, { startMs, endMs, nowMs, blindSet = new Se
     totals: {
       parentWalletBalances: fig(['wallets', 'users'], parentWalletBalances),
       heldInEscrow: fig(['wallets'], heldInEscrow),
-      commissionBalance: fig(['wallets'], commissionBalance),
+      commissionBalance: fig(['transactions'], commissionBalance),
     },
     flows: {
       topupsReceived: fig(['transactions'], topupsReceived),

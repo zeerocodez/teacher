@@ -1196,6 +1196,46 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [moneyTo, setMoneyTo] = useState('');
   const [moneyError, setMoneyError] = useState('');
 
+  // Manual commission release (5 Dec 2026): commission is retained on
+  // the platform until the admin releases it to the owner's bank
+  // account with this button — the daily auto-sweep no longer moves
+  // it. The result message states exactly what the server reported,
+  // including the honest "not configured" state when the
+  // COMMISSION_SWEEP_* env vars are absent.
+  const [commissionRelease, setCommissionRelease] = useState({ status: 'idle', message: '' });
+
+  const handleReleaseCommission = async () => {
+    setCommissionRelease({ status: 'working', message: '' });
+    try {
+      const res = await fetch(`${API_BASE}/admin/commission/release`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (expireSessionIfRejected(res.status, data)) return;
+      if (!res.ok) {
+        setCommissionRelease({ status: 'error', message: data.error || 'Commission release failed. No funds were marked swept unless Paystack confirmed a transfer.' });
+        return;
+      }
+      if (data.configured === false) {
+        setCommissionRelease({ status: 'error', message: data.error || 'Commission release is not configured on the server yet.' });
+        return;
+      }
+      if (data.reason === 'nothing_to_sweep') {
+        setCommissionRelease({ status: 'done', message: 'Nothing to release — there is no unreleased settled commission right now.' });
+      } else if (data.success) {
+        setCommissionRelease({ status: 'done', message: `Released ${formatCurrency(convertMinor(data.totalMinor || 0, selectedCurrency), selectedCurrency)} of retained commission to the configured bank account.` });
+      } else {
+        setCommissionRelease({ status: 'error', message: data.error || `Release did not complete (${data.reason || 'unknown reason'}). Commission is only marked swept when Paystack confirms the transfer.` });
+      }
+      fetchMoneyView(moneyPeriod, moneyFrom, moneyTo);
+    } catch (e) {
+      console.warn('Commission release failed:', e);
+      setCommissionRelease({ status: 'error', message: 'Commission release could not be reached. Please retry.' });
+    }
+  };
+
   const fetchMoneyView = async (period, from, to) => {
     try {
       const params = new URLSearchParams({ period });
@@ -2554,7 +2594,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       <MoneyFigureCard label="Total Parent Wallet Balances" value={moneyData?.totals?.parentWalletBalances} fmt={fmt} unavailable={srcDown('wallets', 'users')} note="Spendable balance across parent wallets" />
                       <MoneyFigureCard label="Held in Escrow" value={moneyData?.totals?.heldInEscrow} fmt={fmt} unavailable={srcDown('wallets')} note="Locked for booked lessons" accent />
-                      <MoneyFigureCard label="Platform Commission Balance" value={moneyData?.totals?.commissionBalance} fmt={fmt} unavailable={srcDown('wallets')} note="Admin wallet, after sweeps" />
+                      <MoneyFigureCard label="Retained Commission (Unreleased)" value={moneyData?.totals?.commissionBalance} fmt={fmt} unavailable={srcDown('transactions')} note="Settled commission held on the platform, not yet released to bank — summed from the ledger" />
+                    </div>
+                    <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleReleaseCommission}
+                        disabled={commissionRelease.status === 'working'}
+                        className="min-h-[44px] px-5 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Send the retained (unreleased) commission to the bank account configured on the server (COMMISSION_SWEEP_* settings) — the destination is never typed here and never guessed"
+                      >
+                        {commissionRelease.status === 'working' ? 'Releasing…' : 'Release commission to bank'}
+                      </button>
+                      {commissionRelease.message && (
+                        <p className={`font-mono text-[10px] font-bold ${commissionRelease.status === 'error' ? 'text-rose-600' : 'text-emerald-700'}`}>
+                          {commissionRelease.message}
+                        </p>
+                      )}
                     </div>
                   </div>
 

@@ -86,6 +86,21 @@ export function collectUnsweptCommission(db) {
   return { records, totalMinor };
 }
 
+// The same unswept-commission sum over an already-loaded transactions
+// array — the admin Money view's retained-commission figure reads
+// exactly this, so the dashboard number and the sweep's own total can
+// never drift apart (5 Dec 2026: the Money view's commission balance
+// became the ledger's unswept settled commission — what the admin
+// wallet retains until the manual "Release commission to bank" run).
+export function sumUnsweptCommission(transactions) {
+  return (transactions || []).reduce(
+    (sum, t) => sum + (t && t.type === 'escrow_release' && t.status === 'settled' && !t.commissionSweepId && Number(t.commission) > 0
+      ? Math.round(Number(t.commission))
+      : 0),
+    0,
+  );
+}
+
 // ── Default Paystack client (injectable for tests) ─────────────────────────
 // Mirrors paystackDva.js: Bearer auth, JSON, abort-timeout. In
 // non-production with a test-looking key every call simulates success —

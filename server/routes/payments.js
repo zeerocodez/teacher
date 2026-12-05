@@ -5,7 +5,8 @@ import dotenv from 'dotenv';
 import { rateLimit } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { db } from '../db.js';
+import { db, didBackendFallback, getCollectionLoadState } from '../db.js';
+import { assertMoneyPathSafe, isMoneyGuardError } from '../lib/moneyGuard.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
@@ -388,6 +389,21 @@ async function processAcademyEnrollmentCharge({ reference, amountNgnMinor, audit
 // response. `audit` ({ trigger, adminUid }) is set only by the admin
 // tool and is stamped onto the wallet-topup ledger rows it produces.
 export async function processSuccessfulCharge({ reference, parentId, paymentType, amountNgnMinor, customerEmail = '', metadata = {}, payload = {}, audit = null }) {
+  // Money guard (5 Dec 2026): this function credits wallets and
+  // creates funded bookings from verified charges. On an instance
+  // that fell back to the local JSON store or whose money collections
+  // did not load, it must refuse — the webhook answers 503 so
+  // Paystack retries against a healthy instance, and the admin
+  // reconcile tool surfaces the same refusal. Crediting into a
+  // divergent dataset is how paid money strands invisibly.
+  try {
+    assertMoneyPathSafe({ fellBack: didBackendFallback(), loadState: getCollectionLoadState() }, 'webhook charge crediting');
+  } catch (err) {
+    if (isMoneyGuardError(err)) {
+      return { httpStatus: 503, body: { error: err.safeMessage, code: err.code }, outcome: 'error', details: {} };
+    }
+    throw err;
+  }
   const dataMetadata = metadata;
     // Resolve the paying parent's record ONCE, by any identifier form:
     // the metadata parentId as a record uid, then as a record id, then —
@@ -946,6 +962,18 @@ router.post('/webhook', async (req, res) => {
     && eventStatus === 'success'
     && dvaAuthorization.channel === 'dedicated_nuban';
   if (isDvaDeposit) {
+    // Money guard (5 Dec 2026): a DVA deposit credits a wallet. On an
+    // instance that cannot prove it sees the real store, refuse with
+    // a 503 — Paystack retries the webhook against a healthy
+    // instance, and the deposit is never marked processed here.
+    try {
+      assertMoneyPathSafe({ fellBack: didBackendFallback(), loadState: getCollectionLoadState() }, 'DVA deposit crediting');
+    } catch (err) {
+      if (isMoneyGuardError(err)) {
+        return res.status(503).json({ error: err.safeMessage, code: err.code });
+      }
+      throw err;
+    }
     if (reference) {
       const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
       if (existingTx) {

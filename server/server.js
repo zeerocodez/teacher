@@ -11,7 +11,10 @@ import { fileURLToPath } from 'url';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow, getActiveBackend } from './db.js';
+import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow, getActiveBackend, didBackendFallback } from './db.js';
+import { assertMoneyPathSafe, isMoneyGuardError, findWalletForUid, findOrCreateWalletForUid, MONEY_GUARD_SAFE_MESSAGE } from './lib/moneyGuard.js';
+import { reconcileSessionEscrow } from './lib/escrowReconciliation.js';
+import { buildDemoPurgeManifest, applyDemoPurge } from './lib/demoPurge.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
@@ -27,7 +30,7 @@ import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraf
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
-import { maybeRunCommissionSweep } from './lib/commissionSweep.js';
+import { runCommissionSweep } from './lib/commissionSweep.js';
 import { createBankAccountClient, verifyAndBuildBankDetails, bankAccountView, getStoredBankDetails, payoutBankDetailsSnapshot, bankErrorResponse } from './lib/teacherBankAccount.js';
 import { notifyWhatsApp } from './lib/whatsapp/notify.js';
 import { maybeRunLessonReminders } from './lib/lessonReminders.js';
@@ -527,107 +530,20 @@ async function guaranteeInitialProfiles() {
     await db.update('users', edetAdmin.id || edetAdmin.uid, { role: 'Admin' });
   }
 
-  const teacher1User = db.findOne('users', u => u.uid === 'teacher_1');
-  if (!teacher1User) {
-    await db.insert('users', {
-      uid: "teacher_1",
-      email: "teacher@eduvista.com",
-      displayName: "Mr. Adebayo Okafor",
-      role: "Teacher",
-      country: "Nigeria",
-      status: "active",
-      salt: defaultCreds.salt,
-      passwordHash: defaultCreds.hash
-    });
-    console.log("Guaranteed teacher@eduvista.com teacher profile.");
-  }
-
-  const testPayTeacherUser = db.findOne('users', u => u.uid === 'teacher_test_pay');
-  if (!testPayTeacherUser) {
-    await db.insert('users', {
-      uid: "teacher_test_pay",
-      email: "testpay@eduvista.com",
-      displayName: "Test Pay Teacher",
-      role: "Teacher",
-      country: "Nigeria",
-      status: "active",
-      salt: defaultCreds.salt,
-      passwordHash: defaultCreds.hash
-    });
-    console.log("Guaranteed testpay@eduvista.com teacher profile.");
-  }
-
-  const parent1User = db.findOne('users', u => u.uid === 'parent_1');
-  if (!parent1User) {
-    await db.insert('users', {
-      uid: "parent_1",
-      email: "parent@eduvista.com",
-      displayName: "Ngozi Adeleke",
-      role: "Parent",
-      country: "Nigeria",
-      status: "active",
-      salt: defaultCreds.salt,
-      passwordHash: defaultCreds.hash
-    });
-    console.log("Guaranteed parent@eduvista.com parent profile.");
-  }
-
-  const student1User = db.findOne('users', u => u.uid === 'student_1');
-  if (!student1User) {
-    await db.insert('users', {
-      uid: "student_1",
-      email: "student@eduvista.com",
-      displayName: "Tunde Okafor",
-      role: "Student",
-      country: "Nigeria",
-      status: "active",
-      salt: defaultCreds.salt,
-      passwordHash: defaultCreds.hash
-    });
-    console.log("Guaranteed student@eduvista.com student profile.");
-  }
-
-  // Guarantee fresh teacher for onboarding flow testing
-  const freshTeacherUser = db.findOne('users', u => u.uid === 'teacher_fresh');
-  if (!freshTeacherUser) {
-    await db.insert('users', {
-      uid: "teacher_fresh",
-      email: "newteacher@eduvista.com",
-      displayName: "Dr. Chidi Johnson",
-      role: "Teacher",
-      country: "Nigeria",
-      status: "active",
-      salt: defaultCreds.salt,
-      passwordHash: defaultCreds.hash
-    });
-    await db.insert('teachers', {
-      uid: "teacher_fresh",
-      name: "Dr. Chidi Johnson",
-      location: "Enugu, Nigeria",
-      subjects: [],
-      curricula: [],
-      rate: 0,
-      rating: null,
-      reviewsCount: 0,
-      badges: [],
-      bio: "",
-      avatar: "https://ui-avatars.com/api/?name=Dr+Chidi+Johnson&background=1B3B2B&color=fff&size=200&bold=true",
-      online: true,
-      availability: {},
-      languages: [],
-      verified: false,
-      status: "pending_approval",
-      stats: { sessionsTaught: 0, responseRate: 100 },
-      leaderboardOptIn: true
-    });
-    console.log("Guaranteed newteacher@eduvista.com onboarding testing profile.");
-  }
+  // DEMO/TEST SEED GUARANTEES REMOVED (5 Dec 2026, Emmanuel: "Delete
+  // them" / "Remove all demo data"). The blocks that re-created
+  // teacher_1 ("Mr. Adebayo Okafor"), parent_1 ("Ngozi Adeleke"),
+  // student_1 ("Tunde Okafor"), teacher_test_pay and teacher_fresh on
+  // every boot behind ALLOW_DEV_SEEDS are gone, so once those accounts
+  // are deleted they can NEVER be resurrected by a boot. The demo
+  // teacher's SEO-username guarantee and his seeded ₦85,000 wallet
+  // guarantee are removed with them. enforceOwnerAdminRoles and the
+  // ADMIN_BOOTSTRAP path above are untouched, as are the admin
+  // guarantees. The orphaned sessions/assignments footprint is
+  // inventoried and removed by the audited purge tool
+  // (server/lib/demoPurge.js).
 
   // Guarantee SEO usernames for seeded teachers
-  const teacher_1 = db.findOne('teachers', t => t.uid === 'teacher_1');
-  if (teacher_1 && (!teacher_1.username || teacher_1.username !== 'adebayo' || teacher_1.status !== 'verified')) {
-    await db.update('teachers', teacher_1.id, { username: "adebayo", status: "verified" });
-  }
   const teacher_2 = db.findOne('teachers', t => t.uid === 'teacher_2');
   if (teacher_2 && (!teacher_2.username || teacher_2.username !== 'kofi' || teacher_2.status !== 'verified')) {
     await db.update('teachers', teacher_2.id, { username: "kofi", status: "verified" });
@@ -666,7 +582,8 @@ async function guaranteeInitialProfiles() {
     }
   }
 
-  // Guarantee wallets for admin_1 and teacher_1
+  // Guarantee wallet for admin_1 (the teacher_1 wallet guarantee was
+  // removed with the demo seed guarantees above, 5 Dec 2026).
   let adminWallet = db.findOne('wallets', w => w.uid === 'admin_1');
   if (!adminWallet) {
     await db.insert('wallets', {
@@ -675,15 +592,6 @@ async function guaranteeInitialProfiles() {
       escrow: 0
     });
     console.log("Guaranteed admin_1 wallet.");
-  }
-  let teacher1Wallet = db.findOne('wallets', w => w.uid === 'teacher_1');
-  if (!teacher1Wallet) {
-    await db.insert('wallets', {
-      uid: 'teacher_1',
-      balance: 8500000, // ₦85,000 in minor units
-      escrow: 0
-    });
-    console.log("Guaranteed teacher_1 wallet.");
   }
 }
 
@@ -1865,6 +1773,77 @@ function respondDataUnavailable(res, blind, what) {
     status: 'data_unavailable',
     unavailableCollections: blind,
   });
+}
+
+// ── Money guard (5 Dec 2026) ────────────────────────────────────────────
+// Every money-moving operation in this file runs assertMoneyPathSafe
+// FIRST (see server/lib/moneyGuard.js for the full rationale): an
+// instance that fell back to the local JSON store, or whose money
+// collections did not load, must refuse loudly (503, safe message,
+// full internal log) instead of moving money inside a dataset nobody
+// else can see — the failure behind the 5 Dec 2026 escrow release
+// that executed in a divergent instance while the real store kept the
+// parent's ₦10 in escrow and the teacher's wallet at ₦0.
+function moneyGuardState() {
+  return { fellBack: didBackendFallback(), loadState: getCollectionLoadState() };
+}
+
+function guardMoneyOr503(res, operation) {
+  try {
+    assertMoneyPathSafe(moneyGuardState(), operation);
+    return true;
+  } catch (err) {
+    if (isMoneyGuardError(err)) {
+      res.status(503).json({ error: MONEY_GUARD_SAFE_MESSAGE, code: err.code });
+      return false;
+    }
+    throw err;
+  }
+}
+
+// ── Ownership scoping for sessions/assignments (Phase 6, 5 Dec 2026) ────
+// A parent's dashboard selected sessions with
+// `s.parentId === uid || studentNames.includes(s.studentName)` — any
+// session whose studentName matched one of the parent's children's
+// first names was served as theirs, so the seeded demo family's
+// "Tunde Okafor" lessons leaked into Emmanuel's dashboard (his real
+// child is also named Tunde). The rule now, mirroring
+// progressPassport.learnerSessions: parentId / studentId linkage is
+// the authority; a name may only CONFIRM a match inside the family's
+// own linkage (records that lack both stamps but sit with one of the
+// family's own teachers), never widen visibility beyond it.
+function familyTeacherIds(db, parentUid) {
+  return new Set(
+    db.find('sessions', (s) => s.parentId === parentUid).map((s) => s.teacherId).filter(Boolean),
+  );
+}
+
+function assignmentBelongsToFamily(a, { parentUid, studentIds, studentNamesLc, teacherIds }) {
+  if (a.parentId && a.parentId !== parentUid) return false;
+  if (a.studentId) return studentIds.has(a.studentId);
+  if (a.parentId) return studentNamesLc.has(String(a.studentName || '').toLowerCase());
+  return teacherIds.has(a.teacherId) && studentNamesLc.has(String(a.studentName || '').toLowerCase());
+}
+
+// Resolve WHICH student an assignment belongs to without ever letting
+// a bare name match cross a family boundary: the assignment's own
+// studentId stamp first; otherwise a student with the assignment's
+// name who is linked to the assignment's TEACHER through a session
+// (the teacher's own roster). Returns null when no linked student
+// exists — callers then notify nobody. The code this replaces fell
+// back to a global name match and, failing that, to notifying
+// "parent_1" (the demo parent) and emailing parent@eduvista.com.
+function resolveAssignmentStudent(db, assignment) {
+  if (assignment.studentId) {
+    const byId = db.findOne('students', (s) => s.uid === assignment.studentId);
+    if (byId) return byId;
+  }
+  const nameLc = String(assignment.studentName || '').toLowerCase();
+  if (!nameLc || !assignment.teacherId) return null;
+  const taughtIds = new Set(
+    db.find('sessions', (s) => s.teacherId === assignment.teacherId).map((s) => s.studentId).filter(Boolean),
+  );
+  return db.findOne('students', (s) => taughtIds.has(s.uid) && String(s.name || '').toLowerCase() === nameLc) || null;
 }
 
 // A healthy ('ok') cache can still be STALE: instances converge on the
@@ -3668,6 +3647,102 @@ app.get('/api/admin/money', authenticateToken, requireRole(['Admin']), async (re
   }
 });
 
+// POST Release retained commission to the owner's bank (Admin) —
+// Emmanuel's directive, 5 Dec 2026: commission is retained on the
+// platform and released MANUALLY from the Money view; the daily
+// auto-sweep no longer moves it. This runs the existing
+// commissionSweep machinery ON DEMAND with its full safety contract:
+// destination only from COMMISSION_SWEEP_BANK_CODE +
+// COMMISSION_SWEEP_ACCOUNT_NUMBER, sweep record created before the
+// transfer with the transaction IDs locked, reconcile-by-reference
+// before any new run, swept stamped only on Paystack-confirmed
+// success, production test-key guard, and an honest not-configured
+// state — a destination is never guessed.
+app.post('/api/admin/commission/release', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'commission release to bank')) return;
+  try {
+    const result = await runCommissionSweep({ db, env: process.env });
+    if (!result.configured) {
+      return res.json({
+        success: false,
+        configured: false,
+        reason: result.reason || 'not_configured',
+        error: 'Commission release is not configured: COMMISSION_SWEEP_BANK_CODE and COMMISSION_SWEEP_ACCOUNT_NUMBER must be set on the server before commission can be released to a bank account. No destination is ever guessed.',
+      });
+    }
+    res.json({ success: Boolean(result.ran), ...result });
+  } catch (err) {
+    console.error("Commission release failed:", err);
+    res.status(500).json({ error: "Commission release failed unexpectedly. Commission is only marked swept when Paystack confirms the transfer — check the sweep record before retrying." });
+  }
+});
+
+// POST Reconcile one session's escrow release (Admin) — the audited
+// repair tool for a release that never landed in the real store
+// (server/lib/escrowReconciliation.js). Dry-run by default: the
+// inspection + planned corrections come back and NOTHING is written
+// unless the caller passes { "apply": true }. Idempotent; refuses
+// ambiguous states without writing. Serialised on the same
+// per-session lock the release path uses, so it can never race a
+// live release.
+app.post('/api/admin/sessions/:id/reconcile-escrow', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'escrow reconciliation')) return;
+  const apply = req.body?.apply === true;
+  try {
+    const result = await withLock(`escrow-release:${req.params.id}`, () =>
+      reconcileSessionEscrow(db, { sessionId: req.params.id, adminUid: req.user.uid, dryRun: !apply }));
+    if (!result.ok) {
+      return res.status(result.error === 'session_not_found' ? 404 : 409).json(result);
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("Escrow reconciliation failed:", err);
+    res.status(500).json({ error: "Escrow reconciliation failed unexpectedly. Any legs already applied are recorded as escrow_reconciliation ledger records — re-run the inspection before retrying." });
+  }
+});
+
+// GET Demo purge dry-run manifest (Admin) — the exact inventory of
+// the demo/test footprint (server/lib/demoPurge.js): counts + ids,
+// money-in-motion items separated as blocked, seed-catalogue ghosts
+// as their own category. Pure read; deletes nothing.
+app.get('/api/admin/demo-purge/manifest', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const blind = await ensureCollectionsReadable(['sessions', 'assignments', 'users', 'teachers', 'parents', 'students', 'wallets', 'notifications']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The demo purge manifest');
+    }
+    res.json(buildDemoPurgeManifest(db));
+  } catch (err) {
+    console.error("Demo purge manifest failed:", err);
+    res.status(500).json({ error: "Failed to build the demo purge manifest." });
+  }
+});
+
+// POST Apply the demo purge (Admin) — deletes ONLY the manifest's
+// orphaned sessions/assignments (user-side records go through the
+// guarded DELETE /api/admin/users/:uid cascade). Requires
+// { "apply": true }; refuses outright while any targeted session has
+// money in motion; writes an admin_audit record of what was removed.
+app.post('/api/admin/demo-purge', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (req.body?.apply !== true) {
+    return res.status(400).json({ error: "Refusing to purge without explicit confirmation: POST { \"apply\": true } after reviewing GET /api/admin/demo-purge/manifest." });
+  }
+  try {
+    const blind = await ensureCollectionsReadable(['sessions', 'assignments', 'users', 'teachers', 'parents', 'students', 'wallets', 'notifications', 'admin_audit']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The demo purge');
+    }
+    const result = await applyDemoPurge(db, { adminUid: req.user.uid });
+    if (!result.ok) {
+      return res.status(409).json(result);
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("Demo purge failed:", err);
+    res.status(500).json({ error: "Demo purge failed unexpectedly." });
+  }
+});
+
 // GET all registered parents for Admin Dashboard
 app.get('/api/admin/parents', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
@@ -3776,6 +3851,10 @@ app.post('/api/admin/parents/clear', authenticateToken, requireRole(['Admin']), 
 //     second run reports resetCount 0 and writes nothing.
 app.post('/api/admin/wallets/reset-all', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
+    // Money guard: zeroing every wallet is as money-moving as it
+    // gets — never on an instance that cannot prove it sees the real
+    // store (5 Dec 2026).
+    if (!guardMoneyOr503(res, 'admin wallet balance reset')) return;
     if (req.body?.confirm !== 'RESET_ALL_WALLET_BALANCES') {
       return res.status(400).json({ error: "Confirmation required: send { \"confirm\": \"RESET_ALL_WALLET_BALANCES\" } to reset all wallet balances." });
     }
@@ -4817,11 +4896,24 @@ app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (
 
   const wallet = db.findOne('wallets', w => w.uid === uid);
   const students = db.find('students', s => s.parentUid === uid);
-  const studentNames = students.map(s => s.name);
-  
-  // Find sessions where parent is involved
-  const activeSessions = db.find('sessions', s => s.parentId === uid || studentNames.includes(s.studentName));
-  const assignments = db.find('assignments', a => studentNames.includes(a.studentName));
+
+  // Ownership-scoped visibility (Phase 6, 5 Dec 2026): sessions are
+  // the parent's by parentId, or by studentId linkage to one of the
+  // parent's own student records — a shared first name NEVER widens
+  // the set (the demo family's "Tunde Okafor" lessons leaked in
+  // through exactly that). Assignments follow
+  // assignmentBelongsToFamily: parentId/studentId stamps are the
+  // authority; legacy unstamped records match only inside the
+  // family's own teacher linkage.
+  const studentIds = new Set(students.map(s => s.uid));
+  const studentNamesLc = new Set(students.map(s => String(s.name || '').toLowerCase()));
+  const activeSessions = db.find('sessions', s => s.parentId === uid || (s.studentId && studentIds.has(s.studentId)));
+  const assignments = db.find('assignments', a => assignmentBelongsToFamily(a, {
+    parentUid: uid,
+    studentIds,
+    studentNamesLc,
+    teacherIds: familyTeacherIds(db, uid),
+  }));
   const parentTransactions = db.find('transactions', t => t.fromUserId === uid);
   const parentDisputes = db.find('disputes', d => d.raisedBy === uid);
 
@@ -4903,8 +4995,22 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
     return res.status(403).json({ error: "Access forbidden. You do not have permission to view this student's dashboard." });
   }
 
-  const studentSessions = db.find('sessions', s => s.studentId === student.uid || s.studentName.toLowerCase() === student.name.toLowerCase());
-  const assignments = db.find('assignments', a => a.studentId === student.uid || a.studentName.toLowerCase() === student.name.toLowerCase());
+  // Ownership-scoped (Phase 6, 5 Dec 2026): the student's own sessions
+  // by studentId; legacy records without a studentId match only
+  // inside the student's own family (parentId is the student's
+  // parentUid) with the name as confirmation — a same-named stranger's
+  // session is never served. Assignments follow the same rule via
+  // assignmentBelongsToFamily.
+  const studentNameLc = student.name.toLowerCase();
+  const studentSessions = db.find('sessions', s => s.studentId === student.uid
+    || (!s.studentId && s.parentId === student.parentUid && s.studentName.toLowerCase() === studentNameLc));
+  const studentFamilyTeacherIds = new Set(studentSessions.map(s => s.teacherId).filter(Boolean));
+  const assignments = db.find('assignments', a => assignmentBelongsToFamily(a, {
+    parentUid: student.parentUid,
+    studentIds: new Set([student.uid]),
+    studentNamesLc: new Set([studentNameLc]),
+    teacherIds: studentFamilyTeacherIds,
+  }));
 
   // Return dynamic student leaderboard sorted by XP
   const allStudents = db.find('students');
@@ -4962,7 +5068,11 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   }
 
   const teacherSessions = db.find('sessions', s => s.teacherId === uid);
-  const teacherAssignments = db.find('assignments', a => a.teacherId === uid || (a.teacherName === teacher.name && teacher.name));
+  // Assignments by teacherId; the teacherName match survives only for
+  // legacy records that carry no teacherId at all (Phase 6, 5 Dec
+  // 2026) — a same-named colleague's stamped assignments are not
+  // this teacher's.
+  const teacherAssignments = db.find('assignments', a => a.teacherId === uid || (!a.teacherId && teacher.name && a.teacherName === teacher.name));
 
   const wallet = db.findOne('wallets', w => w.uid === uid) || { balance: 0, escrow: 0 };
   const teacherTransactions = db.find('transactions', t => t.toUserId === uid);
@@ -4998,7 +5108,14 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
   );
   const escrowBalance = escrowSessions.reduce((sum, s) => sum + (Number(s.cost) || 0), 0);
   const escrowCount = escrowSessions.filter(s => (Number(s.cost) || 0) > 0).length;
-  const paidOutToDate = completedSessions.reduce((sum, s) => sum + (s.cost - Math.round(s.cost * (commissionRate / 100))), 0);
+  // "Paid out to date" is computed from actual PAYOUTS (Phase 5,
+  // 5 Dec 2026): the sum of this teacher's approved payout_requests —
+  // money that really left for their bank. It used to be re-derived
+  // from completed sessions, which labelled earnings-from-lessons as
+  // money already paid out (manny2's panel showed ₦8.50 "paid out"
+  // while his wallet held ₦0 and no payout had ever run).
+  const paidOutToDate = db.find('payout_requests', p => p.teacherId === uid && p.status === 'approved')
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const commission = completedSessions.reduce((sum, s) => sum + Math.round(s.cost * (commissionRate / 100)), 0);
 
   // The stored payout bank account (teacher.bankDetails) never travels
@@ -5041,6 +5158,9 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
 // was paid, for this parent, for exactly this amount. The old endpoint
 // credited any amount on request (free money) and has been removed.
 app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, async (req, res) => {
+  // Money guard: a top-up credits a wallet — never on an instance
+  // that cannot prove it sees the real store (5 Dec 2026).
+  if (!guardMoneyOr503(res, 'wallet top-up crediting')) return;
   const { amount, reference, paymentReference } = req.body;
   const ref = reference || paymentReference;
   const amountMinor = Math.round(Number(amount || 0));
@@ -5146,24 +5266,34 @@ app.post('/api/assignments/grade', authenticateToken, requireRole(['Teacher']), 
     }
   });
 
-  // Notify parent of graded assignment
-  const student = db.findOne('students', s => s.name.toLowerCase() === assignment.studentName.toLowerCase());
-  const parentUid = student ? student.parentUid : "parent_1";
-  await createNotification(
-    parentUid,
-    "assignment_graded",
-    "Assignment Graded",
-    `Mr. Adebayo graded ${assignment.studentName}'s assignment: "${assignment.title}". Score: ${score}/100.`
-  );
+  // Notify parent of graded assignment — the student is resolved
+  // through the assignment's own linkage (Phase 6, 5 Dec 2026):
+  // never a global name match, never the demo "parent_1" fallback,
+  // never an email to the demo parent's address. Unresolved means no
+  // parent notification is sent at all.
+  const student = resolveAssignmentStudent(db, assignment);
+  if (student) {
+    const parentUid = student.parentUid;
+    await createNotification(
+      parentUid,
+      "assignment_graded",
+      "Assignment Graded",
+      `${assignment.teacherName || 'Your teacher'} graded ${assignment.studentName}'s assignment: "${assignment.title}". Score: ${score}/100.`
+    );
 
-  // Trigger transactional email to parent
-  const parentUser = db.findOne('users', u => u.uid === parentUid) || { email: "parent@eduvista.com" };
-  sendTransactionalEmail(parentUser.email, "EduVista: Assignment Graded Card", "assignment_graded", {
-    studentName: assignment.studentName,
-    title: assignment.title,
-    score,
-    feedback: feedback || "No comments."
-  });
+    // Trigger transactional email to parent
+    const parentUser = db.findOne('users', u => u.uid === parentUid);
+    if (parentUser && parentUser.email) {
+      sendTransactionalEmail(parentUser.email, "EduVista: Assignment Graded Card", "assignment_graded", {
+        studentName: assignment.studentName,
+        title: assignment.title,
+        score,
+        feedback: feedback || "No comments."
+      });
+    }
+  } else {
+    console.warn(`Assignment ${assignment.id} was graded but its student could not be resolved through the assignment's own linkage — no parent notification sent.`);
+  }
 
   res.json(updated);
 });
@@ -5177,26 +5307,40 @@ app.post('/api/assignments/create', authenticateToken, requireRole(['Teacher']),
 
   const teacher = db.findOne('teachers', t => t.uid === req.user.uid) || { name: "Teacher" };
 
+  // Resolve the student among THIS TEACHER'S OWN session students
+  // (Phase 6, 5 Dec 2026) and stamp the linkage on the record, so
+  // every later read can scope by ownership instead of by name. A
+  // name the teacher has never taught resolves to nothing: the
+  // assignment is still created (the teacher typed it), but it
+  // carries no family linkage and notifies nobody — the old code
+  // resolved globally by name and fell back to notifying the demo
+  // parent "parent_1".
+  const taughtIds = new Set(
+    db.find('sessions', s => s.teacherId === req.user.uid).map(s => s.studentId).filter(Boolean),
+  );
+  const studentObj = db.findOne('students', s => taughtIds.has(s.uid) && s.name.toLowerCase() === studentName.toLowerCase()) || null;
+
   const newAssignment = await db.insert('assignments', {
     title: sanitizeText(title),
     description: description ? sanitizeText(description) : "",
     teacherId: req.user.uid,
     teacherName: teacher.name,
     studentName,
+    ...(studentObj ? { studentId: studentObj.uid, parentId: studentObj.parentUid } : {}),
     dueDate: dueDate || "Next Week",
     status: "Pending",
     createdAt: new Date().toISOString()
   });
 
-  // Notify parent of new homework
-  const studentObj = db.findOne('students', s => s.name.toLowerCase() === studentName.toLowerCase());
-  const pUid = studentObj ? studentObj.parentUid : "parent_1";
-  await createNotification(
-    pUid,
-    "assignment_assigned",
-    "New Homework Assigned",
-    `A new assignment "${title}" has been set for ${studentName} by ${teacher.name || "Teacher"}.`
-  );
+  // Notify parent of new homework — only the resolved parent.
+  if (studentObj) {
+    await createNotification(
+      studentObj.parentUid,
+      "assignment_assigned",
+      "New Homework Assigned",
+      `A new assignment "${title}" has been set for ${studentName} by ${teacher.name || "Teacher"}.`
+    );
+  }
 
   res.json(newAssignment);
 });
@@ -5215,8 +5359,11 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
     return res.status(403).json({ error: "Access forbidden. Only students or parents can submit homework." });
   }
 
-  // Verify Ownership: Requester must be the Student themselves or the Parent of the student
-  const student = db.findOne('students', s => s.name.toLowerCase() === assignment.studentName.toLowerCase());
+  // Verify Ownership: Requester must be the Student themselves or the Parent of the student.
+  // The student is resolved through the assignment's own linkage
+  // (Phase 6, 5 Dec 2026) — a same-named stranger's parent can no
+  // longer submit against this assignment.
+  const student = resolveAssignmentStudent(db, assignment);
   if (req.user.role !== 'Admin') {
     const isTheStudent = !!student && student.uid === req.user.uid;
     const isTheirParent = !!student && student.parentUid === req.user.uid;
@@ -5237,7 +5384,7 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
 
   // Automated email alert to teacher
   try {
-    const studentObj = db.findOne('students', s => s.id === assignment.studentId) || { name: "Student" };
+    const studentObj = student || db.findOne('students', s => s.uid === assignment.studentId) || { name: "Student" };
     const teacherUser = db.findOne('users', u => u.uid === assignment.teacherId);
     if (teacherUser && teacherUser.email) {
       sendTransactionalEmail(teacherUser.email, "EduVista: Homework Assignment Submitted", "assignment_submitted", {
@@ -5257,6 +5404,10 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
 
 // POST Book a session
 app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requireOwnerOrAdmin, async (req, res) => {
+  // Money guard: booking debits the parent's wallet into escrow — it
+  // must never run on an instance that cannot prove it sees the real
+  // store (5 Dec 2026).
+  if (!guardMoneyOr503(res, 'booking wallet debit')) return;
   const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum, recurrence } = req.body;
   const idempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
   if (idempotencyKey && !claimIdempotencyKey(`book:${parentId}:${idempotencyKey}`)) {
@@ -5592,6 +5743,9 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
 // one stamped at creation; legacy sessions without the stamp fall back to
 // the same escrow-balance heuristic releaseSessionEscrow uses.
 async function refundPendingBooking(session, { newStatus, reason }) {
+  // Money guard: a refund moves money back — same divergent-instance
+  // hazard as a release (5 Dec 2026).
+  assertMoneyPathSafe(moneyGuardState(), 'booking refund');
   return withLock(`escrow-refund:${session.id}`, async () => {
     const fresh = db.findOne('sessions', s => s.id === session.id) || session;
     if (fresh.status !== 'Pending Confirmation') {
@@ -5675,6 +5829,9 @@ async function refundPendingBooking(session, { newStatus, reason }) {
 // locked step; at NO_SHOW_STRIKE_LIMIT strikes new bookings pause
 // until an admin reinstates them (pause only — never the history).
 async function executeTeacherNoShow(session, { reporterUid }) {
+  // Money guard: the no-show refund moves money back — same
+  // divergent-instance hazard as a release (5 Dec 2026).
+  assertMoneyPathSafe(moneyGuardState(), 'teacher no-show refund');
   return withLock(`teacher-no-show:${session.id}`, async () => {
     const fresh = db.findOne('sessions', s => s.id === session.id) || session;
     if (fresh.status === NO_SHOW_STATUS && fresh.noShow) {
@@ -6528,6 +6685,12 @@ app.post('/api/sessions/link', authenticateToken, requireRole(['Teacher']), asyn
 // A repeat or concurrent call — sign-off retry, cron + manual approval
 // racing — observes the claimed flag and credits nothing.
 async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
+  // Money guard FIRST (5 Dec 2026): the release must refuse on an
+  // instance that fell back to the local JSON store or whose money
+  // collections did not load — BEFORE the claim below, so a refused
+  // release leaves the session visibly unreleased and retryable
+  // (the 24h cron will pick it up on a healthy instance).
+  assertMoneyPathSafe(moneyGuardState(), 'escrow release');
   return withLock(`escrow-release:${session.id}`, async () => {
     const fresh = db.findOne('sessions', s => s.id === session.id) || session;
     if (fresh.escrowReleased) {
@@ -6539,7 +6702,16 @@ async function releaseSessionEscrow(session, reason = 'auto_release_24h') {
       escrowReleaseReason: reason,
       disputeStatus: fresh.disputeStatus || null
     });
-    return releaseSessionEscrowClaimed(fresh, reason);
+    try {
+      return await releaseSessionEscrowClaimed(fresh, reason);
+    } catch (err) {
+      // The claim STANDS — it is never rolled back: un-claiming would
+      // let a retry credit twice. The failure is logged loudly and
+      // the audited reconciliation tool (POST
+      // /api/admin/sessions/:id/reconcile-escrow) is the repair path.
+      console.error(`ESCROW RELEASE ALERT: session ${fresh.id} was claimed for release but the money movement failed: ${err.message}. The claim stands (never un-claimed — a retry must not double-credit); reconcile via the audited reconciliation tool.`);
+      throw err;
+    }
   });
 }
 
@@ -6549,54 +6721,51 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
   const commission = Math.round(session.cost * (commissionRate / 100));
   const payout = session.cost - commission;
 
-  const parentWallet = db.findOne('wallets', w => w.uid === session.parentId);
+  // Branch selection is EXPLICIT (5 Dec 2026): the funding source
+  // stamped at booking/charge time decides which branch runs. The
+  // legacy inference (parent wallet escrow covers the cost) survives
+  // ONLY as the fallback for records that predate the stamp — the
+  // same pattern refundPendingBooking uses. A wallet-funded booking
+  // whose parent wallet cannot be found, or whose escrow no longer
+  // covers the cost, is an ERROR that surfaces (the claim stands and
+  // the reconciliation tool repairs) — never a silent fall-through
+  // to the card branch. That fall-through is exactly how the 5 Dec
+  // 2026 release skipped the parent debit, the admin commission and
+  // the canonical teacher credit while still writing the ledger
+  // record and sending the "funds released" email.
+  const parentProbe = findWalletForUid(db, session.parentId);
+  const parentWallet = parentProbe.wallet;
+  const fundingSource = session.fundingSource
+    || (parentWallet && Number(parentWallet.escrow) >= session.cost ? 'wallet' : 'card');
 
-  if (parentWallet && Number(parentWallet.escrow) >= session.cost) {
+  if (fundingSource === 'wallet') {
+    if (!parentWallet) {
+      throw new Error(`Escrow release for session ${session.id}: funding source is 'wallet' but no wallet record exists for parent ${session.parentId}. Refusing to fall through to the card branch — the parent's escrow debit would be silently skipped.`);
+    }
+    if (Number(parentWallet.escrow) < session.cost) {
+      throw new Error(`Escrow release for session ${session.id}: parent wallet escrow (${Number(parentWallet.escrow)}) is below the session cost (${session.cost}) for a wallet-funded booking. Refusing to release against an inconsistent store — reconcile first.`);
+    }
     // Booked via Parent Wallet: release parent escrow, credit platform commission to admin, and credit teacher payout
     await db.update('wallets', parentWallet.id || parentWallet.uid, {
       escrow: Math.max(0, Number(parentWallet.escrow) - session.cost)
     });
 
-    let teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
-    if (!teacherWallet) {
-      await db.insert('wallets', {
-        uid: session.teacherId,
-        balance: payout,
-        escrow: 0
-      });
-    } else {
-      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
-        balance: Number(teacherWallet.balance) + payout
-      });
-    }
+    const teacherWallet = await findOrCreateWalletForUid(db, session.teacherId);
+    await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+      balance: Number(teacherWallet.balance) + payout
+    });
 
-    let adminWallet = db.findOne('wallets', w => w.uid === 'admin_1');
-    if (!adminWallet) {
-      await db.insert('wallets', {
-        uid: 'admin_1',
-        balance: commission,
-        escrow: 0
-      });
-    } else {
-      await db.update('wallets', adminWallet.id || adminWallet.uid, {
-        balance: Number(adminWallet.balance) + commission
-      });
-    }
+    const adminWallet = await findOrCreateWalletForUid(db, 'admin_1');
+    await db.update('wallets', adminWallet.id || adminWallet.uid, {
+      balance: Number(adminWallet.balance) + commission
+    });
   } else {
     // Booked via Card checkout: payout was held in teacher's escrow; release it to teacher balance
-    let teacherWallet = db.findOne('wallets', w => w.uid === session.teacherId);
-    if (teacherWallet) {
-      await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
-        escrow: Math.max(0, Number(teacherWallet.escrow) - payout),
-        balance: Number(teacherWallet.balance) + payout
-      });
-    } else {
-      await db.insert('wallets', {
-        uid: session.teacherId,
-        balance: payout,
-        escrow: 0
-      });
-    }
+    const teacherWallet = await findOrCreateWalletForUid(db, session.teacherId);
+    await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+      escrow: Math.max(0, Number(teacherWallet.escrow) - payout),
+      balance: Number(teacherWallet.balance) + payout
+    });
   }
 
   // (The session record's escrowReleased flag was already claimed by
@@ -7451,6 +7620,10 @@ async function handleDisputeResolve(req, res) {
   if (!disputeId || !action) {
     return res.status(400).json({ error: "Dispute ID and action are required." });
   }
+  // Money guard: every resolution action moves escrow money
+  // (refund, release or split) — never on an instance that cannot
+  // prove it sees the real store (5 Dec 2026).
+  if (!guardMoneyOr503(res, 'dispute resolution')) return;
 
   const dispute = db.findOne('disputes', d => d.id === disputeId || d.ticketRef === disputeId);
   if (!dispute) {
@@ -7723,21 +7896,16 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
       bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
     }
-    // Daily commission sweep: totals the day's released-but-unswept 15%
-    // lesson commission (the escrow_release ledger records written by the
-    // release section above and every other release path) and sends ONE
-    // batched Paystack transfer to the owner's separate account. Runs
-    // AFTER escrow release so same-day releases are included. Destination
-    // comes only from COMMISSION_SWEEP_* env vars — unconfigured means a
-    // clean skip, so this ships dark. Fully isolated like the sweeps
-    // above: a sweep failure never changes the escrow outcome.
-    let commissionSweep = { ran: false };
-    try {
-      commissionSweep = await maybeRunCommissionSweep({ db });
-    } catch (sweepErr) {
-      console.error("Commission sweep failed (escrow result unaffected):", sweepErr);
-      commissionSweep = { ran: false, error: 'commission_sweep_failed' };
-    }
+    // Commission sweep — MANUAL ONLY (Emmanuel's directive, 5 Dec
+    // 2026, superseding the 2 Dec daily auto-sweep design): platform
+    // commission is RETAINED on the platform until the admin releases
+    // it from the Money view ("Release commission to bank" →
+    // POST /api/admin/commission/release, which runs the same
+    // commissionSweep machinery on demand with its full safety
+    // contract). The daily cron therefore no longer moves commission
+    // automatically; the machinery stays in server/lib/
+    // commissionSweep.js, exercised by the manual endpoint.
+    const commissionSweep = { ran: false, reason: 'manual_release_only' };
     // WhatsApp lesson reminders (Phase 1): day-before reminders for
     // tomorrow's confirmed lessons, to parent and teacher. Env-gated
     // dark — with WhatsApp notifications unconfigured this is a clean
@@ -8309,6 +8477,9 @@ app.post('/api/teachers/bank-account', authenticateToken, paymentRateLimiter, re
 
 // POST Request Payout (Teacher & Admin)
 app.post('/api/payout/request', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+  // Money guard: a payout request deducts the wallet immediately —
+  // never on an instance that cannot prove it sees the real store.
+  if (!guardMoneyOr503(res, 'payout request')) return;
   const { amount } = req.body;
   let { payoutMethod, bankDetails } = req.body;
   if (!amount || amount <= 0) {
@@ -8403,6 +8574,10 @@ app.get('/api/admin/payouts', authenticateToken, requireRole(['Admin']), (req, r
 
 // POST Approve/Reject Payout (Admin)
 app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  // Money guard: approval fires a real bank transfer and rejection
+  // refunds the wallet — never on an instance that cannot prove it
+  // sees the real store.
+  if (!guardMoneyOr503(res, 'payout approval')) return;
   const { action } = req.body;
   const payoutReq = db.findOne('payout_requests', p => p.id === req.params.id);
   
@@ -8625,6 +8800,10 @@ async function verifyAndSettleAcademyPayment(reference) {
 // POST Start Academy enrolment payment (card / wallet / split)
 app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, requireRole(['Teacher']), paymentRateLimiter, async (req, res) => {
   try {
+    // Money guard: checkout can debit the teacher's wallet for the
+    // enrolment fee — never on an instance that cannot prove it sees
+    // the real store (5 Dec 2026).
+    if (!guardMoneyOr503(res, 'academy enrolment wallet debit')) return;
     const useWallet = req.body?.useWallet === true;
     const userRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
     const teacherUid = userRecord ? canonicalUid(userRecord) : req.user.uid;
@@ -10091,21 +10270,40 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: "studentName is required." });
   }
 
-  const assignments = db.find('assignments', a => a.studentName?.toLowerCase() === studentName.toLowerCase());
-  const sessions = db.find('sessions', s => s.studentName?.toLowerCase() === studentName.toLowerCase());
-
-  // Ownership guard (F-06b): previously ANY authenticated account could
-  // pull ANY child's grades by name. Mirror the /ai-insight route's
-  // ownership pattern: the caller must be an Admin, the parent of a
-  // student with this name, or a teacher with sessions/assignments
-  // for this student.
+  // Ownership guard + scoping (F-06b, tightened Phase 6, 5 Dec 2026):
+  // previously ANY authenticated account could pull ANY child's
+  // grades by name, and the aggregation itself ran over EVERY record
+  // carrying the name — a same-named stranger's grades fed the report
+  // even when the caller legitimately taught a child of that name.
+  // Now the target students are resolved first (the caller's own
+  // children with this name; students linked to the caller as their
+  // teacher through sessions; all of them for an Admin), and the
+  // aggregation runs over those students' records only.
   const callerUid = req.user.uid;
-  const studentRecord = db.findOne('students', s => s.name?.toLowerCase() === studentName.toLowerCase());
-  const isParentOfStudent = Boolean(studentRecord && studentRecord.parentUid === callerUid);
-  const isTeacherOfStudent = sessions.some(s => s.teacherId === callerUid) || assignments.some(a => a.teacherId === callerUid);
-  if (req.user.role !== 'Admin' && !isParentOfStudent && !isTeacherOfStudent) {
+  const nameLc = studentName.toLowerCase();
+  const namedStudents = db.find('students', s => s.name?.toLowerCase() === nameLc);
+  const targetStudents = req.user.role === 'Admin'
+    ? namedStudents
+    : namedStudents.filter((st) => st.parentUid === callerUid
+      || db.findOne('sessions', (s) => s.teacherId === callerUid
+        && (s.studentId === st.uid || (s.parentId === st.parentUid && String(s.studentName || '').toLowerCase() === nameLc))));
+  if (req.user.role !== 'Admin' && targetStudents.length === 0) {
     return res.status(403).json({ error: "Access forbidden. Student is not associated with your account." });
   }
+  const targetIds = new Set(targetStudents.map((s) => s.uid));
+  const targetParentUids = new Set(targetStudents.map((s) => s.parentUid));
+  const sessions = db.find('sessions', (s) => (s.studentId
+    ? targetIds.has(s.studentId)
+    : targetParentUids.has(s.parentId) && String(s.studentName || '').toLowerCase() === nameLc));
+  const assignments = db.find('assignments', (a) => targetStudents.some((st) => assignmentBelongsToFamily(a, {
+    parentUid: st.parentUid,
+    studentIds: new Set([st.uid]),
+    studentNamesLc: new Set([nameLc]),
+    teacherIds: new Set(
+      db.find('sessions', (s) => s.studentId === st.uid || (s.parentId === st.parentUid && String(s.studentName || '').toLowerCase() === nameLc))
+        .map((s) => s.teacherId).filter(Boolean),
+    ),
+  })));
 
   const graded = assignments.filter(a => a.status === 'Graded');
   // Honest metric: the average exists ONLY when graded work exists. It
@@ -10184,8 +10382,19 @@ app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwne
     return res.status(403).json({ error: "Access forbidden. Student not associated with this parent profile." });
   }
 
-  const assignments = db.find('assignments', a => a.studentName.toLowerCase() === studentName.toLowerCase());
-  const sessions = db.find('sessions', s => s.studentName.toLowerCase() === studentName.toLowerCase());
+  // Ownership-scoped aggregation (Phase 6, 5 Dec 2026): this
+  // student's records only — a same-named stranger's sessions and
+  // grades never feed the insight.
+  const insightNameLc = studentName.toLowerCase();
+  const sessions = db.find('sessions', s => (s.studentId
+    ? s.studentId === student.uid
+    : s.parentId === uid && s.studentName.toLowerCase() === insightNameLc));
+  const assignments = db.find('assignments', a => assignmentBelongsToFamily(a, {
+    parentUid: uid,
+    studentIds: new Set([student.uid]),
+    studentNamesLc: new Set([insightNameLc]),
+    teacherIds: new Set(sessions.map(s => s.teacherId).filter(Boolean)),
+  }));
 
   const graded = assignments.filter(a => a.status === 'Graded');
   const pending = assignments.filter(a => a.status !== 'Graded');
@@ -10302,6 +10511,13 @@ app.use((err, req, res, next) => {
 // Global API error handler (prevents Express HTML crash pages)
 app.use((err, req, res, next) => {
   console.error("Global API Error caught:", err);
+  // Money-guard refusals (5 Dec 2026) carry their own safe, deliberate
+  // message ("no money has moved — retry") and a 503: surface both
+  // verbatim instead of the generic 5xx text, so a blocked money
+  // operation never masquerades as a crash or, worse, a success.
+  if (isMoneyGuardError(err)) {
+    return res.status(503).json({ error: err.safeMessage, code: err.code });
+  }
   // Verbose-error hygiene (F-13): internal error details are logged
   // server-side only. Client-facing 5xx responses get a generic
   // message; deliberate 4xx errors keep their (safe, intentional) text.

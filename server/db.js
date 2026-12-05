@@ -72,6 +72,27 @@ export function getActiveBackend() {
   return activeBackend;
 }
 
+// ── Fallback tracking (money-path integrity, 5 Dec 2026) ────────────────
+// getActiveBackend() cannot distinguish a GENUINE local JSON store
+// (local development: no cloud backend configured at all) from a
+// FALLBACK one (a cloud backend was selected/configured but did not
+// answer at boot, so connectDb substituted the packaged JSON files).
+// The second kind is dangerous: the instance serves and writes into
+// ephemeral local files nobody else can see — the 5 Dec 2026 escrow
+// release executed entirely inside such an instance while the real
+// store kept the money unmoved. This flag records that a fallback
+// happened so the money guard (server/lib/moneyGuard.js) can refuse
+// every money-moving operation on the instance, loudly.
+let backendFellBackToJson = false;
+export function didBackendFallback() {
+  return backendFellBackToJson;
+}
+
+function noteBackendFallback(where) {
+  backendFellBackToJson = true;
+  console.error(`DATABASE ALERT: ${where} — this instance is serving the LOCAL JSON FALLBACK. Money operations are DISABLED on this instance (money guard) until it boots against the real store.`);
+}
+
 function selectDbBackend() {
   if (mongoInjectedForTests) return 'mongodb';
   if (firestoreInjectedForTests) return 'firestore';
@@ -242,7 +263,15 @@ export const collections = [
   // the previous sent_emails.json file lived in per-instance /tmp and was
   // empty on whichever instance served the admin read.
   'sentEmails',
-  'academy_progress'
+  'academy_progress',
+  // Admin audit records (5 Dec 2026): one record per run of an audited
+  // admin operation that corrects or removes data — the escrow
+  // reconciliation (server/lib/escrowReconciliation.js) and the demo
+  // purge (server/lib/demoPurge.js) — carrying the before/after state
+  // or the removal manifest. Written by those tools only; never
+  // consulted before a money write, but tiny and kept HOT so an
+  // operator can always read the audit trail back.
+  'admin_audit'
 ];
 
 // Startup assertion: fail loudly if code ever uses an unregistered collection.
@@ -856,6 +885,7 @@ export async function connectDb() {
   if (selection === 'mongodb') {
     const ok = await connectMongoBackend();
     if (!ok) {
+      noteBackendFallback('DB_BACKEND=mongodb was selected but MongoDB did not answer at boot');
       loadFromJsonFiles();
       markAllCollectionsLoadedOk();
     }
@@ -873,6 +903,7 @@ export async function connectDb() {
       // Firestore was flagged on but no client materialised — fall back to
       // the local JSON database rather than serving a phantom empty store.
       console.error("Database Migration: Firestore client unavailable, falling back to local JSON database.");
+      noteBackendFallback('Firestore was configured but its client did not materialise at boot');
       isFirestore = false;
       loadFromJsonFiles();
       markAllCollectionsLoadedOk();
@@ -881,6 +912,7 @@ export async function connectDb() {
       // it. Do NOT silently substitute a different cloud store under an
       // explicit pin — fall back to the local JSON database, loudly.
       console.error("Database Migration: DB_BACKEND=firestore but no Firestore configuration was found, falling back to local JSON database.");
+      noteBackendFallback('DB_BACKEND=firestore was pinned but no Firestore configuration was found');
       loadFromJsonFiles();
       markAllCollectionsLoadedOk();
     } else {
@@ -890,6 +922,8 @@ export async function connectDb() {
       if (!ok) {
         if (!process.env.MONGODB_URI) {
           console.log("Database Migration: No Firestore or MongoDB configured, running local JSON database fallback.");
+        } else {
+          noteBackendFallback('MONGODB_URI is configured but MongoDB did not answer at boot');
         }
         loadFromJsonFiles();
         markAllCollectionsLoadedOk();
@@ -909,10 +943,38 @@ export async function connectDb() {
     for (const col of collections) noteLocalWrite(col);
   }
 
+  // Wallet identity report (5 Dec 2026): one wallet per uid is the
+  // invariant every money path assumes. Duplicates are logged loudly
+  // at boot — never auto-merged (merging money requires an audited
+  // record; see server/lib/escrowReconciliation.js).
+  reportDuplicateWallets();
+
   // Cloud-backed instances (Firestore or MongoDB) converge via the
   // background heal + refresh timers; JSON mode has no timers (the
   // starter self-guards on cloudBackendReady()).
   startDbBackgroundSync();
+}
+
+// Scan the wallets cache for uids holding more than one record and log
+// each loudly. Returns the duplicate list for callers (the money
+// guard's helpers compute the same thing on demand at money time).
+export function reportDuplicateWallets() {
+  try {
+    const byUid = new Map();
+    for (const w of CACHE['wallets'] || []) {
+      if (!w || !w.uid) continue;
+      if (!byUid.has(w.uid)) byUid.set(w.uid, []);
+      byUid.get(w.uid).push(w);
+    }
+    const duplicates = [...byUid.entries()].filter(([, records]) => records.length > 1);
+    for (const [uid, records] of duplicates) {
+      console.error(`WALLET INTEGRITY ALERT: ${records.length} wallet records share uid "${uid}" (ids: ${records.map((r) => r.id || r.uid).join(', ')}). Money moves only on the canonical (first) record; the duplicates need an audited reconciliation — they are never auto-merged.`);
+    }
+    return duplicates.map(([uid, records]) => ({ uid, count: records.length }));
+  } catch (err) {
+    console.error('WALLET INTEGRITY ALERT: duplicate-wallet scan failed:', err.message);
+    return [];
+  }
 }
 
 // Read collection
@@ -1041,7 +1103,13 @@ export const db = {
       throw persistFailedError(collection, 'delete');
     }
     return true;
-  }
+  },
+
+  // Money-guard state (5 Dec 2026): whether this instance fell back to
+  // the local JSON store after a cloud backend was selected/configured.
+  // server/lib/moneyGuard.js refuses money operations when true.
+  didBackendFallback: () => backendFellBackToJson,
+  getCollectionLoadState: () => __getCollectionLoadState()
 };
 
 // ── Test hooks ─────────────────────────────────────────────────────────────
@@ -1100,6 +1168,10 @@ export async function refreshCollectionNow(col) {
 
 export function __setCollectionLoadStateForTests(col, status) {
   LOAD_STATE[col] = { status, loadedAt: status === 'ok' ? Date.now() : (LOAD_STATE[col]?.loadedAt || 0) };
+}
+
+export function __setBackendFallbackForTests(value) {
+  backendFellBackToJson = Boolean(value);
 }
 
 export function __stopDbBackgroundSync() {
