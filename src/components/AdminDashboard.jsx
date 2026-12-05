@@ -54,7 +54,7 @@ import { getTeacherGrade } from '../utils/teacherGrade';
 import { getApplicationProgress } from '../utils/teacherApplication';
 import { levelLabel } from '../utils/gradeLevels';
 import { curriculumLabel } from '../utils/curricula';
-import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';
+import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
@@ -122,8 +122,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     };
   };
 
-  const [docError, setDocError] = useState('');
-
   // Academy certificate (admin-only): the certificate data is fetched from
   // GET /api/admin/teachers/:id/certificate, which re-verifies certification
   // against the server's academy_progress records before issuing anything.
@@ -134,65 +132,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [certError, setCertError] = useState('');
   const [certLoading, setCertLoading] = useState(false);
 
-  // Vetting documents are served by the authenticated /uploads guard
-  // (Admin or owning teacher only). A plain <a href> navigation cannot
-  // carry the Authorization header — and on Vercel, /uploads requests
-  // previously never reached the server at all (the SPA catch-all
-  // rewrite served index.html, so clicking a document link bounced the
-  // admin back to the home page). Fetch the file WITH the session
-  // token, then view/download the resulting blob locally. Errors are
-  // shown inline instead of silently redirecting anywhere.
-  const openVettingDocument = async (url, { download = false } = {}) => {
-    setDocError('');
-    try {
-      // Durable-storage documents: the record holds a private Vercel
-      // Blob URL, which is not openable directly (the store is private).
-      // Fetch it through the same authenticated /uploads guard, by file
-      // name — the server streams the bytes once the guard authorises.
-      try {
-        const parsed = new URL(String(url));
-        if (parsed.hostname.endsWith('.blob.vercel-storage.com')) {
-          const segments = parsed.pathname.split('/').filter(Boolean);
-          if (segments.length) url = `/uploads/${segments[segments.length - 1]}`;
-        }
-      } catch { /* not an absolute URL — fall through */ }
-      if (!String(url).startsWith('/uploads/')) {
-        // Externally hosted document (e.g. a Drive/Dropbox link the
-        // teacher supplied) — open as before.
-        window.open(url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      const token = localStorage.getItem('eduvista_token');
-      const res = await fetch(url, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-      });
-      if (!res.ok) {
-        let message = `Could not open this document (server returned ${res.status}).`;
-        try {
-          const body = await res.json();
-          if (body && body.error) message = body.error;
-        } catch { /* keep the default message */ }
-        setDocError(message);
-        return;
-      }
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const fileName = decodeURIComponent(String(url).split('?')[0].split('/').pop() || 'document');
-      if (download) {
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } else {
-        window.open(objectUrl, '_blank', 'noopener,noreferrer');
-      }
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-    } catch {
-      setDocError('Could not open this document — network error. Please try again.');
-    }
-  };
 
   const openCertificate = async (teacher, { download = false } = {}) => {
     setCertError('');
@@ -3618,13 +3557,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
                             <Shield className="w-4 h-4 text-brand-clay" /> Application Pre-checks
                           </h5>
-                          <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
-                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Documents Uploaded</span>
-                              <span className={`font-mono font-bold block mt-1 text-sm ${
-                                selectedAppPrechecks.documents.uploaded === 3 ? 'text-emerald-600' : 'text-brand-clay'
-                              }`}>{selectedAppPrechecks.documents.uploaded} of 3</span>
-                            </div>
+                          <div className="grid grid-cols-2 gap-2 text-center text-[10px]">
                             <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
                               <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Bio Length</span>
                               <span className={`font-mono font-bold block mt-1 text-sm ${
@@ -3641,11 +3574,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               }`}>{selectedAppPrechecks.duplicates.length === 0 ? 'None found' : `${selectedAppPrechecks.duplicates.length} match${selectedAppPrechecks.duplicates.length === 1 ? '' : 'es'}`}</span>
                             </div>
                           </div>
-                          {selectedAppPrechecks.documents.missing.length > 0 && (
-                            <p className="text-[10px] text-brand-clay font-semibold">
-                              Missing documents: {selectedAppPrechecks.documents.missing.join(', ')}
-                            </p>
-                          )}
                           {selectedAppPrechecks.duplicates.length > 0 && (
                             <ul className="text-[10px] text-brand-clay font-semibold space-y-0.5">
                               {selectedAppPrechecks.duplicates.map((d, i) => (
@@ -3654,7 +3582,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             </ul>
                           )}
                           <p className="text-[9px] text-brand-charcoal/45">
-                            Computed from this application and the loaded account lists. Document contents are never auto-verified — an admin still reviews every document by eye before approving.
+                            Computed from this application and the loaded account lists.
                           </p>
                         </div>
                       )}
@@ -3745,54 +3673,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         )}
 
-                        {/* Document Verification Section — every document the
-                            teacher uploaded, openable in a new tab + downloadable.
-                            Temporary blob:/data: files can no longer be saved, so
-                            what is listed here is what admin can actually verify. */}
+                        {/* Teacher vetting card — social/professional
+                            profiles and the grade criteria. The uploaded-
+                            documents dossier that used to head this card
+                            was retired on Emmanuel's instruction (5 Dec
+                            2026): the new application collects no document
+                            uploads, so listing them branded every teacher
+                            as missing documents for a step that no longer
+                            exists. Stored document fields on the
+                            record are untouched. */}
                         <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
-                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-brand-clay" /> Vetting Dossier — Uploaded Documents
-                          </h5>
-                          <div className="space-y-2">
-                            {[
-                              { label: 'Government ID', url: selectedApp.govIdUrl || selectedApp.govId },
-                              { label: 'Degree / Qualification', url: selectedApp.degreeUrl || selectedApp.degree },
-                              { label: 'CV / Resume', url: selectedApp.cvUrl },
-                            ].map((doc) => {
-                              // THE shared presence rule (utils/vettingPrechecks):
-                              // the same test the pre-checks panel above and the
-                              // grade criteria apply, so this dossier can never
-                              // call a document "Missing" that the pre-checks
-                              // count as uploaded. (This panel previously used
-                              // a private http://uploads/ prefix test that
-                              // could disagree with both.)
-                              const usable = hasRealDocUrl(doc.url);
-                              return (
-                                <div key={doc.label} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/10 rounded-lg px-3 py-2">
-                                  <span className="font-sans text-[11px] font-bold text-brand-charcoal">{doc.label}</span>
-                                  {usable ? (
-                                    <span className="flex items-center gap-2">
-                                      <button type="button" onClick={() => openVettingDocument(doc.url)} className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-clay font-bold hover:underline">
-                                        <Eye className="w-3.5 h-3.5" /> View / Open ↗
-                                      </button>
-                                      <button type="button" onClick={() => openVettingDocument(doc.url, { download: true })} className="inline-flex items-center gap-1 font-mono text-[11px] text-brand-moss font-bold hover:underline">
-                                        <Download className="w-3.5 h-3.5" /> Download
-                                      </button>
-                                    </span>
-                                  ) : (
-                                    <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">
-                                      Missing — not uploaded{doc.url ? ' (saved as a temporary file that cannot be opened — ask the teacher to re-upload)' : ''}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {docError && (
-                            <p role="alert" className="font-sans text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                              {docError}
-                            </p>
-                          )}
                           {/* Social / professional profiles for vetting */}
                           <div className="pt-1">
                             <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1">Social / Professional Profiles</span>

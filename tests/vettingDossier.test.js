@@ -20,6 +20,14 @@
 //     (+ step="500"), rejecting rates Emmanuel wants allowed — "any
 //     amount can be used". The floor is gone; a ₦50 rate must save and
 //     round-trip exactly (5000 minor units everywhere server-side).
+//
+// Addendum (5 Dec 2026): the dossier's uploaded-documents DISPLAY was
+// later retired entirely on Emmanuel's instruction — the new
+// application collects no document uploads, so the card branded every
+// teacher as missing documents for a step that no longer exists. The
+// payload/pre-check assertions below still stand (the stored fields
+// and the shared presence rule are unchanged); a component pin below
+// now asserts the display stays gone.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
@@ -193,11 +201,24 @@ test('a ₦50 rate saves via the admin update endpoint and round-trips exactly',
 
 const adminSrc = fs.readFileSync(new URL('../src/components/AdminDashboard.jsx', import.meta.url), 'utf8');
 
-test('dossier uses the shared presence rule, not a private prefix test', () => {
-  assert.ok(adminSrc.includes("import { computeVettingPrechecks, hasRealDocUrl } from '../utils/vettingPrechecks';"),
-    'AdminDashboard must import the shared rule');
-  assert.ok(adminSrc.includes('const usable = hasRealDocUrl(doc.url);'),
-    'the dossier document list must decide presence with hasRealDocUrl');
+test('the retired uploaded-documents dossier no longer renders (5 Dec 2026)', () => {
+  // Emmanuel's instruction, 5 Dec 2026: the new application collects no
+  // document uploads, so the dossier card that listed Government ID /
+  // Degree / CV as "Missing — not uploaded" — and the pre-checks panel's
+  // documents tile — were removed from the admin view. The payload
+  // still carries the stored fields and the pre-checks still compute
+  // document presence (both asserted above); only the DISPLAY of the
+  // retired uploads model is gone. This pin replaces the former
+  // "dossier uses the shared presence rule" pin, whose subject (the
+  // dossier document list) no longer exists.
+  assert.ok(!adminSrc.includes('Vetting Dossier — Uploaded Documents'),
+    'the retired dossier heading must not render');
+  assert.ok(!adminSrc.includes('Missing — not uploaded'),
+    'the retired missing-document badge must not render');
+  assert.ok(!adminSrc.includes('Documents Uploaded'),
+    'the pre-checks panel no longer shows a documents-uploaded tile');
+  assert.ok(adminSrc.includes("import { computeVettingPrechecks } from '../utils/vettingPrechecks';"),
+    'AdminDashboard still imports the pre-checks computation (bio + duplicate signals)');
   assert.ok(!adminSrc.includes("String(doc.url).startsWith('http')"),
     'the old private http/uploads prefix test must be gone');
 });

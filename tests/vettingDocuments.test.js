@@ -13,8 +13,10 @@
 //     vetting fields) are served ONLY to the owner or an Admin —
 //     unauthenticated and stranger requests are rejected; public media
 //     stays public.
-//  3. The vetting UI opens documents via an authenticated fetch
-//     (Authorization header -> blob), not a token-in-URL <a href>.
+//  3. No token-in-URL document links anywhere in the admin UI. (The
+//     dossier document viewer itself was retired 5 Dec 2026 — the new
+//     application collects no document uploads — but stored documents
+//     remain behind the guard pinned in 1–2.)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
@@ -150,10 +152,16 @@ test('vercel.json routes /uploads/* to the API function before the SPA catch-all
   assert.ok(catchAllIdx !== -1 && uploadsIdx < catchAllIdx, 'the /uploads rewrite must precede the SPA catch-all');
 });
 
-test('vetting UI opens documents via authenticated fetch, not token-in-URL links', () => {
+test('the dossier document viewer is retired; no token-in-URL links anywhere', () => {
+  // 5 Dec 2026: the admin dossier's uploaded-documents card — the only
+  // consumer of openVettingDocument — was removed on Emmanuel's
+  // instruction, because the new application collects no document
+  // uploads. This pin replaces the former "vetting UI opens documents
+  // via authenticated fetch" pin. The /uploads guard tests above still
+  // stand in full: documents already stored on teacher records remain
+  // behind the authenticated guard.
   const src = fs.readFileSync(new URL('../src/components/AdminDashboard.jsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('openVettingDocument'), 'AdminDashboard must define/use openVettingDocument');
-  assert.ok(src.includes("fetch(url, {"), 'documents must be fetched, not navigated to');
+  assert.ok(!src.includes('openVettingDocument'), 'the retired dossier document viewer must stay gone');
   assert.ok(!src.includes('docHref'), 'the old token-in-URL href construction must be gone');
   assert.ok(!src.includes('?token='), 'the session token must not be placed in a URL');
 });
