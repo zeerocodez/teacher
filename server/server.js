@@ -3536,6 +3536,18 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
     // signal — never as fabricated zeros under a "synchronized" badge
     // (the 2 Dec 2026 admin-zeros incident). Only sick collections are
     // reloaded, one forced attempt each.
+    //
+    // Forced freshness for the money/session figures (5 Dec 2026):
+    // ensureCollectionsReadable only reloads collections whose load
+    // FAILED — a healthy-but-stale cache passes it untouched, which is
+    // how a real payout request stayed invisible to this console for
+    // 12+ minutes (and the Overview kept reading ₦200 held in escrow
+    // after its release) while another instance served the truth.
+    // The collections behind the money figures therefore get the
+    // dashboards' forced targeted reload on every stats load, BEFORE
+    // the blind check below — whose discipline is unchanged: a
+    // collection that still cannot be read nulls its figures.
+    await refreshDashboardCollections(['payout_requests', 'sessions', 'wallets']);
     const blind = await ensureCollectionsReadable(['teachers', 'users', 'students', 'disputes', 'sessions', 'wallets', 'payout_requests', 'reviews', 'cron_runs']);
     const blindSet = new Set(blind);
     const fig = (col, value) => (blindSet.has(col) ? null : value);
@@ -8956,7 +8968,19 @@ app.get('/api/admin/wallet', authenticateToken, requireRole(['Admin']), async (r
 });
 
 // GET Payout Requests (Admin)
-app.get('/api/admin/payouts', authenticateToken, requireRole(['Admin']), (req, res) => {
+app.get('/api/admin/payouts', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  // Freshness (5 Dec 2026): this list was a bare cache read with no
+  // guard at all — a real payout request (wallet already deducted,
+  // admins notified) stayed invisible here for 12+ minutes because
+  // the answering instance had loaded payout_requests before the
+  // request was written and nothing ever re-read the store. Force
+  // the same targeted reload the dashboards use; a collection that
+  // has never loaded on this instance refuses honestly (503) rather
+  // than presenting a fabricated empty queue.
+  const blind = await refreshDashboardCollections(['payout_requests', 'teachers', 'users']);
+  if (blind.length > 0) {
+    return respondDataUnavailable(res, blind, 'The payout queue');
+  }
   const payouts = db.find('payout_requests');
   // Enhance with teacher / admin user info
   const enhanced = payouts.map(p => {
