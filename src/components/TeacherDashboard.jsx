@@ -32,6 +32,7 @@ import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { teacherBirdsEye, sortClassrooms, previousLessonContext } from '../utils/dashboardSummary';
 import { slotDateLabel } from '../utils/lessonTime';
 import { levelLabel } from '../utils/gradeLevels';
+import { nairaInputToMinor } from '../utils/moneyInput';
 
 export default function TeacherDashboard({
   currentUser,
@@ -180,7 +181,10 @@ export default function TeacherDashboard({
   // (Build 4): payouts go to the Paystack-verified bank account on file,
   // managed by BankAccountForm in the Payout Settings panel below and
   // surfaced here as the masked teacherProfile.bankAccount view.
-  const [payoutRequestAmount, setPayoutRequestAmount] = useState(0);
+  // The payout amount as the teacher types it — NAIRA text ("178.50").
+  // It is converted to minor units only at the request boundary
+  // (utils/moneyInput.js); the API contract stays minor units.
+  const [payoutRequestNaira, setPayoutRequestNaira] = useState('');
   const [payoutMessage, setPayoutMessage] = useState('');
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
 
@@ -1080,8 +1084,12 @@ export default function TeacherDashboard({
 
   const handlePayoutRequest = async (e) => {
     e.preventDefault();
-    if (payoutRequestAmount <= 0) return setPayoutMessage('Amount must be greater than zero.');
-    if (wallet.balance < payoutRequestAmount) return setPayoutMessage('Insufficient settled balance.');
+    // The field speaks naira; the API counts minor units. Convert
+    // here — and only here — so what the teacher typed is what is
+    // requested (₦178.50 typed → 17850 minor → ₦178.50 requested).
+    const payoutAmountMinor = nairaInputToMinor(payoutRequestNaira);
+    if (payoutAmountMinor === null) return setPayoutMessage('Enter the amount in naira — for example 178.50.');
+    if (wallet.balance < payoutAmountMinor) return setPayoutMessage('Insufficient settled balance.');
     if (!teacherProfile?.bankAccount) return setPayoutMessage('Add your bank account first — payouts are sent only to the verified account on file. Use the Payout Bank Account panel on this page.');
 
     setIsRequestingPayout(true);
@@ -1092,13 +1100,13 @@ export default function TeacherDashboard({
         headers: getAuthHeaders(),
         // The server attaches the verified account on file itself;
         // no bank details are sent from the client anymore.
-        body: JSON.stringify({ amount: payoutRequestAmount })
+        body: JSON.stringify({ amount: payoutAmountMinor })
       });
       const data = await response.json();
       if (response.ok) {
         setPayoutMessage(`✓ Payout requested successfully. New balance: ${formatCurrency(data.newBalance, selectedCurrency)}`);
         setWallet(prev => ({ ...prev, balance: data.newBalance }));
-        setPayoutRequestAmount(0);
+        setPayoutRequestNaira('');
       } else {
         setPayoutMessage(data.error || 'Failed to request payout.');
       }
@@ -1128,6 +1136,10 @@ export default function TeacherDashboard({
   // after sign-up (Emmanuel, 1 Dec 2026), so this is how they reach the
   // documents step that sign-up no longer collects.
   const applicationGaps = teacherProfile ? teacherApplicationGaps(teacherProfile) : [];
+
+  // The payout preview: the naira amount the current field content
+  // will request (null while the field holds no usable amount).
+  const payoutPreviewMinor = nairaInputToMinor(payoutRequestNaira);
 
   return (
     <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
@@ -2966,16 +2978,27 @@ export default function TeacherDashboard({
                 
                 <form onSubmit={handlePayoutRequest} className="mt-4 space-y-3 font-sans text-xs">
                   <div>
-                    <label className="font-bold text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">Request Amount (Minor Units)</label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      max={wallet.balance}
-                      value={payoutRequestAmount}
-                      onChange={(e) => setPayoutRequestAmount(parseInt(e.target.value))}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-3 min-h-[44px] focus:outline-none focus:border-brand-clay"
-                    />
+                    <label className="font-bold text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">Request Amount (₦)</label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-0 text-brand-moss font-heading font-bold pl-3 pr-2 py-3 border-r border-brand-moss/10">₦</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        required
+                        min="0"
+                        step="0.01"
+                        max={wallet.balance / 100}
+                        value={payoutRequestNaira}
+                        onChange={(e) => setPayoutRequestNaira(e.target.value)}
+                        placeholder="e.g. 178.50"
+                        className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-[3.25rem] pr-3 py-3 min-h-[44px] focus:outline-none focus:border-brand-clay"
+                      />
+                    </div>
+                    {payoutPreviewMinor !== null && (
+                      <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1.5">
+                        You will request <strong className="text-brand-moss">{formatCurrency(payoutPreviewMinor, selectedCurrency)}</strong> from your settled balance.
+                      </p>
+                    )}
                   </div>
                   {teacherProfile?.bankAccount ? (
                     <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
