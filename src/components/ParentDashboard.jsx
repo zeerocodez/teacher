@@ -49,6 +49,7 @@ import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdin
 import { fetchFreshTeacherRecord } from '../utils/freshTeacherRecord';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { parentBirdsEye, walletRunway } from '../utils/dashboardSummary';
+import { useDashboardPolling } from '../utils/useDashboardPolling';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -659,6 +660,19 @@ export default function ParentDashboard({
   useEffect(() => {
     fetchDashboard();
   }, [parentUid, parentWalletBalance, parentEscrowBalance, parentBookedSessions.length]);
+
+  // Live polling (persona review §8): a teacher confirming a booking
+  // — or a sign-off landing — shows up within ~30s or on return to
+  // the tab, with no manual reload. Ticks skip entirely while any
+  // modal is open or an action is in flight, and the poller itself
+  // never fires while the parent is typing in a field.
+  useDashboardPolling(fetchDashboard, {
+    shouldSkip: () => Boolean(
+      isAddChildOpen || isDisputeOpen || isReviewOpen || reschedulingSession ||
+      isClockLogOpen || lessonHomeSessionId ||
+      isSubmittingReschedule || rescheduleSlotsLoading || topupLoading
+    ),
+  });
 
   useEffect(() => {
     fetchAiInsight();

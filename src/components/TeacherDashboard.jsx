@@ -36,6 +36,7 @@ import { slotDateLabel } from '../utils/lessonTime';
 import { levelLabel } from '../utils/gradeLevels';
 import { nairaInputToMinor } from '../utils/moneyInput';
 import { parentDisplayName } from '../utils/parentName';
+import { useDashboardPolling } from '../utils/useDashboardPolling';
 
 export default function TeacherDashboard({
   currentUser,
@@ -326,7 +327,13 @@ export default function TeacherDashboard({
     }
   };
 
-  const fetchData = async () => {
+  // includeProfileForm: a full fetch (mount, post-action) hydrates
+  // the profile EDIT form from the record. A POLLED fetch (§8 live
+  // polling) must never do that — it would erase unsaved edits the
+  // teacher is mid-way through — so polls refresh only the server
+  // slices (sessions, wallet, transactions, roster) and leave every
+  // form field exactly as the teacher left it.
+  const fetchData = async ({ includeProfileForm = true } = {}) => {
     if (!currentUser) return;
     try {
       const res = await fetch(`${API_BASE}/teachers/dashboard/${currentUser.uid}`, {
@@ -335,25 +342,27 @@ export default function TeacherDashboard({
       if (res.ok) {
         const data = await res.json();
         setTeacherProfile(data.teacher);
-        setName(data.teacher.name || '');
-        setUsername(data.teacher.username || '');
-        setLocation(data.teacher.location || '');
-        setRate(data.teacher.rate ? data.teacher.rate / 100 : 0);
-        setRateUsd(data.teacher.rateUsd ? String(Math.round(Number(data.teacher.rateUsd)) / 100) : '');
-        setYearsExperience(data.teacher.yearsExperience ?? '');
-        setBio(data.teacher.bio || '');
-        setSelectedSubjects(data.teacher.subjects || []);
-        setSelectedCurricula(data.teacher.curricula || []);
-        setSelectedGradeLevels(sanitizeGradeLevels(data.teacher.gradeLevels) ?? []);
-        setSelectedLanguages(data.teacher.languages || []);
-        setAvatar(data.teacher.avatar || '');
-        setVideoUrl(data.teacher.videoUrl || '');
-        setCurrency(data.teacher.currency || 'NGN');
-        setTimezone(data.teacher.timezone || 'Africa/Lagos');
-        setClassroomLink(data.teacher.classroomLink || '');
-        setRecordingTool(data.teacher.recordingTool || 'recordly.site');
-        if (data.teacher.availability && typeof data.teacher.availability === 'object' && Object.keys(data.teacher.availability).length > 0) {
-          setAvailabilityGrid(data.teacher.availability);
+        if (includeProfileForm) {
+          setName(data.teacher.name || '');
+          setUsername(data.teacher.username || '');
+          setLocation(data.teacher.location || '');
+          setRate(data.teacher.rate ? data.teacher.rate / 100 : 0);
+          setRateUsd(data.teacher.rateUsd ? String(Math.round(Number(data.teacher.rateUsd)) / 100) : '');
+          setYearsExperience(data.teacher.yearsExperience ?? '');
+          setBio(data.teacher.bio || '');
+          setSelectedSubjects(data.teacher.subjects || []);
+          setSelectedCurricula(data.teacher.curricula || []);
+          setSelectedGradeLevels(sanitizeGradeLevels(data.teacher.gradeLevels) ?? []);
+          setSelectedLanguages(data.teacher.languages || []);
+          setAvatar(data.teacher.avatar || '');
+          setVideoUrl(data.teacher.videoUrl || '');
+          setCurrency(data.teacher.currency || 'NGN');
+          setTimezone(data.teacher.timezone || 'Africa/Lagos');
+          setClassroomLink(data.teacher.classroomLink || '');
+          setRecordingTool(data.teacher.recordingTool || 'recordly.site');
+          if (data.teacher.availability && typeof data.teacher.availability === 'object' && Object.keys(data.teacher.availability).length > 0) {
+            setAvailabilityGrid(data.teacher.availability);
+          }
         }
 
         const teacherSessions = data.sessions || [];
@@ -397,20 +406,24 @@ export default function TeacherDashboard({
       }
     } catch (err) {
       console.warn("Backend API offline, using local states simulation for teacher:", err);
-      // Clean zero-state fallback
-      setTeacherProfile({
-        uid: currentUser.uid,
-        name: currentUser.displayName,
-        location: "Nigeria",
-        subjects: [],
-        curricula: [],
-        rate: 0,
-        rating: 0,
-        reviewsCount: 0,
-        badges: [],
-        bio: "",
-        avatar: ""
-      });
+      // Clean zero-state fallback — first load only. A failed POLL
+      // keeps the last good state on screen instead of wiping the
+      // dashboard (and any unsaved form work) on a network blip.
+      if (includeProfileForm) {
+        setTeacherProfile({
+          uid: currentUser.uid,
+          name: currentUser.displayName,
+          location: "Nigeria",
+          subjects: [],
+          curricula: [],
+          rate: 0,
+          rating: 0,
+          reviewsCount: 0,
+          badges: [],
+          bio: "",
+          avatar: ""
+        });
+      }
     }
   };
 
@@ -440,6 +453,22 @@ export default function TeacherDashboard({
   useEffect(() => {
     fetchAcademyStatus();
   }, [currentUser]);
+
+  // Live polling (persona review §8): a new booking request or a
+  // parent's sign-off appears within ~30s or on return to the tab —
+  // no logout/login, no manual reload (the 17:13 freeze on 5 Dec).
+  // Polls fetch WITHOUT the profile form (unsaved edits are never
+  // overwritten) and skip entirely while a modal is open, an action
+  // is in flight, or the teacher is typing (the poller checks focus).
+  useDashboardPolling(() => fetchData({ includeProfileForm: false }), {
+    shouldSkip: () => Boolean(
+      isCommBookModalOpen || isLessonNoteOpen || isClockLogOpen ||
+      lessonHomeSessionId || handshakeInputSessionId || commSession ||
+      commSubmitting || commDrafting || lessonSaving || savingAvailability ||
+      submittingClassLink || avatarUploading || videoUploading ||
+      aiReportLoading || isVerifyingHandshake || startRequestSessionId
+    ),
+  });
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
