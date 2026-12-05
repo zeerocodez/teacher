@@ -128,6 +128,7 @@ const approvedTeacher = (over) => ({
   subjectQualifications: { Mathematics: 'Degree and classroom experience teaching Mathematics' },
   availability: { Monday: ['9:00 AM'] },
   interviewAnswer: 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.',
+  examBodies: ['WAEC'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   ...over,
 });

@@ -106,6 +106,7 @@ before(async () => {
     subjectQualifications: { [subject]: basis },
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: 'One of my students arrived convinced the subject was beyond her. I started each lesson with a question she could answer, then built carefully from there until she was volunteering answers in front of the class. That is the patience and structure I bring to every struggling student I teach.',
+    examBodies: ['WAEC'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   });
 

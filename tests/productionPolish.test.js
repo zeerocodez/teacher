@@ -131,6 +131,7 @@ before(async () => {
       },
       availability: { Monday: ['9:00 AM'] },
       interviewAnswer: 'A student once told me physics was only for geniuses. I rebuilt every lesson around questions she could answer first, then stretched her one step at a time. By term end she topped the class. That patience and structure is how I teach every student who believes a subject is not for them.',
+      examBodies: ['WAEC'],
       introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     });
     await db.insert('wallets', { uid, balance: 0, escrow: 0 });

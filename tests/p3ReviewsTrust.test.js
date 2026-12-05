@@ -85,6 +85,7 @@ const teacherRecord = (uid, name, overrides = {}) => ({
   qualificationInstitution: 'University of Lagos',
   availability: { Monday: ['9:00 AM'] },
   interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  examBodies: ['WAEC'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   photoStandardMet: true,
   curricula: ['WAEC'],

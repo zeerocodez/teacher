@@ -11,7 +11,22 @@
 //
 // Completion is DERIVED from the stored stage data on the teacher
 // record — never a client-set flag — so the server, the directory gate
-// and the teacher's own progress view all read the same truth:
+// and the teacher's own progress view all read the same truth.
+// No endpoint accepts a client-supplied completeness claim, so this
+// derivation IS the server-side enforcement: a crafted save can store
+// raw fields, but it cannot make an incomplete record count complete.
+//
+// EVERY field the application collects is required (Emmanuel, 5 Dec
+// 2026: "make all the fields required at application — so no field
+// gets skipped"): a stage reads complete only when every field its
+// step collects is present. The approved exceptions are the social /
+// professional profile links (optional — validated for format when
+// given) and the fields whose optionality is their meaning: the USD
+// international rate (blank = the ₦ rate applies to everyone), the
+// per-class declaration, the recording-tool preference, the classroom
+// link (collected at booking-confirmation time, not an application
+// field) and the payout bank account (payouts stay paused until one
+// is on file; it is collected and verified separately).
 //
 //   Stage 1  Personal information · Tutoring location · Your
 //            qualifications · Tutoring profile · Add your subjects
@@ -148,6 +163,9 @@ function deriveStages(t) {
     : false;
   const years = applicationYearsExperience(t || {});
   const cities = Array.isArray(t?.cities) ? t.cities : [];
+  const neighborhoods = Array.isArray(t?.neighborhoods) ? t.neighborhoods : [];
+  const examBodies = Array.isArray(t?.examBodies) ? t.examBodies : [];
+  const curricula = Array.isArray(t?.curricula) ? t.curricula : [];
   const languages = Array.isArray(t?.languages) ? t.languages : [];
 
   return [
@@ -168,11 +186,19 @@ function deriveStages(t) {
       key: 'location',
       label: 'Tutoring location',
       minutes: 1,
+      // Cities are the field this step collects: a bare location
+      // string no longer ticks the stage on its own (the onboarding
+      // save used to derive cities from it, which let the step read
+      // complete without the teacher ever declaring where they
+      // cover). Neighbourhoods are required exactly when home
+      // lessons are offered — they are the home-lesson field; an
+      // online-only teacher has none to declare.
       met: Boolean(
         Array.isArray(t?.lessonModes) && t.lessonModes.length > 0 &&
-        (cities.length > 0 || hasText(t?.location))
+        cities.length > 0 &&
+        (!t.lessonModes.includes('home') || neighborhoods.length > 0)
       ),
-      detail: 'The cities you cover and how you teach — online, home lessons, or both.',
+      detail: 'How you teach — online, home lessons, or both — the cities you cover, and your neighbourhoods if you offer home lessons.',
     },
     {
       key: 'qualifications',
@@ -182,9 +208,10 @@ function deriveStages(t) {
         years !== null &&
         hasText(t?.qualification) &&
         hasText(t?.qualificationInstitution) &&
+        examBodies.length > 0 &&
         everySubjectQualified
       ),
-      detail: 'Years of experience, your highest qualification and its institution, and how you are qualified for each subject you teach.',
+      detail: 'Years of experience, your highest qualification and its institution, the exam bodies you prepare students for, and how you are qualified for each subject you teach.',
     },
     {
       key: 'profile',
@@ -201,8 +228,8 @@ function deriveStages(t) {
       key: 'subjects',
       label: 'Add your subjects',
       minutes: 3,
-      met: subjects.length > 0,
-      detail: 'At least one subject you teach.',
+      met: subjects.length > 0 && curricula.length > 0,
+      detail: 'The subjects you teach and the curricula you can teach them under.',
     },
     {
       key: 'interview',

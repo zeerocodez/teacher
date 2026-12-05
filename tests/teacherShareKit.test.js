@@ -109,6 +109,8 @@ before(async () => {
     qualificationInstitution: 'University of Lagos',
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: 'I started tutoring after helping a struggling student find confidence through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+    examBodies: ['WAEC'],
+    curricula: ['Nigerian (NERDC)'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     photoStandardMet: true,
   };
@@ -231,11 +233,13 @@ test('share card model: a real hosted photo is used; grade label comes from getT
     avatar: 'https://res.cloudinary.com/demo/image/upload/tayo.jpg',
     bio: 'Experienced educator with a complete professional biography for parents to read.', rate: 400000,
     // Complete staged application — the grade is derived from it.
-    whatsapp: '08030000000', languages: ['English'], location: 'Lagos, Nigeria', lessonModes: ['online'],
+    whatsapp: '08030000000', languages: ['English'], location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
     yearsExperience: 6, qualification: 'B.Ed', qualificationInstitution: 'University of Lagos',
     subjectQualifications: { English: 'Degree in English' },
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: 'I started tutoring after helping a struggling student find confidence through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+    examBodies: ['WAEC'],
+    curricula: ['Nigerian (NERDC)'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     photoStandardMet: true,
   });

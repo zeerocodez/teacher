@@ -42,6 +42,7 @@ const mkTeacher = (overrides = {}) => {
     qualificationInstitution: 'University of Lagos',
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: LONG_ANSWER_SM,
+    examBodies: ['WAEC'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     photoStandardMet: true,
     uid: 't_base',

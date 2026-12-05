@@ -60,6 +60,7 @@ const completeTeacher = {
   location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
   photoStandardMet: true,
   yearsExperience: 6, qualification: 'B.Ed Mathematics', qualificationInstitution: 'University of Lagos',
+  examBodies: ['WAEC'], curricula: ['Nigerian (NERDC)'],
   subjects: ['Mathematics'], subjectQualifications: { Mathematics: 'B.Ed in Mathematics, six years teaching it' },
   bio: LONG_BIO, rate: 500000, availability: { Monday: ['9:00 AM'] },
   interviewAnswer: LONG_ANSWER,

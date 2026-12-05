@@ -38,12 +38,15 @@ const {
 const COMPLETE_APPLICATION = {
   whatsapp: '08030000000',
   languages: ['English'],
+  cities: ['Lagos'],
+  curricula: ['Nigerian (NERDC)'],
   lessonModes: ['online'],
   yearsExperience: 7,
   qualification: 'B.Ed',
   qualificationInstitution: 'University of Lagos',
   availability: { Monday: ['9:00 AM'] },
   interviewAnswer: 'I started tutoring after helping a struggling student find confidence through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  examBodies: ['WAEC'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   photoStandardMet: true,
 };
@@ -63,7 +66,7 @@ const DORCAS = {
   subjects: ['English Language', 'Literature-in-English', 'Grammar & Composition'],
   subjectQualifications: { 'English Language': 'Degree in English', 'Literature-in-English': 'Degree in English Literature', 'Grammar & Composition': 'Degree in English' },
   curricula: ['WAEC', 'JAMB', 'Middle School (Ages 12-14)', 'High School (Ages 15-18)'],
-  location: 'Lagos, Nigeria', lessonModes: ['home', 'online'],
+  location: 'Lagos, Nigeria', cities: ['Lagos'], neighborhoods: ['Lekki'], lessonModes: ['home', 'online'],
   status: 'verified', verified: true, tier: 'Grade B', rate: 500000,
   bio: 'Secondary English and Literature tutor focusing on grammar mastery and rigorous preparation for WAEC and JAMB examinations.',
   avatar: 'https://res.cloudinary.com/demo/image/upload/dorcas.jpg',
@@ -236,7 +239,7 @@ test('rate card: only a real hosted photo is used — data, blob and stock are n
 test('rate card: subjects are capped at 3 and the meta line follows the lesson modes', () => {
   assert.deepEqual(buildRateCardModel(GRADE_B).subjects, ['Mathematics', 'Physics', 'Chemistry']);
   assert.equal(buildRateCardModel(DORCAS).metaLine, 'LAGOS · ONLINE & HOME LESSONS');
-  const homeOnly = buildRateCardModel({ ...DORCAS, lessonModes: ['home'], location: 'Abuja, Nigeria' });
+  const homeOnly = buildRateCardModel({ ...DORCAS, lessonModes: ['home'], location: 'Abuja, Nigeria', cities: ['Abuja'] });
   assert.equal(homeOnly.metaLine, 'ABUJA · HOME LESSONS');
   const noModes = buildRateCardModel({ ...DORCAS, lessonModes: undefined });
   assert.equal(noModes.metaLine, 'LAGOS · ONLINE LESSONS');

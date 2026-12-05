@@ -287,6 +287,7 @@ const seedDirectoryTeacher = async (token, overrides = {}) => {
     qualificationInstitution: 'University of Lagos',
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: INTERVIEW_ANSWER,
+    examBodies: ['WAEC'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     ...overrides,
   };

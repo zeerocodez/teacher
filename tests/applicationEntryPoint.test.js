@@ -56,6 +56,8 @@ const completeTeacher = (extra = {}) => ({
   rate: 500000,
   availability: { Monday: ['10:00 AM'] },
   interviewAnswer: LONG_ANSWER,
+  examBodies: ['WAEC'],
+  curricula: ['Nigerian (NERDC)'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   status: 'verified',
   verified: true,

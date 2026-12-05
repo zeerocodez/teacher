@@ -83,6 +83,8 @@ const completeBase = {
   subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 6 years teaching it' },
   availability: { Monday: ['10:00 AM'] },
   interviewAnswer: LONG_ANSWER,
+  examBodies: ['WAEC'],
+  curricula: ['Nigerian (NERDC)'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
 };
 

@@ -91,9 +91,10 @@ before(async () => {
 
   // Completed applications (5 Dec 2026 verification redesign): the public
   // pool features only registration-complete teachers, so B and C carry
-  // every application field. Curricula is NOT an application field — B
-  // keeps its declared curricula and C keeps none, exactly as the public
-  // record test below requires.
+  // every application field. Re-pinned later on 5 Dec 2026 (application
+  // completeness): curricula became a REQUIRED application field, so C —
+  // who declared none — no longer has a complete application and is not
+  // listed; B keeps her declared curricula, exactly as stored.
   const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
   const applicationFields = (subjects) => ({
     whatsapp: '08030001122',
@@ -108,6 +109,7 @@ before(async () => {
     subjectQualifications: Object.fromEntries(subjects.map(s => [s, `Degree and classroom experience teaching ${s}`])),
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: INTERVIEW_ANSWER,
+    examBodies: ['WAEC'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   });
 
@@ -350,7 +352,13 @@ test('POST /api/teachers/onboard stores canonical curricula only', async () => {
 });
 
 // ── 6. Public record + profile rendering ──────────────────────────────────
-test('public directory records carry curricula when set, and none when unset', async () => {
+test('public directory records carry exactly the curricula on record; a teacher with none is incomplete and unlisted', async () => {
+  // Re-pinned 5 Dec 2026 (application completeness, Emmanuel): every
+  // application field is required — curricula included — so teacher C,
+  // who selected none, has an incomplete application and the featuring
+  // gate excludes her. The honesty property this test originally
+  // guarded stands: the payload never fabricates curricula — B's
+  // record carries exactly what she declared, nothing implied.
   const res = await api('GET', '/api/teachers');
   assert.equal(res.status, 200, res.text);
   const list = Array.isArray(res.json) ? res.json : res.json.teachers;
@@ -359,8 +367,7 @@ test('public directory records carry curricula when set, and none when unset', a
   assert.ok(withC, 'teacher B is listed');
   assert.deepEqual(withC.curricula, ['British (Cambridge)', 'Nigerian (NERDC)']);
   const withoutC = list.find(t => t.uid === TEACHER_C);
-  assert.ok(withoutC, 'teacher C is listed');
-  assert.ok(!withoutC.curricula || withoutC.curricula.length === 0, 'no curricula are implied for a teacher who selected none');
+  assert.equal(withoutC, undefined, 'teacher C selected no curricula — her application is incomplete, so she is not listed');
 });
 
 test('public profile renders the Teaches badges only when curricula are on record', () => {

@@ -220,6 +220,8 @@ before(async () => {
     languages: ['English'],
     availability: { Monday: ['9:00 AM'] },
     interviewAnswer: 'A student joined my class certain that mathematics was not for her. I began every lesson with a problem she could solve, then built from that confidence week after week. She finished the term volunteering answers. That experience shapes how I inspire every struggling student I teach.',
+    examBodies: ['WAEC'],
+    curricula: ['Nigerian (NERDC)'],
     introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   };
   await db.insert('users', { uid: T_JOINED, role: 'Teacher', email: JOINED_EMAIL, displayName: 'Joined Teacher' });
