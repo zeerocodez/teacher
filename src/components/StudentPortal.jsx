@@ -247,6 +247,69 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
+              {/* Upcoming scheduled sessions — leads the overview
+                  (Emmanuel, 5 Dec 2026): next lesson first, then the
+                  guide/actions, then progress. */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm col-span-1 lg:col-span-12">
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORIAL PLAN</span>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-6 flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-brand-clay" /> Upcoming Scheduled Sessions
+                </h3>
+                
+                {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').length === 0 ? (
+                  <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
+                    No upcoming scheduled sessions. Ask your parent to book a slot from the marketplace.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').slice(0, 3).map((session, idx) => {
+                      return (
+                        <div key={session.id || idx} className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                          <div>
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
+                                NEXT SESSION
+                              </span>
+                              <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                                session.status === 'Scheduled'
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
+                              }`}>
+                                {session.status === 'Reschedule_Pending' ? 'Reschedule requested' : session.status}
+                              </span>
+                            </div>
+                            <h4 className="font-heading font-bold text-brand-moss text-sm">
+                              {session.subject} with {session.teacherName}
+                            </h4>
+                            <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                              Slot: <span className="font-bold">{session.slot.day} at {session.slot.time}</span>
+                            </p>
+                            <span className="font-sans text-[10px] text-brand-charcoal/50 mt-2 block italic">
+                              💡 Prep Tip: Review quadratic factoring formulas and coefficients.
+                            </span>
+                          </div>
+                          <div className="flex gap-2 w-full sm:w-auto">
+                            <button
+                              onClick={() => alert('Starting Zoom session... Redirecting to virtual classroom...')}
+                              className="flex-1 sm:flex-none py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center"
+                            >
+                              Join Session
+                            </button>
+                            <button
+                              onClick={() => alert('Event added to Google Calendar!')}
+                              className="py-2 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[10px] uppercase tracking-wider text-center"
+                            >
+                              Add to Calendar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+
             {/* Student Interactive Onboarding Checklist */}
             {(() => {
               const hasSessions = sessions.length > 0;
@@ -366,66 +429,6 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
             {/* Left Area: Subject Mastery & Gamification rules */}
             <div className="lg:col-span-8 space-y-8">
               
-              {/* Upcoming scheduled sessions */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORIAL PLAN</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-6 flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-brand-clay" /> Upcoming Scheduled Sessions
-                </h3>
-                
-                {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').length === 0 ? (
-                  <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
-                    No upcoming scheduled sessions. Ask your parent to book a slot from the marketplace.
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {sessions.filter(s => s.status === 'Scheduled' || s.status === 'Pending Confirmation' || s.status === 'Reschedule_Pending').slice(0, 3).map((session, idx) => {
-                      return (
-                        <div key={session.id || idx} className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
-                                NEXT SESSION
-                              </span>
-                              <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                                session.status === 'Scheduled'
-                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                  : 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
-                              }`}>
-                                {session.status === 'Reschedule_Pending' ? 'Reschedule requested' : session.status}
-                              </span>
-                            </div>
-                            <h4 className="font-heading font-bold text-brand-moss text-sm">
-                              {session.subject} with {session.teacherName}
-                            </h4>
-                            <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
-                              Slot: <span className="font-bold">{session.slot.day} at {session.slot.time}</span>
-                            </p>
-                            <span className="font-sans text-[10px] text-brand-charcoal/50 mt-2 block italic">
-                              💡 Prep Tip: Review quadratic factoring formulas and coefficients.
-                            </span>
-                          </div>
-                          <div className="flex gap-2 w-full sm:w-auto">
-                            <button
-                              onClick={() => alert('Starting Zoom session... Redirecting to virtual classroom...')}
-                              className="flex-1 sm:flex-none py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center"
-                            >
-                              Join Session
-                            </button>
-                            <button
-                              onClick={() => alert('Event added to Google Calendar!')}
-                              className="py-2 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[10px] uppercase tracking-wider text-center"
-                            >
-                              Add to Calendar
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
               {/* Subject Mastery Progress Bars */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
                 <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">SUBJECT COMPREHENSION MATRIX</span>

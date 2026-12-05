@@ -406,6 +406,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   // Payout Queue State
   const [payouts, setPayouts] = useState([]);
+  const [paystackAvailableMinor, setPaystackAvailableMinor] = useState(null);
   const [bulkApproving, setBulkApproving] = useState(false);
 
   // Admin Wallet State
@@ -1465,6 +1466,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         if (walletRes.ok) {
           const w = await walletRes.json();
           setAdminWalletBalance(w.walletBalance);
+        }
+
+        // Fetch the Paystack available balance (what approvals draw
+        // on — settles T+1 on business days, unlike platform escrow
+        // releases). Null = could not be read; the queue renders that
+        // honestly rather than a made-up figure.
+        try {
+          const balanceRes = await fetch(`${API_BASE}/admin/paystack-balance`, { headers });
+          if (balanceRes.ok) {
+            const b = await balanceRes.json();
+            setPaystackAvailableMinor(typeof b.availableBalanceMinor === 'number' ? b.availableBalanceMinor : null);
+          }
+        } catch (e) {
+          setPaystackAvailableMinor(null);
         }
 
         // Fetch Payout Requests
@@ -2656,6 +2671,166 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
           <div className="space-y-8">
             <div className="space-y-8">
+              {/* Payout approval queue */}
+              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
+              <div className="flex justify-between items-center border-b border-brand-moss/5 pb-3">
+                <div>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SETTLEMENT ENGINE</span>
+                  <h3 className="font-heading font-bold text-lg text-brand-moss">Payout Queue Log</h3>
+                </div>
+                <button
+                  onClick={handleBulkApprovePayouts}
+                  disabled={bulkApproving}
+                  className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {bulkApproving ? 'Approving…' : 'Bulk Approve'}
+                </button>
+              </div>
+
+              {/* What approvals actually draw on (Emmanuel, 5 Dec 2026):
+                  the Paystack available balance. It settles on business
+                  days (T+1) — a different event from lesson escrow being
+                  released into a teacher's wallet on this platform, and
+                  the copy keeps the two apart. Null = unreadable right
+                  now, shown as such, never invented. */}
+              <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl px-4 py-3">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Paystack balance available for payouts</span>
+                <span className="font-heading font-extrabold text-xl text-brand-moss block mt-0.5">
+                  {paystackAvailableMinor != null ? formatCurrency(convertMinor(paystackAvailableMinor, selectedCurrency), selectedCurrency) : 'Unavailable — could not be read'}
+                </span>
+                <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-relaxed">
+                  Approvals pay out from this balance. Card top-ups settle into it on business days — separately from lesson money released to teacher wallets on this platform.
+                </span>
+              </div>
+
+              {/* Payout Queue Filters */}
+              <div className="grid grid-cols-3 gap-2 bg-brand-cream/10 p-2.5 rounded-2xl border border-brand-moss/5 text-[9px] font-mono">
+                <div>
+                  <label className="block text-brand-charcoal/50 uppercase mb-1">Processor</label>
+                  <select 
+                    value={payoutFilterProcessor} 
+                    onChange={(e) => setPayoutFilterProcessor(e.target.value)}
+                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                  >
+                    <option value="All">All</option>
+                    <option value="Paystack">Paystack</option>
+                    <option value="Wise">Wise</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-brand-charcoal/50 uppercase mb-1">Status</label>
+                  <select 
+                    value={payoutFilterStatus} 
+                    onChange={(e) => setPayoutFilterStatus(e.target.value)}
+                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                  >
+                    <option value="All">All</option>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Failed">Failed</option>
+                    <option value="Processing">Processing</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-brand-charcoal/50 uppercase mb-1">Amount</label>
+                  <select 
+                    value={payoutFilterAmount} 
+                    onChange={(e) => setPayoutFilterAmount(e.target.value)}
+                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                  >
+                    <option value="All">All</option>
+                    <option value="Under 2M">Under ₦2M</option>
+                    <option value="Over 2M">Over ₦2M</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Failed Payouts Retry Sub-Ledger */}
+              {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && (payoutFilterStatus === 'All' || payoutFilterStatus === 'Failed')).length > 0 && (
+                <div className="space-y-2.5">
+                  <span className="font-mono text-[8px] font-bold text-rose-600 block tracking-wider uppercase animate-pulse">Failed Transfers (Action Required)</span>
+                  <p className="font-sans text-[10px] text-brand-charcoal/60">A failed transfer automatically refunds the teacher's wallet, so the teacher can request a new payout. A failed payout request itself is closed — there is no retry.</p>
+                  {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor)).map(p => (
+                    <div key={p.id} className="border border-rose-200 bg-rose-50/10 rounded-2xl p-3 flex justify-between items-center text-xs">
+                      <div>
+                        <span className="font-bold text-brand-moss block">{p.name}</span>
+                        <span className="font-mono text-[8px] text-rose-700 mt-0.5 block">{p.error}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Pending & Scheduled Logs</span>
+                {payouts.filter(p => p.status !== 'Failed' && 
+                  (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && 
+                  (payoutFilterStatus === 'All' || p.status === payoutFilterStatus) && 
+                  (payoutFilterAmount === 'All' || (payoutFilterAmount === 'Under 2M' ? p.amount < 200000000 : p.amount >= 200000000))
+                ).map((pay) => (
+                  <div key={pay.id} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3 bg-brand-cream/5">
+                    <div className="flex justify-between items-start gap-4">
+                      <div>
+                        <h4 className="font-heading font-bold text-xs text-brand-moss">{pay.name}</h4>
+                        <span className="font-mono text-[9px] text-brand-charcoal/50 block uppercase mt-0.5">
+                          Method: {pay.processor} · Scheduled: {pay.date}
+                        </span>
+                        {pay.bankDetails && pay.bankDetails.accountNumber && (
+                          <div className="bg-brand-cream border border-brand-moss/10 p-2.5 rounded-xl text-[10px] text-brand-moss mt-2 font-mono space-y-0.5 w-fit">
+                            <div className="font-bold text-brand-clay uppercase tracking-wider text-[8px] mb-1">Destination Bank Account</div>
+                            <div>Acc: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountNumber}</span></div>
+                            <div>Name: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountName}</span></div>
+                            <div>Bank: <span className="font-bold text-brand-charcoal">{pay.bankDetails.bankName || 'N/A'}</span></div>
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <span className="font-heading font-bold text-xs text-brand-moss block">
+                          {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}
+                        </span>
+                        <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border block w-fit ml-auto mt-1 ${
+                          pay.status === 'Scheduled' || pay.status === 'Processing'
+                            ? 'bg-amber-50 border-amber-200 text-amber-800'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
+                        }`}>
+                          {pay.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    {pay.status === 'Pending' && (
+                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
+                        {pay.bankDetails?.accountNumber ? (
+                          <button
+                            onClick={() => handleExecuteDirectTransfer(pay)}
+                            disabled={transferringPayoutId === pay.id}
+                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                          >
+                            <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
+                            {transferringPayoutId === pay.id ? 'Disbursing...' : 'Disburse via Paystack ⚡'}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handlePayoutAction(pay.id, 'Scheduled')}
+                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handlePayoutAction(pay.id, 'Rejected')}
+                          className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
+                        >
+                          Reject Payout
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
               {/* Automated 24h Escrow Release Engine & Holds */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
@@ -2822,149 +2997,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 </form>
               </div>
 
-              {/* Payout approval queue */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-              <div className="flex justify-between items-center border-b border-brand-moss/5 pb-3">
-                <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SETTLEMENT ENGINE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Payout Queue Log</h3>
-                </div>
-                <button
-                  onClick={handleBulkApprovePayouts}
-                  disabled={bulkApproving}
-                  className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  {bulkApproving ? 'Approving…' : 'Bulk Approve'}
-                </button>
-              </div>
-
-              {/* Payout Queue Filters */}
-              <div className="grid grid-cols-3 gap-2 bg-brand-cream/10 p-2.5 rounded-2xl border border-brand-moss/5 text-[9px] font-mono">
-                <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Processor</label>
-                  <select 
-                    value={payoutFilterProcessor} 
-                    onChange={(e) => setPayoutFilterProcessor(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
-                  >
-                    <option value="All">All</option>
-                    <option value="Paystack">Paystack</option>
-                    <option value="Wise">Wise</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Status</label>
-                  <select 
-                    value={payoutFilterStatus} 
-                    onChange={(e) => setPayoutFilterStatus(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
-                  >
-                    <option value="All">All</option>
-                    <option value="Scheduled">Scheduled</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Failed">Failed</option>
-                    <option value="Processing">Processing</option>
-                    <option value="Paid">Paid</option>
-                    <option value="Rejected">Rejected</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Amount</label>
-                  <select 
-                    value={payoutFilterAmount} 
-                    onChange={(e) => setPayoutFilterAmount(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
-                  >
-                    <option value="All">All</option>
-                    <option value="Under 2M">Under ₦2M</option>
-                    <option value="Over 2M">Over ₦2M</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Failed Payouts Retry Sub-Ledger */}
-              {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && (payoutFilterStatus === 'All' || payoutFilterStatus === 'Failed')).length > 0 && (
-                <div className="space-y-2.5">
-                  <span className="font-mono text-[8px] font-bold text-rose-600 block tracking-wider uppercase animate-pulse">Failed Transfers (Action Required)</span>
-                  <p className="font-sans text-[10px] text-brand-charcoal/60">A failed transfer automatically refunds the teacher's wallet, so the teacher can request a new payout. A failed payout request itself is closed — there is no retry.</p>
-                  {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor)).map(p => (
-                    <div key={p.id} className="border border-rose-200 bg-rose-50/10 rounded-2xl p-3 flex justify-between items-center text-xs">
-                      <div>
-                        <span className="font-bold text-brand-moss block">{p.name}</span>
-                        <span className="font-mono text-[8px] text-rose-700 mt-0.5 block">{p.error}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Pending & Scheduled Logs</span>
-                {payouts.filter(p => p.status !== 'Failed' && 
-                  (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && 
-                  (payoutFilterStatus === 'All' || p.status === payoutFilterStatus) && 
-                  (payoutFilterAmount === 'All' || (payoutFilterAmount === 'Under 2M' ? p.amount < 200000000 : p.amount >= 200000000))
-                ).map((pay) => (
-                  <div key={pay.id} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3 bg-brand-cream/5">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">{pay.name}</h4>
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 block uppercase mt-0.5">
-                          Method: {pay.processor} · Scheduled: {pay.date}
-                        </span>
-                        {pay.bankDetails && pay.bankDetails.accountNumber && (
-                          <div className="bg-brand-cream border border-brand-moss/10 p-2.5 rounded-xl text-[10px] text-brand-moss mt-2 font-mono space-y-0.5 w-fit">
-                            <div className="font-bold text-brand-clay uppercase tracking-wider text-[8px] mb-1">Destination Bank Account</div>
-                            <div>Acc: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountNumber}</span></div>
-                            <div>Name: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountName}</span></div>
-                            <div>Bank: <span className="font-bold text-brand-charcoal">{pay.bankDetails.bankName || 'N/A'}</span></div>
-                          </div>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span className="font-heading font-bold text-xs text-brand-moss block">
-                          {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}
-                        </span>
-                        <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border block w-fit ml-auto mt-1 ${
-                          pay.status === 'Scheduled' || pay.status === 'Processing'
-                            ? 'bg-amber-50 border-amber-200 text-amber-800'
-                            : 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
-                        }`}>
-                          {pay.status}
-                        </span>
-                      </div>
-                    </div>
-
-                    {pay.status === 'Pending' && (
-                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
-                        {pay.bankDetails?.accountNumber ? (
-                          <button
-                            onClick={() => handleExecuteDirectTransfer(pay)}
-                            disabled={transferringPayoutId === pay.id}
-                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
-                          >
-                            <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
-                            {transferringPayoutId === pay.id ? 'Disbursing...' : 'Disburse via Paystack ⚡'}
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handlePayoutAction(pay.id, 'Scheduled')}
-                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all"
-                          >
-                            Approve
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handlePayoutAction(pay.id, 'Rejected')}
-                          className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
-                        >
-                          Reject Payout
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
           </div>

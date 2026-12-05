@@ -43,6 +43,7 @@ import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { levelLabel } from '../utils/gradeLevels';
 import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy, teacherNoShowState } from '../utils/lessonHome';
+import { orderSessionsForDashboard, nextUpcomingSession } from '../utils/lessonTime';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
@@ -899,10 +900,13 @@ export default function ParentDashboard({
     return Boolean(nameLower && (nameLower === activeNameLower || nameLower === selectedChildLower));
   };
 
-  const studentSessions = (dashboardData?.sessions || parentBookedSessions || []).filter(s => {
+  // Dashboard reading order (Emmanuel, 5 Dec 2026): live / needs-the-
+  // parent lessons first, then upcoming soonest-first, then past —
+  // never the raw server order (orderSessionsForDashboard).
+  const studentSessions = orderSessionsForDashboard((dashboardData?.sessions || parentBookedSessions || []).filter(s => {
     if (!s) return false;
     return matchesActiveChild(s.studentId, s.studentName);
-  });
+  }));
 
   const totalBooked = studentSessions.length;
   const totalAttended = studentSessions.filter(s => s && s.status === 'Completed').length;
@@ -1378,11 +1382,11 @@ export default function ParentDashboard({
                 badge: `${studentSessions.length} Classes`
               },
               {
-                id: 'communication_book',
-                label: 'Communication Book',
-                subtitle: 'Daily Notes & Homework',
-                icon: BookOpen,
-                badge: 'Every Class'
+                id: 'billing',
+                label: 'Billing & Topup',
+                subtitle: 'Flutterwave & Escrow',
+                icon: CreditCard,
+                badge: 'Wallet & Escrow'
               },
               {
                 id: 'marketplace',
@@ -1392,11 +1396,11 @@ export default function ParentDashboard({
                 badge: '1-on-1 Lessons'
               },
               {
-                id: 'billing',
-                label: 'Billing & Topup',
-                subtitle: 'Flutterwave & Escrow',
-                icon: CreditCard,
-                badge: 'Wallet & Escrow'
+                id: 'communication_book',
+                label: 'Communication Book',
+                subtitle: 'Daily Notes & Homework',
+                icon: BookOpen,
+                badge: 'Every Class'
               },
               {
                 id: 'disputes',
@@ -1572,74 +1576,11 @@ export default function ParentDashboard({
       {activeTab === 'progress' && (
         <div className="space-y-8 animate-fade-up">
 
-          {/* Bird's-eye band (Emmanuel, 4 Dec 2026): "same for parents
-              dashboard. don't keep them guessing." Next lesson, what is
-              waiting on the parent's tap, wallet, classrooms — computed
-              only from data this dashboard already loads; the sections
-              below keep their order under it. */}
-          <BirdsEyeBand
-            cards={parentBirdsEye({
-              sessions: parentBookedSessions,
-              students,
-              walletBalance: parentWalletBalance,
-              escrowBalance: parentEscrowBalance,
-              currentUserUid: currentUser?.uid,
-              formatMoney: (v) => formatCurrency(convertMinor(v, selectedCurrency), selectedCurrency)
-            })}
-            onNavigate={(target) => navigateBirdsEye(target, { setActiveTab })}
-            ariaLabel="Parent overview at a glance"
-          />
-
-          {/* Section 1: Hero Summary Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-emerald-600 block">{attendanceRate}%</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Attendance this month</span>
-              <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-2">
-                {totalBooked > 0 ? `${totalAttended} of ${totalBooked} completed` : '0 classes attended'}
-              </span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-moss block">
-                {studentGrades.length + studentPending.length > 0 
-                  ? `${Math.round((studentGrades.length / (studentGrades.length + studentPending.length)) * 100)}%` 
-                  : '0%'}
-              </span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Assignments submitted</span>
-              <span className="font-mono text-[9px] text-brand-moss font-bold block mt-2">
-                {studentGrades.length + studentPending.length > 0 
-                  ? `${studentGrades.length} of ${studentGrades.length + studentPending.length} submitted` 
-                  : '0 assignments'}
-              </span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-clay block">{avgGrade}%</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Avg. assessment score</span>
-              <span className="font-mono text-[9px] text-brand-clay font-bold block mt-2">
-                {studentGrades.length > 0 ? `From ${studentGrades.length} graded test(s)` : 'No assessments graded'}
-              </span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-moss block">{studentSessions.length}</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Sessions this month</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
-                {studentSessions.filter(s => s.status !== 'Completed').length} upcoming scheduled
-              </span>
-            </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm col-span-2 md:col-span-1">
-              <span className="font-heading font-extrabold text-2xl text-emerald-600 block">
-                {formatCurrency(convertMinor(totalPaid || 0, selectedCurrency), selectedCurrency)}
-              </span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Spent this month</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
-                {studentSessions.filter(s => s.status === 'Completed').length} completed session(s)
-              </span>
-            </div>
-          </div>
-
-          {/* Section 1.5: Next Upcoming Scheduled Lesson Hero Card */}
+          {/* Next Upcoming Scheduled Lesson Hero Card — leads the
+              dashboard (Emmanuel, 5 Dec 2026): the soonest booked lesson
+              is the first thing a parent sees. */}
           {(() => {
-            const nextSession = (parentBookedSessions || []).find(s => s.status !== 'Completed');
+            const nextSession = nextUpcomingSession(parentBookedSessions || []);
             if (!nextSession) return null;
             return (
               <div className="bg-gradient-to-r from-brand-moss to-brand-moss/90 text-white rounded-[2rem] p-6 md:p-8 shadow-md border border-brand-moss/20 animate-fade-in">
@@ -1700,292 +1641,23 @@ export default function ParentDashboard({
             );
           })()}
 
-          {/* Progress Passport entry (Phase 5): the active learner's
-              progress OVER TIME — and the document a family can hand to
-              a new teacher or school. */}
-          {activeStudent && (activeStudent.uid || activeStudent.id) && (
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-heading font-bold text-brand-moss">
-                    {activeStudent.name || 'Learner'}&rsquo;s Progress Passport
-                  </h3>
-                  <p className="font-sans text-xs text-brand-charcoal/60 leading-relaxed mt-0.5">
-                    Every lesson, topic, grasp score and teacher report in one place — and a document
-                    you can download and hand to a new teacher or school.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPassportStudent(activeStudent)}
-                className="min-h-[48px] px-6 inline-flex items-center justify-center rounded-full bg-brand-moss hover:bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
-              >
-                View Passport
-              </button>
-            </div>
-          )}
-
-          {/* Child Selection and AI Insight Banner */}
-          <div className="flex flex-col lg:flex-row justify-between items-stretch gap-6">
-            
-            {/* Child Selector & Overview */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 lg:w-1/3 flex flex-col justify-between shadow-sm">
-              <div>
-                <div className="flex justify-between items-center mb-3">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SELECT STUDENT</span>
-                  <button
-                    onClick={openAddChild}
-                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline max-sm:min-h-[44px] max-sm:px-2 max-sm:-my-3 max-sm:-mr-2"
-                  >
-                    <PlusCircle className="w-3.5 h-3.5" /> Add Child Profile
-                  </button>
-                </div>
-
-                {isAddChildOpen && (
-                  <div ref={addChildFormRef} className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
-                    <h4 className="font-heading font-bold text-xs text-brand-moss">Create Child Profile</h4>
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Child's Name</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Timi"
-                          value={newChildName}
-                          onChange={(e) => setNewChildName(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Subjects (comma separated)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Mathematics, English"
-                          value={newChildSubjects}
-                          onChange={(e) => setNewChildSubjects(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    {addChildError && <p className="text-rose-600 text-[10px] font-mono">{addChildError}</p>}
-                    <div className="flex gap-2 justify-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAddChildOpen(false);
-                          setNewChildName('');
-                          setNewChildSubjects('');
-                          setAddChildError('');
-                        }}
-                        className="py-1 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[9px] uppercase tracking-wider"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleAddChildSubmit}
-                        className="py-1 px-3 bg-brand-moss text-white hover:bg-brand-clay rounded-xl font-heading font-bold text-[9px] uppercase tracking-wider"
-                      >
-                        Create
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {(students || []).map((student, sIdx) => {
-                    if (!student) return null;
-                    const sId = student.uid || student.id || (student.name ? String(student.name).toLowerCase() : `student_${sIdx}`);
-                    const sName = student.name ? String(student.name) : 'Student';
-                    const isSelected = selectedChild === sId || (student.name && selectedChild === String(student.name).toLowerCase());
-                    return (
-                      <button
-                        key={sId}
-                        onClick={() => setSelectedChild(sId)}
-                        className={`flex-1 min-w-[120px] py-3 px-4 max-sm:min-h-[44px] rounded-xl border text-center font-heading font-bold text-xs transition-all duration-300 ${
-                          isSelected
-                            ? 'border-brand-moss bg-brand-moss/5 text-brand-moss shadow-xs'
-                            : 'border-brand-moss/10 hover:border-brand-moss/20 text-brand-charcoal'
-                        }`}
-                      >
-                        {student.isSelf ? `🙋 ${sName} (You)` : `${sName.toLowerCase().includes('zara') || sName.toLowerCase().includes('yinka') ? '👧' : '👦'} ${sName}`}
-                      </button>
-                    );
-                  })}
-                  {students.length === 0 && (
-                    <div className="w-full text-center py-5 px-4 bg-brand-cream/30 border border-dashed border-brand-moss/20 rounded-2xl space-y-2">
-                      <p className="font-heading font-bold text-xs text-brand-moss">No student profiles registered yet</p>
-                      <p className="text-[11px] text-brand-charcoal/60">Add your child's profile to track their homework scores, pedagogical lesson notes, and cognitive insights.</p>
-                      <button
-                        type="button"
-                        onClick={openAddChild}
-                        className="btn-magnetic mt-1 py-1.5 px-3.5 rounded-lg bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
-                      >
-                        + Add First Child Profile
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Family Sibling Package Tier Badge */}
-                {students.length >= 2 ? (
-                  <div className="mb-6 bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3 flex items-center gap-2.5 text-xs text-emerald-800 animate-fade-in">
-                    <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-sans text-[11px] leading-tight">
-                      <b>Family Sibling Package Active:</b> 10% multi-child discount unlocked across all scheduled lessons for {students.map(s => s.name).join(' & ')}.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="mb-6 bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs text-brand-charcoal/70">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-brand-clay shrink-0" />
-                      <span className="font-sans text-[10px]">Add a 2nd child profile to unlock the <b>10% Family Sibling Discount</b>.</span>
-                    </div>
-                    <button
-                      onClick={openAddChild}
-                      className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline shrink-0"
-                    >
-                      + Add Sibling
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Attendance and Score Bars */}
-              <div className="space-y-4 font-sans text-xs">
-                <div>
-                  <div className="flex justify-between font-bold text-brand-moss mb-1">
-                    <span>Attendance Rate</span>
-                    <span>{attendanceRate}%</span>
-                  </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
-                    <div 
-                      className="bg-brand-moss h-2 rounded-full transition-all duration-1000" 
-                      style={{ width: `${attendanceRate}%` }} 
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between font-bold text-brand-moss mb-1">
-                    <span>Average Assessment Score</span>
-                    <span>{avgGrade}/100</span>
-                  </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
-                    <div 
-                      className="bg-brand-clay h-2 rounded-full transition-all duration-1000" 
-                      style={{ width: `${avgGrade}%` }} 
-                    />
-                  </div>
-                </div>
-
-                {/* Gamified XP Progress Bar */}
-                <div className="border-t border-brand-moss/5 pt-4 mt-2">
-                  <div className="flex justify-between items-center mb-1 text-2xs uppercase font-mono tracking-wider text-brand-charcoal/50">
-                    <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-brand-clay" /> Level {studentLevel}</span>
-                    <span>{activeStudent.xp} XP</span>
-                  </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2.5">
-                    <div 
-                      className="bg-brand-clay h-2.5 rounded-full transition-all duration-500" 
-                      style={{ width: `${levelProgress}%` }} 
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-1 mt-3">
-                    {(activeStudent.badges || []).map((badge, idx) => (
-                      <span key={idx} className="font-mono text-[8px] bg-brand-moss/5 border border-brand-moss/10 px-2 py-0.5 rounded-full text-brand-moss font-bold">
-                        🏆 {badge}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* AI Weekly Student Insight (Gemini Powered) */}
-            <div className="bg-brand-moss border border-brand-moss rounded-[2.5rem] p-6 lg:w-2/3 flex flex-col justify-between text-brand-cream relative shadow-md">
-              <div className="absolute top-6 right-6 flex items-center gap-1 bg-brand-cream/15 border border-brand-cream/20 px-3 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-brand-clay" /> Powered by Gemini 1.5 Flash
-              </div>
-
-              <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-cream/50 block mb-2">AI COGNITIVE MONITOR</span>
-                <h3 className="font-heading font-bold text-xl text-white mb-4">Learning Insight Summary</h3>
-                
-                {aiLoading ? (
-                  <div className="animate-pulse space-y-2 py-4">
-                    <div className="h-4 bg-brand-cream/20 rounded w-3/4"></div>
-                    <div className="h-4 bg-brand-cream/20 rounded w-5/6"></div>
-                    <div className="h-4 bg-brand-cream/20 rounded w-2/3"></div>
-                  </div>
-                ) : (
-                  <>
-                    <p className="font-sans text-brand-cream/80 text-sm leading-relaxed max-w-xl italic">
-                      "{aiInsight}"
-                    </p>
-                    <div className="flex gap-2 flex-wrap mt-4">
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
-                        🤖 AI-Generated
-                      </span>
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
-                        🔄 Generated on demand — refreshes each time you open this dashboard
-                      </span>
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
-                        🎯 Specific to your child
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="h-px bg-brand-cream/15 my-4" />
-              <div className="flex justify-between items-center text-[10px] text-brand-cream/50">
-                <span>SYNCHRONIZED COGNITIVE PROFILE</span>
-                <span className="text-brand-clay font-bold">COMPREHENSION LEVEL HIGH</span>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Safeguarding & 1st Lesson Good Match Trust Shield Banner */}
-          <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50 border border-emerald-200/90 rounded-[2rem] p-6 shadow-sm">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="bg-emerald-600 text-white font-mono text-[9px] uppercase tracking-wider px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> 4-Tier Trust Shield Verified
-                  </span>
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-800 font-bold">
-                    Safe Home & Online Tutoring
-                  </span>
-                </div>
-                <h4 className="font-heading font-bold text-lg text-emerald-950">
-                  1st Lesson Good Match Guarantee & Safeguarding Policy
-                </h4>
-                <p className="font-sans text-xs text-emerald-900/80 max-w-2xl leading-relaxed">
-                  Every educator on EduVista has passed government NIN verification, university degree audit, in-person residential clearance, and pedagogy audition.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-2xs font-sans">
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ 1st Lesson Rematch</span>
-                  <span>100% free switch or full refund</span>
-                </div>
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ Adult Guardian Rule</span>
-                  <span>Adult present for home classes</span>
-                </div>
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ Outage Make-Up</span>
-                  <span>Protected vs power & ISP cuts</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* Bird's-eye band (Emmanuel, 4 Dec 2026): "same for parents
+              dashboard. don't keep them guessing." Next lesson, what is
+              waiting on the parent's tap, wallet, classrooms — computed
+              only from data this dashboard already loads; the sections
+              below keep their order under it. */}
+          <BirdsEyeBand
+            cards={parentBirdsEye({
+              sessions: parentBookedSessions,
+              students,
+              walletBalance: parentWalletBalance,
+              escrowBalance: parentEscrowBalance,
+              currentUserUid: currentUser?.uid,
+              formatMoney: (v) => formatCurrency(convertMinor(v, selectedCurrency), selectedCurrency)
+            })}
+            onNavigate={(target) => navigateBirdsEye(target, { setActiveTab })}
+            ariaLabel="Parent overview at a glance"
+          />
 
           {/* Booked Sessions & Chat Controls */}
           <div id="parent-sessions-list" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
@@ -2478,6 +2150,340 @@ export default function ParentDashboard({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Section 1: Hero Summary Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-emerald-600 block">{attendanceRate}%</span>
+              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Attendance this month</span>
+              <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-2">
+                {totalBooked > 0 ? `${totalAttended} of ${totalBooked} completed` : '0 classes attended'}
+              </span>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-brand-moss block">
+                {studentGrades.length + studentPending.length > 0 
+                  ? `${Math.round((studentGrades.length / (studentGrades.length + studentPending.length)) * 100)}%` 
+                  : '0%'}
+              </span>
+              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Assignments submitted</span>
+              <span className="font-mono text-[9px] text-brand-moss font-bold block mt-2">
+                {studentGrades.length + studentPending.length > 0 
+                  ? `${studentGrades.length} of ${studentGrades.length + studentPending.length} submitted` 
+                  : '0 assignments'}
+              </span>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-brand-clay block">{avgGrade}%</span>
+              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Avg. assessment score</span>
+              <span className="font-mono text-[9px] text-brand-clay font-bold block mt-2">
+                {studentGrades.length > 0 ? `From ${studentGrades.length} graded test(s)` : 'No assessments graded'}
+              </span>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-brand-moss block">{studentSessions.length}</span>
+              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Sessions this month</span>
+              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
+                {studentSessions.filter(s => s.status !== 'Completed').length} upcoming scheduled
+              </span>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm col-span-2 md:col-span-1">
+              <span className="font-heading font-extrabold text-2xl text-emerald-600 block">
+                {formatCurrency(convertMinor(totalPaid || 0, selectedCurrency), selectedCurrency)}
+              </span>
+              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Spent this month</span>
+              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
+                {studentSessions.filter(s => s.status === 'Completed').length} completed session(s)
+              </span>
+            </div>
+          </div>
+
+          {/* Progress Passport entry (Phase 5): the active learner's
+              progress OVER TIME — and the document a family can hand to
+              a new teacher or school. */}
+          {activeStudent && (activeStudent.uid || activeStudent.id) && (
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading font-bold text-brand-moss">
+                    {activeStudent.name || 'Learner'}&rsquo;s Progress Passport
+                  </h3>
+                  <p className="font-sans text-xs text-brand-charcoal/60 leading-relaxed mt-0.5">
+                    Every lesson, topic, grasp score and teacher report in one place — and a document
+                    you can download and hand to a new teacher or school.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPassportStudent(activeStudent)}
+                className="min-h-[48px] px-6 inline-flex items-center justify-center rounded-full bg-brand-moss hover:bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
+              >
+                View Passport
+              </button>
+            </div>
+          )}
+
+          {/* Child Selection and AI Insight Banner */}
+          <div className="flex flex-col lg:flex-row justify-between items-stretch gap-6">
+            
+            {/* Child Selector & Overview */}
+            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 lg:w-1/3 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="flex justify-between items-center mb-3">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SELECT STUDENT</span>
+                  <button
+                    onClick={openAddChild}
+                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline max-sm:min-h-[44px] max-sm:px-2 max-sm:-my-3 max-sm:-mr-2"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" /> Add Child Profile
+                  </button>
+                </div>
+
+                {isAddChildOpen && (
+                  <div ref={addChildFormRef} className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
+                    <h4 className="font-heading font-bold text-xs text-brand-moss">Create Child Profile</h4>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Child's Name</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Timi"
+                          value={newChildName}
+                          onChange={(e) => setNewChildName(e.target.value)}
+                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Subjects (comma separated)</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Mathematics, English"
+                          value={newChildSubjects}
+                          onChange={(e) => setNewChildSubjects(e.target.value)}
+                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    {addChildError && <p className="text-rose-600 text-[10px] font-mono">{addChildError}</p>}
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddChildOpen(false);
+                          setNewChildName('');
+                          setNewChildSubjects('');
+                          setAddChildError('');
+                        }}
+                        className="py-1 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[9px] uppercase tracking-wider"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddChildSubmit}
+                        className="py-1 px-3 bg-brand-moss text-white hover:bg-brand-clay rounded-xl font-heading font-bold text-[9px] uppercase tracking-wider"
+                      >
+                        Create
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {(students || []).map((student, sIdx) => {
+                    if (!student) return null;
+                    const sId = student.uid || student.id || (student.name ? String(student.name).toLowerCase() : `student_${sIdx}`);
+                    const sName = student.name ? String(student.name) : 'Student';
+                    const isSelected = selectedChild === sId || (student.name && selectedChild === String(student.name).toLowerCase());
+                    return (
+                      <button
+                        key={sId}
+                        onClick={() => setSelectedChild(sId)}
+                        className={`flex-1 min-w-[120px] py-3 px-4 max-sm:min-h-[44px] rounded-xl border text-center font-heading font-bold text-xs transition-all duration-300 ${
+                          isSelected
+                            ? 'border-brand-moss bg-brand-moss/5 text-brand-moss shadow-xs'
+                            : 'border-brand-moss/10 hover:border-brand-moss/20 text-brand-charcoal'
+                        }`}
+                      >
+                        {student.isSelf ? `🙋 ${sName} (You)` : `${sName.toLowerCase().includes('zara') || sName.toLowerCase().includes('yinka') ? '👧' : '👦'} ${sName}`}
+                      </button>
+                    );
+                  })}
+                  {students.length === 0 && (
+                    <div className="w-full text-center py-5 px-4 bg-brand-cream/30 border border-dashed border-brand-moss/20 rounded-2xl space-y-2">
+                      <p className="font-heading font-bold text-xs text-brand-moss">No student profiles registered yet</p>
+                      <p className="text-[11px] text-brand-charcoal/60">Add your child's profile to track their homework scores, pedagogical lesson notes, and cognitive insights.</p>
+                      <button
+                        type="button"
+                        onClick={openAddChild}
+                        className="btn-magnetic mt-1 py-1.5 px-3.5 rounded-lg bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        + Add First Child Profile
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Family Sibling Package Tier Badge */}
+                {students.length >= 2 ? (
+                  <div className="mb-6 bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3 flex items-center gap-2.5 text-xs text-emerald-800 animate-fade-in">
+                    <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-sans text-[11px] leading-tight">
+                      <b>Family Sibling Package Active:</b> 10% multi-child discount unlocked across all scheduled lessons for {students.map(s => s.name).join(' & ')}.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mb-6 bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs text-brand-charcoal/70">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-brand-clay shrink-0" />
+                      <span className="font-sans text-[10px]">Add a 2nd child profile to unlock the <b>10% Family Sibling Discount</b>.</span>
+                    </div>
+                    <button
+                      onClick={openAddChild}
+                      className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline shrink-0"
+                    >
+                      + Add Sibling
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Attendance and Score Bars */}
+              <div className="space-y-4 font-sans text-xs">
+                <div>
+                  <div className="flex justify-between font-bold text-brand-moss mb-1">
+                    <span>Attendance Rate</span>
+                    <span>{attendanceRate}%</span>
+                  </div>
+                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
+                    <div 
+                      className="bg-brand-moss h-2 rounded-full transition-all duration-1000" 
+                      style={{ width: `${attendanceRate}%` }} 
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between font-bold text-brand-moss mb-1">
+                    <span>Average Assessment Score</span>
+                    <span>{avgGrade}/100</span>
+                  </div>
+                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
+                    <div 
+                      className="bg-brand-clay h-2 rounded-full transition-all duration-1000" 
+                      style={{ width: `${avgGrade}%` }} 
+                    />
+                  </div>
+                </div>
+
+                {/* Gamified XP Progress Bar */}
+                <div className="border-t border-brand-moss/5 pt-4 mt-2">
+                  <div className="flex justify-between items-center mb-1 text-2xs uppercase font-mono tracking-wider text-brand-charcoal/50">
+                    <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-brand-clay" /> Level {studentLevel}</span>
+                    <span>{activeStudent.xp} XP</span>
+                  </div>
+                  <div className="w-full bg-brand-moss/5 rounded-full h-2.5">
+                    <div 
+                      className="bg-brand-clay h-2.5 rounded-full transition-all duration-500" 
+                      style={{ width: `${levelProgress}%` }} 
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-3">
+                    {(activeStudent.badges || []).map((badge, idx) => (
+                      <span key={idx} className="font-mono text-[8px] bg-brand-moss/5 border border-brand-moss/10 px-2 py-0.5 rounded-full text-brand-moss font-bold">
+                        🏆 {badge}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* AI Weekly Student Insight (Gemini Powered) */}
+            <div className="bg-brand-moss border border-brand-moss rounded-[2.5rem] p-6 lg:w-2/3 flex flex-col justify-between text-brand-cream relative shadow-md">
+              <div className="absolute top-6 right-6 flex items-center gap-1 bg-brand-cream/15 border border-brand-cream/20 px-3 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-brand-clay" /> Powered by Gemini 1.5 Flash
+              </div>
+
+              <div>
+                <span className="font-mono text-2xs uppercase tracking-widest text-brand-cream/50 block mb-2">AI COGNITIVE MONITOR</span>
+                <h3 className="font-heading font-bold text-xl text-white mb-4">Learning Insight Summary</h3>
+                
+                {aiLoading ? (
+                  <div className="animate-pulse space-y-2 py-4">
+                    <div className="h-4 bg-brand-cream/20 rounded w-3/4"></div>
+                    <div className="h-4 bg-brand-cream/20 rounded w-5/6"></div>
+                    <div className="h-4 bg-brand-cream/20 rounded w-2/3"></div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-sans text-brand-cream/80 text-sm leading-relaxed max-w-xl italic">
+                      "{aiInsight}"
+                    </p>
+                    <div className="flex gap-2 flex-wrap mt-4">
+                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                        🤖 AI-Generated
+                      </span>
+                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                        🔄 Generated on demand — refreshes each time you open this dashboard
+                      </span>
+                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                        🎯 Specific to your child
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="h-px bg-brand-cream/15 my-4" />
+              <div className="flex justify-between items-center text-[10px] text-brand-cream/50">
+                <span>SYNCHRONIZED COGNITIVE PROFILE</span>
+                <span className="text-brand-clay font-bold">COMPREHENSION LEVEL HIGH</span>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Safeguarding & 1st Lesson Good Match Trust Shield Banner */}
+          <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50 border border-emerald-200/90 rounded-[2rem] p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="bg-emerald-600 text-white font-mono text-[9px] uppercase tracking-wider px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5" /> 4-Tier Trust Shield Verified
+                  </span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-800 font-bold">
+                    Safe Home & Online Tutoring
+                  </span>
+                </div>
+                <h4 className="font-heading font-bold text-lg text-emerald-950">
+                  1st Lesson Good Match Guarantee & Safeguarding Policy
+                </h4>
+                <p className="font-sans text-xs text-emerald-900/80 max-w-2xl leading-relaxed">
+                  Every educator on EduVista has passed government NIN verification, university degree audit, in-person residential clearance, and pedagogy audition.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-2xs font-sans">
+                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
+                  <span className="font-bold block">✓ 1st Lesson Rematch</span>
+                  <span>100% free switch or full refund</span>
+                </div>
+                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
+                  <span className="font-bold block">✓ Adult Guardian Rule</span>
+                  <span>Adult present for home classes</span>
+                </div>
+                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
+                  <span className="font-bold block">✓ Outage Make-Up</span>
+                  <span>Protected vs power & ISP cuts</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Assessment & Score Trends grid */}

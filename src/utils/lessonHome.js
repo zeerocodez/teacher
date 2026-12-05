@@ -8,7 +8,37 @@
 // maintain (status, classLink, arrivalPin, handshakeVerified, clockedIn,
 // lessonEnded, escrowReleased, communicationBook).
 
-import { getLessonTiming, slotStartMs } from './lessonTime.js';
+import { getLessonTiming, slotStartMs, hasLessonBegun } from './lessonTime.js';
+
+// ── Countdown chip + status pill (Emmanuel, 5 Dec 2026) ───────────────────
+// Both follow the lesson's LIVE state, never the slot clock alone:
+// a lesson clocked in before its slot is in progress (no "Starts in"
+// countdown), and a lesson that has ended but not been signed off is
+// ENDED · AWAITING SIGN-OFF — not "In Progress" — until sign-off
+// completes it. One derivation, shared by every card that renders
+// either element, so the surfaces cannot disagree.
+
+// 'hidden' | 'starts_in' | 'live' | 'over' | 'ended'
+export function countdownChipState(session, nowMs = Date.now()) {
+  if (!session) return 'hidden';
+  if (session.status !== 'Scheduled' && session.status !== 'In Progress') return 'hidden';
+  if (session.lessonEnded) return 'ended';
+  if (hasLessonBegun(session)) return 'live';
+  const timing = getLessonTiming(session, nowMs);
+  if (timing.phase === 'unknown') return 'hidden';
+  if (timing.phase === 'before') return 'starts_in';
+  return timing.phase; // 'live' | 'over'
+}
+
+// The status pill text for a session card. Only the ended-awaiting
+// case overrides the raw status; every other state keeps the label
+// the cards have always shown.
+export function sessionStatusPillLabel(session) {
+  if (!session) return '';
+  if (session.status !== 'Completed' && session.lessonEnded) return 'Ended · Awaiting Sign-Off';
+  if (session.status === 'Reschedule_Pending') return '⏳ Reschedule pending';
+  return `✓ ${session.status}`;
+}
 
 // The booking flow stamps this platform placeholder as a session's
 // classLink when the teacher has not provided a real meeting link (it is

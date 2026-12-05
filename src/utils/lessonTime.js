@@ -152,6 +152,66 @@ export function getLessonTiming(session, nowMs) {
   return { startMs, endMs, phase };
 }
 
+// ── Live-state + dashboard ordering helpers (Emmanuel, 5 Dec 2026) ────────
+// A lesson has BEGUN when its own record says so — the teacher clocked
+// in, the arrival handshake verified, or the status moved to
+// In Progress — regardless of what the slot clock says. A lesson
+// started early (parent confirmed at 17:51 for an 18:00 slot) is in
+// progress at 17:55, and any surface still counting down to 18:00
+// contradicts the lesson's live state.
+export function hasLessonBegun(session) {
+  if (!session) return false;
+  return session.status === 'In Progress'
+    || session.clockedIn === true
+    || session.handshakeVerified === true
+    || Boolean(session.clockInTime);
+}
+
+const TERMINAL_SESSION_STATUSES = new Set(['Completed', 'Cancelled', 'Rejected', 'Declined', 'Refunded', 'Expired', 'No Show']);
+
+// Reading order for a parent's booked-session list: what needs the
+// parent or is live right now first (begun lessons and lessons ended
+// awaiting sign-off, earliest start first), then upcoming lessons
+// soonest-first, then everything past/terminal, most recent first.
+// Sessions whose slot cannot be placed sort last inside their group.
+export function orderSessionsForDashboard(sessions, nowMs = Date.now()) {
+  const startOf = (s) => slotStartMs(s?.slot);
+  const groupOf = (s) => {
+    if (!s || TERMINAL_SESSION_STATUSES.has(s.status)) return 2;
+    if (s.lessonEnded || hasLessonBegun(s)) return 0;
+    const start = startOf(s);
+    if (start !== null && start <= nowMs) return 0; // start reached, awaiting arrival — needs eyes
+    return 1;
+  };
+  return [...(sessions || [])].sort((a, b) => {
+    const ga = groupOf(a);
+    const gb = groupOf(b);
+    if (ga !== gb) return ga - gb;
+    const sa = startOf(a);
+    const sb = startOf(b);
+    if (sa === null && sb === null) return 0;
+    if (sa === null) return 1;
+    if (sb === null) return -1;
+    return ga === 2 ? sb - sa : sa - sb;
+  });
+}
+
+// The session the "Next Upcoming Class" hero should show: the
+// soonest non-terminal lesson that is begun or still ahead (its
+// 60 minutes not fully past). Null when there is none — a lesson
+// whose time has fully elapsed belongs to the sign-off flow in the
+// list, not to a "next class" hero.
+export function nextUpcomingSession(sessions, nowMs = Date.now()) {
+  const candidates = (sessions || []).filter((s) => {
+    if (!s || TERMINAL_SESSION_STATUSES.has(s.status)) return false;
+    if (hasLessonBegun(s)) return true;
+    const timing = getLessonTiming(s, nowMs);
+    return timing.phase === 'before' || timing.phase === 'live';
+  });
+  if (candidates.length === 0) return null;
+  return orderSessionsForDashboard(candidates, nowMs)[0] || null;
+}
+
 // "60:00" → "00:01" countdown rendering for a remaining duration.
 export function formatCountdown(ms) {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));

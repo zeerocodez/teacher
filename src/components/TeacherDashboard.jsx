@@ -9,7 +9,7 @@ import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimension
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
-import { hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
+import { hasPendingStartConfirmation, startConfirmationCopy, sessionStatusPillLabel } from '../utils/lessonHome';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -1238,9 +1238,9 @@ export default function TeacherDashboard({
         <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1.5 self-center max-w-full gap-1 scrollbar-none">
           {[
             { id: 'overview', label: 'Overview & Bookings' },
+            { id: 'earnings', label: 'Earnings & Payouts' },
             { id: 'profile', label: '✏️ Edit Profile & Subjects' },
             { id: 'students', label: 'Students & Grading' },
-            { id: 'earnings', label: 'Earnings & Payouts' },
             { id: 'reputation', label: 'Reputation & Growth' },
             { id: 'academy', label: 'AI Academy' }
           ].map(tab => (
@@ -1443,8 +1443,11 @@ export default function TeacherDashboard({
                           <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-0.5 uppercase">
                             {slotDateLabel(session.slot)} · {session.slot.time} ({sessionZoneAbbr(session)}){session.subject ? ` · ${session.subject}` : ''} · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}
                           </span>
-                          <span className={`font-mono text-[9px] font-bold block mt-1 uppercase ${session.status === 'Reschedule_Pending' ? 'text-amber-600' : 'text-emerald-600'}`}>
-                            {session.status === 'Reschedule_Pending' ? '⏳ Reschedule pending' : `✓ ${session.status}`}
+                          <span className={`font-mono text-[9px] font-bold block mt-1 uppercase ${session.status === 'Reschedule_Pending' ? 'text-amber-600' : session.lessonEnded && session.status !== 'Completed' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                            {/* The pill follows live state: an ended lesson
+                                awaiting sign-off is not "In Progress"
+                                (sessionStatusPillLabel, utils/lessonHome). */}
+                            {sessionStatusPillLabel(session)}
                           </span>
                           {/* Child's level, snapshotted onto the session
                               at booking time (gap audit T2) — rendered

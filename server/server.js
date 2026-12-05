@@ -8749,6 +8749,42 @@ app.use('/uploads', uploadsGuard, blobDocumentFallback, express.static(uploadsDi
 }));
 
 // Helper function to execute a bank transfer via Paystack Transfer APIs
+// The Paystack balance payouts actually draw on (GET /balance on the
+// rail): card top-ups settle into it on business days (T+1) — a
+// SEPARATE event from lesson escrow being released into a teacher's
+// wallet on this platform. On 5 Dec 2026 the first real payout
+// approval (₦178.50) was refused by the rail ("Your balance is not
+// enough to fulfil this request") because the day's top-up had not
+// settled yet; the admin console showed no way to see that coming.
+// Returns the NGN available balance in minor units, or null when no
+// live key is configured or the rail cannot be read — never a
+// fabricated figure.
+async function fetchPaystackAvailableBalanceMinor() {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  const looksTest = !secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.startsWith('sk_test');
+  if (looksTest) return null;
+  try {
+    const res = await fetch('https://api.paystack.co/balance', {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.status || !Array.isArray(data.data)) return null;
+    const ngn = data.data.find((b) => b && b.currency === 'NGN') || data.data[0];
+    const balance = Number(ngn?.balance);
+    return Number.isFinite(balance) ? balance : null;
+  } catch {
+    return null;
+  }
+}
+
+// GET Paystack available balance (Admin): the disbursable amount,
+// shown beside the payout queue so an approval is never attempted
+// blind against an unsettled rail balance.
+app.get('/api/admin/paystack-balance', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  const availableBalanceMinor = await fetchPaystackAvailableBalanceMinor();
+  res.json({ availableBalanceMinor });
+});
+
 async function executePaystackTransfer(amountMinor, recipient) {
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
   const looksTest = !secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.startsWith('sk_test');
