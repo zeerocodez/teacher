@@ -1431,15 +1431,15 @@ export default function App() {
           AND in the drawer. Logged out, Log In is visible in the bar
           itself on mobile; Sign Up lives in the drawer. */}
       <nav className="w-full bg-brand-charcoal text-white border-b border-brand-cream/10 z-50 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-          <div className="flex items-center justify-between gap-3 min-h-[76px] py-3">
+        <div className="max-w-7xl mx-auto px-4 max-[359px]:px-2 sm:px-6 lg:px-8 xl:px-12">
+          <div className="flex items-center justify-between gap-3 max-[359px]:gap-1.5 min-h-[76px] py-3">
             <div
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 setIsAccountMenuOpen(false);
                 setCurrentView('home');
               }}
-              className="cursor-pointer select-none shrink-0"
+              className="cursor-pointer select-none shrink-0 max-[359px]:scale-[0.85] max-[359px]:origin-left max-[359px]:-mr-6"
             >
               <BrandLogo light={true} className="h-9 sm:h-10 shrink-0 transition-transform duration-300 hover:scale-105" />
             </div>
@@ -1719,7 +1719,7 @@ export default function App() {
                       <span className="w-7 h-7 rounded-full bg-brand-clay text-white flex items-center justify-center font-heading font-bold text-[11px]">
                         {(currentUser.displayName || 'U').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
                       </span>
-                      <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isAccountMenuOpen ? 'rotate-180' : ''}`} />
+                      <ChevronDown className={`w-3.5 h-3.5 max-[359px]:hidden transition-transform duration-200 ${isAccountMenuOpen ? 'rotate-180' : ''}`} />
                     </button>
 
                     {isAccountMenuOpen && (
@@ -1958,7 +1958,7 @@ export default function App() {
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value)}
-                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
+                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
                   aria-label="Language"
                 >
                   <option value="en" className="text-white bg-brand-charcoal">EN</option>
@@ -1971,7 +1971,7 @@ export default function App() {
                 <select
                   value={selectedCurrency}
                   onChange={(e) => handleCurrencyChange(e.target.value)}
-                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
+                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
                   aria-label="Currency"
                 >
                   {['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'CAD'].map(curr => (
@@ -2039,14 +2039,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveView('Parent')}
-                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all ${effectiveRole === 'Parent' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
+                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center max-sm:justify-center ${effectiveRole === 'Parent' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
                     >
                       Parent View
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveView('Teacher')}
-                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all ${effectiveRole === 'Teacher' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
+                      className={`font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full cursor-pointer transition-all max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center max-sm:justify-center ${effectiveRole === 'Teacher' ? 'bg-brand-moss text-white shadow-md' : 'text-brand-moss hover:bg-white/60'}`}
                     >
                       Teacher View
                     </button>

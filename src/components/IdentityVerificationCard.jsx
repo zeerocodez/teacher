@@ -252,7 +252,7 @@ export default function IdentityVerificationCard() {
               value={nin}
               onChange={(e) => setNin(e.target.value.replace(/[^\d]/g, ''))}
               placeholder="11-digit NIN"
-              className="w-full sm:w-72 font-mono text-sm border border-brand-moss/20 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-moss/30"
+              className="w-full sm:w-72 font-mono text-sm border border-brand-moss/20 rounded-xl px-3.5 py-2.5 max-sm:min-h-[44px] focus:outline-none focus:ring-2 focus:ring-brand-moss/30"
             />
             {verification?.checks?.nin?.status === 'verified' && verification?.verifiedName && (
               <p className="mt-1.5 font-sans text-[11px] text-emerald-700 font-semibold">
@@ -273,7 +273,7 @@ export default function IdentityVerificationCard() {
                   <Camera className="w-6 h-6 text-brand-moss/40" />
                 </span>
               )}
-              <label className="inline-flex items-center gap-1.5 py-2 px-3.5 bg-white border border-brand-moss/25 text-brand-moss rounded-xl font-heading font-bold text-[11px] uppercase tracking-wider cursor-pointer hover:bg-brand-moss/5 transition-all">
+              <label className="inline-flex items-center gap-1.5 py-2 px-3.5 max-sm:min-h-[44px] bg-white border border-brand-moss/25 text-brand-moss rounded-xl font-heading font-bold text-[11px] uppercase tracking-wider cursor-pointer hover:bg-brand-moss/5 transition-all">
                 <Camera className="w-3.5 h-3.5" /> {selfieDataUrl ? 'Retake selfie' : 'Take / choose selfie'}
                 <input type="file" accept="image/*" capture="user" className="hidden" onChange={onSelfieFile} />
               </label>
@@ -294,7 +294,7 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={!canRun || !ninDigitsOk}
               onClick={runNinCheck}
-              className="py-2.5 px-4 bg-white border border-brand-moss/30 text-brand-moss rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
+              className="py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-brand-moss/30 text-brand-moss rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
             >
               {busy === 'nin' ? 'Checking…' : 'Check NIN only'}
             </button>
@@ -302,7 +302,7 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={!canRun || !ninDigitsOk || !selfieDataUrl}
               onClick={runSelfieChecks}
-              className="py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-all shadow-xs"
+              className="py-2.5 px-4 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-all shadow-xs"
             >
               {busy === 'liveness' ? 'Checking liveness…' : busy === 'ninSelfie' ? 'Matching selfie…' : 'Verify selfie & match'}
             </button>
@@ -310,7 +310,7 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={Boolean(busy)}
               onClick={refreshStatus}
-              className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-white border border-brand-moss/15 text-brand-charcoal/70 rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
+              className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-brand-moss/15 text-brand-charcoal/70 rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Refresh status
             </button>

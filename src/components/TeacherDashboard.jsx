@@ -1197,7 +1197,7 @@ export default function TeacherDashboard({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`py-2 px-4 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider shrink-0 transition-all duration-300 ${
+              className={`py-2 px-4 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center rounded-full font-heading font-bold text-[10px] uppercase tracking-wider shrink-0 transition-all duration-300 ${
                 activeTab === tab.id
                   ? 'bg-brand-moss text-white shadow-md'
                   : 'text-brand-moss hover:bg-brand-moss/5'
@@ -1360,13 +1360,13 @@ export default function TeacherDashboard({
                       <div className="flex items-center gap-3 w-full md:w-auto">
                         <button
                           onClick={() => handleBookingRespond(request.id, 'Confirm')}
-                          className="flex-1 md:flex-none py-2 px-5 bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
+                          className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
                         >
                           Confirm
                         </button>
                         <button
                           onClick={() => handleBookingRespond(request.id, 'Reject')}
-                          className="flex-1 md:flex-none py-2 px-5 border border-brand-clay hover:bg-brand-clay hover:text-white text-brand-clay rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-all duration-300"
+                          className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] border border-brand-clay hover:bg-brand-clay hover:text-white text-brand-clay rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-all duration-300"
                         >
                           Reject
                         </button>
@@ -1391,7 +1391,7 @@ export default function TeacherDashboard({
                   {activeSessions.map((session) => (
                     <div key={session.id} className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 flex flex-col justify-between items-stretch gap-4 hover-lift">
                       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                        <div>
+                        <div className="min-w-0 max-w-full">
                           <h4 className="font-heading font-bold text-sm text-brand-moss">
                             {session.studentName} {session.parentName ? `(Parent: ${session.parentName})` : ''}
                           </h4>
@@ -1415,7 +1415,7 @@ export default function TeacherDashboard({
                             <LessonTimer session={session} viewerRole="Teacher" onEndLesson={handleEndLesson} />
                           </div>
                           
-                          <div className="mt-3 w-full sm:w-80">
+                          <div className="mt-3 w-full sm:w-80 min-w-0">
                             {(!session.classLink && session.status !== 'Completed') ? (
                               <div className="flex gap-2">
                                 <input
@@ -1423,12 +1423,12 @@ export default function TeacherDashboard({
                                   placeholder="Paste Class Link (e.g. Zoom/Meet)"
                                   value={classLinkInputs[session.id] || ''}
                                   onChange={e => setClassLinkInputs({ ...classLinkInputs, [session.id]: e.target.value })}
-                                  className="flex-1 text-[10px] px-3 py-2 bg-white border border-brand-moss/20 rounded-xl outline-none focus:border-brand-moss"
+                                  className="flex-1 min-w-0 max-sm:min-h-[44px] text-[10px] px-3 py-2 bg-white border border-brand-moss/20 rounded-xl outline-none focus:border-brand-moss"
                                 />
                                 <button
                                   onClick={() => handleSubmitClassLink(session.id)}
                                   disabled={submittingClassLink === session.id}
-                                  className="px-3 py-2 bg-brand-moss hover:bg-brand-clay text-white rounded-xl text-[9px] uppercase tracking-wider font-bold shrink-0 disabled:opacity-50"
+                                  className="px-3 py-2 max-sm:min-h-[44px] max-sm:flex max-sm:items-center bg-brand-moss hover:bg-brand-clay text-white rounded-xl text-[9px] uppercase tracking-wider font-bold shrink-0 disabled:opacity-50"
                                 >
                                   Submit Link
                                 </button>
@@ -2216,13 +2216,13 @@ export default function TeacherDashboard({
                         onError={handleAvatarError(name)}
                       />
                     </div>
-                    <div className="flex-1 space-y-2">
+                    <div className="flex-1 min-w-0 space-y-2">
                       <input
                         type="file"
                         accept="image/*"
                         onChange={handleAvatarUpload}
                         disabled={avatarUploading}
-                        className="text-xs text-brand-charcoal/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-moss/10 file:text-brand-moss hover:file:bg-brand-moss/20 cursor-pointer"
+                        className="w-full max-w-full text-xs text-brand-charcoal/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-moss/10 file:text-brand-moss hover:file:bg-brand-moss/20 cursor-pointer"
                       />
                       {avatarUploading && (
                         <div className="flex items-center gap-2 mt-1">
@@ -2365,7 +2365,7 @@ export default function TeacherDashboard({
                       placeholder="Other subject (e.g. Tech Skills)"
                       value={customSubjectInput}
                       onChange={(e) => setCustomSubjectInput(e.target.value)}
-                      className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="flex-1 min-w-0 max-sm:min-h-[44px] bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     />
                     <button
                       type="button"
@@ -2378,7 +2378,7 @@ export default function TeacherDashboard({
                           setCustomSubjectInput('');
                         }
                       }}
-                      className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
+                      className="py-2 px-4 shrink-0 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
                     >
                       Add
                     </button>
@@ -2603,12 +2603,12 @@ export default function TeacherDashboard({
                           placeholder="e.g. 10:30 AM or 7:00 PM"
                           value={customTimeInputs[day] || ''}
                           onChange={(e) => setCustomTimeInputs(prev => ({ ...prev, [day]: e.target.value }))}
-                          className="flex-1 bg-white border border-brand-moss/15 rounded-lg px-2.5 py-1 text-[11px] font-mono text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                          className="flex-1 min-w-0 max-sm:min-h-[44px] bg-white border border-brand-moss/15 rounded-lg px-2.5 py-1 text-[11px] font-mono text-brand-charcoal focus:outline-none focus:border-brand-clay"
                         />
                         <button
                           type="button"
                           onClick={() => handleAddCustomTime(day)}
-                          className="px-3 py-1 bg-brand-moss hover:bg-brand-clay text-white rounded-lg text-[10px] font-heading font-bold uppercase tracking-wider transition-colors"
+                          className="px-3 py-1 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center shrink-0 bg-brand-moss hover:bg-brand-clay text-white rounded-lg text-[10px] font-heading font-bold uppercase tracking-wider transition-colors"
                         >
                           + Add Time
                         </button>
@@ -2750,14 +2750,14 @@ export default function TeacherDashboard({
                                   setLessonParentNotes('');
                                   setIsLessonNoteOpen(true);
                                 }}
-                                className="px-2.5 py-1 bg-brand-moss text-white rounded-lg text-[9px] font-mono font-bold hover:bg-brand-moss/90 transition-all shadow-xs cursor-pointer flex items-center gap-1"
+                                className="px-2.5 py-1 max-sm:min-h-[44px] bg-brand-moss text-white rounded-lg text-[9px] font-mono font-bold hover:bg-brand-moss/90 transition-all shadow-xs cursor-pointer flex items-center gap-1"
                               >
                                 <span>📝 Lesson Note</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); handleGenerateAiReport(student.name); }}
-                                className="px-2.5 py-1 bg-brand-clay text-white rounded-lg text-[9px] font-mono font-bold hover:bg-brand-clay/90 transition-all shadow-xs cursor-pointer"
+                                className="px-2.5 py-1 max-sm:min-h-[44px] bg-brand-clay text-white rounded-lg text-[9px] font-mono font-bold hover:bg-brand-clay/90 transition-all shadow-xs cursor-pointer"
                               >
                                 🪄 AI Report
                               </button>
@@ -2802,7 +2802,7 @@ export default function TeacherDashboard({
                     placeholder="Group Name (e.g. WAEC Math study group)"
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 focus:outline-none focus:border-brand-clay"
+                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -2811,11 +2811,11 @@ export default function TeacherDashboard({
                       placeholder="Fee (₦ per student)"
                       value={groupFee}
                       onChange={(e) => setGroupFee(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay"
                     />
                     <span className="text-[10px] text-brand-charcoal/60 self-center">System auto-splits cost</span>
                   </div>
-                  <button type="submit" className="w-full py-2.5 bg-brand-moss hover:bg-brand-clay text-white rounded-full font-heading font-bold uppercase text-[10px] tracking-wider transition-colors">
+                  <button type="submit" className="w-full py-2.5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-full font-heading font-bold uppercase text-[10px] tracking-wider transition-colors">
                     Create Group Class
                   </button>
                   {isGroupCreated && <span className="text-emerald-600 block text-[9px] font-mono text-center animate-pulse">✓ Group session scheduled. Invites ready!</span>}
@@ -2834,7 +2834,7 @@ export default function TeacherDashboard({
                   <button
                     type="button"
                     onClick={handleTemplateSuggest}
-                    className="bg-brand-clay text-white border border-brand-clay/35 py-1 px-3 rounded-full font-mono text-[8px] uppercase tracking-wider font-bold hover:scale-[1.03] transition-all cursor-pointer"
+                    className="bg-brand-clay text-white border border-brand-clay/35 py-1 px-3 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center rounded-full font-mono text-[8px] uppercase tracking-wider font-bold hover:scale-[1.03] transition-all cursor-pointer"
                   >
                     📋 Suggested Template
                   </button>
@@ -2846,7 +2846,7 @@ export default function TeacherDashboard({
                     <select
                       value={assignStudent}
                       onChange={(e) => setAssignStudent(e.target.value)}
-                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-brand-clay text-brand-charcoal"
+                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2 max-sm:min-h-[44px] text-white focus:outline-none focus:border-brand-clay text-brand-charcoal"
                     >
                       {roster.length > 0 ? (
                         roster.map(r => (
@@ -2866,7 +2866,7 @@ export default function TeacherDashboard({
                       value={assignTitle}
                       onChange={(e) => setAssignTitle(e.target.value)}
                       placeholder="e.g., Algebra Worksheet 2"
-                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/5 border border-brand-cream/10 rounded-xl px-4 py-2 max-sm:min-h-[44px] text-white focus:outline-none focus:border-brand-clay"
                     />
                   </div>
 
@@ -2883,7 +2883,7 @@ export default function TeacherDashboard({
 
                   <button
                     type="submit"
-                    className="btn-magnetic w-full py-2.5 px-4 rounded-full bg-white text-brand-charcoal font-bold hover:bg-white/90 transition-colors shadow-lg text-2xs uppercase tracking-wider"
+                    className="btn-magnetic w-full py-2.5 px-4 max-sm:min-h-[44px] rounded-full bg-white text-brand-charcoal font-bold hover:bg-white/90 transition-colors shadow-lg text-2xs uppercase tracking-wider"
                   >
                     Send to Student
                   </button>
@@ -3514,7 +3514,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Simultaneous Linear Equations: Substitution & Elimination"
                   value={lessonTopic}
                   onChange={(e) => setLessonTopic(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3552,7 +3552,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Complete questions 1 to 10 on Exercise 4B (Page 52)"
                   value={lessonHomework}
                   onChange={(e) => setLessonHomework(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3564,7 +3564,7 @@ export default function TeacherDashboard({
                   type="date"
                   value={lessonHomeworkDue}
                   onChange={(e) => setLessonHomeworkDue(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3577,7 +3577,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Tunde showed great mastery of algebraic substitution today. Please encourage him to practice the quadratic word problem independently."
                   value={lessonParentNotes}
                   onChange={(e) => setLessonParentNotes(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3661,7 +3661,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Samuel was very attentive and engaged today. We worked through factorizing quadratic expressions. He grasped standard problems quickly but needs slightly more practice with negative signs."
                   value={commClassSummary}
                   onChange={(e) => setCommClassSummary(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3674,7 +3674,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Quadratic equations, factor method, algebraic signs"
                   value={commTopics}
                   onChange={(e) => setCommTopics(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 
@@ -3687,7 +3687,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Complete Exercise 4B, Questions 1 to 10 on Page 42. Please ensure he writes out all steps before next lesson."
                   value={commHomework}
                   onChange={(e) => setCommHomework(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
                 <span className="text-[10px] text-brand-charcoal/50 block mt-1">
                   This homework prompt will be highlighted on the parent's dashboard and sent via WhatsApp.
@@ -3730,7 +3730,7 @@ export default function TeacherDashboard({
                   placeholder="e.g. Word problems and WAEC past examination drills"
                   value={commNextFocus}
                   onChange={(e) => setCommNextFocus(e.target.value)}
-                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-4 py-2.5 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                 />
               </div>
 

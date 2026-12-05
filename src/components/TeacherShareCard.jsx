@@ -93,7 +93,7 @@ export default function TeacherShareCard({ teacher }) {
     }
   };
 
-  const shareBtn = 'inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl text-[11px] font-bold transition-all';
+  const shareBtn = 'inline-flex items-center gap-1.5 py-2 px-3.5 max-sm:min-h-[44px] rounded-xl text-[11px] font-bold transition-all';
 
   return (
     <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">

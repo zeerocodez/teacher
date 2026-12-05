@@ -466,7 +466,7 @@ export default function TeacherPublicProfile({
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
                   aria-label="Previous Month"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -477,7 +477,7 @@ export default function TeacherPublicProfile({
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
                   aria-label="Next Month"
                 >
                   <ChevronRight className="w-4 h-4" />

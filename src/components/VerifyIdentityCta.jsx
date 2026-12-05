@@ -49,7 +49,7 @@ export default function VerifyIdentityCta() {
         <button
           type="button"
           onClick={() => scrollToVerificationCard()}
-          className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-white border border-sky-300 text-sky-900 rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all hover:bg-sky-100 shadow-xs"
+          className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-sky-300 text-sky-900 rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all hover:bg-sky-100 shadow-xs"
         >
           View Identity Check <ChevronRight className="w-3.5 h-3.5" />
         </button>
@@ -75,7 +75,7 @@ export default function VerifyIdentityCta() {
       <button
         type="button"
         onClick={() => scrollToVerificationCard()}
-        className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
+        className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
       >
         Verify Your Identity <ChevronRight className="w-3.5 h-3.5" />
       </button>

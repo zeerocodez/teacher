@@ -814,13 +814,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       onError={handleAvatarError(name || currentUser?.displayName)}
                     />
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <input
                       type="file"
                       accept="image/*"
                       onChange={(e) => handleFileUpload(e, 'image', setAvatar)}
                       disabled={uploadingState.type === 'image'}
-                      className="text-xs text-brand-charcoal/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-moss/5 file:text-brand-moss hover:file:bg-brand-moss/10"
+                      className="w-full max-w-full max-sm:min-h-[44px] text-xs text-brand-charcoal/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-moss/5 file:text-brand-moss hover:file:bg-brand-moss/10"
                     />
                     {uploadingState.type === 'image' && <span className="text-xs text-brand-clay ml-2">Uploading... {uploadingState.progress}%</span>}
                   </div>
@@ -1475,7 +1475,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <button
               onClick={handleNext}
               type="button"
-              className="flex-1 py-3 px-6 rounded-full bg-brand-moss hover:bg-brand-moss/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all"
+              className="flex-1 py-3 px-6 max-sm:min-h-[44px] rounded-full bg-brand-moss hover:bg-brand-moss/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all"
             >
               Next Step <ArrowRight className="w-4 h-4" />
             </button>

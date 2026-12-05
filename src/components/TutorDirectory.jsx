@@ -656,7 +656,7 @@ export default function TutorDirectory({
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 min-h-[44px] max-sm:min-w-[44px] px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             title="Refresh database records"
           >
             <RotateCcw className={`w-3.5 h-3.5 text-brand-clay ${loading ? 'animate-spin' : ''}`} />

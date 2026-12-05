@@ -2136,7 +2136,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </span>
             <button
               onClick={fetchAdminData}
-              className="font-mono text-[9px] uppercase tracking-wider text-brand-moss hover:text-brand-clay font-bold flex items-center gap-1.5 bg-brand-moss/5 hover:bg-brand-moss/10 px-3 py-1 rounded-full border border-brand-moss/10 transition-colors"
+              className="font-mono text-[9px] uppercase tracking-wider text-brand-moss hover:text-brand-clay font-bold flex items-center gap-1.5 bg-brand-moss/5 hover:bg-brand-moss/10 px-3 py-1 max-sm:min-h-[44px] rounded-full border border-brand-moss/10 transition-colors"
               title="Refresh telemetry metrics from server"
             >
               <RefreshCw className="w-3 h-3" /> Sync Live Stats
@@ -2658,8 +2658,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="space-y-8">
               {/* Automated 24h Escrow Release Engine & Holds */}
               <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <div className="flex justify-between items-start gap-4">
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+                  <div className="min-w-0">
                     <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">TIMED ESCROW PROTOCOL</span>
                     <h3 className="font-heading font-bold text-base text-brand-moss mt-0.5">Automated 24h Escrow Release</h3>
                     <p className="font-sans text-[11px] text-brand-charcoal/60 mt-0.5">
@@ -2669,7 +2669,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <button
                     onClick={handleTriggerEscrowCron}
                     disabled={isRunningEscrowCron}
-                    className="shrink-0 bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[9px] uppercase font-bold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                    className="shrink-0 max-sm:self-start max-sm:min-h-[44px] bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[9px] uppercase font-bold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isRunningEscrowCron ? 'animate-spin' : ''}`} />
                     {isRunningEscrowCron ? 'Running...' : 'Run Escrow Cron ⚡'}
@@ -2734,7 +2734,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       placeholder={`e.g. ${selectedCurrency === 'NGN' ? '10000' : '50'}`}
                       value={adminWithdrawAmount}
                       onChange={(e) => setAdminWithdrawAmount(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay"
                     />
                   </div>
                   <div>
@@ -2742,7 +2742,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <select
                       value={adminPayoutMethod}
                       onChange={(e) => setAdminPayoutMethod(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none"
                     >
                       <option value="Wise Bank Direct">Wise Bank Direct</option>
                       <option value="Paystack Bank Account">Paystack Bank Account</option>
@@ -2761,7 +2761,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             maxLength="10"
                             value={adminAccountNumber}
                             onChange={(e) => setAdminAccountNumber(e.target.value.replace(/\D/g, ''))}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
                           />
                         </div>
                         <div>
@@ -2772,7 +2772,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             placeholder="e.g. John Doe"
                             value={adminAccountName}
                             onChange={(e) => setAdminAccountName(e.target.value)}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
                           />
                         </div>
                         <div>
@@ -2793,7 +2793,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               ].find(b => b.code === val)?.name || 'GTBank';
                               setAdminSelectedBankName(bName);
                             }}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none text-xs"
+                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none text-xs"
                           >
                             <option value="058">Guaranty Trust Bank (GTBank)</option>
                             <option value="057">Zenith Bank</option>
@@ -2995,7 +2995,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   Mark each submitted practical against its module rubric and pass standard. A passed practical plus a passed quiz completes the module and unlocks the next one.
                 </p>
               </div>
-              <button onClick={fetchPracticalQueue} className="py-2 px-4 rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
+              <button onClick={fetchPracticalQueue} className="py-2 px-4 max-sm:min-h-[44px] rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
                 Refresh queue
               </button>
             </div>
@@ -3114,7 +3114,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="flex items-center gap-2">
               <button
                 onClick={downloadTeachersCsv}
-                className="py-1.5 px-3 rounded-lg border border-brand-moss/20 hover:bg-brand-moss hover:text-white text-brand-moss text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="py-1.5 px-3 max-sm:min-h-[44px] rounded-lg border border-brand-moss/20 hover:bg-brand-moss hover:text-white text-brand-moss text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Download Teachers CSV"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -3122,7 +3122,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </button>
               <button
                 onClick={fetchAdminData}
-                className="p-1.5 rounded-lg border border-brand-moss/10 hover:bg-brand-moss/5 text-brand-moss transition-colors cursor-pointer"
+                className="p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg border border-brand-moss/10 hover:bg-brand-moss/5 text-brand-moss transition-colors cursor-pointer"
                 title="Refresh from server"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -3168,7 +3168,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </p>
                         <button
                           onClick={() => showTeacherQueue('all')}
-                          className="mt-3 py-2 px-5 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase tracking-wider font-bold hover:bg-brand-moss/90 transition-all"
+                          className="mt-3 py-2 px-5 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase tracking-wider font-bold hover:bg-brand-moss/90 transition-all"
                         >
                           View All {applications.length} Registered Teachers →
                         </button>
@@ -3355,7 +3355,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 onChange={(e) => setTeacherEmailSubject(e.target.value)}
                                 placeholder="Subject"
                                 maxLength={200}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
                               />
                               <textarea
                                 value={teacherEmailMessage}
@@ -3363,7 +3363,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 placeholder="Write your message to this teacher…"
                                 rows={4}
                                 maxLength={5000}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
                               />
                               {teacherEmailResult && (
                                 <p className={`text-[11px] px-3 py-2 rounded-xl border ${teacherEmailResult.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
@@ -3395,7 +3395,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 onChange={(e) => setTeacherWhatsAppMessage(e.target.value)}
                                 placeholder="Type a message (optional — leave empty to just open the chat)"
                                 rows={3}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
                               />
                               <a
                                 href={buildWhatsAppLink(selectedApp.whatsapp, teacherWhatsAppMessage)}
@@ -4051,11 +4051,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <div>
                             <div className="flex items-start justify-between gap-3 mb-3">
                               <div className="flex items-center gap-3">
-                                <div className="relative">
+                                <div className="relative shrink-0">
                                   <img
                                     src={getTeacherAvatar(teacher.avatar, teacher.name)}
                                     alt={teacher.name}
-                                    className="w-14 h-14 rounded-full object-cover border-2 border-brand-moss/10"
+                                    className="w-14 h-14 min-w-[3.5rem] rounded-full object-cover border-2 border-brand-moss/10 shrink-0"
                                     onError={handleAvatarError(teacher.name)}
                                   />
                                   <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${
@@ -4791,13 +4791,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     placeholder="Search logs by recipient or subject..."
                     value={emailSearch}
                     onChange={(e) => setEmailSearch(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-full py-2.5 pl-4 pr-10 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-brand-clay focus:ring-1 focus:ring-brand-clay"
+                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-full py-2.5 pl-4 pr-10 max-sm:min-h-[44px] text-xs font-sans text-brand-charcoal focus:outline-none focus:border-brand-clay focus:ring-1 focus:ring-brand-clay"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={fetchEmailData}
-                  className="px-4 py-2 bg-brand-cream hover:bg-brand-moss/5 border border-brand-moss/10 rounded-full flex items-center justify-center text-brand-moss transition-colors"
+                  className="px-4 py-2 max-sm:min-w-[44px] max-sm:min-h-[44px] bg-brand-cream hover:bg-brand-moss/5 border border-brand-moss/10 rounded-full flex items-center justify-center text-brand-moss transition-colors"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${emailLogsLoading ? 'animate-spin' : ''}`} />
                 </button>
@@ -4873,7 +4873,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <select
                       value={selectedUserForWelcome}
                       onChange={(e) => setSelectedUserForWelcome(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     >
                       {platformUsers.length === 0 ? (
                         <option value="">No users found</option>
@@ -4915,7 +4915,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <select
                       value={selectedUserForNotif}
                       onChange={(e) => setSelectedUserForNotif(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     >
                       <option value="all">📢 All Users (Global Broadcast)</option>
                       {platformUsers.map(u => (
@@ -4935,7 +4935,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       placeholder="e.g. Scheduled Platform Maintenance Window"
                       value={notifTitle}
                       onChange={(e) => setNotifTitle(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     />
                   </div>
 
@@ -4980,7 +4980,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <select
                       value={annAudience}
                       onChange={(e) => { setAnnAudience(e.target.value); setAnnResult(null); }}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     >
                       <option value="approved_teachers">Approved teachers</option>
                       <option value="all_teachers">All teachers</option>
@@ -5001,7 +5001,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       type="text"
                       value={annSubject}
                       onChange={(e) => setAnnSubject(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     />
                   </div>
 
@@ -5223,7 +5223,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     placeholder="e.g. T829336365805594"
                     value={reconcileRef}
                     onChange={(e) => { setReconcileRef(e.target.value); setReconcileArmed(false); setReconcileResult(null); }}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 focus:outline-none focus:border-brand-clay text-xs font-mono"
+                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs font-mono"
                   />
                 </div>
 
@@ -5462,7 +5462,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
                 placeholder="Search parents by name, email, phone..."
-                className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-brand-clay"
+                className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-9 pr-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none focus:border-brand-clay"
               />
             </div>
           </div>
@@ -5576,7 +5576,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <button
                 type="button"
                 onClick={fetchTutorRequests}
-                className="py-2.5 px-4 rounded-full border border-brand-moss/15 hover:bg-brand-moss/5 text-brand-moss font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                className="py-2.5 px-4 max-sm:min-h-[44px] rounded-full border border-brand-moss/15 hover:bg-brand-moss/5 text-brand-moss font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingRequests ? 'animate-spin' : ''}`} />
                 <span>Refresh Feed</span>
@@ -5598,7 +5598,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 key={tab.id}
                 type="button"
                 onClick={() => setConciergeStatusFilter(tab.id)}
-                className={`py-1.5 px-4 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                className={`py-1.5 px-4 shrink-0 whitespace-nowrap max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   conciergeStatusFilter === tab.id
                     ? 'bg-brand-moss text-white shadow-xs'
                     : 'bg-white hover:bg-brand-cream border border-brand-moss/10 text-brand-charcoal/70'
@@ -6088,7 +6088,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <img
                                     src={getTeacherAvatar(t.avatar, t.name)}
                                     alt={t.name}
-                                    className="w-10 h-10 rounded-full object-cover border border-brand-moss/10"
+                                    className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-brand-moss/10 shrink-0"
                                     onError={handleAvatarError(t.name)}
                                   />
                                   <div className="min-w-0 flex-1 text-left">
@@ -6113,7 +6113,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           {/* 1-Click WhatsApp Proposal Dispatch */}
                           {selectedTutorsForProposal.length > 0 && (() => {
                             const pickedTutorObjects = applications.filter(t => selectedTutorsForProposal.includes(t.id || t.uid));
-                            const proposalMsg = `Hello ${req.parentName}! This is EduVista Africa Academic Advisors following up on your request for private tutoring in ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.lessonMode} - ${req.studentClass}).\n\nWe have audited and matched these verified educators for your child:\n\n${pickedTutorObjects.map((t, i) => `${i + 1}. *${t.name}* (${(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ from ${t.reviewsCount} parent review${t.reviewsCount === 1 ? '' : 's'} · ` : ''}verified educator)\n   Specializes in: ${Array.isArray(t.subjects) ? t.subjects.slice(0, 3).join(', ') : t.subjects}\n   Rate: ₦${(Number(t.rate) / 100).toLocaleString()}/hr (100% Escrow Protected)\n   Profile: https://eduvistar.com/teacher/${t.username || t.uid}\n`).join('\n')}\nWould you like us to schedule your child's 1st lesson test-drive with our Good Match Guarantee?`;
+                            const proposalMsg = `Hello ${req.parentName}! This is EduVista Africa Academic Advisors following up on your request for private tutoring in ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.lessonMode} - ${req.studentClass}).\n\nWe have audited and matched these verified educators for your child:\n\n${pickedTutorObjects.map((t, i) => `${i + 1}. *${t.name}* (${(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ from ${t.reviewsCount} parent review${t.reviewsCount === 1 ? '' : 's'} · ` : ''}verified educator)\n   Specializes in: ${Array.isArray(t.subjects) ? t.subjects.slice(0, 3).join(', ') : t.subjects}\n   Rate: ₦${(Number(t.rate) / 100).toLocaleString()}/hr (payment held in escrow)\n   Profile: https://eduvistar.com/teacher/${t.username || t.uid}\n`).join('\n')}\nWould you like us to schedule your child's 1st lesson test-drive?`;
 
                             return (
                               <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-moss/10">

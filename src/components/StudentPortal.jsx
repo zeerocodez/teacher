@@ -232,7 +232,7 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
             <button
               key={t}
               onClick={() => setActiveTab(t)}
-              className={`flex-1 py-2.5 rounded-full font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all duration-300 ${
+              className={`flex-1 py-2.5 max-sm:min-h-[44px] rounded-full font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all duration-300 ${
                 activeTab === t
                   ? 'bg-brand-moss text-white shadow-md'
                   : 'text-brand-moss hover:bg-brand-moss/5'
@@ -345,7 +345,7 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
                           {item.actionLabel && !item.completed && (
                             <button 
                               type="button"
-                              className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-extrabold hover:underline block text-left"
+                              className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-extrabold hover:underline block text-left max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center"
                             >
                               {item.actionLabel} →
                             </button>

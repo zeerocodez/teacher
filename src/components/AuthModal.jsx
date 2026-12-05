@@ -1096,7 +1096,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       {/* Modal Container */}
       <div className="relative bg-brand-cream border border-brand-moss/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
         {/* Close Button */}
-        <button onClick={onClose} className="absolute top-5 right-5 sm:top-6 sm:right-6 text-brand-moss/60 hover:text-brand-moss cursor-pointer">
+        <button onClick={onClose} className="absolute top-2 right-2 sm:top-3 sm:right-3 p-3 text-brand-moss/60 hover:text-brand-moss cursor-pointer" aria-label="Close">
           <X className="w-5 h-5" />
         </button>
 
@@ -1108,7 +1108,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         <div className="flex bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1 mb-4">
           <button
             onClick={() => { setActiveTab('login'); setError(''); }}
-            className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 ${
+            className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 max-sm:min-h-[44px] ${
               activeTab === 'login'
                 ? 'bg-brand-moss text-white shadow-md'
                 : 'text-brand-moss hover:bg-brand-moss/5'
@@ -1118,7 +1118,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           </button>
           <button
             onClick={() => { setActiveTab('register'); setError(''); }}
-            className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 ${
+            className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 max-sm:min-h-[44px] ${
               activeTab === 'register'
                 ? 'bg-brand-moss text-white shadow-md'
                 : 'text-brand-moss hover:bg-brand-moss/5'
@@ -1176,7 +1176,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                     />
                   </div>
                 </div>
@@ -1233,7 +1233,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                     />
                   </div>
                 </div>
@@ -1247,7 +1247,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="••••••••"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                     />
                   </div>
                 </div>
@@ -1287,7 +1287,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                   />
                 </div>
               </div>
@@ -1302,7 +1302,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
                   />
                 </div>
               </div>
@@ -1311,7 +1311,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <button
                   type="button"
                   onClick={() => { setAuthView('forgot'); setError(''); }}
-                  className="text-brand-clay font-bold text-xs hover:underline cursor-pointer"
+                  className="text-brand-clay font-bold text-xs hover:underline cursor-pointer max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mr-2"
                 >
                   Forgot password?
                 </button>
@@ -1660,7 +1660,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           type="button"
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full py-2.5 sm:py-3 rounded-full border border-brand-moss/20 hover:border-brand-moss/45 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm cursor-pointer hover:shadow-md"
+          className="w-full py-2.5 sm:py-3 max-sm:min-h-[44px] rounded-full border border-brand-moss/20 hover:border-brand-moss/45 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm cursor-pointer hover:shadow-md"
         >
           <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
             <path

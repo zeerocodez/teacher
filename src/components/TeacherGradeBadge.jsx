@@ -27,7 +27,7 @@ export function TeacherGradeBadge({ teacher, showWhy = true, size = 'md' }) {
         </span>
         {showWhy && (
           <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-bold underline-offset-2 hover:underline ${CHIP[g.colour]}`}>
+            className={`rounded-full border px-2.5 py-1 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center text-[11px] font-bold underline-offset-2 hover:underline ${CHIP[g.colour]}`}>
             Why this grade?
           </button>
         )}

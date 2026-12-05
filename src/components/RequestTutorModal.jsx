@@ -729,7 +729,7 @@ export default function RequestTutorModal({ isOpen, onClose, requestSeed = null,
                       value={customSubjectInput}
                       onChange={(e) => setCustomSubjectInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomSubject(e); }}
-                      className="flex-1 min-h-[44px] bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="flex-1 min-w-0 min-h-[44px] bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
                     />
                     <button
                       type="button"

@@ -1174,7 +1174,7 @@ export default function ParentDashboard({
           <button
             type="button"
             onClick={() => setGuidePref('open')}
-            className="font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss underline decoration-brand-clay decoration-2 underline-offset-4 transition-colors hover:text-brand-clay"
+            className="font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss underline decoration-brand-clay decoration-2 underline-offset-4 transition-colors hover:text-brand-clay max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mx-2"
           >
             Show the steps again
           </button>
@@ -1196,7 +1196,7 @@ export default function ParentDashboard({
               <button
                 type="button"
                 onClick={() => setGuidePref('closed')}
-                className="flex items-center gap-1 rounded-full border border-brand-moss/15 px-3 py-1.5 font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss transition-colors hover:border-brand-clay/40 hover:text-brand-clay"
+                className="flex items-center gap-1 rounded-full border border-brand-moss/15 px-3 py-1.5 max-sm:min-h-[44px] font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss transition-colors hover:border-brand-clay/40 hover:text-brand-clay"
               >
                 Hide steps <ChevronDown className="h-3.5 w-3.5 rotate-180" />
               </button>
@@ -1273,7 +1273,7 @@ export default function ParentDashboard({
               {onBack && (
                 <button 
                   onClick={onBack}
-                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 px-3.5 py-1.5 rounded-full border border-brand-moss/10 transition-colors"
+                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full border border-brand-moss/10 transition-colors"
                 >
                   ← Home
                 </button>
@@ -1284,7 +1284,7 @@ export default function ParentDashboard({
                     setActiveTab('progress');
                     window.location.hash = '#dashboard';
                   }}
-                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-clay bg-brand-clay/10 hover:bg-brand-clay hover:text-white px-3.5 py-1.5 rounded-full transition-all"
+                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-clay bg-brand-clay/10 hover:bg-brand-clay hover:text-white px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full transition-all"
                 >
                   ← Academic Overview
                 </button>
@@ -1298,14 +1298,14 @@ export default function ParentDashboard({
               {currentUser?.displayName ? `Welcome back, ${currentUser.displayName}` : 'Parent Dashboard'}
             </h1>
             <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-2xl leading-relaxed">
-              Track student cognitive insights, book vetted private tutors, and manage secure 100% escrow-protected lesson payments.
+              Track student cognitive insights, book vetted private tutors, and manage escrow-held lesson payments.
             </p>
           </div>
 
           {/* Contextual Action & Status Chips (Zero Repetition) */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {/* Active Student Selector / Adder */}
-            <div className="bg-white border border-brand-moss/15 rounded-2xl p-2.5 px-3.5 shadow-xs flex items-center gap-2.5">
+            <div className="bg-white border border-brand-moss/15 rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-brand-moss/10 text-brand-moss flex items-center justify-center shrink-0">
                 <GraduationCap className="w-5 h-5 text-brand-clay" />
               </div>
@@ -1317,7 +1317,7 @@ export default function ParentDashboard({
                   <select
                     value={selectedChild}
                     onChange={(e) => setSelectedChild(e.target.value)}
-                    className="font-heading font-bold text-xs text-brand-moss bg-transparent border-0 p-0 cursor-pointer focus:outline-none"
+                    className="font-heading font-bold text-xs text-brand-moss bg-transparent border-0 p-0 max-sm:min-h-[44px] cursor-pointer focus:outline-none"
                   >
                     {students.map(s => (
                       <option key={s.uid || s.id} value={s.uid || s.id}>{s.isSelf ? `${s.name} (You)` : s.name}</option>
@@ -1333,7 +1333,7 @@ export default function ParentDashboard({
                 type="button"
                 onClick={openAddChild}
                 title="Add Another Child Profile"
-                className="ml-1 p-1.5 rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss text-xs font-bold transition-colors cursor-pointer"
+                className="ml-1 p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss text-xs font-bold transition-colors cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4 text-brand-clay" />
               </button>
@@ -1343,7 +1343,7 @@ export default function ParentDashboard({
             <button 
               type="button"
               onClick={() => setActiveTab('billing')}
-              className={`bg-white border rounded-2xl p-2.5 px-3.5 shadow-xs flex items-center gap-2.5 transition-all cursor-pointer hover-lift text-left ${
+              className={`bg-white border rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5 transition-all cursor-pointer hover-lift text-left ${
                 activeTab === 'billing' ? 'border-brand-clay ring-2 ring-brand-clay/20' : 'border-brand-moss/15 hover:border-brand-clay/40'
               }`}
               title="Click to view billing, bank transfer details & deposit"
@@ -1396,14 +1396,14 @@ export default function ParentDashboard({
                 label: 'Billing & Topup',
                 subtitle: 'Flutterwave & Escrow',
                 icon: CreditCard,
-                badge: '100% Protected'
+                badge: 'Wallet & Escrow'
               },
               {
                 id: 'disputes',
                 label: 'Disputes & Support',
                 subtitle: '24/7 Resolution',
                 icon: ShieldCheck,
-                badge: 'Zero Risk'
+                badge: 'Raise & Track'
               }
             ].map((tab, idx) => {
               const Icon = tab.icon;
@@ -1451,7 +1451,7 @@ export default function ParentDashboard({
                     }`}>
                       {tab.label}
                     </span>
-                    <span className={`font-sans text-[11px] block mt-0.5 truncate ${
+                    <span className={`font-sans text-[11px] block mt-0.5 sm:truncate ${
                       isActive ? 'text-white/80' : 'text-brand-charcoal/50'
                     }`}>
                       {tab.subtitle}
@@ -1650,7 +1650,7 @@ export default function ParentDashboard({
                         Next Upcoming Class
                       </span>
                       <span className="font-mono text-2xs text-white/60">
-                        100% Escrow Protected
+                        Held in Escrow
                       </span>
                     </div>
                     <h3 className="font-heading font-bold text-xl md:text-2xl text-white">
@@ -1683,14 +1683,14 @@ export default function ParentDashboard({
                     <button
                       type="button"
                       onClick={() => handleAddToGoogleCalendar(nextSession)}
-                      className="px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors"
+                      className="px-4 py-3 max-sm:min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors"
                     >
                       Add to Calendar
                     </button>
                     <button
                       type="button"
                       onClick={() => onTeacherSelect ? onTeacherSelect(nextSession.teacherId) : (onOpenChat && onOpenChat(nextSession))}
-                      className="px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-3 max-sm:min-h-[44px] rounded-full bg-white/10 hover:bg-white/20 text-white font-heading font-bold text-xs uppercase tracking-wider border border-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <UserCheck className="w-3.5 h-3.5" /> View Profile
                     </button>
@@ -1739,7 +1739,7 @@ export default function ParentDashboard({
                   <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SELECT STUDENT</span>
                   <button
                     onClick={openAddChild}
-                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline"
+                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline max-sm:min-h-[44px] max-sm:px-2 max-sm:-my-3 max-sm:-mr-2"
                   >
                     <PlusCircle className="w-3.5 h-3.5" /> Add Child Profile
                   </button>
@@ -1805,7 +1805,7 @@ export default function ParentDashboard({
                       <button
                         key={sId}
                         onClick={() => setSelectedChild(sId)}
-                        className={`flex-1 min-w-[120px] py-3 px-4 rounded-xl border text-center font-heading font-bold text-xs transition-all duration-300 ${
+                        className={`flex-1 min-w-[120px] py-3 px-4 max-sm:min-h-[44px] rounded-xl border text-center font-heading font-bold text-xs transition-all duration-300 ${
                           isSelected
                             ? 'border-brand-moss bg-brand-moss/5 text-brand-moss shadow-xs'
                             : 'border-brand-moss/10 hover:border-brand-moss/20 text-brand-charcoal'
@@ -2017,15 +2017,15 @@ export default function ParentDashboard({
               <div className="space-y-4">
                 {studentSessions.map((session) => (
                   <div key={session.id} className="bg-brand-cream/30 border border-brand-moss/5 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover-lift">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0 w-full">
                       <img 
                         src={getTeacherAvatar(session.avatar, session.teacherName)} 
                         alt={session.teacherName || 'Tutor'} 
-                        className="w-10 h-10 rounded-full object-cover border border-brand-moss/10"
+                        className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-brand-moss/10 shrink-0"
                         onError={handleAvatarError(session.teacherName)}
                       />
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="font-heading font-bold text-sm text-brand-moss">
                             {session.teacherName}
                           </h4>
@@ -2198,9 +2198,9 @@ export default function ParentDashboard({
                             there is no arrival left to verify. */}
                         {session.status !== 'Completed' && session.status !== 'No Show' && (
                           <div className="mt-3 p-3 bg-brand-cream/80 border border-brand-moss/15 rounded-xl flex items-center justify-between gap-3">
-                            <div>
+                            <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
-                                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                                <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
                                 <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">Lesson Arrival Handshake PIN</span>
                               </div>
                               <span className="text-[10px] text-brand-charcoal/70 block mt-0.5">
@@ -2630,11 +2630,11 @@ export default function ParentDashboard({
                         placeholder="Type submission response link..." 
                         value={submissionText[a.id] || ''}
                         onChange={(e) => setSubmissionText(prev => ({ ...prev, [a.id]: e.target.value }))}
-                        className="flex-1 bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                        className="flex-1 min-w-0 max-sm:min-h-[44px] bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
                       />
                       <button
                         type="submit"
-                        className="btn-magnetic bg-brand-moss hover:bg-brand-clay text-white px-4 py-2 rounded-xl font-heading font-bold text-xs uppercase tracking-wider"
+                        className="btn-magnetic shrink-0 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-brand-moss hover:bg-brand-clay text-white px-4 py-2 rounded-xl font-heading font-bold text-xs uppercase tracking-wider"
                       >
                         Submit
                       </button>
@@ -3181,7 +3181,7 @@ export default function ParentDashboard({
                       setTopupCurrency(newCur);
                       setTopupAmount(newCur === 'NGN' ? '10000' : '50');
                     }}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 text-xs focus:outline-none text-brand-charcoal font-bold"
+                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 max-sm:min-h-[44px] text-xs focus:outline-none text-brand-charcoal font-bold"
                   >
                     <option value="NGN">Nigerian Naira (NGN ₦)</option>
                     <option value="USD">US Dollar (USD $)</option>
@@ -3209,7 +3209,7 @@ export default function ParentDashboard({
                           key={p.value}
                           type="button"
                           onClick={() => setTopupAmount(p.value)}
-                          className={`py-3 rounded-xl border font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 ${
+                          className={`py-3 max-sm:min-h-[44px] rounded-xl border font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 ${
                             topupAmount === p.value
                               ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal shadow-sm'
                               : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
@@ -3254,7 +3254,7 @@ export default function ParentDashboard({
                         key={method.id}
                         type="button"
                         onClick={() => setTopupMethod(method.id)}
-                        className={`py-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 ${
+                        className={`py-3 max-sm:min-h-[44px] rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 ${
                           topupMethod === method.id
                             ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal shadow-sm'
                             : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
