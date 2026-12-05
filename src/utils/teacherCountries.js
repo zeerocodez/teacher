@@ -3,21 +3,29 @@
  * "build the country step in teacher registration that routes
  * non-Nigerians to the waitlist instead of the NIN/bank walls").
  *
- * One list, consumed by BOTH sides: the registration form and the
- * teacher waitlist form on the client, and the waitlist endpoint /
- * registration guards on the server (server/server.js imports this
- * module directly, the same pattern as curricula / gradeLevels).
+ * One list, consumed by BOTH sides: the registration country
+ * pickers on the client, and the waitlist endpoint on the server
+ * (server/server.js imports this module directly, the same pattern
+ * as curricula / gradeLevels).
+ *
+ * UPDATE (5 Dec 2026): Emmanuel OPENED non-Nigerian onboarding —
+ * document verification had been retired and the application itself
+ * is country-neutral — so the waitlist gate this module originally
+ * powered was removed from registration (client and server). The
+ * ring classifier remains only to stamp entries recorded by the
+ * retained teacher-waitlist endpoint (the admin demand map); it
+ * gates NOTHING. isNonNigerianCountry below drives the
+ * payout-availability disclosure in onboarding and the dashboard
+ * (payouts to bank accounts outside Nigeria are being set up and
+ * are not live yet).
  *
  * The rings come from the teacher-rings policy in the international
  * expansion plan (~/workspace/growth/INTERNATIONAL_EXPANSION_PLAN.md,
  * "Addendum — Supply-Side Policy"):
- *   Ring 1 — Nigeria: registration is OPEN; the full existing flow
- *     (account, onboarding, Dojah NIN verification, Nigerian bank
- *     payout setup) applies.
- *   Ring 2 — Other African countries: registration opens in a later
- *     phase; applicants join the waitlist today.
- *   Ring 3 — Everywhere else: exception-only by the policy; applicants
- *     join the waitlist today.
+ *   Ring 1 — Nigeria.
+ *   Ring 2 — Other African countries.
+ *   Ring 3 — Everywhere else.
+ * (Registration is open in all three rings since 5 Dec 2026.)
  *
  * The ring is ALWAYS recomputed from the country by the server —
  * a client-sent ring is never trusted (the waitlist endpoint ignores
@@ -129,13 +137,29 @@ export function isNigeria(value) {
 }
 
 /**
+ * True only when the value names a KNOWN country that is not
+ * Nigeria. Blank or unrecognised values answer false: a legacy
+ * record with no country on file keeps the platform's standing
+ * default (Nigeria) rather than being treated as foreign. Drives
+ * the payout-availability disclosure for non-Nigerian teachers —
+ * payouts to bank accounts outside Nigeria are being set up and are
+ * not live yet, so those teachers are shown that factual state
+ * instead of the Nigerian bank-account form.
+ */
+export function isNonNigerianCountry(value) {
+  const canonical = normalizeCountry(value);
+  return canonical !== null && canonical !== RING_1_COUNTRY;
+}
+
+/**
  * The teacher-rings classification for a country value:
- *   1 — Nigeria (registration open)
- *   2 — another African country (waitlist; opens in a later phase)
- *   3 — everywhere else, including unrecognised values (waitlist;
- *       exception-only by policy)
+ *   1 — Nigeria
+ *   2 — another African country
+ *   3 — everywhere else, including unrecognised values
  * Matching is exact after normalisation — 'Niger' is Ring 2, never
- * confused with 'Nigeria'.
+ * confused with 'Nigeria'. Retained for the waitlist demand map;
+ * registration no longer consults it (opened to all countries,
+ * 5 Dec 2026).
  */
 export function ringForCountry(value) {
   const canonical = normalizeCountry(value);

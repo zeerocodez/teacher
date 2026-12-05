@@ -74,7 +74,7 @@ import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYears
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
 import { normalizeRequestCurriculum, sanitizeTeacherCurricula, cleanYearGroupLabel, curriculumLabel } from '../src/utils/curricula.js';
 import { sanitizeGradeLevels } from '../src/utils/homeLevels.js';
-import { ringForCountry, cleanWaitlistCountry } from '../src/utils/teacherCountries.js';
+import { ringForCountry, cleanWaitlistCountry, normalizeCountry } from '../src/utils/teacherCountries.js';
 import { ALL_SUBJECTS } from '../src/utils/subjectCatalogue.js';
 
 dotenv.config();
@@ -871,23 +871,13 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     const sanitizedDisplayName = sanitizeText(displayName);
     const sanitizedCountry = country ? sanitizeText(country) : "Nigeria";
 
-    // Teacher-rings gate (3 Dec 2026): teacher registration is open
-    // for Nigeria only — the onboarding behind it (Dojah NIN
-    // verification, Nigerian bank payout setup) is Nigerian by
-    // construction. A non-Nigerian teacher is refused HERE, before any
-    // user or teacher record exists, and routed to the waitlist
-    // (POST /api/teacher-waitlist) instead of half-registering and
-    // failing later against machinery that was never built for them.
-    // The client diverts before this point; this is the guarantee for
-    // every other caller. Parent registration is untouched — parents
-    // abroad are the diaspora market, not a supply-side ring.
-    if (role === 'Teacher' && ringForCountry(sanitizedCountry) !== 1) {
-      return res.status(403).json({
-        error: `Teacher registration hasn't opened for ${sanitizedCountry} yet. Join the teacher waitlist and we'll email you as soon as it does.`,
-        code: 'TEACHER_WAITLIST',
-        waitlist: { country: sanitizedCountry, ring: ringForCountry(sanitizedCountry) },
-      });
-    }
+    // Teacher registration is open to teachers in EVERY country
+    // (Emmanuel, 5 Dec 2026 — non-Nigerian onboarding opened): the
+    // 3 Dec teacher-rings waitlist gate that refused a non-Nigerian
+    // Teacher here was removed once document verification was retired
+    // and the application itself became country-neutral. The country
+    // is stored on the record as supplied; payout availability by
+    // country is disclosed in onboarding, never enforced here.
 
     // Duplicate check — guarded (see guardedUsersLookup): a miss from
     // a blind users cache must not green-light inserting a second
@@ -1189,23 +1179,13 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
       if (!usersCacheTrusted) {
         return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
       }
-      // A waitlisted teacher has NO account by design (see
-      // /api/teacher-waitlist) — tell them their actual status
-      // instead of a bare "account not found", so a returning
-      // waitlistee lands on their waitlist status rather than
-      // wondering whether their registration vanished. Only on
-      // evidence: the waitlist collection must have loaded cleanly,
-      // otherwise the generic message stands rather than a guess.
-      if (getCollectionLoadState()['teacher_waitlist']?.status === 'ok') {
-        const waitlistEntry = db.findOne('teacher_waitlist', e => (e.email || '').toLowerCase() === String(email).trim().toLowerCase());
-        if (waitlistEntry) {
-          return res.status(401).json({
-            error: `This email is on our teacher waitlist for ${waitlistEntry.country} — teacher registration hasn't opened for your country yet, so there's no account to sign in to. We'll email you as soon as it opens.`,
-            code: 'TEACHER_WAITLISTED',
-            waitlist: { country: waitlistEntry.country, ring: waitlistEntry.ring },
-          });
-        }
-      }
+      // No waitlist special case here any more (removed 5 Dec 2026
+      // with the rings gate): teacher registration is open in every
+      // country, so an email that only ever joined the teacher
+      // waitlist has no account — and the honest answer is the
+      // generic one, which now points at a registration that will
+      // actually accept them. Their waitlist entry itself is left
+      // intact in the teacher_waitlist collection (admin demand map).
       return res.status(401).json({ error: "Account not found. Please register." });
     }
 
@@ -1476,20 +1456,12 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     // 3. Auto-create user with requested role
     let finalRole = requestedRole === 'Teacher' ? 'Teacher' : 'Parent';
 
-    // Teacher-rings gate (3 Dec 2026), the same rule as
-    // /auth/register: a NEW Teacher account is never auto-created for
-    // a non-Nigerian country — the applicant belongs on the waitlist
-    // (POST /api/teacher-waitlist). Only an explicitly supplied
-    // country is judged; an absent one keeps the legacy default
-    // below. The client diverts before calling; this is the backstop.
-    if (finalRole === 'Teacher' && typeof req.body.country === 'string' && req.body.country.trim() && ringForCountry(req.body.country) !== 1) {
-      const waitlistCountry = cleanWaitlistCountry(req.body.country);
-      return res.status(403).json({
-        error: `Teacher registration hasn't opened for ${waitlistCountry} yet. Join the teacher waitlist and we'll email you as soon as it does.`,
-        code: 'TEACHER_WAITLIST',
-        waitlist: { country: waitlistCountry, ring: ringForCountry(waitlistCountry) },
-      });
-    }
+    // The country the completion form supplied, canonicalised — the
+    // record must carry the teacher's REAL country, never a hardcoded
+    // "Nigeria" (the 3 Dec rings gate that refused non-Nigerian
+    // Teachers here was removed 5 Dec 2026; an absent or unrecognised
+    // country keeps the legacy default).
+    const resolvedCountry = normalizeCountry(typeof req.body.country === 'string' ? req.body.country : '') || 'Nigeria';
 
     const userUid = verifiedUid;
     const newUser = await db.insert('users', {
@@ -1498,7 +1470,7 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
       displayName: verifiedName,
       role: finalRole,
       roles: capabilitiesFor({ role: finalRole }),
-      country: "Nigeria",
+      country: resolvedCountry,
       status: "active",
       avatar: cleanAvatar,
       photoURL: cleanAvatar,
@@ -1522,7 +1494,7 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
         uid: userUid,
         username: finalUsername,
         name: verifiedName,
-        location: "Nigeria",
+        location: resolvedCountry,
         subjects: [],
         curricula: [],
         rate: 500000,

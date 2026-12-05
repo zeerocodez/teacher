@@ -18,6 +18,7 @@ import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
 import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, getApplicationProgress } from '../utils/teacherApplication';
+import { isNonNigerianCountry } from '../utils/teacherCountries';
 
 // ── The application (Emmanuel, 5 Dec 2026 — the Tuteria-type process) ───────
 // Seven sections in three stages, mirroring Tuteria's tutor application:
@@ -40,6 +41,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Live FX: the rate-form ₦↔$ hints convert at the server's resolved
   // rate when it has landed (the constant inside the helpers until then).
   const fx = useFxRates();
+  // Payout availability by country (5 Dec 2026): a teacher whose
+  // account country is a known non-Nigeria country gets the factual
+  // payout disclosure where the bank form would stand — payouts to
+  // bank accounts outside Nigeria are being set up and are not live
+  // yet, and the Nigerian bank-resolution form can never serve them.
+  const nonNigerianTeacher = isNonNigerianCountry(currentUser?.country);
   // Session continuity: a wizard interrupted by a tab reload resumes
   // at the same step with the same entries (utils/continuity.js). The
   // draft holds the teacher's newest UNSAVED edits, so it is applied
@@ -1229,18 +1236,31 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
               {/* Payout bank account (Build 4): optional here — payouts
                   stay paused until a verified account is on file, here
-                  or later from the dashboard's Payout Settings. */}
+                  or later from the dashboard's Payout Settings. For a
+                  non-Nigerian teacher the bank form is replaced by the
+                  payout disclosure (5 Dec 2026): there is no Nigerian
+                  account to resolve, and no payout details exist for
+                  their country yet — nothing about the application
+                  itself turns on it. */}
               <div>
                 <label className={labelClass}>Payout Bank Account <span className="font-sans normal-case tracking-normal text-brand-charcoal/50">(optional — or add it later from your dashboard)</span></label>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
-                  The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
-                </p>
-                <BankAccountForm
-                  mode="collect"
-                  getAuthHeaders={getAuthHeaders}
-                  savedAccount={persistedRecord?.bankAccount || null}
-                  onStateChange={setBankFormState}
-                />
+                {nonNigerianTeacher ? (
+                  <p className="font-sans text-[11px] text-brand-charcoal/70 leading-relaxed bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3.5 py-3">
+                    Payouts to bank accounts outside Nigeria are being set up and are not live yet, so there are no payout details to add for your country today. Teachers in Nigeria are paid to a Nigerian bank account. You can complete your application as normal — payouts for your country begin once they are live.
+                  </p>
+                ) : (
+                  <>
+                    <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                      The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
+                    </p>
+                    <BankAccountForm
+                      mode="collect"
+                      getAuthHeaders={getAuthHeaders}
+                      savedAccount={persistedRecord?.bankAccount || null}
+                      onStateChange={setBankFormState}
+                    />
+                  </>
+                )}
               </div>
             </div>
           </div>
