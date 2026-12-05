@@ -72,6 +72,8 @@ const vettedShape = {
   subjectQualifications: { 'Literature-in-English': 'B.A. Literature, 6 years teaching it' },
   availability: { Monday: ['10:00 AM'] },
   interviewAnswer: LONG_ANSWER_L2,
+  examBodies: ['WAEC'],
+  curricula: ['Nigerian (NERDC)'],
   introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   photoStandardMet: true,
   name: 'Modesayo Okeniyi',

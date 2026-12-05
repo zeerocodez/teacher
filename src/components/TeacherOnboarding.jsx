@@ -396,16 +396,19 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     languages,
     location,
     cities: parseList(citiesText),
+    neighborhoods: parseList(neighborhoodsText),
     avatar,
     lessonModes,
     yearsExperience: normalizeYearsExperience(yearsExperience),
     qualification,
     qualificationInstitution,
+    examBodies,
     subjectQualifications,
     bio,
     rate: Math.round((Number(rate) || 0) * 100),
     availability,
     subjects: selectedSubjects,
+    curricula: selectedCurricula,
     interviewAnswer,
     introVideoYoutubeUrl,
   });
@@ -452,6 +455,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Please choose how you deliver lessons — online, home tutoring, or both.');
         return;
       }
+      // Every field is required (Emmanuel, 5 Dec 2026): the cities
+      // are this step's own field — the location line on step 1 no
+      // longer stands in for them.
+      if (parseList(citiesText).length === 0) {
+        setError('Please list the cities you cover — separate them with commas.');
+        return;
+      }
+      if (lessonModes.includes('home') && parseList(neighborhoodsText).length === 0) {
+        setError('You offer home lessons — please list the neighbourhoods you cover so parents near you can find you.');
+        return;
+      }
     }
     if (step === 3) {
       // Years of experience is teacher-declared and required: the
@@ -470,6 +484,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       }
       if (!qualificationInstitution.trim()) {
         setError('Please state the institution that awarded your highest qualification.');
+        return;
+      }
+      if (examBodies.length === 0) {
+        setError('Please pick at least one exam body you prepare students for.');
         return;
       }
     }
@@ -513,6 +531,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       const missingBasis = selectedSubjects.find(s => !String(subjectQualifications[s] || '').trim());
       if (missingBasis) {
         setError(`Please say how you are qualified to teach ${missingBasis} — a degree, a certification, or your years teaching it.`);
+        return;
+      }
+      if (selectedCurricula.length === 0) {
+        setError('Please pick at least one curriculum you can teach — the school systems your lessons follow.');
         return;
       }
     }
@@ -573,6 +595,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     if (isPlatformBioBoilerplate(bio)) {
       setError(bioBoilerplateMessage());
       setStep(4);
+      return;
+    }
+    // Every field is required (Emmanuel, 5 Dec 2026): the submit is
+    // gated on the SAME derivation the server applies to the saved
+    // record — an application with any stage outstanding does not go
+    // in. The teacher is routed to the first incomplete section.
+    if (!formProgress.complete) {
+      const firstMissing = formProgress.missing[0];
+      const stepForStage = { personal: 1, location: 2, qualifications: 3, profile: 4, subjects: 5, interview: 6, video: 6 };
+      setError(`Your application is ${formProgress.percent}% complete — "${firstMissing.label}" is still outstanding: ${firstMissing.detail}`);
+      setStep(stepForStage[firstMissing.key] || 1);
       return;
     }
     setLoading(true);
@@ -791,8 +824,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Social / Professional Profiles — at least ONE required</label>
-                  <p className="text-[10px] text-brand-charcoal/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — any one active profile counts.</p>
+                  <label className={labelClass}>Social / Professional Profiles (optional)</label>
+                  <p className="text-[10px] text-brand-charcoal/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — add any you have; none is required.</p>
                   <div className="space-y-2">
                     <input
                       type="url"

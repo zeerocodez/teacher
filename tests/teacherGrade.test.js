@@ -23,6 +23,8 @@ const completionFields = {
   yearsExperience: 6,
   qualification: 'B.Ed Mathematics',
   qualificationInstitution: 'University of Lagos',
+  examBodies: ['WAEC'],
+  curricula: ['Nigerian (NERDC)'],
   subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 6 years teaching it' },
   availability: { Monday: ['10:00 AM'] },
   interviewAnswer: LONG_ANSWER,
@@ -145,6 +147,8 @@ test('Grade B: production-shaped legacy teacher has no grade until her applicati
     yearsExperience: 6,
     qualification: 'B.A. Literature',
     qualificationInstitution: 'University of Lagos',
+    examBodies: ['WAEC'],
+    curricula: ['Nigerian (NERDC)'],
     subjectQualifications: {
       'Literature-in-English': 'B.A. Literature, 6 years teaching it',
       'Creative Writing and Book authoring': 'Published author and writing coach',

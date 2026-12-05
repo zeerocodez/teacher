@@ -51,7 +51,7 @@ import ScrollSliderRow from './ScrollSliderRow';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
-import { getApplicationProgress } from '../utils/teacherApplication';
+import { getApplicationProgress, isYouTubeVideoUrl } from '../utils/teacherApplication';
 import { levelLabel } from '../utils/gradeLevels';
 import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks } from '../utils/vettingPrechecks';
@@ -3758,6 +3758,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1">
                           <Video className="w-4 h-4 text-brand-clay" /> Video Introduction Material
                         </h5>
+                        {/* State label (5 Dec 2026): the player below plays
+                            the record's videoUrl, which for pre-redesign
+                            teachers is a legacy uploaded file — while the
+                            application stage counts only the YouTube link.
+                            Say which state this record is in, so a playing
+                            video beside an outstanding stage never reads
+                            as a contradiction. */}
+                        {isYouTubeVideoUrl(selectedApp.introVideoYoutubeUrl) ? (
+                          <p className="font-sans text-[10px] font-bold text-emerald-700 mb-2">YouTube intro video — the link this application counts.</p>
+                        ) : isYouTubeVideoUrl(selectedApp.videoUrl) ? (
+                          <p className="font-sans text-[10px] font-bold text-brand-clay mb-2">YouTube video saved on the profile — the application link itself is still outstanding.</p>
+                        ) : selectedApp.videoUrl ? (
+                          <p className="font-sans text-[10px] font-bold text-brand-clay mb-2">Uploaded video (legacy) — YouTube link still outstanding.</p>
+                        ) : null}
                         {selectedApp.videoUrl ? (
                           <TeacherVideoPlayer videoUrl={selectedApp.videoUrl} teacherName={selectedApp.name} />
                         ) : (
