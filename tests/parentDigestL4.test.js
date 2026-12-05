@@ -262,10 +262,19 @@ test('cron route: requires the CRON_SECRET and always returns the escrow result'
   }
 });
 
-test('dashboard source: weekly digest cards render and the Monday line is present', async () => {
+test('dashboard source: the digest reaches the parent through its single home, facts intact', async () => {
+  // Re-pinned 5 Dec 2026 (persona dashboard review): the parent
+  // dashboard's mid-page notifications card — the digest's rich
+  // card rendering — is retired under Emmanuel's one-home rule.
+  // The digest itself is unchanged: its notification body IS the
+  // full plain-text rendering (pending reports included), it is
+  // still emailed, and the header bell now renders bodies with
+  // whitespace-pre-line so the multi-line digest reads in full.
   const fs = await import('fs');
-  const src = fs.readFileSync('src/components/ParentDashboard.jsx', 'utf8');
-  assert.ok(src.includes("notif.type === 'weekly_digest'"), 'digest notifications get the card rendering');
-  assert.ok(src.includes('Your weekly progress digest arrives here every Monday.'), 'truthful Monday line in the notifications panel');
-  assert.ok(src.includes('still pending from the teacher'), 'pending reports are surfaced honestly');
+  const pd = fs.readFileSync('src/components/ParentDashboard.jsx', 'utf8');
+  assert.ok(!pd.includes("notif.type === 'weekly_digest'"), 'digest card rendering retired with the notifications card');
+  const app = fs.readFileSync('src/App.jsx', 'utf8');
+  assert.ok(app.includes('whitespace-pre-line'), 'the bell renders multi-line notification bodies (the digest) in full');
+  const lib = fs.readFileSync('server/lib/parentDigest.js', 'utf8');
+  assert.ok(lib.includes('still pending from the teacher'), 'pending reports are surfaced honestly in the digest body');
 });

@@ -345,6 +345,10 @@ export default function App() {
   // Notifications state
   const [notifications, setNotifications] = useState([]);
   const [showNotificationsDropdown, setShowNotificationsDropdown] = useState(false);
+  // The one unread derivation every notification surface uses (the
+  // bell badge today; any future surface reads this, never a fresh
+  // inline filter with its own idea of "unread").
+  const unreadCount = notifications.filter(n => !n.read).length;
   
   // AI Customer Support Agent States
   const [isSupportOpen, setIsSupportOpen] = useState(false);
@@ -1586,8 +1590,10 @@ export default function App() {
                     className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full relative transition-colors text-white hover:bg-white/10"
                   >
                     <Bell className="w-4.5 h-4.5" />
-                    {notifications.filter(n => !n.read).length > 0 && (
-                      <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-brand-clay rounded-full border border-white animate-pulse" />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-brand-clay text-white font-sans text-[10px] font-bold leading-none rounded-full border border-white flex items-center justify-center">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
                     )}
                   </button>
                   
@@ -1602,7 +1608,7 @@ export default function App() {
                     <div className="absolute right-0 mt-3 w-80 max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-[6.5rem] max-sm:w-auto max-sm:mt-0 bg-white border border-brand-moss/10 rounded-[1.5rem] p-4 shadow-xl z-50 animate-fade-in text-brand-charcoal">
                       <div className="flex justify-between items-center border-b border-brand-moss/5 pb-2 mb-3">
                         <span className="font-heading font-bold text-xs text-brand-moss">Notifications</span>
-                        {notifications.filter(n => !n.read).length > 0 && (
+                        {unreadCount > 0 && (
                           <button 
                             onClick={handleMarkAllNotificationsRead}
                             className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline"
@@ -1614,7 +1620,7 @@ export default function App() {
                       
                       <div className="max-h-60 overflow-y-auto space-y-2.5 pr-1">
                         {notifications.length === 0 ? (
-                          <div className="text-center font-sans text-brand-charcoal/40 text-[10px] py-6">
+                          <div className="text-center font-sans text-brand-charcoal/40 text-xs py-6">
                             No notifications yet.
                           </div>
                         ) : (
@@ -1626,11 +1632,11 @@ export default function App() {
                             >
                               <div className="flex justify-between items-start gap-2 mb-1">
                                 <span className="font-heading text-2xs text-brand-moss font-bold">{notif.title}</span>
-                                <span className="font-mono text-[8px] text-brand-charcoal/40 uppercase">
+                                <span className="font-mono text-[9px] text-brand-charcoal/40 uppercase">
                                   {notif.type.replace('_', ' ')}
                                 </span>
                               </div>
-                              <p className="font-sans text-[10px] text-brand-charcoal/80 leading-relaxed">
+                              <p className="font-sans text-xs text-brand-charcoal/80 leading-relaxed whitespace-pre-line">
                                 {notif.body}
                               </p>
                             </div>

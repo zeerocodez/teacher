@@ -186,7 +186,11 @@ test('parent dashboard: Your Tutors, notifications, honest billing labels, no co
   const pd = readSrc('src/components/ParentDashboard.jsx');
   assert.ok(pd.includes('Your Tutors'), 'Your Tutors section missing');
   assert.ok(pd.includes('handleRebookTutor'), 'rebook handler missing');
-  assert.ok(pd.includes('/notifications/${parentUid}'), 'dashboard must fetch the existing notifications API');
+  // Re-pinned 5 Dec 2026 (persona dashboard review): the dashboard
+  // no longer fetches the notifications API — the header bell is the
+  // single home for notifications (Emmanuel's one-home rule) and the
+  // mid-page card that needed this fetch is retired.
+  assert.ok(!pd.includes('/notifications/${parentUid}'), 'dashboard must not duplicate the bell’s notifications fetch');
   assert.ok(!pd.includes('"Vetted Tutor"'), 'fabricated billing teacher label remains');
   assert.ok(!pd.includes('"Mathematics Prep"'), 'fabricated billing subject label remains');
   assert.ok(pd.includes('matchesActiveChild'), 'child filtering must prefer stable IDs');

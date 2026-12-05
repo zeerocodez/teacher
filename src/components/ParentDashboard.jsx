@@ -98,7 +98,6 @@ export default function ParentDashboard({
   const [aiInsight, setAiInsight] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
-  const [notifications, setNotifications] = useState([]);
   const [myTutorRequests, setMyTutorRequests] = useState([]);
   const [submissionText, setSubmissionText] = useState({});
   const [submissionMessage, setSubmissionMessage] = useState('');
@@ -613,19 +612,9 @@ export default function ParentDashboard({
         console.warn("Communication books endpoint failed, using session records fallback:", e);
       }
 
-      // Fetch notifications — the same API the header bell uses, surfaced
-      // inside the dashboard so responses aren't missed.
-      try {
-        const notifRes = await fetch(`${API_BASE}/notifications/${parentUid}`, { headers: getAuthHeaders() });
-        if (notifRes.ok) {
-          const notifData = await notifRes.json();
-          if (Array.isArray(notifData)) {
-            setNotifications(notifData);
-          }
-        }
-      } catch (e) {
-        console.warn("Notifications fetch failed:", e);
-      }
+      // Notifications are NOT fetched here anymore: the header bell
+      // is their single home (Emmanuel's one-home rule, 5 Dec 2026)
+      // and it polls the same endpoint itself.
 
       // Fetch this parent's concierge tutor requests (matched to the
       // account server-side by email/phone) for the status tracker.
@@ -642,31 +631,6 @@ export default function ParentDashboard({
       }
     } catch (err) {
       console.warn("Failed to fetch live parent dashboard:", err);
-    }
-  };
-
-  const handleMarkNotificationRead = async (id) => {
-    // Optimistic local update; the bell in App polls the same endpoint.
-    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
-    try {
-      await fetch(`${API_BASE}/notifications/${id}/read`, {
-        method: 'POST',
-        headers: getAuthHeaders()
-      });
-    } catch (err) {
-      console.warn("Failed to mark notification read:", err);
-    }
-  };
-
-  const handleMarkAllNotificationsRead = async () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-    try {
-      await fetch(`${API_BASE}/notifications/read-all/${parentUid}`, {
-        method: 'POST',
-        headers: getAuthHeaders()
-      });
-    } catch (err) {
-      console.warn("Failed to mark all notifications read:", err);
     }
   };
 
@@ -1468,105 +1432,6 @@ export default function ParentDashboard({
             })}
           </div>
         </nav>
-      </div>
-
-      {/* Notifications — in-dashboard surface for the same notifications the
-          header bell shows (reschedule responses, lesson updates, disputes) */}
-      <div className="mb-8 bg-white border border-brand-moss/10 rounded-[1.5rem] shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-brand-moss/5">
-          <span className="font-heading font-bold text-sm text-brand-moss flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-brand-clay" /> Notifications
-            {notifications.filter(n => !n.read).length > 0 && (
-              <span className="bg-brand-clay text-white font-mono text-[9px] font-bold px-2 py-0.5 rounded-full">
-                {notifications.filter(n => !n.read).length} new
-              </span>
-            )}
-          </span>
-          {notifications.some(n => !n.read) && (
-            <button
-              type="button"
-              onClick={handleMarkAllNotificationsRead}
-              className="font-sans font-bold text-[10px] uppercase tracking-wider text-brand-clay hover:underline cursor-pointer"
-            >
-              Mark all read
-            </button>
-          )}
-        </div>
-        <p className="px-5 py-2 font-sans text-[10px] text-brand-charcoal/45 bg-brand-cream/40 border-b border-brand-moss/5">
-          Your weekly progress digest arrives here every Monday.
-        </p>
-        {notifications.length === 0 ? (
-          <p className="px-5 py-4 font-sans text-xs text-brand-charcoal/50">
-            No notifications yet — lesson updates, reschedule responses and dispute outcomes will appear here.
-          </p>
-        ) : (
-          <div className="max-h-64 overflow-y-auto divide-y divide-brand-moss/5">
-            {notifications.map(notif => (
-              <button
-                key={notif.id}
-                type="button"
-                onClick={() => handleMarkNotificationRead(notif.id)}
-                className={`w-full text-left px-5 py-3 transition-colors cursor-pointer ${notif.read ? 'bg-white hover:bg-brand-cream/30' : 'bg-brand-moss/5 hover:bg-brand-moss/10'}`}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-heading font-bold text-xs text-brand-moss flex items-center gap-2">
-                    {!notif.read && <span className="w-2 h-2 rounded-full bg-brand-clay shrink-0" />}
-                    {notif.title}
-                  </span>
-                  <span className="font-mono text-[8px] text-brand-charcoal/40 uppercase shrink-0">
-                    {String(notif.type || '').replace('_', ' ')}
-                  </span>
-                </span>
-                {notif.type === 'weekly_digest' && notif.digest ? (
-                  <span className="block mt-1 space-y-3">
-                    {(notif.digest.children || []).map(child => (
-                      <span key={child.studentId || child.studentName} className="block bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3.5 py-3">
-                        <span className="font-heading font-bold text-xs text-brand-moss block">{child.studentName}</span>
-                        <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-1">
-                          📚 {child.sessionsCompleted} lesson{child.sessionsCompleted === 1 ? '' : 's'} completed
-                          {child.subjects?.length > 0 && <> — {child.subjects.join(', ')}</>}
-                          {child.teachers?.length > 0 && <> with {child.teachers.join(', ')}</>}
-                        </span>
-                        <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
-                          {child.attendance?.cancelled > 0
-                            ? `✅ Attendance: ${child.attendance.completed} of ${child.attendance.total} lessons took place (${child.attendance.cancelled} cancelled)`
-                            : `✅ Attendance: all ${child.attendance?.completed ?? child.sessionsCompleted} lesson${(child.attendance?.completed ?? child.sessionsCompleted) === 1 ? '' : 's'} took place`}
-                        </span>
-                        {child.reportEntries?.length > 0 && (
-                          <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
-                            📖 {child.reportEntries.length} lesson report{child.reportEntries.length === 1 ? '' : 's'} written
-                            {child.reportEntries.map(e => e.topicsCovered).filter(Boolean).length > 0 &&
-                              <> — {child.reportEntries.map(e => e.topicsCovered).filter(Boolean).join('; ')}</>}
-                          </span>
-                        )}
-                        {child.reportsPending > 0 && (
-                          <span className="font-sans text-[11px] text-brand-clay font-semibold leading-relaxed block mt-0.5">
-                            ⏳ {child.reportsPending} lesson report{child.reportsPending === 1 ? ' is' : 's are'} still pending from the teacher
-                          </span>
-                        )}
-                        {child.graded?.length > 0 && (
-                          <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
-                            📝 Graded work: {child.graded.map(g => `${g.title} — ${g.score}`).join('; ')}
-                            {child.averageScore != null && <>. Average: {child.averageScore}</>}
-                          </span>
-                        )}
-                        {child.narrative && (
-                          <span className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed block mt-1.5 italic">
-                            {child.narrative}
-                          </span>
-                        )}
-                      </span>
-                    ))}
-                  </span>
-                ) : notif.body ? (
-                  <span className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed block mt-0.5">
-                    {notif.body}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* ACTIVE SECTION: ACADEMIC PROGRESS */}
