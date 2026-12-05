@@ -3701,6 +3701,91 @@ app.post('/api/admin/sessions/:id/reconcile-escrow', authenticateToken, requireR
   }
 });
 
+// POST Settle ONE cooling session's escrow early (Admin) — the admin
+// "Release Early" action in the Timed Escrow panel. Until now the
+// panel's button called the PARENT endpoint
+// (POST /api/sessions/:id/approve-escrow), which refuses anyone who
+// is not the session's own parent (403 "Access forbidden.") and
+// refuses again once the release has happened — so the button could
+// work for no account, and the ONLY settlement path for a cooling
+// session was the 24h auto-release cron. This endpoint settles a
+// single session NOW by running the very same releaseSessionEscrow
+// the cron and the parent approval run (reason
+// 'admin_early_release') — no parallel implementation — and writes
+// an admin_audit record of the settlement. Idempotent: a session
+// whose escrow is already settled is reported as such and nothing
+// is written.
+app.post('/api/admin/sessions/:id/release-early', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'admin early escrow release')) return;
+  const session = db.findOne('sessions', s => s.id === req.params.id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+  if (session.escrowReleased) {
+    return res.json({
+      success: true,
+      alreadySettled: true,
+      sessionId: session.id,
+      escrowReleasedAt: session.escrowReleasedAt || null,
+      message: "Escrow for this session was already settled; nothing was written."
+    });
+  }
+  if (session.status === NO_SHOW_STATUS) {
+    return res.status(400).json({ error: "This lesson was recorded as a no-show and refunded to the parent's wallet. There is no escrow to settle." });
+  }
+  if (session.status === 'Disputed' || session.disputeStatus === 'Open - Under Investigation') {
+    return res.status(400).json({ error: "Cannot settle escrow while this session is under active dispute." });
+  }
+  if (session.status !== 'Completed') {
+    return res.status(400).json({ error: "Session is not completed — its escrow has not been released into the settlement window, so there is nothing to settle early." });
+  }
+  try {
+    const result = await releaseSessionEscrow(session, 'admin_early_release');
+    if (!result.success) {
+      // The claim was taken between our read and the call (a racing
+      // cron run or parent approval): if the session now stands
+      // settled, report it idempotently; otherwise surface the
+      // refusal honestly.
+      const fresh = db.findOne('sessions', s => s.id === session.id);
+      if (fresh && fresh.escrowReleased) {
+        return res.json({
+          success: true,
+          alreadySettled: true,
+          sessionId: session.id,
+          escrowReleasedAt: fresh.escrowReleasedAt || null,
+          message: "Escrow for this session was already settled; nothing was written."
+        });
+      }
+      return res.status(409).json({ error: result.message || "Escrow could not be settled." });
+    }
+    await db.insert('admin_audit', {
+      action: 'escrow_release_early',
+      sessionId: session.id,
+      adminUid: req.user.uid,
+      teacherId: session.teacherId,
+      parentId: session.parentId,
+      amount: session.cost,
+      payout: result.payout,
+      commission: result.commission,
+      date: new Date().toISOString()
+    });
+    const settled = db.findOne('sessions', s => s.id === session.id);
+    res.json({
+      success: true,
+      settled: true,
+      sessionId: session.id,
+      payout: result.payout,
+      commission: result.commission,
+      escrowReleasedAt: settled?.escrowReleasedAt || null,
+      message: "Escrow settled early — the payout is now in the tutor's available balance."
+    });
+  } catch (err) {
+    if (isMoneyGuardError(err)) {
+      return res.status(503).json({ error: MONEY_GUARD_SAFE_MESSAGE, code: err.code });
+    }
+    console.error("Admin early escrow release failed:", err);
+    res.status(500).json({ error: "Early escrow release failed unexpectedly. If the session now shows as released, the claim stands (it is never un-claimed) and the audited reconciliation tool is the repair path — do not retry blindly." });
+  }
+});
+
 // GET Demo purge dry-run manifest (Admin) — the exact inventory of
 // the demo/test footprint (server/lib/demoPurge.js): counts + ids,
 // money-in-motion items separated as blocked, seed-catalogue ghosts

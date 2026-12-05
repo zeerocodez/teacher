@@ -1576,13 +1576,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
   const handleEarlyEscrowRelease = async (sessionId) => {
     try {
-      const res = await fetch(`${API_BASE}/sessions/${sessionId}/approve-escrow`, {
+      // Admin settlement endpoint (NOT the parent approve-escrow
+      // route, which refuses non-parents): settles this one cooling
+      // session now through the same release the 24h cron runs.
+      const res = await fetch(`${API_BASE}/admin/sessions/${sessionId}/release-early`, {
         method: 'POST',
         headers: getAuthHeaders()
       });
       const data = await res.json();
       if (res.ok) {
-        triggerToast(`✓ Escrow released immediately for session ${sessionId}`);
+        triggerToast(data.alreadySettled
+          ? `Escrow was already settled for session ${sessionId}`
+          : `✓ Escrow settled early for session ${sessionId} — payout is now in the tutor's available balance.`);
         fetchEscrowHolds();
         fetchAdminData();
       } else {
