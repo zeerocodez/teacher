@@ -5761,7 +5761,17 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     }
     const defaultSubject = (teacherProfile && teacherProfile.subjects && teacherProfile.subjects[0]) || "General Class";
     const defaultCurriculum = (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard";
-    const teacherClassLink = (teacherProfile && teacherProfile.classroomLink && teacherProfile.classroomLink.trim()) || "https://eduvistar.com/classroom";
+    // Seed the teacher's REAL classroom link or EMPTY — never the
+    // platform placeholder (Commission 8, 5 Dec 2026). Every consumer
+    // reads classLink through usable-link semantics, for which empty
+    // and the placeholder mean the same "no link yet"; storing the
+    // placeholder only ever risked a surface presenting it as a real
+    // room (the teacher card did exactly that). The literal below
+    // mirrors PLACEHOLDER_CLASS_LINK in src/utils/lessonHome.js —
+    // keep the two in step. The card-checkout path (payments.js)
+    // already seeds ''.
+    const storedClassLink = (teacherProfile && typeof teacherProfile.classroomLink === 'string') ? teacherProfile.classroomLink.trim() : '';
+    const teacherClassLink = storedClassLink === 'https://eduvistar.com/classroom' ? '' : storedClassLink;
 
     // 3. Create Session Records with Secure Handshake PIN
     // Pre-lesson context (gap audit T2): snapshot the child's level

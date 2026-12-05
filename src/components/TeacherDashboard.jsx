@@ -9,7 +9,7 @@ import { VIDEO_STANDARD, PHOTO_STANDARD, checkVideoDuration, checkPhotoDimension
 import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
-import { hasPendingStartConfirmation, startConfirmationCopy, sessionStatusPillLabel } from '../utils/lessonHome';
+import { hasPendingStartConfirmation, startConfirmationCopy, sessionStatusPillLabel, hasUsableClassLink } from '../utils/lessonHome';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -1468,7 +1468,7 @@ export default function TeacherDashboard({
                           </div>
                           
                           <div className="mt-3 w-full sm:w-80 min-w-0">
-                            {(!session.classLink && session.status !== 'Completed') ? (
+                            {(!hasUsableClassLink(session) && session.status !== 'Completed') ? (
                               <div className="flex gap-2">
                                 <input
                                   type="url"
@@ -1485,7 +1485,7 @@ export default function TeacherDashboard({
                                   Submit Link
                                 </button>
                               </div>
-                            ) : session.classLink ? (
+                            ) : hasUsableClassLink(session) ? (
                               <div className="w-full text-[10px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 px-3 py-2 rounded-xl truncate">
                                 <b>Class Link:</b> <a href={session.classLink} target="_blank" rel="noreferrer" className="underline font-mono">{session.classLink}</a>
                               </div>
