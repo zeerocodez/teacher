@@ -684,7 +684,7 @@ export default function TutorDirectory({
         
         {/* Primary Delivery Mode Switcher (Home vs Online) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-brand-cream/50 border border-brand-moss/10 rounded-2xl">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <div className="grid grid-cols-1 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto scrollbar-none">
             <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/60 font-bold mr-1 hidden sm:inline">
               Mode:
             </span>
@@ -697,7 +697,7 @@ export default function TutorDirectory({
                 key={mode.id}
                 type="button"
                 onClick={() => setSelectedMode(mode.id)}
-                className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                className={`min-h-[44px] flex items-center justify-center sm:justify-start py-2 px-2.5 sm:px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-normal text-center sm:whitespace-nowrap sm:text-left transition-all cursor-pointer ${
                   selectedMode === mode.id
                     ? 'bg-brand-moss text-white shadow-xs'
                     : 'bg-white text-brand-moss hover:bg-brand-moss/5 border border-brand-moss/10'
@@ -775,7 +775,7 @@ export default function TutorDirectory({
         </div>
 
         {/* Quick Stage / Level Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none pt-1">
+        <div className="flex flex-wrap items-center gap-2 pb-1 pt-1 sm:flex-nowrap sm:overflow-x-auto scrollbar-none">
           {[
             { id: 'All', label: 'All Educators' },
             { id: 'Primary', label: '🎒 Primary (Ages 6-11)' },

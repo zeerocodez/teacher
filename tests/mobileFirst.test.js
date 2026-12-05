@@ -72,7 +72,7 @@ test('mobile-first cards: TeacherCard actions are 44px targets', () => {
 });
 
 test('mobile-first directory: filter and navigation controls are 44px+', () => {
-  assert.ok(directory.includes('min-h-[44px] flex items-center py-2 px-3.5 rounded-xl font-heading'), 'mode switch buttons must be 44px');
+  assert.ok(directory.includes('min-h-[44px] flex items-center justify-center sm:justify-start py-2 px-2.5 sm:px-3.5 rounded-xl font-heading'), 'mode switch buttons must be 44px');
   assert.ok(directory.includes('min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-full'), 'stage pills must be 44px');
   const selects = directory.match(/min-h-\[48px\] bg-brand-cream\/30 border border-brand-moss\/15 rounded-xl px-3 py-2\.5/g) || [];
   assert.equal(selects.length, 5, 'all five directory filter selects must be 48px');
