@@ -17,6 +17,7 @@ import { provisionVirtualAccount } from '../lib/paystackDva.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
 import { notifyWhatsApp } from '../lib/whatsapp/notify.js';
+import { insertNotificationOnce, dedupeKeyFor } from '../lib/notificationDedupe.js';
 import {
   ACADEMY_PAYMENT_TYPE,
   ACADEMY_PAYMENT_COLLECTION,
@@ -901,15 +902,16 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         date: new Date().toISOString()
       });
 
-      // Create system notification
-      await db.insert('notifications', {
-        id: 'notif_' + Date.now(),
+      // Create system notification — exactly once per payment
+      // reference: the webhook, the sweeper and an admin reconcile
+      // can all record this same charge, and the parent must see
+      // one success message, not one per path (5 Dec 2026).
+      await insertNotificationOnce(db, {
         userId: canonicalParentId,
+        type: 'wallet_topup',
         title: 'Wallet Top-up Successful',
         body: `Successfully added ₦${(amountNgnMinor / 100).toLocaleString()} to your wallet.`,
-        read: false,
-        type: 'wallet_topup',
-        timestamp: new Date().toISOString()
+        dedupeKey: dedupeKeyFor('wallet_topup', reference),
       });
 
       // Send transactional confirmation email
@@ -1079,14 +1081,12 @@ router.post('/webhook', async (req, res) => {
       date: new Date().toISOString()
     });
 
-    await db.insert('notifications', {
-      id: 'notif_' + Date.now(),
+    await insertNotificationOnce(db, {
       userId: dvaParentId,
+      type: 'wallet_topup',
       title: 'Wallet Top-up Successful',
       body: `Your bank transfer of ₦${(amountNgnMinor / 100).toLocaleString()} has been credited to your wallet.`,
-      read: false,
-      type: 'wallet_topup',
-      timestamp: new Date().toISOString()
+      dedupeKey: dedupeKeyFor('wallet_topup', reference),
     });
 
     sendTransactionalEmail(dvaParent.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {

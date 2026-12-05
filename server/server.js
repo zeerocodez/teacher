@@ -14,6 +14,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { db, seedDatabase, connectDb, getCollectionLoadState, refreshCollectionNow, getActiveBackend, didBackendFallback } from './db.js';
 import { assertMoneyPathSafe, isMoneyGuardError, findWalletForUid, findOrCreateWalletForUid, MONEY_GUARD_SAFE_MESSAGE } from './lib/moneyGuard.js';
 import { reconcileSessionEscrow } from './lib/escrowReconciliation.js';
+import { insertNotificationOnce, dedupeKeyFor } from './lib/notificationDedupe.js';
 import { buildDemoPurgeManifest, applyDemoPurge } from './lib/demoPurge.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
@@ -5434,10 +5435,13 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
       type: 'wallet_topup', paymentProcessor: 'paystack', paymentReference: ref,
       date: new Date().toISOString()
     });
-    await db.insert('notifications', {
-      id: 'notif_' + Date.now(), userId: parentId, title: 'Wallet Top-up Successful',
-      body: `Successfully added funds to your wallet.`, read: false, type: 'wallet_topup',
-      timestamp: new Date().toISOString()
+    // Exactly once per payment reference, shared with the webhook /
+    // sweeper / reconcile paths in routes/payments.js — the parent
+    // sees one success message however many paths record the charge.
+    await insertNotificationOnce(db, {
+      userId: parentId, type: 'wallet_topup', title: 'Wallet Top-up Successful',
+      body: `Successfully added funds to your wallet.`,
+      dedupeKey: dedupeKeyFor('wallet_topup', ref),
     });
     return wallet;
   });

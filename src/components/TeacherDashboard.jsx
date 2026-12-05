@@ -35,6 +35,7 @@ import { teacherBirdsEye, sortClassrooms, previousLessonContext } from '../utils
 import { slotDateLabel } from '../utils/lessonTime';
 import { levelLabel } from '../utils/gradeLevels';
 import { nairaInputToMinor } from '../utils/moneyInput';
+import { parentDisplayName } from '../utils/parentName';
 
 export default function TeacherDashboard({
   currentUser,
@@ -1385,7 +1386,7 @@ export default function TeacherDashboard({
                           {request.seriesId ? 'NEW WEEKLY SERIES REQUEST' : 'NEW MANUAL BOOKING REQUEST'}
                         </span>
                         <h4 className="font-heading font-bold text-brand-moss text-base">
-                          Class with {request.studentName} (Parent: {request.parentName || 'Parent'})
+                          Class with {request.studentName} · Parent: {parentDisplayName(request)}
                         </h4>
                         <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
                           Proposed Slot: <span className="font-bold">{request.slot.day} at {request.slot.time} ({sessionZoneAbbr(request)})</span> · Value: {formatCurrency(convertMinor(request.cost, selectedCurrency), selectedCurrency)}
@@ -1442,7 +1443,7 @@ export default function TeacherDashboard({
                       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div className="min-w-0 max-w-full">
                           <h4 className="font-heading font-bold text-sm text-brand-moss">
-                            {session.studentName} {session.parentName ? `(Parent: ${session.parentName})` : ''}
+                            {session.studentName} · Parent: {parentDisplayName(session)}
                           </h4>
                           <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-0.5 uppercase">
                             {slotDateLabel(session.slot)} · {session.slot.time} ({sessionZoneAbbr(session)}){session.subject ? ` · ${session.subject}` : ''} · Value: {formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}

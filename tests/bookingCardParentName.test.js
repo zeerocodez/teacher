@@ -20,9 +20,15 @@ test('no hardcoded parent name remains anywhere in the teacher dashboard', () =>
 });
 
 test('the booking-request card binds the real parent name with a neutral fallback', () => {
+  // Re-pinned 5 Dec 2026 (persona dashboard review): the original
+  // binding rendered "(Parent: Parent)" live when a session record
+  // carried the role label 'Parent' as its parentName. The card now
+  // resolves the name through parentDisplayName (real name, else the
+  // neutral 'A parent') and the "(Parent: …)" presentation is gone;
+  // the dedicated coverage lives in tests/requestCardParentName.test.js.
   assert.match(
     dash,
-    /Class with \{request\.studentName\} \(Parent: \{request\.parentName \|\| 'Parent'\}\)/
+    /Class with \{request\.studentName\} · Parent: \{parentDisplayName\(request\)\}/
   );
 });
 
