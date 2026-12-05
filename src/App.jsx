@@ -42,6 +42,7 @@ import { detectDefaultCurrency } from './utils/timezone';
 import { isInternationalCountry } from './utils/dualPricing';
 import ErrorBoundary from './components/ErrorBoundary';
 import { lazyWithRecovery } from './utils/chunkRecovery';
+import { fetchFreshTeacherRecord } from './utils/freshTeacherRecord';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { ALL_SUBJECTS } from './utils/subjectCatalogue';
@@ -935,28 +936,23 @@ export default function App() {
     setIsMobileMenuOpen(false);
   };
 
-  // Booking needs the teacher's FULL public record — above all the
-  // availability grid the BookingModal builds slots from. Cards in the
-  // homepage showcase and the server-paginated directory carry SLIM
-  // records (no availability), so hydrate on demand from the existing
-  // single-teacher endpoint before the modal (or a pending booking)
-  // ever sees the record. Full records pass through untouched, and a
-  // failed fetch falls back to the record as passed (the modal tolerates
-  // a missing grid with an honest empty state — no invented slots).
+  // Booking needs the teacher's FULL, CURRENT public record — above
+  // all the availability grid the BookingModal builds slots from.
+  // Cards in the homepage showcase and the server-paginated directory
+  // carry SLIM records (no availability), and a record hydrated
+  // earlier in the session can be STALE (Commission 9, 5 Dec 2026:
+  // a slot saved minutes ago must be offered). So the record is
+  // always re-fetched from the single-teacher endpoint before the
+  // modal (or a pending booking) sees it; a failed fetch falls back
+  // to the record as passed (the modal tolerates a missing grid with
+  // an honest empty state — no invented slots).
   const ensureFullTeacherRecord = async (teacher) => {
-    if (!teacher || teacher.availability) return teacher;
+    if (!teacher) return teacher;
     const uid = teacher.uid || teacher.id;
     if (!uid) return teacher;
-    try {
-      const res = await fetch(`${API_BASE}/teachers/${uid}`);
-      if (res.ok) {
-        const full = await res.json();
-        if (full && typeof full === 'object') {
-          return { ...teacher, ...full, id: full.uid || full.id || teacher.id };
-        }
-      }
-    } catch (err) {
-      console.warn('Teacher record hydration failed; booking with the card record:', err);
+    const fresh = await fetchFreshTeacherRecord({ apiBase: API_BASE, teacherId: uid, fallbackRecord: teacher });
+    if (fresh && fresh !== teacher) {
+      return { ...fresh, id: fresh.uid || fresh.id || teacher.id };
     }
     return teacher;
   };

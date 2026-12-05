@@ -46,6 +46,7 @@ import { hasUsableClassLink, hasPendingStartConfirmation, startConfirmationCopy,
 import { orderSessionsForDashboard, nextUpcomingSession } from '../utils/lessonTime';
 import { generateUpcomingSlots } from '../utils/bookingSlots';
 import { groupSlotsByDate, calendarMonthGrid, monthTitle, shiftMonth, monthOrdinal, parseSlotDateString } from '../utils/rescheduleCalendar';
+import { fetchFreshTeacherRecord } from '../utils/freshTeacherRecord';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { parentBirdsEye, walletRunway } from '../utils/dashboardSummary';
 
@@ -249,8 +250,9 @@ export default function ParentDashboard({
   };
 
   // Load the session teacher's availability whenever the modal opens:
-  // the teachers prop first (same records the booking modal reads),
-  // the public profile endpoint as the fallback.
+  // FETCH the teacher's current record first (Commission 9, 5 Dec
+  // 2026 — a slot saved after this page loaded must be offered); the
+  // teachers prop is only the fallback when the fetch fails.
   useEffect(() => {
     if (!reschedulingSession) return;
     let cancelled = false;
@@ -270,16 +272,11 @@ export default function ParentDashboard({
       setRescheduleMonth({ year: anchor.year, month: anchor.month });
       setRescheduleSlotsLoading(false);
     };
-    if (fromProp && fromProp.availability) {
-      applyRecord(fromProp);
-    } else if (reschedulingSession.teacherId) {
-      fetch(`${API_BASE}/teachers/${reschedulingSession.teacherId}`)
-        .then(r => (r.ok ? r.json() : null))
-        .then(rec => applyRecord(rec || fromProp || {}))
-        .catch(() => applyRecord(fromProp || {}));
-    } else {
-      applyRecord(fromProp || {});
-    }
+    fetchFreshTeacherRecord({
+      apiBase: API_BASE,
+      teacherId: reschedulingSession.teacherId,
+      fallbackRecord: fromProp || {},
+    }).then(record => applyRecord(record || {}));
     return () => { cancelled = true; };
   }, [reschedulingSession]);
 
