@@ -1775,6 +1775,48 @@ function respondDataUnavailable(res, blind, what) {
   });
 }
 
+// ── Dashboard freshness (5 Dec 2026) ────────────────────────────────────
+// A dashboard is the caller's OWN record, and the platform's hourly
+// periodic refresh (db.js REFRESH_INTERVAL_MS) is far too coarse for
+// it: on 5 Dec a teacher whose application an admin approved at 17:04 —
+// and whom a parent then booked at 17:10 — was still served the frozen
+// "Under Review / no lessons / ₦0 escrow" snapshot from before the
+// approval at 17:16, because the instance answering the dashboard
+// request had loaded its cache before either write and had no reason
+// to re-read the store. ensureCollectionsReadable above does not cover
+// this: it only reloads collections whose load FAILED — a
+// healthy-but-stale cache passes it untouched.
+//
+// The teacher and parent dashboard handlers therefore force ONE
+// targeted reload of exactly the collections their payload is built
+// from, on every load, before reading. The reload reuses
+// fetchAndApplyCollection's merge safety verbatim: a collection this
+// instance wrote to inside the write-quiet window is skipped (the
+// local cache already holds that write — it is ahead of the store,
+// never behind it), and a fetch raced by a local write is discarded
+// rather than applied, so freshness here can never lose a write. The
+// cost is bounded to the dashboard's own collections on dashboard
+// loads only — no global flush, no other endpoint pays it, and the
+// money guard's fail-closed write behaviour is untouched (this is a
+// read path only).
+//
+// Returns the collections that are BLIND after the reload: never
+// loaded successfully on this instance (load state not 'ok' and no
+// successful-load timestamp). A blind dashboard refuses with the same
+// honest 503 as the other guarded reads instead of fabricating an
+// empty dashboard. A collection that loaded before but whose refresh
+// just failed is NOT blind — it keeps serving its last real snapshot,
+// because a transient store blip must not take a working dashboard
+// down.
+async function refreshDashboardCollections(cols) {
+  await Promise.all(cols.map((col) => refreshCollectionNow(col)));
+  const state = getCollectionLoadState();
+  return cols.filter((col) => {
+    const s = state[col];
+    return s?.status !== 'ok' && !(s?.loadedAt > 0);
+  });
+}
+
 // ── Money guard (5 Dec 2026) ────────────────────────────────────────────
 // Every money-moving operation in this file runs assertMoneyPathSafe
 // FIRST (see server/lib/moneyGuard.js for the full rationale): an
@@ -4948,9 +4990,15 @@ app.post('/api/parents/students/add-self', authenticateToken, requireOwnerOrAdmi
   res.json({ success: true, student });
 });
 
-app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) => {
+app.get('/api/parents/dashboard/:uid', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
   const { uid } = req.params;
-  
+
+  // Dashboard freshness: same treatment as the teacher dashboard —
+  // re-read this dashboard's collections from the store before
+  // building the payload (see refreshDashboardCollections).
+  const blind = await refreshDashboardCollections(['parents', 'users', 'students', 'sessions', 'assignments', 'wallets', 'transactions', 'disputes']);
+  if (blind.length) return respondDataUnavailable(res, blind, 'The parent dashboard');
+
   let parent = db.findOne('parents', p => p.uid === uid);
   if (!parent) {
     const user = db.findOne('users', u => u.uid === uid);
@@ -5119,13 +5167,22 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
 });
 
 // GET Teacher dashboard data
-app.get('/api/teachers/dashboard/:uid', authenticateToken, (req, res) => {
+app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const { uid } = req.params;
 
   // Authorization check: User must be Admin or the Teacher themselves
   if (req.user.role !== 'Admin' && req.user.uid !== uid) {
     return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
   }
+
+  // Dashboard freshness: re-read this dashboard's collections from the
+  // store before building the payload, so an approval, a new booking
+  // or a wallet movement another instance committed a minute ago is
+  // visible NOW, not at the hourly refresh (see
+  // refreshDashboardCollections). A never-loaded collection refuses
+  // honestly instead of fabricating an empty dashboard.
+  const blind = await refreshDashboardCollections(['teachers', 'users', 'sessions', 'assignments', 'wallets', 'transactions', 'payout_requests', 'platform_config']);
+  if (blind.length) return respondDataUnavailable(res, blind, 'The teacher dashboard');
 
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
