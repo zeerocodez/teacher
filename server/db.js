@@ -255,6 +255,14 @@ export const collections = [
   // moves, consulted by the webhook/verify grant path and by checkout
   // resume, so it stays HOT by default per the classification rule above.
   'academy_payments',
+  // Wallet top-up checkouts (server/routes/payments.js): one record per
+  // Paystack wallet_topup initialisation, created BEFORE the parent is
+  // redirected to Paystack — the auto-reconcile sweeper
+  // (runTopupReconcileSweep) reads it to find checkouts that were paid
+  // but never credited (webhook stuck, browser never returned) and
+  // credits them exactly once. Consulted by the sweeper BEFORE a money
+  // write, so it stays HOT by default per the classification rule above.
+  'pending_topups',
   'academy_forum',
   'communication_books',
   'sent_emails',

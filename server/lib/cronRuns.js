@@ -32,3 +32,33 @@ export async function recordEscrowCronRun(db, { source, status = 'ok', releasedC
 export function readEscrowCronRun(db) {
   return db.findOne('cron_runs', r => r && r.id === ESCROW_CRON_RUN_ID);
 }
+
+// ── Top-up reconcile sweep run records (5 Dec 2026) ────────────────────
+// The auto top-up reconcile sweeper (runTopupReconcileSweep in
+// server/server.js) credits wallet top-ups whose charge.success
+// webhook never landed. Like the escrow job it upserts ONE record per
+// run (id 'topup-reconcile-sweep') so the operator can distinguish
+// "swept, nothing stranded" from "has not swept in days". Written
+// best-effort by the sweep's callers; a recording failure must never
+// change the sweep outcome.
+export const TOPUP_SWEEP_RUN_ID = 'topup-reconcile-sweep';
+
+export async function recordTopupSweepRun(db, { source, status = 'ok', summary = null } = {}) {
+  const fields = {
+    lastRunAt: new Date().toISOString(),
+    source: source || 'interval',
+    status,
+    checkedCount: summary && Number.isFinite(summary.checked) ? summary.checked : null,
+    creditedCount: summary && Number.isFinite(summary.credited) ? summary.credited : null,
+    checkedAt: summary && summary.checkedAt ? summary.checkedAt : null,
+  };
+  const existing = db.findOne('cron_runs', r => r && r.id === TOPUP_SWEEP_RUN_ID);
+  if (existing) {
+    return db.update('cron_runs', existing.id, fields);
+  }
+  return db.insert('cron_runs', { id: TOPUP_SWEEP_RUN_ID, ...fields });
+}
+
+export function readTopupSweepRun(db) {
+  return db.findOne('cron_runs', r => r && r.id === TOPUP_SWEEP_RUN_ID);
+}

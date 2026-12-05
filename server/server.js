@@ -40,7 +40,7 @@ import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTION
 import { computeAdminPulse } from './lib/adminPulse.js';
 import { teacherNoShowEligibility, computeNoShowSummary, NO_SHOW_STATUS, NO_SHOW_STRIKE_LIMIT } from './lib/noShow.js';
 import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
-import { recordEscrowCronRun, readEscrowCronRun } from './lib/cronRuns.js';
+import { recordEscrowCronRun, readEscrowCronRun, recordTopupSweepRun } from './lib/cronRuns.js';
 import { sendTutorRequestAcknowledgement, sendTutorRequestDeclined } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
@@ -5248,8 +5248,18 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
   if (!guardMoneyOr503(res, 'wallet top-up crediting')) return;
   const { amount, reference, paymentReference } = req.body;
   const ref = reference || paymentReference;
-  const amountMinor = Math.round(Number(amount || 0));
-  if (!amountMinor || amountMinor <= 0) {
+  let amountMinor = Math.round(Number(amount || 0));
+  // A reference WITHOUT an amount is the Paystack return path (auto
+  // top-up reconcile, 5 Dec 2026): the parent's browser comes back
+  // from checkout carrying only ?trxref=<reference>, and the client
+  // hands that reference here. The VERIFIED Paystack amount then
+  // governs (derived below, exactly as the webhook derives it) — the
+  // client cannot be trusted to state it, and the incident that
+  // commissioned this build proves why: the parent asked for ₦200,
+  // Paystack charged ₦203.05 with its fee on top, so any client-stated
+  // amount would have failed the exact-match check below. A stated
+  // amount keeps the original exact-match contract.
+  if ((!amountMinor || amountMinor <= 0) && !ref) {
     return res.status(400).json({ error: "Invalid topup amount." });
   }
   // Canonical payer identity comes from the authenticated token, never
@@ -5278,7 +5288,26 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
       if (!verifyRes.ok || !verifyData.status || !tx || tx.status !== 'success') {
         return res.status(400).json({ error: "Paystack could not confirm this payment. No funds were credited." });
       }
-      if (Math.round(Number(tx.amount)) !== amountMinor) {
+      if (!amountMinor || amountMinor <= 0) {
+        // Reference-only (return path): derive the credit from the
+        // VERIFIED charge exactly as the webhook does in
+        // processSuccessfulCharge — the charged amount in NGN minor,
+        // converting a non-NGN charge through the platform's stored
+        // exchange rates — so a return-path credit always equals what
+        // the webhook would have credited for the same charge, and the
+        // two paths dedupe against each other on the reference.
+        const chargeAmount = Math.round(Number(tx.amount || 0));
+        if ((tx.currency || 'NGN') === 'NGN') {
+          amountMinor = chargeAmount;
+        } else {
+          const config = db.findOne('platform_config', c => c.id === 'default') || {};
+          const rates = config.exchangeRates || { NGN_USD: 0.00125 };
+          amountMinor = Math.round(chargeAmount / (rates[`NGN_${tx.currency}`] || 1));
+        }
+        if (!amountMinor || amountMinor <= 0) {
+          return res.status(400).json({ error: "Paystack could not confirm this payment. No funds were credited." });
+        }
+      } else if (Math.round(Number(tx.amount)) !== amountMinor) {
         return res.status(400).json({ error: "Paid amount does not match the requested top-up amount. No funds were credited." });
       }
       const metaParent = tx.metadata?.parentId;
@@ -5297,6 +5326,12 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
       console.error("Paystack topup verification failed:", err);
       return res.status(502).json({ error: "Payment verification is temporarily unavailable. No funds were credited — please retry." });
     }
+  }
+  if (!amountMinor || amountMinor <= 0) {
+    // Reachable only on the sandbox bypass: a reference-only call has
+    // no verified amount to credit, and a sandbox must never mint a
+    // balance from an unverifiable figure.
+    return res.status(400).json({ error: "Invalid topup amount." });
   }
   // Idempotency: a verified reference can only credit once.
   const existingTx = db.findOne('transactions', t => t.paymentReference === ref);
@@ -6926,6 +6961,192 @@ async function runAutomatedEscrowReleaseCron() {
   return { releasedCount, checkedAt: now };
 }
 
+// ── Auto top-up reconcile sweeper (5 Dec 2026) ───────────────────────
+// Backstop for wallet top-ups whose charge.success webhook never
+// landed: Paystack's webhook delivery is Paystack-controlled and sat
+// "Pending" for 35+ minutes on a real ₦203.05 top-up (5 Dec 2026) —
+// the parent's wallet only credited when an admin ran the manual
+// Reconcile a Payment tool. The PRIMARY automatic path is the browser
+// return (POST /api/parents/wallet/topup with the reference alone);
+// this sweeper covers the case where the browser never returns either
+// (tab closed, network dropped). It reads the 'pending_topups'
+// records written at checkout initialisation (server/routes/
+// payments.js), verifies each stranded one with Paystack, and credits
+// through the SAME processSuccessfulCharge the webhook uses — so the
+// paymentReference dedupe keeps webhook / return path / admin
+// reconcile / sweep exactly-once against each other, and unresolved
+// payers are flagged exactly as the webhook flags them. The audit
+// stamp on the credit is trigger 'auto_reconcile_sweep'.
+// Scheduling follows the escrow cron's pattern — boot + interval in
+// the standalone runner below and a piggyback on the daily Vercel
+// cron handler — deliberately NOT a sub-daily vercel.json cron.
+async function runTopupReconcileSweep(options = {}) {
+  const checkedAt = new Date().toISOString();
+  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  const graceMs = Number.isFinite(options.graceMs)
+    ? options.graceMs
+    : (Number(process.env.TOPUP_SWEEP_GRACE_MS) || 10 * 60 * 1000);
+  const batchLimit = Number.isFinite(options.batchLimit)
+    ? options.batchLimit
+    : (Number(process.env.TOPUP_SWEEP_BATCH) || 20);
+  const summary = { checked: 0, credited: 0, alreadyCredited: 0, flagged: 0, abandoned: 0, skipped: 0, guardRefused: false, checkedAt };
+
+  // Money guard, whole-run: a fallback/blind instance must not move
+  // money or stamp records from state it cannot prove. Nothing is
+  // written on refusal — not even the run record.
+  try {
+    assertMoneyPathSafe(moneyGuardState(), 'auto top-up reconcile sweep');
+  } catch (guardErr) {
+    summary.guardRefused = true;
+    console.error('[TOPUP SWEEP] Refused:', guardErr.message);
+    return summary;
+  }
+
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  if (!paystackSecret) {
+    console.log('[TOPUP SWEEP] Skipped: Paystack is not configured on this instance.');
+    return summary;
+  }
+
+  const cutoff = nowMs - graceMs;
+  const candidates = db.find('pending_topups', r =>
+    r && r.status === 'initialised' &&
+    r.createdAt && Date.parse(r.createdAt) <= cutoff
+  ).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .slice(0, Math.max(0, batchLimit));
+
+  for (const record of candidates) {
+    summary.checked++;
+    try {
+      // Fast path: a NON-flagged wallet_topup ledger row for this
+      // reference means one of the paths (webhook, browser return,
+      // admin reconcile, an earlier sweep) already credited it — seal
+      // the record without spending a Paystack verify call. Flagged
+      // rows (status 'flagged_*') are NOT credits: the money is
+      // parked for a human, and the record must stay live below.
+      const creditedRow = db.findOne('transactions', t =>
+        t && t.paymentReference === record.reference && t.type === 'wallet_topup' &&
+        !(typeof t.status === 'string' && t.status.startsWith('flagged'))
+      );
+      if (creditedRow) {
+        await db.update('pending_topups', record.id, {
+          status: 'credited',
+          settledAt: creditedRow.date || checkedAt,
+          settledVia: creditedRow.trigger || 'already_credited',
+        });
+        summary.alreadyCredited++;
+        continue;
+      }
+
+      const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(record.reference)}`, {
+        headers: { 'Authorization': `Bearer ${paystackSecret}` }
+      });
+      const verifyData = await verifyRes.json().catch(() => null);
+      const tx = verifyData?.data;
+      if (!verifyRes.ok || !verifyData?.status || !tx) {
+        // Unknown to Paystack (yet) or a transient verify failure:
+        // skip silently — the record stays initialised for a later run.
+        summary.skipped++;
+        continue;
+      }
+      if (tx.status !== 'success') {
+        if (tx.status === 'failed' || tx.status === 'abandoned' || tx.status === 'reversed') {
+          await db.update('pending_topups', record.id, {
+            status: 'abandoned',
+            settledAt: checkedAt,
+            settledVia: 'auto_reconcile_sweep',
+            paystackStatus: tx.status,
+          });
+          summary.abandoned++;
+        } else {
+          // 'pending' / 'ongoing' / 'processing' / 'queued': not a
+          // final state — leave the record for a later run.
+          summary.skipped++;
+        }
+        continue;
+      }
+      if (tx.authorization?.channel === 'dedicated_nuban') {
+        // Defensive, mirroring the admin reconcile: a checkout record
+        // should never point at a dedicated-account deposit — DVA
+        // deposits credit through their own webhook branch. Flag for
+        // a human rather than crediting through the top-up path.
+        await db.update('pending_topups', record.id, {
+          status: 'flagged',
+          settledAt: checkedAt,
+          settledVia: 'auto_reconcile_sweep',
+          flagReason: 'dva_out_of_scope',
+        });
+        summary.flagged++;
+        continue;
+      }
+
+      // Amount + metadata derivation mirrors the admin reconcile and
+      // the webhook exactly: the VERIFIED charge governs, never the
+      // record's initialisation-time figures.
+      const chargeAmount = Math.round(Number(tx.amount || 0));
+      const currency = tx.currency || 'NGN';
+      let amountNgnMinor;
+      if (currency === 'NGN') {
+        amountNgnMinor = chargeAmount;
+      } else {
+        const config = db.findOne('platform_config', c => c.id === 'default') || {};
+        const rates = config.exchangeRates || { NGN_USD: 0.00125 };
+        amountNgnMinor = Math.round(chargeAmount / (rates[`NGN_${currency}`] || 1));
+      }
+      let metadata = tx.metadata || {};
+      if (typeof metadata === 'string') {
+        try { metadata = JSON.parse(metadata); } catch { metadata = {}; }
+      }
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) metadata = {};
+
+      const result = await processSuccessfulCharge({
+        reference: record.reference,
+        parentId: metadata.parentId || record.parentId,
+        paymentType: 'wallet_topup',
+        amountNgnMinor,
+        customerEmail: tx.customer?.email || '',
+        metadata,
+        payload: {},
+        audit: { trigger: 'auto_reconcile_sweep', adminUid: 'system' },
+      });
+
+      if (result.outcome === 'credited') {
+        await db.update('pending_topups', record.id, {
+          status: 'credited', settledAt: checkedAt, settledVia: 'auto_reconcile_sweep',
+        });
+        summary.credited++;
+      } else if (result.outcome === 'already_credited' || result.outcome === 'already_processed') {
+        await db.update('pending_topups', record.id, {
+          status: 'credited', settledAt: checkedAt, settledVia: 'already_credited',
+        });
+        summary.alreadyCredited++;
+      } else if (result.outcome === 'flagged') {
+        // Flagged exactly as the webhook flags: the shared path has
+        // parked the money / written its flagged ledger row; the
+        // record leaves the sweep queue for manual reconciliation.
+        await db.update('pending_topups', record.id, {
+          status: 'flagged', settledAt: checkedAt, settledVia: 'auto_reconcile_sweep',
+          flagReason: result.details?.reason || result.details?.flagStatus || 'flagged',
+        });
+        summary.flagged++;
+      } else {
+        // 'error' (the shared path's own guard refused mid-run) or an
+        // unexpected outcome: leave the record initialised so a later
+        // run retries. Nothing was credited.
+        summary.skipped++;
+      }
+    } catch (err) {
+      console.error(`[TOPUP SWEEP] Failed to reconcile pending top-up ${record.reference}:`, err);
+      summary.skipped++;
+    }
+  }
+
+  if (summary.checked > 0) {
+    console.log(`[TOPUP SWEEP] Checked ${summary.checked} stranded top-up(s): ${summary.credited} credited, ${summary.alreadyCredited} already credited, ${summary.flagged} flagged, ${summary.abandoned} abandoned, ${summary.skipped} skipped.`);
+  }
+  return summary;
+}
+
 // POST End session and begin 24h Escrow Review Window
 app.post('/api/sessions/end', authenticateToken, requireRole(['Parent']), async (req, res) => {
   const { sessionId, rating, comment, immediateRelease } = req.body;
@@ -8014,7 +8235,26 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Review nudge sweep failed (escrow result unaffected):", nudgeErr);
       reviewNudge = { ran: false, error: 'review_nudge_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge });
+    // Auto top-up reconcile sweep (5 Dec 2026): piggybacks on this
+    // daily cron — credits wallet top-ups whose Paystack webhook
+    // never landed and whose browser never returned. The in-process
+    // interval (standalone runner) sweeps far more often; this daily
+    // pass is the Vercel backstop. Fully isolated like the sweeps
+    // above — a failure here never changes the escrow outcome.
+    let topupSweep = { ran: false };
+    try {
+      const sweepSummary = await runTopupReconcileSweep();
+      topupSweep = { ran: true, ...sweepSummary };
+      try {
+        await recordTopupSweepRun(db, { source: 'cron', status: sweepSummary.guardRefused ? 'refused' : 'ok', summary: sweepSummary });
+      } catch (recordErr) {
+        console.error("Top-up sweep run-record failed (sweep result unaffected):", recordErr);
+      }
+    } catch (sweepErr) {
+      console.error("Top-up reconcile sweep failed (escrow result unaffected):", sweepErr);
+      topupSweep = { ran: false, error: 'topup_sweep_failed' };
+    }
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge, topupSweep });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     // A failed run is recorded too (best-effort): "last run failed"
@@ -10622,6 +10862,25 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
       runAutomatedEscrowReleaseCron().catch(e => console.error("[ESCROW CRON] Recurring run error:", e));
     }, 10 * 60 * 1000);
 
+    // Auto top-up reconcile sweeper (5 Dec 2026): boot run + recurring
+    // sweep on the escrow pattern (default every 5 minutes,
+    // TOPUP_SWEEP_INTERVAL_MS overrides). On Vercel this block does
+    // not run — the daily cron handler piggybacks the same sweep, and
+    // the browser return path is the primary automatic credit there.
+    const runTopupSweepSafely = (source) => {
+      runTopupReconcileSweep()
+        .then(async (summary) => {
+          try {
+            await recordTopupSweepRun(db, { source, status: summary.guardRefused ? 'refused' : 'ok', summary });
+          } catch (recordErr) {
+            console.error("[TOPUP SWEEP] Run-record failed (sweep result unaffected):", recordErr);
+          }
+        })
+        .catch(e => console.error("[TOPUP SWEEP] Run error:", e));
+    };
+    runTopupSweepSafely('boot');
+    setInterval(() => runTopupSweepSafely('interval'), Number(process.env.TOPUP_SWEEP_INTERVAL_MS) || 5 * 60 * 1000);
+
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`EduVista Africa Backend Server running on http://0.0.0.0:${PORT}`);
     });
@@ -10633,5 +10892,5 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
   });
 }
 
-export { ensureDb, runAutomatedEscrowReleaseCron, enforceOwnerAdminRoles };
+export { ensureDb, runAutomatedEscrowReleaseCron, runTopupReconcileSweep, enforceOwnerAdminRoles };
 export default app;

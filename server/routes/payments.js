@@ -51,6 +51,41 @@ const checkoutRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// ── Pending wallet top-up records (auto top-up reconcile, 5 Dec 2026) ──
+// A wallet_topup checkout used to persist NOTHING locally at
+// initialisation: the only trace of an in-flight top-up was Paystack's
+// own record, so a top-up whose charge.success webhook stalled (a real
+// ₦203.05 top-up sat "Pending" in Paystack for 35+ minutes on 5 Dec
+// 2026) was invisible to the platform until an admin reconciled it by
+// hand. Every wallet_topup initialisation now writes a 'pending_topups'
+// record (id 'pt_<reference>'), in the same spirit as the
+// academy_payments record: the browser return path
+// (POST /api/parents/wallet/topup) and the reconciliation sweeper
+// (runTopupReconcileSweep in server/server.js) settle it, exactly-once
+// against the webhook via the shared paymentReference dedupe in
+// processSuccessfulCharge below. Best-effort by design: a record
+// failure must never break checkout — the webhook and the return path
+// still work without it; the record only feeds the sweeper backstop.
+async function recordPendingTopup({ reference, parentId, amountMinor, currency, amountNgnMinor }) {
+  if (!reference) return;
+  try {
+    await db.insert('pending_topups', {
+      id: `pt_${reference}`,
+      reference,
+      parentId,
+      provider: 'paystack',
+      paymentType: 'wallet_topup',
+      amountMinor,
+      currency,
+      amountNgnMinor,
+      status: 'initialised',
+      createdAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('[PAYMENTS] Failed to record pending top-up (checkout unaffected):', err);
+  }
+}
+
 /**
  * Simulate or Live Payment Processor Checkout (Paystack / Stripe)
  */
@@ -162,6 +197,15 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
 
       const resData = await response.json();
       if (response.ok && resData.status && resData.data) {
+        if ((req.body.paymentType || 'wallet_topup') === 'wallet_topup') {
+          await recordPendingTopup({
+            reference: resData.data.reference,
+            parentId,
+            amountMinor: paystackAmount,
+            currency: currency === 'NGN' ? 'NGN' : currency,
+            amountNgnMinor: currency === 'NGN' ? paystackAmount : null,
+          });
+        }
         return res.json({
           success: true,
           checkoutUrl: resData.data.authorization_url,
@@ -184,12 +228,22 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   }
 
   // Development sandbox fallback only
-  const checkoutUrl = `https://mock-${provider || 'paystack'}.com/checkout/${crypto.randomUUID()}`;
-  
+  const sandboxReference = crypto.randomUUID();
+  const checkoutUrl = `https://mock-${provider || 'paystack'}.com/checkout/${sandboxReference}`;
+  if ((req.body.paymentType || 'wallet_topup') === 'wallet_topup') {
+    await recordPendingTopup({
+      reference: sandboxReference,
+      parentId,
+      amountMinor: amount,
+      currency,
+      amountNgnMinor: currency === 'NGN' ? amount : null,
+    });
+  }
+
   res.json({
     success: true,
     checkoutUrl,
-    reference: crypto.randomUUID(),
+    reference: sandboxReference,
     amount,
     currency
   });

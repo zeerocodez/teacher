@@ -593,6 +593,85 @@ export default function App() {
     fetchInitialData();
   }, [currentUser]);
 
+  // ── Paystack return-path top-up crediting (5 Dec 2026) ────────────
+  // A wallet top-up checkout returns the browser to
+  // /?trxref=<reference>#dashboard. The charge.success webhook
+  // normally credits the wallet, but its delivery is
+  // Paystack-controlled and can sit "Pending" for a long time (a real
+  // ₦203.05 top-up waited 35+ minutes on 5 Dec 2026 and only credited
+  // when an admin reconciled it by hand). On load we therefore hand
+  // the reference to POST /api/parents/wallet/topup — server-side
+  // verify + credit using the VERIFIED Paystack amount, exactly-once
+  // against the webhook via the shared paymentReference dedupe — and
+  // report the outcome honestly, never as a silent no-op. The
+  // reconciliation sweeper backstops the case where this return never
+  // happens at all.
+  const topupReturnAttemptRef = useRef('');
+  // fetchInitialData is re-created on every render, so the effect
+  // below reaches it through a ref (kept current by this sync effect)
+  // instead of a dependency — the submission must fire once per
+  // return, not once per render.
+  const refreshDataRef = useRef(null);
+  useEffect(() => { refreshDataRef.current = fetchInitialData; });
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('trxref') || params.get('reference');
+    if (ref) {
+      try { sessionStorage.setItem('eduvista_topup_return_ref', ref); } catch { /* storage unavailable */ }
+      params.delete('trxref');
+      params.delete('reference');
+      const qs = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser || !hasCapability(currentUser, 'Parent')) return;
+    let ref = '';
+    try { ref = sessionStorage.getItem('eduvista_topup_return_ref') || ''; } catch { /* storage unavailable */ }
+    if (!ref || topupReturnAttemptRef.current === ref) return;
+    topupReturnAttemptRef.current = ref;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/parents/wallet/topup`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ reference: ref })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          try { sessionStorage.removeItem('eduvista_topup_return_ref'); } catch { /* ignore */ }
+          setActiveToast({
+            title: 'Wallet Top-up Successful',
+            body: data.duplicate
+              ? 'Your top-up payment was already credited to your wallet.'
+              : 'Your top-up payment was verified and credited to your wallet.'
+          });
+          setTimeout(() => setActiveToast(null), 6000);
+          if (refreshDataRef.current) refreshDataRef.current();
+        } else {
+          // Honest surface, never a silent no-op. A definitive 4xx
+          // answer ends the matter for this reference; a transient
+          // failure (5xx / network) keeps the reference stashed so a
+          // later load retries — and the sweeper backstops regardless.
+          if (res.status >= 400 && res.status < 500) {
+            try { sessionStorage.removeItem('eduvista_topup_return_ref'); } catch { /* ignore */ }
+          } else {
+            topupReturnAttemptRef.current = '';
+          }
+          setActiveToast({
+            title: 'Wallet Top-up Not Credited',
+            body: data.error || 'We could not verify your top-up payment yet. If the payment left your account, it will be reconciled automatically — please do not pay again.'
+          });
+          setTimeout(() => setActiveToast(null), 8000);
+        }
+      } catch (err) {
+        console.error('Top-up return crediting failed:', err);
+        topupReturnAttemptRef.current = '';
+      }
+    })();
+  }, [currentUser]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
