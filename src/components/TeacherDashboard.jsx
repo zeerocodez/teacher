@@ -2538,7 +2538,11 @@ export default function TeacherDashboard({
               <div className="space-y-4 font-sans text-xs max-h-[460px] overflow-y-auto pr-1">
                 {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
                   const slots = Array.isArray(availabilityGrid[day]) ? availabilityGrid[day] : [];
-                  const standardSlots = ['9:00 AM', '11:00 AM', '2:00 PM', '4:00 PM', '6:00 PM'];
+                  // Quick-add offers half-hour starts too (Emmanuel,
+                  // 5 Dec 2026): a 5:30 PM start is a normal 60-minute
+                  // lesson — the booking clash logic is interval-based,
+                  // so it blocks a 6:00 PM start and allows 6:30 PM.
+                  const standardSlots = ['9:00 AM', '9:30 AM', '11:00 AM', '11:30 AM', '2:00 PM', '2:30 PM', '4:00 PM', '4:30 PM', '6:00 PM', '6:30 PM'];
                   return (
                     <div key={day} className="border border-brand-moss/10 rounded-2xl p-3.5 bg-brand-cream/15 space-y-2.5">
                       <div className="flex justify-between items-center">

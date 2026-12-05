@@ -131,7 +131,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [videoStandardDeclared, setVideoStandardDeclared] = useState(() => draft?.videoStandardDeclared ?? false);
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const hourlySlots = ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM'];
+  // Quick-pick start times, on the hour and the half hour (Emmanuel,
+  // 5 Dec 2026): lessons are always 60 minutes; a :30 start is a
+  // normal start the interval-based clash logic already handles.
+  const quickSlots = ['9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM'];
 
   const toggleSlot = (day, hour) => {
     setAvailability(prev => {
@@ -1112,7 +1115,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               <div>
                 <label className={labelClass}>Weekly Booking Hours Calendar</label>
                 <p className="font-sans text-[11px] text-brand-charcoal/60 mb-4">
-                  Select the hours you are available to teach for each day of the week.
+                  Select the times you are available to start a lesson for each day of the week. Every lesson lasts one hour.
                 </p>
                 <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-brand-moss/10 rounded-2xl p-4 bg-brand-cream/10">
                   {daysOfWeek.map(day => {
@@ -1121,7 +1124,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       <div key={day} className="border-b border-brand-moss/5 pb-3 last:border-b-0 last:pb-0">
                         <span className="font-heading font-bold text-xs text-brand-moss block mb-2">{day}</span>
                         <div className="flex flex-wrap gap-1.5">
-                          {hourlySlots.map(hour => {
+                          {quickSlots.map(hour => {
                             const isSelected = selectedHours.includes(hour);
                             return (
                               <button
