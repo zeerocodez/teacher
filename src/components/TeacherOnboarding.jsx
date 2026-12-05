@@ -7,7 +7,7 @@ import { uploadFileHosted } from '../utils/upload';
 import { checkPhotoDimensions, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
-import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
+import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { onboardingStateFromTeacher, buildOnboardPayload, draftStrValue, draftArrValue, hasAnySlot } from '../utils/onboardingPrefill';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -58,6 +58,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [step, setStep] = useState(draftStep);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Point-of-action save feedback (5 Dec 2026): a successful submit
+  // shows its saved state at the button itself before the wizard hands
+  // over, so the teacher is never left staring at a button that simply
+  // stopped spinning, unsure whether anything was saved.
+  const [submitSaved, setSubmitSaved] = useState(false);
+  const savedTimerRef = useRef(null);
+  useEffect(() => () => { if (savedTimerRef.current) clearTimeout(savedTimerRef.current); }, []);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isAgreementOpen, setIsAgreementOpen] = useState(false);
 
@@ -471,6 +478,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError(bioTooLongMessage(bio));
         return;
       }
+      if (isPlatformBioBoilerplate(bio)) {
+        setError(bioBoilerplateMessage());
+        return;
+      }
       if (!rate || rate <= 0) {
         setError('Please enter a valid hourly rate.');
         return;
@@ -554,6 +565,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setStep(4);
       return;
     }
+    // Platform boilerplate is never a bio (5 Dec 2026): see bioRule.js.
+    if (isPlatformBioBoilerplate(bio)) {
+      setError(bioBoilerplateMessage());
+      setStep(4);
+      return;
+    }
     setLoading(true);
 
     // The payload builder falls back to the persisted record for any
@@ -609,7 +626,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         // Onboarding is finished — the continuity draft has served
         // its purpose and must not resume a completed wizard.
         clearFlowDraft('onboarding');
-        onComplete(data);
+        // Show the saved state at the point of action first (the
+        // footer confirmation + the button itself), then hand over.
+        // Without this pause the wizard vanished the instant the save
+        // landed and the teacher could not tell it had saved at all.
+        setSubmitSaved(true);
+        savedTimerRef.current = setTimeout(() => onComplete(data), 1200);
       } else {
         const err = await response.json();
         setError(err.error || 'Failed to complete onboarding.');
@@ -1459,6 +1481,24 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           </div>
         )}
 
+        {/* Point-of-action feedback (5 Dec 2026): the save verdict —
+            the verbatim server error, or the saved confirmation —
+            renders HERE, beside the buttons the teacher is actually
+            looking at. The banner under the progress header stays as
+            the persistent record, but on its own it sat off-screen
+            above a scrolled form: a failed submit looked like nothing
+            had happened at all. */}
+        {error && (
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs py-3 px-4 rounded-xl mt-8 font-sans font-bold">
+            ⚠️ {error}
+          </div>
+        )}
+        {submitSaved && (
+          <div role="status" className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs py-3 px-4 rounded-xl mt-8 font-sans font-bold">
+            ✓ Application saved — submitted for review. Your dashboard is opening…
+          </div>
+        )}
+
         {/* Footer Navigation Buttons */}
         <div className="flex gap-4 mt-8 pt-6 border-t border-brand-moss/5">
           {step > 1 && (
@@ -1482,10 +1522,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           ) : (
             <button
               onClick={handleSubmit}
-              disabled={loading || !recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort}
+              disabled={loading || submitSaved || !recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort}
               className="flex-1 py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-brand-clay/10 transition-all disabled:opacity-40"
             >
-              {loading ? 'Submitting Application...' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />
+              {loading ? 'Submitting Application...' : submitSaved ? '✓ Application Saved' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />
             </button>
           )}
         </div>

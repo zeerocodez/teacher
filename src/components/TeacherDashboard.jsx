@@ -10,7 +10,7 @@ import IntroVideoScript from './IntroVideoScript';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
-import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage } from '../utils/bioRule';
+import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../utils/bioRule';
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
@@ -450,6 +450,13 @@ export default function TeacherDashboard({
     // silently — the teacher shortens it themselves).
     if (!isBioWithinMax(bio)) {
       setProfileMessage(`⚠️ ${bioTooLongMessage(bio)}`);
+      return;
+    }
+    // Platform boilerplate is never a bio (5 Dec 2026): the Classes
+    // guidance printed above the field reached a live bio verbatim —
+    // refuse it here, in words, before the server has to.
+    if (isPlatformBioBoilerplate(bio)) {
+      setProfileMessage(`⚠️ ${bioBoilerplateMessage()}`);
       return;
     }
     // Username changes are validated client-side with the same rules the
@@ -2474,6 +2481,7 @@ export default function TeacherDashboard({
                     value={bio}
                     minLength={MIN_BIO_CHARS}
                     onChange={(e) => setBio(e.target.value)}
+                    placeholder="Describe your qualifications, teaching methodology, and tutoring experiences..."
                     className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-28 resize-none text-sm leading-relaxed"
                   />
                   <div className="flex items-center justify-between mt-1.5">

@@ -44,7 +44,37 @@ export function bioTooLongMessage(bio) {
 export function bioSaveError(bio) {
   if (!isBioValid(bio)) return bioErrorMessage(bio);
   if (!isBioWithinMax(bio)) return bioTooLongMessage(bio);
+  if (isPlatformBioBoilerplate(bio)) return bioBoilerplateMessage();
   return null;
+}
+
+// ── Platform boilerplate is never a bio (5 Dec 2026) ──────────────────
+// A live teacher's bio WAS the Classes helper sentence below, verbatim
+// (141 characters): the profile forms print that guidance directly
+// above the bio field, the sentence reached the field, and every save
+// path carried it faithfully — nothing anywhere distinguished the
+// teacher's own words from the platform's instructional copy, so the
+// guidance was stored and published as the teacher's bio. These are
+// the instructional strings the profile forms print around the bio
+// field; a bio matching one (whitespace/case-normalised) is refused
+// at every save — onboarding, dashboard profile save, admin edit,
+// and the server endpoints behind them.
+export const PLATFORM_BIO_BOILERPLATE = [
+  "Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.",
+  `Shown to parents on your profile. Minimum ${MIN_BIO_CHARS} characters — shorter bios are not listed. Maximum ${MAX_BIO_CHARS} characters.`,
+  `Parents read this on your public profile. Bios under ${MIN_BIO_CHARS} characters are not listed in the marketplace; the maximum is ${MAX_BIO_CHARS} characters.`,
+];
+
+const normalizeBioText = (v) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().toLowerCase();
+const BOILERPLATE_NORMALIZED = new Set(PLATFORM_BIO_BOILERPLATE.map(normalizeBioText));
+
+export function isPlatformBioBoilerplate(bio) {
+  const n = normalizeBioText(bio);
+  return n.length > 0 && BOILERPLATE_NORMALIZED.has(n);
+}
+
+export function bioBoilerplateMessage() {
+  return "That text is the form's own guidance, not your bio — please write a few sentences about yourself, in your own words.";
 }
 
 export function bioErrorMessage(bio) {

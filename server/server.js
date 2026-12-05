@@ -67,7 +67,7 @@ import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.j
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
-import { MIN_BIO_CHARS, isBioValid, isBioWithinMax, bioTooLongMessage } from '../src/utils/bioRule.js';
+import { MIN_BIO_CHARS, isBioValid, isBioWithinMax, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../src/utils/bioRule.js';
 import { decodeBioEntities } from '../src/utils/bioText.js';
 import { normalizeYearsExperience, applicationYearsExperience, hasCanonicalYearsExperience } from '../src/utils/yearsExperience.js';
 import { hasDeclaredAvailability } from '../src/utils/availability.js';
@@ -3076,6 +3076,12 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     if (!isBioWithinMax(cleanedProfileBio)) {
       return res.status(400).json({ error: bioTooLongMessage(cleanedProfileBio) });
     }
+    // Platform boilerplate is never a bio (5 Dec 2026): the forms'
+    // own guidance text reached a live teacher's bio verbatim; it is
+    // refused here so no client can store it again.
+    if (isPlatformBioBoilerplate(cleanedProfileBio)) {
+      return res.status(400).json({ error: bioBoilerplateMessage() });
+    }
   }
   // Canonical numeric years of experience when a sane value was submitted;
   // null means "not provided / not usable" and never overwrites the record.
@@ -3297,6 +3303,10 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   const cleanedBio = decodeBioEntities(sanitizeText(bio));
   if (!isBioWithinMax(cleanedBio)) {
     return res.status(400).json({ error: bioTooLongMessage(cleanedBio) });
+  }
+  // Platform boilerplate is never a bio (5 Dec 2026): see bioRule.js.
+  if (isPlatformBioBoilerplate(cleanedBio)) {
+    return res.status(400).json({ error: bioBoilerplateMessage() });
   }
 
   // Payout bank account (Build 4): OPTIONAL at onboarding — a teacher may
@@ -4723,6 +4733,10 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
       const cleanedAdminBio = decodeBioEntities(String(bio).trim());
       if (!isBioWithinMax(cleanedAdminBio)) {
         return res.status(400).json({ error: bioTooLongMessage(cleanedAdminBio) });
+      }
+      // Platform boilerplate is never a bio (5 Dec 2026): see bioRule.js.
+      if (isPlatformBioBoilerplate(cleanedAdminBio)) {
+        return res.status(400).json({ error: bioBoilerplateMessage() });
       }
       updates.bio = cleanedAdminBio;
     }
