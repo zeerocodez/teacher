@@ -13,9 +13,12 @@
 // auth user object never carries subjects, so the no-subjects condition
 // always fired) and a background status fetch could also force it.
 // Now sign-up AND login land on the dashboard, and onboarding — still
-// where documents + intro video are completed — is reached from the
+// where the application is completed — is reached from the
 // dashboard's "Complete Your Application" entry while the application
-// is incomplete.
+// is incomplete. (The entry's completeness condition itself — the
+// seven-stage derivation of the 5 Dec 2026 verification model — is
+// covered by tests/applicationEntryPoint.test.js; the retired
+// documents-based gaps model was removed with this re-pin.)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -31,7 +34,7 @@ const {
   CHUNK_RELOAD_WINDOW_MS,
   CHUNK_RELOAD_STORAGE_KEY,
 } = await import('../src/utils/chunkRecovery.js');
-const { teacherApplicationGaps, isTeacherApplicationIncomplete } = await import('../src/utils/applicationCompleteness.js');
+
 
 // ── Part A: detection ──────────────────────────────────────────────────────
 
@@ -291,39 +294,13 @@ test('A2: a lazy import resolving to a real module still returns its default exp
 });
 
 // ── Part B: application completeness (the dashboard entry condition) ──────
-
-const COMPLETE = {
-  subjects: ['Mathematics'],
-  bio: 'I have taught WAEC mathematics for a decade and love it.',
-  govIdUrl: 'https://blob.example/gov-id.pdf',
-  degreeUrl: 'https://blob.example/degree.pdf',
-  cvUrl: 'https://blob.example/cv.pdf',
-  videoUrl: 'https://res.cloudinary.com/example/video.mp4',
-};
-
-test('B: a fresh register-shaped record is missing everything onboarding collects', () => {
-  const fresh = { subjects: [], bio: '', govIdUrl: '', degreeUrl: '', cvUrl: '', videoUrl: '' };
-  assert.deepEqual(teacherApplicationGaps(fresh), [
-    'Subjects',
-    'Bio',
-    'Government ID',
-    'Degree / qualification',
-    'CV',
-    'Intro video',
-  ]);
-  assert.equal(isTeacherApplicationIncomplete(fresh), true);
-  assert.equal(isTeacherApplicationIncomplete(null), true);
-});
-
-test('B: a complete application has no gaps; partial records name only what is missing', () => {
-  assert.deepEqual(teacherApplicationGaps(COMPLETE), []);
-  assert.equal(isTeacherApplicationIncomplete(COMPLETE), false);
-
-  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, videoUrl: '' }), ['Intro video']);
-  // A blob: video URL is dead outside the uploader's browser — not provided.
-  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, videoUrl: 'blob:https://eduvistar.com/abc' }), ['Intro video']);
-  assert.deepEqual(teacherApplicationGaps({ ...COMPLETE, subjects: [] }), ['Subjects']);
-});
+// The behaviour tests for the entry condition moved to
+// tests/applicationEntryPoint.test.js (5 Dec 2026): the condition is
+// now the verification model's seven-stage derivation
+// (utils/teacherApplication.getApplicationProgress), and the retired
+// documents-based gaps util (applicationCompleteness.js) is deleted —
+// government ID / degree / CV uploads no longer exist, so a gaps list
+// naming them sent teachers to collect documents the platform retired.
 
 // ── Part B: routing pins ───────────────────────────────────────────────────
 
@@ -353,8 +330,11 @@ test('B: onboarding stays deliberately reachable, including from the dashboard',
 
   const dash = readSrc('src/components/TeacherDashboard.jsx');
   assert.match(dash, /Complete Your Application/);
-  assert.match(dash, /teacherApplicationGaps\(teacherProfile\)/);
-  assert.match(dash, /applicationGaps\.length > 0/);
+  // Re-pinned 5 Dec 2026 (application entry point): the entry condition
+  // is the seven-stage application progress, not the retired
+  // documents-based gaps model.
+  assert.match(dash, /getApplicationProgress\(teacherProfile\)/);
+  assert.match(dash, /!applicationProgress\.complete/);
 });
 
 test('B: sign-up copy promises the dashboard, not an immediate onboarding screen', () => {

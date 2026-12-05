@@ -27,7 +27,7 @@ import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
 import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
-import { teacherApplicationGaps } from '../utils/applicationCompleteness';
+import { getApplicationProgress } from '../utils/teacherApplication';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { teacherBirdsEye, sortClassrooms, previousLessonContext } from '../utils/dashboardSummary';
 import { slotDateLabel } from '../utils/lessonTime';
@@ -1137,12 +1137,18 @@ export default function TeacherDashboard({
   const availableCurricula = CURRICULA;
   const availableLanguages = ["English", "Yoruba", "Igbo", "Hausa", "Efik", "Ibibio", "French", "Swahili"];
 
-  // What the finished application still needs (subjects, bio, documents,
-  // intro video) — drives the "Complete Your Application" entry into
-  // onboarding in the vetting banner below. Teachers now land here right
-  // after sign-up (Emmanuel, 1 Dec 2026), so this is how they reach the
-  // documents step that sign-up no longer collects.
-  const applicationGaps = teacherProfile ? teacherApplicationGaps(teacherProfile) : [];
+  // Application completeness under the 5 Dec 2026 verification model:
+  // the same seven-stage derivation the server attaches to public
+  // records and the featuring gate reads (utils/teacherApplication) —
+  // NOT the retired documents model (government ID / degree / CV
+  // uploads no longer exist). Drives the persistent "Complete Your
+  // Application" entry below, which must show for ANY teacher whose
+  // application is incomplete — including a verified one: the old
+  // entry lived inside the unverified-only vetting banner, so a
+  // verified teacher with an incomplete application had no way in
+  // (Emmanuel, 5 Dec 2026).
+  const applicationProgress = teacherProfile ? getApplicationProgress(teacherProfile) : null;
+  const applicationGaps = applicationProgress ? applicationProgress.missing.map(s => s.label) : [];
 
   // The payout preview: the naira amount the current field content
   // will request (null while the field holds no usable amount).
@@ -1181,6 +1187,30 @@ export default function TeacherDashboard({
             className="min-h-[44px] px-5 rounded-xl bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors shrink-0"
           >
             Add Bank Account
+          </button>
+        </div>
+      )}
+
+      {/* Complete-your-application entry (Emmanuel, 5 Dec 2026): shown on
+          every tab, for ANY teacher whose application is incomplete —
+          verified or not — and gone the moment the application is
+          complete. Until then the profile is not public: the featuring
+          gate lists only application-complete teachers, and this banner
+          says so plainly instead of leaving the teacher to wonder why
+          no parent can find them. */}
+      {teacherProfile && onCompleteApplication && applicationProgress && !applicationProgress.complete && (
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3 justify-between rounded-2xl border border-brand-clay/40 bg-brand-clay/10 px-4 py-3 shadow-sm">
+          <p className="font-sans text-xs text-brand-charcoal leading-relaxed">
+            <strong className="font-heading">Your application is incomplete — {applicationProgress.completedCount} of {applicationProgress.totalCount} steps done.</strong>{' '}
+            Your profile is not public yet: parents can only find and book you once your application is complete.
+            {applicationGaps.length > 0 && <> Still to do: {applicationGaps.join(' · ')}.</>}
+          </p>
+          <button
+            type="button"
+            onClick={onCompleteApplication}
+            className="min-h-[44px] px-5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors shrink-0"
+          >
+            <Clipboard className="w-3.5 h-3.5" /> Complete Your Application
           </button>
         </div>
       )}
@@ -1252,14 +1282,9 @@ export default function TeacherDashboard({
               </div>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
-              {onCompleteApplication && applicationGaps.length > 0 && (
-                <button
-                  onClick={onCompleteApplication}
-                  className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
-                >
-                  <Clipboard className="w-3.5 h-3.5" /> Complete Your Application
-                </button>
-              )}
+              {/* The "Complete Your Application" entry lives in the
+                  persistent banner above (every tab, any verification
+                  status) — not duplicated here. */}
               <button
                 onClick={() => setActiveTab('profile')}
                 className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all shadow-xs"
@@ -1822,8 +1847,9 @@ export default function TeacherDashboard({
             {/* Teacher Onboarding Checklist — sits BELOW the bookings since
               4 Dec 2026 (Emmanuel): the dashboard lands on booking requests +
               classrooms; the checklist still prompts while incomplete (here
-              and via the header "Complete Your Application" pill) but is no
-              longer the wall a teacher hits before their bookings. */}
+              and via the persistent "Complete Your Application" banner at
+              the top of the dashboard) but is no longer the wall a teacher
+              hits before their bookings. */}
             {(() => {
               const hasSubjects = (selectedSubjects?.length > 0) || (teacherProfile?.subjects && teacherProfile.subjects.length > 0);
               const hasAvailability = Object.values(availabilityGrid).some(slots => slots.length > 0);
