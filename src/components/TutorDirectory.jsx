@@ -21,6 +21,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import ScrollSliderRow from './ScrollSliderRow';
 import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
@@ -684,7 +685,7 @@ export default function TutorDirectory({
         
         {/* Primary Delivery Mode Switcher (Home vs Online) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-brand-cream/50 border border-brand-moss/10 rounded-2xl">
-          <div className="grid grid-cols-1 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto scrollbar-none">
+          <ScrollSliderRow rowClassName="grid grid-cols-1 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto scrollbar-none">
             <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/60 font-bold mr-1 hidden sm:inline">
               Mode:
             </span>
@@ -706,7 +707,7 @@ export default function TutorDirectory({
                 {mode.label}
               </button>
             ))}
-          </div>
+          </ScrollSliderRow>
 
           {/* Quick Concierge Match Callout Button */}
           {onRequestTutor && (
@@ -775,7 +776,7 @@ export default function TutorDirectory({
         </div>
 
         {/* Quick Stage / Level Category Pills */}
-        <div className="flex flex-wrap items-center gap-2 pb-1 pt-1 sm:flex-nowrap sm:overflow-x-auto scrollbar-none">
+        <ScrollSliderRow rowClassName="flex flex-wrap items-center gap-2 pb-1 pt-1 sm:flex-nowrap sm:overflow-x-auto scrollbar-none">
           {[
             { id: 'All', label: 'All Educators' },
             { id: 'Primary', label: '🎒 Primary (Ages 6-11)' },
@@ -797,7 +798,7 @@ export default function TutorDirectory({
               {pill.label}
             </button>
           ))}
-        </div>
+        </ScrollSliderRow>
 
         {/* Filter Controls Row (Responsive Grid: 4 Pillars) */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-brand-moss/5 ${showFiltersMobile ? 'block' : 'hidden sm:grid'}`}>

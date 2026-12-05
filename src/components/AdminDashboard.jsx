@@ -47,6 +47,7 @@ import {
   Send
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import ScrollSliderRow from './ScrollSliderRow';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
@@ -2106,8 +2107,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           </p>
         </div>
 
-        {/* Global Tab Switcher */}
-        <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-3xl p-1.5 gap-1 max-w-full scrollbar-none">
+        {/* Global Tab Switcher (ScrollSliderRow: slider shows when
+            more tabs remain beyond the edge — Emmanuel, 5 Dec 2026) */}
+        <ScrollSliderRow className="max-w-full" rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-3xl p-1.5 gap-1 scrollbar-none">
           {[
             { id: 'overview', label: 'Overview' },
             { id: 'money', label: 'Money' },
@@ -2127,7 +2129,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               {tab.label}
             </button>
           ))}
-        </div>
+        </ScrollSliderRow>
       </div>
 
       {/* MASTER DYNAMIC PLATFORM HEALTH METRICS STRIP (Synchronized with GET /api/admin/stats & Cloud Firestore) */}
@@ -5616,8 +5618,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
           </div>
 
-          {/* Quick Status Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {/* Quick Status Filter Tabs (ScrollSliderRow — Emmanuel, 5 Dec 2026) */}
+          <ScrollSliderRow rowClassName="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             {[
               { id: 'all', label: `All Requests (${tutorRequests.length})` },
               { id: 'Pending Match', label: `Pending Match (${tutorRequests.filter(r => r.status === 'Pending Match').length})` },
@@ -5639,7 +5641,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 {tab.label}
               </button>
             ))}
-          </div>
+          </ScrollSliderRow>
 
           {/* Requests Grid / Empty State */}
           {tutorRequests.length === 0 ? (

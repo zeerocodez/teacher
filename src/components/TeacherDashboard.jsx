@@ -16,6 +16,7 @@ import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from 
 import { useFxRates } from '../utils/useFxRates';
 import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import SubjectGroupPicker from './SubjectGroupPicker';
+import ScrollSliderRow from './ScrollSliderRow';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS, sanitizeGradeLevels } from '../utils/homeLevels';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -1234,8 +1235,11 @@ export default function TeacherDashboard({
           </p>
         </div>
 
-        {/* Pill Navigation Switcher - Always accessible to all educators */}
-        <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1.5 self-center max-w-full gap-1 scrollbar-none">
+        {/* Pill Navigation Switcher - Always accessible to all educators.
+            ScrollSliderRow: the row scrolls on small screens, and its
+            slider shows that more tabs remain beyond the cut edge
+            (Emmanuel, 5 Dec 2026). */}
+        <ScrollSliderRow className="self-center max-w-full" rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1.5 gap-1 scrollbar-none">
           {[
             { id: 'overview', label: 'Overview & Bookings' },
             { id: 'earnings', label: 'Earnings & Payouts' },
@@ -1256,7 +1260,7 @@ export default function TeacherDashboard({
               {tab.label}
             </button>
           ))}
-        </div>
+        </ScrollSliderRow>
       </div>
 
       <div className="space-y-8 animate-fade-up">

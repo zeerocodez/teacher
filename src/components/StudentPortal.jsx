@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
+import ScrollSliderRow from './ScrollSliderRow';
 import { Sparkles, Trophy, Flame, Award, BarChart3, Calendar, FileText, CheckCircle2, Clock, PlayCircle, FolderOpen, ArrowRight, User, Download } from 'lucide-react';
 
 export default function StudentPortal({ currentUser, selectedCurrency, formatCurrency, convertMinor, onBack }) {
@@ -226,8 +227,9 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
 
         </div>
 
-        {/* Tab switch navigation */}
-        <div className="flex overflow-x-auto whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1.5 max-w-md scrollbar-none">
+        {/* Tab switch navigation (ScrollSliderRow: slider shows when
+            more tabs remain beyond the edge — Emmanuel, 5 Dec 2026) */}
+        <ScrollSliderRow className="max-w-md" rowClassName="flex overflow-x-auto whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1.5 scrollbar-none">
           {['overview', 'assignments', 'portfolio'].map(t => (
             <button
               key={t}
@@ -241,7 +243,7 @@ export default function StudentPortal({ currentUser, selectedCurrency, formatCur
               {t === 'overview' ? 'Overview' : t === 'assignments' ? 'Assignments' : 'My Portfolio'}
             </button>
           ))}
-        </div>
+        </ScrollSliderRow>
 
         {/* Main Content Panels */}
         {activeTab === 'overview' && (

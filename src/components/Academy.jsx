@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { uploadFileHosted } from '../utils/upload.js';
 import { getFlowDraft, saveFlowDraft } from '../utils/continuity.js';
+import ScrollSliderRow from './ScrollSliderRow';
 
 export default function Academy({ 
   currentUser, 
@@ -763,7 +764,7 @@ export default function Academy({
           </div>
 
           {enrolled && (
-            <div className="flex items-center gap-2 bg-brand-cream/5 border border-brand-cream/10 rounded-full px-2.5 py-1.5 self-end md:self-auto overflow-x-auto whitespace-nowrap max-w-full scrollbar-none">
+            <ScrollSliderRow className="self-end md:self-auto max-w-full" rowClassName="flex items-center gap-2 bg-brand-cream/5 border border-brand-cream/10 rounded-full px-2.5 py-1.5 overflow-x-auto whitespace-nowrap scrollbar-none">
               {['modules', 'roleplay', 'forum', 'certificate'].map(tab => {
                 const isCertLocked = tab === 'certificate' && completedModules.length < totalModules;
                 return (
@@ -784,7 +785,7 @@ export default function Academy({
                   </button>
                 );
               })}
-            </div>
+            </ScrollSliderRow>
           )}
         </div>
 

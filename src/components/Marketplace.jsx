@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, getTeacherCardCover } from '../utils/avatar';
 import { TeacherGradeBadge } from './TeacherGradeBadge';
+import ScrollSliderRow from './ScrollSliderRow';
 import { isBioValid } from '../utils/bioRule';
 import { getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
 
@@ -336,7 +337,7 @@ export default function Marketplace({
           {/* Subject Filter */}
           <div>
             <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Subjects</span>
-            <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap pb-2 md:pb-0 gap-2 scrollbar-none">
+            <ScrollSliderRow rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap pb-2 md:pb-0 gap-2 scrollbar-none">
               {[
                 'All', 
                 'Mathematics', 
@@ -395,13 +396,13 @@ export default function Marketplace({
                   {subj}
                 </button>
               ))}
-            </div>
+            </ScrollSliderRow>
           </div>
 
           {/* Curriculum Filter */}
           <div>
             <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Curriculum Standard</span>
-            <div className="flex overflow-x-auto md:flex-wrap whitespace-nowrap pb-2 md:pb-0 gap-2 scrollbar-none">
+            <ScrollSliderRow rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap pb-2 md:pb-0 gap-2 scrollbar-none">
               {[
                 'All', 
                 'Nursery (Ages 2-5)', 
@@ -431,7 +432,7 @@ export default function Marketplace({
                   {curr}
                 </button>
               ))}
-            </div>
+            </ScrollSliderRow>
           </div>
         </div>
       </div>
