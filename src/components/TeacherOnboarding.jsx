@@ -13,7 +13,8 @@ import { onboardingStateFromTeacher, buildOnboardPayload, draftStrValue, draftAr
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
 import BankAccountForm from './BankAccountForm';
-import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
 import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, getApplicationProgress } from '../utils/teacherApplication';
@@ -1221,42 +1222,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <div className="space-y-6 font-sans text-xs">
               <div>
                 <label className={labelClass}>Taught Subjects</label>
-                <div className="space-y-4">
-                  {SUBJECT_GROUPS.map(group => (
-                    <div key={group.id}>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
-                      <div className="flex flex-wrap gap-2">
-                        {group.subjects.map(s => {
-                          const active = selectedSubjects.includes(s);
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => toggleSubject(s)}
-                              className={chipClass(active)}
-                            >
-                              {active ? '✓ ' : ''}{s}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  {selectedSubjects.filter(s => !availableSubjects.includes(s)).length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleSubject(s)}
-                          className={chipClass(true)}
-                        >
-                          ✓ {s}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {/* One dropdown per category + removable chips
+                    (SubjectGroupPicker) — replaces the ~47-pill wall
+                    (Emmanuel, 5 Dec 2026). Stored values unchanged. */}
+                <SubjectGroupPicker selected={selectedSubjects} onToggle={toggleSubject} idPrefix="onboarding-subjects" />
                 <div className="mt-3 flex gap-2 max-w-sm">
                   <input
                     type="text"

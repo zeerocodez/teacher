@@ -14,7 +14,8 @@ import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bi
 import { normalizeYearsExperience, applicationYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
-import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS, sanitizeGradeLevels } from '../utils/homeLevels';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
@@ -2364,46 +2365,10 @@ export default function TeacherDashboard({
 
                 <div>
                   <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">Taught Subjects</label>
-                  <div className="space-y-4">
-                    {SUBJECT_GROUPS.map(group => (
-                      <div key={group.id}>
-                        <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">{group.label}</span>
-                        <div className="flex flex-wrap gap-2">
-                          {group.subjects.map(s => {
-                            const active = selectedSubjects.includes(s);
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => toggleSubject(s)}
-                                className={`py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 ${
-                                  active
-                                    ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-                                    : 'border-brand-moss/10 bg-white text-brand-charcoal/70'
-                                }`}
-                              >
-                                {active ? '✓ ' : ''}{s}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                    {selectedSubjects.filter(s => !availableSubjects.includes(s)).length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {selectedSubjects.filter(s => !availableSubjects.includes(s)).map(s => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => toggleSubject(s)}
-                            className="py-2 px-4 rounded-xl border font-sans text-xs transition-all duration-300 border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold"
-                          >
-                            ✓ {s}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  {/* One dropdown per category + removable chips
+                      (SubjectGroupPicker) — replaces the ~47-pill wall
+                      (Emmanuel, 5 Dec 2026). Stored values unchanged. */}
+                  <SubjectGroupPicker selected={selectedSubjects} onToggle={toggleSubject} idPrefix="dashboard-subjects" />
                   <div className="mt-3 flex gap-2 max-w-sm">
                     <input
                       type="text"

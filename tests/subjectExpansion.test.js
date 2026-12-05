@@ -95,12 +95,21 @@ test('catalogue: "Islamic Studies" stays removed (owner direction, 1 Dec 2026)',
 
 // ── Every surface reads the canonical list ──────────────────────────────────
 test('surfaces: onboarding + dashboard pickers render the catalogue grouped', () => {
+  // Re-pinned 5 Dec 2026 (subject dropdowns): the grouped rendering
+  // moved into the shared SubjectGroupPicker (one dropdown per
+  // category + removable chips, replacing the pill wall). The
+  // surfaces render that component; the component is what reads the
+  // catalogue grouped. The invariant — pickers offer exactly the
+  // canonical catalogue, grouped — is unchanged.
   for (const rel of ['src/components/TeacherOnboarding.jsx', 'src/components/TeacherDashboard.jsx']) {
     const src = readSrc(rel);
     assert.ok(src.includes("from '../utils/subjectCatalogue'"), `${rel} must import the canonical catalogue`);
-    assert.ok(src.includes('SUBJECT_GROUPS.map'), `${rel} must render the subjects grouped`);
+    assert.ok(src.includes('<SubjectGroupPicker'), `${rel} must render the shared grouped subject picker`);
     assert.ok(src.includes('ALL_SUBJECTS'), `${rel} must derive its offered list from ALL_SUBJECTS`);
   }
+  const picker = readSrc('src/components/SubjectGroupPicker.jsx');
+  assert.ok(picker.includes("from '../utils/subjectCatalogue'"), 'the shared picker must import the canonical catalogue');
+  assert.ok(picker.includes('SUBJECT_GROUPS.map'), 'the shared picker must render the subjects grouped');
 });
 
 test('surfaces: directory filter is catalogue-driven and grouped', () => {
