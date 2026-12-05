@@ -30,16 +30,38 @@ const {
   drawRateCard, PLATFORM_WHY_POINT, RATE_CARD_WIDTH, RATE_CARD_HEIGHT,
 } = await import('../src/utils/teacherRateCard.js');
 
+// Complete-application fields (5 Dec 2026 verification redesign): a
+// grade is derived only from a complete staged application, so the
+// Grade A/B fixtures below carry every stage — subjectQualifications
+// for every subject, a ≥100-char interview answer, a YouTube intro
+// link, declared availability and a met photo standard.
+const COMPLETE_APPLICATION = {
+  whatsapp: '08030000000',
+  languages: ['English'],
+  lessonModes: ['online'],
+  yearsExperience: 7,
+  qualification: 'B.Ed',
+  qualificationInstitution: 'University of Lagos',
+  availability: { Monday: ['9:00 AM'] },
+  interviewAnswer: 'I started tutoring after helping a struggling student find confidence through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  photoStandardMet: true,
+};
+
 const GRADE_B = {
+  ...COMPLETE_APPLICATION,
   name: 'Funmi Ade', username: 'FunmiAde', subjects: ['Mathematics', 'Physics', 'Chemistry', 'Biology'],
+  subjectQualifications: { Mathematics: 'Degree in Mathematics', Physics: 'Degree in Physics', Chemistry: 'Degree in Chemistry', Biology: 'Degree in Biology' },
   location: 'Lagos, Nigeria', status: 'verified', verified: true, rate: 500000,
   bio: 'Experienced educator with a complete professional biography for parents to read.',
   avatar: 'https://res.cloudinary.com/demo/image/upload/funmi.jpg',
 };
 
 const DORCAS = {
+  ...COMPLETE_APPLICATION,
   name: 'Dorcas Adenigba', username: 'dorcas-english',
   subjects: ['English Language', 'Literature-in-English', 'Grammar & Composition'],
+  subjectQualifications: { 'English Language': 'Degree in English', 'Literature-in-English': 'Degree in English Literature', 'Grammar & Composition': 'Degree in English' },
   curricula: ['WAEC', 'JAMB', 'Middle School (Ages 12-14)', 'High School (Ages 15-18)'],
   location: 'Lagos, Nigeria', lessonModes: ['home', 'online'],
   status: 'verified', verified: true, tier: 'Grade B', rate: 500000,
@@ -85,30 +107,31 @@ test('rate card: missing username and/or rate produce the not-ready model', () =
 });
 
 // ---------- grade honesty ----------
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('rate card: Grade B and Grade A badges carry the verified wording', () => {
   const b = buildRateCardModel(GRADE_B);
   assert.equal(b.grade, 'Grade B');
-  assert.equal(b.badgeText, '✓ VERIFIED PROFESSIONAL · GRADE B');
+  assert.equal(b.badgeText, '✓ VERIFIED TEACHER · GRADE B');
   assert.equal(b.badgeKind, 'emerald');
 
   const a = buildRateCardModel({
     ...GRADE_B,
-    badges: ['Elite Teachers Academy Certified'],
-    backgroundCheckVerified: true,
-    videoUrl: 'https://res.cloudinary.com/demo/video/upload/intro.mp4',
+    academyCompleted: true,
+    badges: ['badge-academy-grad'],
     yearsExperience: 7,
   });
   assert.equal(a.grade, 'Grade A');
-  assert.equal(a.badgeText, '✓ ELITE VERIFIED · GRADE A');
+  assert.equal(a.badgeText, '✓ ACADEMY CERTIFIED · GRADE A');
   assert.equal(a.badgeKind, 'gold');
 });
 
-test('rate card: a Freemium teacher gets NO verified wording anywhere on the card', () => {
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+test('rate card: a teacher with no grade (application incomplete) gets NO verified wording anywhere on the card', () => {
   const m = buildRateCardModel({
     name: 'New Tutor', username: 'newtutor', subjects: ['English'], rate: 400000,
     status: 'onboarding', verified: false,
   });
-  assert.equal(m.grade, 'Freemium');
+  assert.equal(m.grade, null);
   assert.equal(m.badgeText, 'EDUVISTAR TUTOR');
   assert.ok(!/verified/i.test(m.badgeText));
   assert.deepEqual(m.whyPoints, [PLATFORM_WHY_POINT]);
@@ -118,22 +141,21 @@ test('rate card: a Freemium teacher gets NO verified wording anywhere on the car
 });
 
 // ---------- why-choose points: strictly from true signals ----------
-// UPDATED 3 Dec 2026 (promise audit, EV-B5): the home-lesson point was
-// renamed from "Background-cleared for home lessons" to the honest
-// label — no background-check provider exists; the point now names
-// what actually happens (admin document review), matching the grade
-// checklist's renamed criterion in teacherGrade.js.
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two
+// grades, application-based) — see VERIFICATION_PROCESS_SPEC.md. The
+// shield flags now mean application completion, and the points say
+// exactly that; the old document-check wordings are gone.
 test('rate card: why points follow the approved priority and cap at 4', () => {
   assert.deepEqual(buildWhyPoints(DORCAS), [
     'WAEC & JAMB exam-prep specialist',
-    'Government ID verified by EduVistar',
-    'Degree & credentials verified',
-    'Home-lesson documents reviewed by our admin team',
+    'Completed the full EduVistar application',
+    'Written interview & intro video on file',
+    'Offers home lessons',
   ]);
   // Everything true at once: the Academy point is the one pushed out.
-  const all = buildWhyPoints({ ...DORCAS, badges: ['Academy Certified'] });
+  const all = buildWhyPoints({ ...DORCAS, badges: ['badge-academy-grad'] });
   assert.equal(all.length, 4);
-  assert.equal(all[3], 'Home-lesson documents reviewed by our admin team');
+  assert.equal(all[3], 'Offers home lessons');
   assert.ok(!all.includes('EduVistar Academy Certified'));
 });
 
@@ -145,20 +167,24 @@ test('rate card: why points — all signals false leaves only the platform point
   assert.deepEqual(points, [PLATFORM_WHY_POINT]);
 });
 
-test('rate card: trust shield derivation mirrors the server (credentials needs a Grade A/B tier)', () => {
-  // buildPublicTeacherRecord derives credentialsVerified from
-  // verified && tier in {Grade A, Grade B} — a verified teacher on a
-  // subscription-plan tier value does NOT get the degree point.
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two
+// grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+test('rate card: trust shield derivation mirrors the server (flags follow application completion)', () => {
+  // buildPublicTeacherRecord derives every shield flag from
+  // registration completeness — a verified flag or a stored tier on an
+  // incomplete record earns NO shield point.
   const shield = deriveTrustShield({ verified: true, tier: 'Premium', lessonModes: ['online'] });
   assert.deepEqual(shield, {
-    identityVerified: true, credentialsVerified: false,
+    identityVerified: false, credentialsVerified: false,
     homeLessonCleared: false, interviewPassed: false,
   });
   const points = buildWhyPoints({ verified: true, status: 'verified', tier: 'Premium', lessonModes: ['online'], curricula: [] });
-  assert.deepEqual(points, ['Government ID verified by EduVistar', PLATFORM_WHY_POINT]);
-  const home = deriveTrustShield({ verified: true, tier: 'Grade B', lessonModes: ['home', 'online'] });
-  assert.equal(home.homeLessonCleared, true);
+  assert.deepEqual(points, [PLATFORM_WHY_POINT]);
+  const home = deriveTrustShield(DORCAS);
+  assert.equal(home.identityVerified, true);
   assert.equal(home.credentialsVerified, true);
+  assert.equal(home.interviewPassed, true);
+  assert.equal(home.homeLessonCleared, true);
 });
 
 test('rate card: a trustShield already on the record is used as-is', () => {
@@ -168,14 +194,15 @@ test('rate card: a trustShield already on the record is used as-is', () => {
     curricula: [],
   });
   assert.deepEqual(points, [
-    'Government ID verified by EduVistar',
-    'Degree & credentials verified',
+    'Completed the full EduVistar application',
+    'Written interview & intro video on file',
     PLATFORM_WHY_POINT,
   ]);
 });
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('rate card: academy point appears only with an academy certification signal', () => {
-  const points = buildWhyPoints({ badges: ['academy-certified'], curricula: [] });
+  const points = buildWhyPoints({ badges: ['badge-academy-grad'], curricula: [] });
   assert.deepEqual(points, ['EduVistar Academy Certified', PLATFORM_WHY_POINT]);
   const none = buildWhyPoints({ badges: ['badge-verified'], curricula: [] });
   assert.ok(!none.includes('EduVistar Academy Certified'));

@@ -267,7 +267,19 @@ before(async () => {
     [TEACHER_FALLBACK, 'Funmi Fallback', { rate: FALLBACK_NGN_RATE }],
   ]) {
     await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active', country: 'Nigeria' });
-    await db.insert('teachers', { uid, name, status: 'verified', verified: true, subjects: ['Mathematics'], curricula: ['WAEC'], bio, yearsExperience: 6, ...rates });
+    // Complete staged application (5 Dec 2026 verification redesign) —
+    // the public directory features only registration-complete teachers.
+    await db.insert('teachers', {
+      uid, name, status: 'verified', verified: true, subjects: ['Mathematics'], curricula: ['WAEC'], bio, yearsExperience: 6,
+      whatsapp: '08030000000', languages: ['English'], location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
+      qualification: 'B.Sc Mathematics', qualificationInstitution: 'University of Lagos',
+      subjectQualifications: { Mathematics: 'Degree in Mathematics and years teaching it' },
+      availability: { Monday: ['9:00 AM'] },
+      interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+      introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      photoStandardMet: true,
+      ...rates,
+    });
     await db.insert('wallets', { uid, balance: 0, escrow: 0 });
   }
 });

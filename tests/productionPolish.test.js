@@ -113,6 +113,25 @@ before(async () => {
     await db.insert('teachers', {
       uid, name, status: 'verified', verified: true, rate: 500000,
       subjects: ['Physics'], curricula: ['WAEC'], bio, languages: ['English'], yearsExperience: 8,
+      // Fixture completion (5 Dec 2026 verification redesign): the public
+      // pool features only teachers whose staged application is complete,
+      // so the seeded teachers carry every application field. The
+      // subjectQualifications map covers Chemistry and Mathematics too —
+      // the bio-write tests below re-save these teachers under those
+      // subjects, and every claimed subject needs its qualification
+      // basis for the record to stay complete (and therefore listed).
+      whatsapp: '+2348000000000',
+      location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
+      photoStandardMet: true,
+      qualification: 'B.Sc Physics', qualificationInstitution: 'University of Lagos',
+      subjectQualifications: {
+        Physics: 'B.Sc in Physics, eight years teaching it',
+        Chemistry: 'B.Sc in Physics with chemistry teaching experience',
+        Mathematics: 'Eight years teaching mathematics alongside physics',
+      },
+      availability: { Monday: ['9:00 AM'] },
+      interviewAnswer: 'A student once told me physics was only for geniuses. I rebuilt every lesson around questions she could answer first, then stretched her one step at a time. By term end she topped the class. That patience and structure is how I teach every student who believes a subject is not for them.',
+      introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     });
     await db.insert('wallets', { uid, balance: 0, escrow: 0 });
   }

@@ -25,31 +25,54 @@ const RUN = `sm${Date.now().toString(36)}`;
 const tokenFor = (uid, role, email) => jwt.sign({ uid, role, email }, SECRET, { expiresIn: '1h' });
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
-// A fully Grade-B-eligible teacher; overrides create the other cases.
-const mkTeacher = (overrides = {}) => ({
-  uid: 't_base',
-  name: 'Base Teacher',
-  subjects: ['Mathematics'],
-  curricula: ['WAEC', 'Primary (Ages 6-11)'],
-  rate: 600000, // ₦6,000/hr in minor units
-  rating: 4.8,
-  reviewsCount: 15,
-  verified: true,
-  status: 'verified',
-  lessonModes: ['home', 'online'],
-  cities: ['Lagos', 'Online'],
-  neighborhoods: ['Lekki Phase 1'],
-  location: 'Lagos, Nigeria',
-  availability: { Monday: ['9:00 AM'] },
-  bio: 'Experienced teacher with a long, complete professional biography.',
-  avatar: 'https://lh3.googleusercontent.com/a/teacher=s400-c',
-  ...overrides,
-});
+// A fully Grade-B-eligible (registration-complete) teacher; overrides
+// create the other cases. Completion fields are spread first so
+// fixture-specific fields still win, and subjectQualifications is
+// derived from the FINAL subjects list so it covers every subject
+// in the fixture, whatever a test overrides subjects to.
+const LONG_ANSWER_SM = 'When a student joined my class she had decided mathematics was not for her. ' +
+  'I started every lesson with one problem she could solve, then built from there. ' +
+  'By the end of the term she was volunteering answers. That is how I teach every struggling student.';
+const mkTeacher = (overrides = {}) => {
+  const t = {
+    whatsapp: '+2348000000000',
+    languages: ['English'],
+    yearsExperience: 6,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: LONG_ANSWER_SM,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true,
+    uid: 't_base',
+    name: 'Base Teacher',
+    subjects: ['Mathematics'],
+    curricula: ['WAEC', 'Primary (Ages 6-11)'],
+    rate: 600000, // ₦6,000/hr in minor units
+    rating: 4.8,
+    reviewsCount: 15,
+    verified: true,
+    status: 'verified',
+    lessonModes: ['home', 'online'],
+    cities: ['Lagos', 'Online'],
+    neighborhoods: ['Lekki Phase 1'],
+    location: 'Lagos, Nigeria',
+    bio: 'Experienced teacher with a long, complete professional biography.',
+    avatar: 'https://lh3.googleusercontent.com/a/teacher=s400-c',
+    ...overrides,
+  };
+  if (!overrides.subjectQualifications) {
+    const subjects = Array.isArray(t.subjects) ? t.subjects : [];
+    t.subjectQualifications = Object.fromEntries(subjects.map(s => [s, `Qualified to teach ${s}`]));
+  }
+  return t;
+};
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+// Grade A is Grade B + Academy completion only; the old AI-cert badge,
+// Trust Shield flags and uploaded video no longer confer it.
 const GRADE_A_EXTRAS = {
-  badges: ['badge-ai-cert'],
-  trustShield: { homeLessonCleared: true, identityVerified: true, credentialsVerified: true },
-  videoUrl: 'https://example.com/intro.mp4',
+  academyCompleted: true,
   yearsExperience: 6,
 };
 
@@ -77,7 +100,8 @@ test('pending / rejected / suspended teachers are never matched', () => {
 });
 
 // ── Unit: ranking order A > B > Provisional ─────────────────────────────────
-test('ranking order is Grade A, then Grade B, then Provisional', () => {
+test('ranking order is Grade A, then Grade B, then incomplete (provisional)', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const pool = [
     mkTeacher({ uid: 'prov', name: 'Prov', avatar: '', photoStandardMet: false }),
     mkTeacher({ uid: 'b', name: 'Bee' }),
@@ -87,16 +111,18 @@ test('ranking order is Grade A, then Grade B, then Provisional', () => {
   assert.deepEqual(out.map(m => m.teacherId), ['a', 'b', 'prov']);
   assert.equal(out[0].grade, 'Grade A');
   assert.equal(out[1].grade, 'Grade B');
-  assert.equal(out[2].grade, 'Freemium');
+  assert.equal(out[2].grade, null);
   assert.ok(out[0].score > out[1].score && out[1].score > out[2].score);
 });
 
 test('provisional matches are flagged with an honest reason', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const out = matchTutorsForRequest(homeRequest, [mkTeacher({ uid: 'prov', avatar: '', photoStandardMet: false })]);
   assert.equal(out.length, 1);
   assert.equal(out[0].provisional, true);
-  assert.ok(out[0].reasons.some(r => /Provisional/.test(r)));
-  assert.equal(out[0].gradeLabel, 'Freemium — Provisional');
+  assert.ok(out[0].reasons.some(r => /Application incomplete/.test(r)), `expected the application-incomplete reason, got: ${JSON.stringify(out[0].reasons)}`);
+  assert.ok(out[0].reasons.some(r => /not featured publicly, review before assigning/.test(r)));
+  assert.equal(out[0].gradeLabel, 'Application Incomplete');
 });
 
 // ── Unit: subject filter + synonym expansion ────────────────────────────────

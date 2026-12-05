@@ -39,15 +39,18 @@ const SITE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home 
 // TLD with the separators stripped) must never be listed for indexing.
 const EMAIL_MASHED_SLUG = /(gmail|yahoo|hotmail|outlook|icloud|protonmail|aol)(com|net|org)$/i;
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('seo: public/llms.txt exists and states the factual summary', () => {
   const llms = readRepo('public/llms.txt');
   // Contact email corrected 4 Dec 2026 (Emmanuel's ruling): llms.txt
   // listed nuel@closecrafthq.com — a CloseCraft address — as
   // EduVistar's contact; EduVistar's contact is support@eduvistar.com.
-  for (const fact of ['EduVistar', 'Grade A Elite Verified', 'Grade B Verified Professional', 'Freemium Provisional', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'support@eduvistar.com']) {
+  for (const fact of ['EduVistar', 'Grade A — Academy Certified', 'Grade B — Verified Teacher', 'A teacher whose application is not complete is not featured', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'support@eduvistar.com']) {
     assert.ok(llms.includes(fact), `llms.txt must state: ${fact}`);
   }
   assert.ok(!llms.includes('nuel@closecrafthq.com'), 'llms.txt must not list the CloseCraft address as EduVistar contact');
+  assert.ok(!llms.includes('Freemium'), 'llms.txt must not state the retired Freemium tier');
+  assert.ok(!llms.includes('Provisional'), 'llms.txt must not state the retired Provisional tier');
 });
 
 // llms.txt factual corrections (4 Dec 2026, Emmanuel-commissioned rider):
@@ -81,25 +84,21 @@ test('seo: llms.txt states the corrected payment, no-show and clock-in facts', (
   }
 });
 
-test('seo: sitemap has no fragment URLs and lists the 19 indexable live teacher profiles', () => {
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+test('seo: sitemap has no fragment URLs and lists only the homepage', () => {
   const sitemap = readRepo('public/sitemap.xml');
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-  assert.ok(locs.length >= 20, `expected homepage + 19 teachers, got ${locs.length} URLs`);
+  // Under the new model only registration-complete teachers are
+  // featured, and no current teacher has completed the new staged
+  // application yet — every teacher URL would 404, so the sitemap
+  // lists the homepage alone until teachers re-register.
+  assert.equal(locs.length, 1, `expected homepage only, got ${locs.length} URLs`);
   for (const loc of locs) {
     assert.ok(!loc.includes('#'), `sitemap URL must not contain a fragment: ${loc}`);
   }
   assert.ok(locs.includes('https://eduvistar.com/'), 'homepage must be listed');
-  // Profiles the old sitemap missed (verified against the live
-  // /api/teachers list on 2026-11-30).
-  for (const u of ['oluko', 'ezekiel', 'james', 'oye2smile', 'praise-eng', 'mukura-maths', 'nuzz']) {
-    assert.ok(locs.includes(`https://eduvistar.com/teacher/${u}`), `sitemap must list /teacher/${u}`);
-  }
-  // Usernames the old sitemap listed that no longer resolve.
-  for (const u of ['desayo', 'daniel-government', 'teachermckendra']) {
-    assert.ok(!locs.includes(`https://eduvistar.com/teacher/${u}`), `sitemap must not list dead profile /teacher/${u}`);
-  }
   const teacherUrls = locs.filter(l => l.includes('/teacher/'));
-  assert.equal(teacherUrls.length, 19, 'exactly the 19 indexable live teacher profiles');
+  assert.equal(teacherUrls.length, 0, 'no teacher profiles are listed while none are registration-complete');
   assert.ok(!sitemap.includes('2026-11-11'), 'stale lastmod must be gone');
 });
 

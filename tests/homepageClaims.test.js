@@ -519,7 +519,9 @@ test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed fro
   assert.ok(profile.includes('Booked through escrow'), 'profile booking panel must carry the escrow mechanism note');
   const shield = surfaces['src/components/TrustShieldModal.jsx'];
   assert.ok(shield.includes('Escrow: tutors are only paid after a lesson takes place'), 'Trust Shield modal must state the escrow mechanism');
-  assert.ok(shield.includes('Home-Lesson Documents Review'), 'Trust Shield modal must use the renamed criterion');
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  assert.ok(shield.includes('Application & Video Interview'), 'Trust Shield modal must use the new application criterion');
+  assert.ok(shield.includes('EduVistar Academy Course'), 'Trust Shield modal must use the new academy criterion');
   // MERGED 4 Dec 2026 (homepage prune + global positioning pass):
   // the prune removed the trust strip (its "Charged in naira or
   // USD — your bank converts" line restated the How It Works
@@ -532,15 +534,25 @@ test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed fro
   assert.ok(appJsx.includes('lessons themselves are always charged in naira from your wallet'), 'payment FAQ must state the true charge currency (NGN from the wallet)');
   assert.ok(!appJsx.includes('charged in naira (or USD)'), 'the USD charge claim must stay corrected');
   assert.ok(!appJsx.includes('Charged in naira or USD — your bank converts'), 'removed trust-strip currency line is back');
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   assert.ok(
-    surfaces['src/utils/teacherGrade.js'].includes("label: 'Home-lesson documents reviewed by our admin team'"),
-    'grade checklist criterion must carry the honest label'
+    surfaces['src/utils/teacherGrade.js'].includes("label: 'Completed the full EduVistar application and video interview'"),
+    'grade checklist must carry the new application criterion label'
   );
   assert.ok(
-    surfaces['src/utils/teacherRateCard.js'].includes('Home-lesson documents reviewed by our admin team'),
-    'rate-card point must carry the honest label'
+    surfaces['src/utils/teacherGrade.js'].includes("label: 'Completed the EduVistar Academy course'"),
+    'grade checklist must carry the new academy criterion label'
   );
-  assert.ok(surfaces['src/components/Marketplace.jsx'].includes('DOCUMENTS REVIEWED'), 'marketplace badge must use the honest label');
+  assert.ok(
+    surfaces['src/utils/teacherRateCard.js'].includes('Completed the full EduVistar application'),
+    'rate-card point must carry the application-completion label'
+  );
+  assert.ok(
+    !surfaces['src/utils/teacherRateCard.js'].includes('Home-lesson documents reviewed by our admin team'),
+    'rate-card must not claim a document review — none exists under the new model'
+  );
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  assert.ok(!surfaces['src/components/Marketplace.jsx'].includes('DOCUMENTS REVIEWED'), 'marketplace must not render the retired documents-reviewed badge — the new model performs no document review');
   assert.ok(
     surfaces['src/components/Academy.jsx'].includes('A digital certificate and a certification badge on your marketplace profile'),
     'Academy copy must not claim a QR-verification feature'

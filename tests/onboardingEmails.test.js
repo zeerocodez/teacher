@@ -101,7 +101,9 @@ test('parent welcome content: real product story, no fabricated claims', async (
   const body = records[0].body;
   assert.match(body, /Teacher Grade|public grade/i, 'must explain the public grade system');
   assert.match(body, /Grade B/, 'must name the grades');
-  assert.match(body, /Provisional/, 'must explain what Provisional means');
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  assert.match(body, /Grade A/, 'must name Grade A as the Academy-certified grade');
+  assert.match(body, /application is not complete is not listed/, 'must explain that a teacher whose application is not complete is not listed');
   assert.match(body, /escrow/i, 'must explain escrow');
   assert.match(body, /Communication Book/, 'must explain the Communication Book');
   assert.match(body, /intro video/i, 'must point parents at intro videos');

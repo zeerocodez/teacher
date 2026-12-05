@@ -168,27 +168,36 @@ test('hasPlayableIntroVideo: playable links count, page links and junk do not', 
   assert.equal(hasPlayableIntroVideo(undefined), false);
 });
 
-test('Phase 1 boundary: the helper exists but NO grade criterion reads it yet', () => {
+test('Phase 1 boundary, re-pinned: the helper exists, and the grade has no separate video criterion', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const grade = readSrc('src/utils/teacherGrade.js');
   assert.match(grade, /export function hasPlayableIntroVideo/);
-  // The video criterion in getTeacherGrade is still the presence-only
-  // check — the Grade B criterion change is a later phase of the spec.
-  assert.match(grade, /key: 'video'[\s\S]*?met: videoSubmitted/);
+  // The grade criteria are now exactly application + academy; the
+  // video requirement lives inside the application, as its YouTube
+  // stage in teacherApplication.js — not as a grade criterion here.
+  assert.ok(!grade.includes("key: 'video'"), 'teacherGrade must not carry a separate video criterion');
+  assert.ok(grade.includes("key: 'application'"), 'teacherGrade must carry the application criterion');
+  assert.ok(grade.includes("key: 'academy'"), 'teacherGrade must carry the academy criterion');
+  const application = readSrc('src/utils/teacherApplication.js');
+  assert.ok(application.includes('introVideoYoutubeUrl'), 'the application video stage must read the YouTube link field');
+  assert.ok(application.includes('isYouTubeVideoUrl'), 'the application video stage must require a YouTube URL');
 });
 
 // ── Capture wiring (source pins) ───────────────────────────────────────────
 
-test('onboarding validates the pasted link in-form, gates Submit, and links Recordly by the script', () => {
+test('onboarding validates the pasted YouTube link in-form and gates Submit', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // Onboarding now captures introVideoYoutubeUrl (a YouTube link only)
+  // rather than the legacy videoUrl, and shows the spec's video brief
+  // rather than the old VIDEO_STANDARD checklist / Recordly link.
   const src = readSrc('src/components/TeacherOnboarding.jsx');
-  assert.match(src, /validateIntroVideoUrl/);
-  assert.match(src, /videoUrlInvalid/);
-  // Submit is disabled while the pasted link cannot play.
-  assert.match(src, /disabled=\{loading \|\| !recordLoaded \|\| !videoUrl \|\| videoUrlInvalid/);
-  // The Recordly free-recording link sits in the video-standard box.
-  assert.match(src, /https:\/\/recordly\.site/);
-  assert.match(src, /Open Recordly/);
-  // The 45–75s standard guidance stays visible at capture.
-  assert.match(src, /VIDEO_STANDARD\.checklist/);
+  assert.match(src, /validateYouTubeIntroUrl/);
+  assert.match(src, /youtubeInvalid/);
+  assert.match(src, /introVideoYoutubeUrl/);
+  // Submit is disabled while the pasted YouTube link cannot play.
+  assert.match(src, /disabled=\{loading \|\| !recordLoaded \|\| !agreedToTerms \|\| youtubeInvalid \|\| interviewTooShort\}/);
+  // The spec's intro-video brief stays visible at capture.
+  assert.match(src, /INTRO_VIDEO_BRIEF/);
 });
 
 test('dashboard validates a NEWLY pasted link on save, and only a changed one', () => {
@@ -214,9 +223,13 @@ test('admin teacher editor still has no videoUrl field (no admin capture path ex
 // declaration checkboxes at both capture points say so — and the
 // unverified "40% conversion" line in the teacher dashboard is removed.
 
-test('both declaration checkboxes state introduce-then-teach', () => {
+test('both declaration checkboxes state the video standard for their surface', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // Onboarding's declaration now follows the spec's YouTube brief
+  // (≤2 minutes, tripod/stable, introduce yourself); the dashboard's
+  // legacy video field keeps its introduce-then-teach declaration.
   const onboarding = readSrc('src/components/TeacherOnboarding.jsx');
-  assert.match(onboarding, /I confirm my intro video follows the standard above: 1 minute — I introduce myself, then teach — camera steady with no shake/);
+  assert.match(onboarding, /I confirm my video follows the brief: within 2 minutes, camera on a tripod or stable support \(not hand-held\), and it introduces me/);
   const dashboard = readSrc('src/components/TeacherDashboard.jsx');
   assert.match(dashboard, /My intro video follows the standard above \(1 minute — I introduce myself, then teach — camera steady with no shake/);
 });

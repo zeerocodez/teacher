@@ -54,7 +54,26 @@ test('bio rule: one shared constant — no component hardcodes the 25-char gate'
 });
 
 // ---------- grade-derived trust display ----------
+const LONG_ANSWER_L2 = 'When a student joined my class she had decided literature was not for her. ' +
+  'I started every lesson with one passage she could enjoy, then built from there. ' +
+  'By the end of the term she was volunteering answers. That is how I teach every struggling student.';
 const vettedShape = {
+  // Registration-complete fixture (spread completion first would be
+  // the pattern in other files; here the fields are listed explicitly
+  // and the fixture-specific fields below them still win).
+  whatsapp: '+2348000000000',
+  languages: ['English'],
+  location: 'Lagos, Nigeria',
+  cities: ['Lagos'],
+  lessonModes: ['online'],
+  yearsExperience: 6,
+  qualification: 'B.A. Literature',
+  qualificationInstitution: 'University of Lagos',
+  subjectQualifications: { 'Literature-in-English': 'B.A. Literature, 6 years teaching it' },
+  availability: { Monday: ['10:00 AM'] },
+  interviewAnswer: LONG_ANSWER_L2,
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  photoStandardMet: true,
   name: 'Modesayo Okeniyi',
   bio: 'I am a Literature Educator, Creative Writing Coach, and Book Authoring Instructor passionate about developing critical thinkers.',
   subjects: ['Literature-in-English'],
@@ -66,20 +85,23 @@ const vettedShape = {
 };
 
 test('trust display: a Grade B teacher gets verified wording', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const t = getTrustDisplay(vettedShape);
   assert.equal(t.verified, true);
+  assert.equal(t.grade, 'Grade B');
   assert.equal(t.vettingStatus, 'Verified Profile');
   assert.equal(t.educatorLabel, 'Verified Educator');
-  assert.equal(t.credentialsLabel, 'Vetted Credentials');
+  assert.equal(t.credentialsLabel, 'Application Verified');
 });
 
-test('trust display: a Freemium teacher NEVER gets verified wording', () => {
+test('trust display: an incomplete-application teacher NEVER gets verified wording', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const t = getTrustDisplay({ name: 'New Teacher', status: 'pending_approval', verified: false });
   assert.equal(t.verified, false);
-  assert.equal(t.grade, 'Freemium');
+  assert.equal(t.grade, null);
   for (const key of ['vettingStatus', 'educatorLabel', 'credentialsLabel', 'activityLabel']) {
-    assert.ok(!/Verified|Vetted/.test(t[key]), `${key} must not claim verification for a provisional teacher: ${t[key]}`);
-    assert.ok(/Provisional/.test(t[key]), `${key} should say provisional: ${t[key]}`);
+    assert.ok(!/Verified|Vetted/.test(t[key]), `${key} must not claim verification for an incomplete teacher: ${t[key]}`);
+    assert.ok(/Application/.test(t[key]), `${key} should say the application is incomplete / in progress: ${t[key]}`);
   }
 });
 
@@ -110,10 +132,16 @@ test('profile: no hard-coded trust labels, seed fallback, invented slots or stoc
 });
 
 test('trust shield modal: statuses are derived, never hard-coded passes', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const modal = readSrc('src/components/TrustShieldModal.jsx');
   assert.ok(!/status:\s*"(Verified|Audited|Passed|Cleared)/.test(modal), 'modal still hard-codes a passed status');
-  assert.ok(modal.includes('Not yet verified'), 'modal must show honest unverified states');
+  assert.ok(modal.includes('Not yet'), 'modal must show honest unverified states');
   assert.ok(modal.includes('getTeacherGrade'), 'modal must derive from the shared grade criteria');
+  // The modal now shows exactly the two new criteria.
+  assert.ok(modal.includes('Application & Video Interview'), 'modal must show the application criterion');
+  assert.ok(modal.includes('EduVistar Academy Course'), 'modal must show the Academy criterion');
+  assert.ok(modal.includes('criteria.application'), 'modal must read the application criterion');
+  assert.ok(modal.includes('criteria.academy'), 'modal must read the academy criterion');
 });
 
 // ---------- search honesty source scans ----------

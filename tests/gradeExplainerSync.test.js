@@ -33,13 +33,17 @@ const allSrcExceptCanonical = listSrcFiles(path.join(ROOT, 'src'))
   .filter(f => f !== CANONICAL);
 
 // ---------- canonical explainer: the grader's real rules ----------
-test('canonical explainer: Grade B requires NO rating; Grade A uses 4.8+ / 10 reviews', () => {
+test('canonical explainer: Grade B is the completed application; Grade A adds only the Academy', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const a = GRADE_EXPLAINER.find(e => e.grade === 'Grade A');
   const b = GRADE_EXPLAINER.find(e => e.grade === 'Grade B');
   assert.ok(a && b, 'GRADE_EXPLAINER must cover Grade A and Grade B');
+  assert.equal(GRADE_EXPLAINER.length, 2, 'GRADE_EXPLAINER must have exactly the two grades');
   assert.ok(!/rating/i.test(b.text), 'Grade B explainer must not mention a rating requirement');
-  assert.ok(a.text.includes('4.8+'), 'Grade A explainer must state the real 4.8+ rating path');
-  assert.ok(a.text.includes('at least 10'), 'Grade A explainer must state the real 10-review minimum');
+  assert.ok(!/rating|4\.8|reviews/i.test(a.text), 'Grade A explainer must not mention a rating or review path');
+  assert.ok(/application/i.test(b.text), 'Grade B explainer must state the completed application');
+  assert.ok(/Academy/i.test(a.text), 'Grade A explainer must state the Academy course');
+  assert.ok(/only difference/i.test(a.text), 'Grade A explainer must state the Academy is the only difference');
 });
 
 // ---------- no hand-written contradicting criteria anywhere in src ----------

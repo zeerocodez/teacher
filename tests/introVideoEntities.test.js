@@ -78,6 +78,20 @@ const fixtureTeacher = (uid, overrides = {}) => ({
   username: uid.toLowerCase(),
   bio: BIO,
   subjects: ['Mathematics'],
+  // Complete staged application (5 Dec 2026 verification redesign) —
+  // public payloads serve only registration-complete teachers. The
+  // legacy videoUrl under repair stays in `overrides`; the video
+  // stage itself is satisfied by the YouTube link below.
+  subjectQualifications: { Mathematics: 'Degree in Mathematics and years teaching it' },
+  whatsapp: '08030000000',
+  languages: ['English'],
+  yearsExperience: 6,
+  qualification: 'B.Sc Mathematics',
+  qualificationInstitution: 'University of Lagos',
+  availability: { Monday: ['9:00 AM'] },
+  interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  photoStandardMet: true,
   curricula: ['Primary School Curriculum'],
   rate: 400000,
   status: 'verified',
@@ -261,14 +275,18 @@ test('apply: repairs the stored values; a second apply is a no-op', async () => 
 });
 
 // ── Source pins: write paths + payload paths carry the repair ───────────────
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('source pins: every videoUrl write and payload path decodes', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'server/server.js'), 'utf8');
   assert.ok(src.includes('function decodeVideoUrl'), 'the decode helper exists');
   assert.ok(src.includes('result.videoUrl = decodeVideoUrl(result.videoUrl)'), 'public payload decodes on read');
   assert.ok(src.includes('videoUrl: videoUrl ? decodeVideoUrl(sanitizeText(videoUrl)) : ""'), 'registration stores decoded');
-  assert.ok(src.includes("videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : ''"), 'profile create stores decoded');
-  assert.ok(src.includes('videoUrl: videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl'), 'profile update stores decoded');
-  assert.ok(src.includes('videoUrl: videoUrl ? decodeVideoUrl(videoUrl) : ""'), 'onboard stores decoded');
+  // Profile create/update and onboard now mirror a submitted YouTube
+  // link into videoUrl (decoded) and otherwise store the submitted
+  // videoUrl decoded — the decode still guards every write path.
+  assert.ok(src.includes("videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : '')"), 'profile create stores decoded');
+  assert.ok(src.includes('videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl)'), 'profile update stores decoded');
+  assert.ok(src.includes('videoUrl: submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : "")'), 'onboard stores decoded');
   assert.ok(src.includes("videoUrl: decodeVideoUrl(t.videoUrl || '')"), 'admin payload decodes on read');
   assert.ok(src.includes("app.post('/api/admin/video-url-backfill'"), 'the backfill endpoint exists');
 });

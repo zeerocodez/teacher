@@ -73,6 +73,20 @@ const teacherRecord = (uid, name, overrides = {}) => ({
   username: uid,
   location: 'Lagos, Nigeria',
   subjects: ['Mathematics'],
+  // Complete staged application (5 Dec 2026 verification redesign) —
+  // the public pool features only registration-complete teachers, so
+  // these behaviour fixtures carry every application stage.
+  subjectQualifications: { Mathematics: 'Degree in Mathematics and years teaching it' },
+  whatsapp: '08030000000',
+  cities: ['Lagos'],
+  lessonModes: ['online'],
+  yearsExperience: 6,
+  qualification: 'B.Sc Mathematics',
+  qualificationInstitution: 'University of Lagos',
+  availability: { Monday: ['9:00 AM'] },
+  interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  photoStandardMet: true,
   curricula: ['WAEC'],
   rate: 400000,
   rating: 5.0,

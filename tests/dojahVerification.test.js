@@ -122,6 +122,23 @@ before(async () => {
     },
   });
   await db.insert('teachers', {
+    // Registration-complete fixture: the public pool now features only
+    // approved + complete teachers, so TEACHER_D (the publicly listed
+    // teacher in §5) must carry a complete application; the
+    // verification record below is the fixture-specific field.
+    whatsapp: '+2348000000000',
+    languages: ['English'],
+    location: 'Lagos, Nigeria',
+    cities: ['Lagos'],
+    lessonModes: ['online'],
+    yearsExperience: 6,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 6 years teaching it' },
+    availability: { Monday: ['10:00 AM'] },
+    interviewAnswer: 'When a student joined my class she had decided mathematics was not for her. I started every lesson with one problem she could solve, then built from there. By the end of the term she was volunteering answers. That is how I teach.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true,
     uid: TEACHER_D, id: TEACHER_D, name: VERIFIED_NAME, status: 'verified', verified: true,
     bio: 'Experienced educator with a complete professional biography for parents to read.',
     subjects: ['Mathematics'], rate: 500000,
@@ -387,7 +404,8 @@ test('data discipline: negative control — the leak assertion fires on a doctor
 
 // ── 4. Grade signal + doc reminders ────────────────────────────────────────
 
-test('grade: verified record satisfies the Government ID criterion; review/failed/absent do not', () => {
+test('grade: Dojah record is a retained fact, not a grade criterion', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const base = { name: 'Criterion Teacher', status: 'onboarding', subjects: ['Mathematics'], rate: 500000, bio: 'x'.repeat(40) };
   const identityOf = (t) => getTeacherGrade(t).criteria.find(c => c.key === 'identity');
 
@@ -395,25 +413,53 @@ test('grade: verified record satisfies the Government ID criterion; review/faile
   assert.equal(hasAutomatedIdentityVerification({ verification: { status: 'review' } }), false);
   assert.equal(hasAutomatedIdentityVerification({}), false);
 
-  assert.equal(identityOf({ ...base, verification: { provider: 'dojah', status: 'verified' } }).met, true);
-  assert.equal(identityOf({ ...base, verification: { provider: 'dojah', status: 'review' } }).met, false);
-  assert.equal(identityOf({ ...base, verification: { provider: 'dojah', status: 'failed' } }).met, false);
-  assert.equal(identityOf({ ...base, verification: { provider: 'dojah', status: 'pending' } }).met, false);
-  assert.equal(identityOf({ ...base }).met, false);
-  // The document path is untouched: a real hosted ID document still counts.
-  assert.equal(identityOf({ ...base, govIdUrl: 'https://files.example.com/id.pdf' }).met, true);
+  // There is no identity / Government ID criterion in the new model,
+  // for any Dojah status — and no document path either.
+  for (const t of [
+    { ...base, verification: { provider: 'dojah', status: 'verified' } },
+    { ...base, verification: { provider: 'dojah', status: 'review' } },
+    { ...base, verification: { provider: 'dojah', status: 'failed' } },
+    { ...base, verification: { provider: 'dojah', status: 'pending' } },
+    { ...base },
+    { ...base, govIdUrl: 'https://files.example.com/id.pdf' },
+  ]) {
+    assert.equal(identityOf(t), undefined);
+    assert.deepEqual(getTeacherGrade(t).criteria.map(c => c.key), ['application', 'academy']);
+    // A Dojah record (or an ID document) alone earns no grade.
+    assert.equal(getTeacherGrade(t).grade, null);
+  }
 });
 
-test('doc reminders: a verified teacher is no longer asked for a Government ID', () => {
+test('doc reminders: a complete teacher is asked for nothing, whatever the Dojah record', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // Reminders now list unmet APPLICATION stages, not documents.
   const complete = {
+    whatsapp: '+2348000000000',
+    languages: ['English'],
+    location: 'Lagos, Nigeria',
+    cities: ['Lagos'],
+    lessonModes: ['online'],
+    yearsExperience: 6,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 6 years teaching it' },
+    availability: { Monday: ['10:00 AM'] },
+    interviewAnswer: 'When a student joined my class she had decided mathematics was not for her. I started every lesson with one problem she could solve, then built from there. By the end of the term she was volunteering answers.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true,
     name: 'Full Teacher', bio: 'Experienced educator with a complete professional biography.',
     subjects: ['Mathematics'], rate: 500000, linkedin: 'https://linkedin.com/in/fullteacher',
     avatar: 'https://cdn.example.com/photo.jpg', videoUrl: 'https://cdn.example.com/intro.mp4',
     degreeUrl: 'https://cdn.example.com/degree.pdf', cvUrl: 'https://cdn.example.com/cv.pdf',
   };
   assert.deepEqual(computeMissingDocItems({ ...complete, verification: { status: 'verified' } }), []);
-  assert.deepEqual(computeMissingDocItems({ ...complete, verification: { status: 'failed' } }), ['Government ID']);
-  assert.deepEqual(computeMissingDocItems({ ...complete }), ['Government ID']);
+  assert.deepEqual(computeMissingDocItems({ ...complete, verification: { status: 'failed' } }), []);
+  assert.deepEqual(computeMissingDocItems({ ...complete }), []);
+  // An incomplete teacher is asked for the outstanding stage, never
+  // for a Government ID.
+  const missing = computeMissingDocItems({ ...complete, interviewAnswer: '' });
+  assert.ok(missing.some(item => item.startsWith('Interview answer')), `expected the interview stage to be listed, got: ${JSON.stringify(missing)}`);
+  assert.ok(!missing.some(item => /Government ID/.test(item)), 'reminders must not ask for documents');
 });
 
 // ── 5. Public / admin visibility ───────────────────────────────────────────

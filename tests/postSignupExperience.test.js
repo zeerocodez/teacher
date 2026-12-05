@@ -421,9 +421,27 @@ const C_BIO = 'I teach mathematics and physics to WAEC candidates.';
 
 async function seedTeacher(uid, name, status, verified) {
   await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active' });
+  // Completed application in every other respect (5 Dec 2026 verification
+  // redesign): the public profile route now also requires a complete
+  // application, so the fixtures carry every application field — the
+  // approval fields under test (status + verified) stay exactly as the
+  // caller sets them, so pending still reads 404 and approved reads 200
+  // purely on the admin decision.
   await db.insert('teachers', {
     uid, name, status, verified, rate: C_RATE, yearsExperience: 7,
     subjects: ['Mathematics'], curricula: ['WAEC'], bio: C_BIO, languages: ['English'],
+    whatsapp: '08030001122',
+    location: 'Lagos, Nigeria',
+    cities: ['Lagos'],
+    lessonModes: ['online'],
+    avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+    photoStandardMet: true,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'Degree and classroom experience teaching Mathematics' },
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   });
   await db.insert('wallets', { uid, balance: 100000, escrow: 0 });
 }

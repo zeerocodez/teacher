@@ -89,14 +89,36 @@ before(async () => {
 
   await db.insert('users', { uid: ADMIN, email: `${ADMIN}@test.local`, displayName: 'Admin', role: 'Admin', status: 'active' });
 
+  // Completed applications (5 Dec 2026 verification redesign): the public
+  // pool features only registration-complete teachers, so B and C carry
+  // every application field. Curricula is NOT an application field — B
+  // keeps its declared curricula and C keeps none, exactly as the public
+  // record test below requires.
+  const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
+  const applicationFields = (subjects) => ({
+    whatsapp: '08030001122',
+    languages: ['English'],
+    location: 'Lagos, Nigeria',
+    cities: ['Lagos'],
+    lessonModes: ['online'],
+    avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+    photoStandardMet: true,
+    qualification: 'B.Ed',
+    qualificationInstitution: 'University of Lagos',
+    subjectQualifications: Object.fromEntries(subjects.map(s => [s, `Degree and classroom experience teaching ${s}`])),
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: INTERVIEW_ANSWER,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  });
+
   await db.insert('users', { uid: TEACHER_A, email: `${TEACHER_A}@test.local`, displayName: 'Ada Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_A, name: 'Ada Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: [], bio: BIO, yearsExperience: 6 });
+  await db.insert('teachers', { uid: TEACHER_A, name: 'Ada Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: [], bio: BIO, yearsExperience: 6, ...applicationFields(['Mathematics']) });
 
   await db.insert('users', { uid: TEACHER_B, email: `${TEACHER_B}@test.local`, displayName: 'Bala Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_B, username: `${RUN}-bala`, name: 'Bala Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: ['British (Cambridge)', 'Nigerian (NERDC)'], bio: BIO, yearsExperience: 6 });
+  await db.insert('teachers', { uid: TEACHER_B, username: `${RUN}-bala`, name: 'Bala Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['Mathematics'], curricula: ['British (Cambridge)', 'Nigerian (NERDC)'], bio: BIO, yearsExperience: 6, ...applicationFields(['Mathematics']) });
 
   await db.insert('users', { uid: TEACHER_C, email: `${TEACHER_C}@test.local`, displayName: 'Chika Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER_C, username: `${RUN}-chika`, name: 'Chika Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['English Language'], bio: BIO, yearsExperience: 6 });
+  await db.insert('teachers', { uid: TEACHER_C, username: `${RUN}-chika`, name: 'Chika Teacher', status: 'verified', verified: true, rate: 500000, subjects: ['English Language'], bio: BIO, yearsExperience: 6, ...applicationFields(['English Language']) });
 });
 
 after(async () => {

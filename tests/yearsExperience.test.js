@@ -1,3 +1,6 @@
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+// (yearsExperience is now a required qualifications-stage field, not a
+// Grade A criterion; the wiring pins below are unchanged in substance.)
 // Years-of-experience wiring — the Grade A experience criterion reads a
 // numeric `yearsExperience` on the teacher record, but no flow ever wrote
 // that field (onboarding and profile saves dropped it; approval never
@@ -103,33 +106,55 @@ test('applicationYearsExperience reads canonical, then legacy application fields
 });
 
 // ── 2. The grade engine ─────────────────────────────────────────────────────
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+// There is no experience criterion any more: yearsExperience is a
+// required FIELD of the qualifications stage (it must be recorded),
+// but its value never gates a grade — Grade A is Academy only.
+const LONG_ANSWER_YE = 'When a student joined my class she had decided mathematics was not for her. ' +
+  'I started every lesson with one problem she could solve, then built from there. ' +
+  'By the end of the term she was volunteering answers. That is how I teach every struggling student.';
 const gradeABase = {
+  whatsapp: '+2348000000000',
+  languages: ['English'],
+  location: 'Lagos, Nigeria',
+  cities: ['Lagos'],
+  lessonModes: ['online'],
+  qualification: 'B.Ed Mathematics',
+  qualificationInstitution: 'University of Lagos',
+  subjectQualifications: { Mathematics: 'B.Ed in Mathematics, years teaching it' },
+  availability: { Monday: ['10:00 AM'] },
+  interviewAnswer: LONG_ANSWER_YE,
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   name: 'Adaeze Okonkwo',
   bio: 'Experienced mathematics teacher with a passion for WAEC excellence.',
   subjects: ['Mathematics'],
   rate: 500000,
   verified: true,
   status: 'verified',
-  govIdUrl: 'https://cdn.example.com/id.pdf',
-  degreeUrl: 'https://cdn.example.com/degree.pdf',
-  cvUrl: 'https://cdn.example.com/cv.pdf',
-  videoUrl: 'https://cdn.example.com/intro.mp4',
   avatar: 'https://res.cloudinary.com/example/photo.jpg',
-  badges: ['badge-ai-cert'],
-  backgroundCheckVerified: true,
+  photoStandardMet: true,
 };
 
-test('grade engine: experience criterion met at exactly 5 years, Grade A awarded', () => {
+test('grade engine: no experience criterion — 5 years alone does not award Grade A', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const g = getTeacherGrade({ ...gradeABase, yearsExperience: 5 });
-  assert.equal(g.criteria.find(c => c.key === 'experience').met, true);
-  assert.equal(g.grade, 'Grade A');
+  assert.equal(g.criteria.find(c => c.key === 'experience'), undefined);
+  assert.equal(g.criteria.find(c => c.key === 'application').met, true);
+  assert.equal(g.grade, 'Grade B');
+  // With the Academy, the same 5-year record is Grade A.
+  assert.equal(getTeacherGrade({ ...gradeABase, yearsExperience: 5, academyCompleted: true }).grade, 'Grade A');
 });
 
-test('grade engine: experience criterion withheld below 5 years', () => {
+test('grade engine: below 5 years is still a complete Grade B application; missing years is incomplete', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   const g = getTeacherGrade({ ...gradeABase, yearsExperience: 4 });
-  assert.equal(g.criteria.find(c => c.key === 'experience').met, false);
+  assert.equal(g.criteria.find(c => c.key === 'experience'), undefined);
   assert.equal(g.grade, 'Grade B');
-  assert.ok(g.missingForNext.some(m => m.key === 'experienceOrRating'));
+  assert.deepEqual(g.missingForNext.map(m => m.key), ['academy']);
+  // No recorded years at all fails the qualifications stage, so no grade.
+  const noYears = { ...gradeABase };
+  delete noYears.yearsExperience;
+  assert.equal(getTeacherGrade(noYears).grade, null);
 });
 
 // ── 3. Approval copies the application-stated value ─────────────────────────
@@ -303,7 +328,23 @@ test('profile create path stores yearsExperience on the new record', async () =>
 test('public list and profile carry yearsExperience (sanitizer does not strip it)', async () => {
   const uid = `${RUN}public`;
   await db.insert('teachers', {
-    uid, id: uid, name: 'Public Years Teacher',
+    // Registration-complete fixture (spread first): the public pool now
+    // features only approved + complete teachers, so the behaviour
+    // under test (yearsExperience carried publicly) needs a complete
+    // record; the fixture-specific yearsExperience: 7 below still wins.
+    whatsapp: '+2348000000000',
+    languages: ['English'],
+    location: 'Lagos, Nigeria',
+    cities: ['Lagos'],
+    lessonModes: ['online'],
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 7 years teaching it' },
+    availability: { Monday: ['10:00 AM'] },
+    interviewAnswer: LONG_ANSWER_YE,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true,
+    uid, id: uid, name: 'Public Years Teacher', username: `${uid}-tutor`,
     bio: 'A dedicated mathematics teacher with a strong WAEC record.',
     subjects: ['Mathematics'], rate: 500000,
     status: 'verified', verified: true, yearsExperience: 7,

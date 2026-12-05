@@ -114,9 +114,13 @@ test('unit: filterDirectoryTeachers filters by class over curricula + subjects (
 
 // ── API behaviour against the seeded database ───────────────────────
 const BIO = 'Dedicated tutor with a long record of helping students excel in class and in external examinations.';
+const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
 const seedTeacher = async (token, i, overrides = {}) => {
   const uid = `${RUN}${token}${i}`;
-  await db.insert('teachers', {
+  // Completed application (5 Dec 2026 verification redesign): the public
+  // pool features only registration-complete teachers, so seeded fixtures
+  // carry every application field; each fixture's own overrides win.
+  const record = {
     uid, id: uid,
     name: `Class ${token} Teacher ${i} ${RUN}`,
     username: `${RUN}${token}${i}`,
@@ -131,8 +135,24 @@ const seedTeacher = async (token, i, overrides = {}) => {
     location: 'Lagos, Nigeria',
     lessonModes: ['online'],
     online: true,
+    whatsapp: '08030001122',
+    languages: ['English'],
+    avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+    photoStandardMet: true,
+    yearsExperience: 5,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: INTERVIEW_ANSWER,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     ...overrides,
-  });
+  };
+  if (!overrides.subjectQualifications) {
+    record.subjectQualifications = Object.fromEntries(
+      (record.subjects || []).map(s => [s, `Degree and classroom experience teaching ${s}`])
+    );
+  }
+  await db.insert('teachers', record);
   return uid;
 };
 

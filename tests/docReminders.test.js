@@ -1,11 +1,16 @@
-// Teacher documentation reminder email tests.
+// Teacher application reminder email tests.
 //
 // Contract under test:
-//   - Missing items are computed from DIRECT field presence on the teacher
-//     record: an uploaded document counts as done even before admin
-//     verification (the reminder is about what the TEACHER still has to
-//     do); blob:/data: placeholders never count as uploaded.
-//   - Only teacher-actionable items are listed — never admin-side states.
+//   - Missing items are the UNMET STAGES of the staged teacher
+//     application (src/utils/teacherApplication.js), rendered as
+//     'Label — hint' strings: only what the TEACHER still has to do.
+//     Document vetting is retired (5 Dec 2026 verification redesign) —
+//     ID / degree / CV uploads, under current or legacy field names,
+//     count for nothing here, and blob:/data: placeholders never
+//     satisfy a stage.
+//   - A teacher with a complete application has NO missing items, even
+//     before admin approval — approval is an admin-side state and is
+//     never listed.
 //   - Seed/demo fixture accounts and rejected teachers never get reminders.
 //   - One reminder per teacher per 7 days (lastDocReminderAt stamp); an
 //     admin force run bypasses the cooldown but never the mail check.
@@ -30,6 +35,7 @@ const {
   runDocReminders,
   maybeRunDocReminders,
   DOC_REMINDER_COOLDOWN_DAYS,
+  DOC_REMINDER_SUBJECT,
 } = await import('../server/lib/docReminders.js');
 const { sendTransactionalEmail, readSentEmails } = await import('../server/services/email.js');
 const serverModule = await import('../server/server.js');
@@ -37,21 +43,36 @@ const app = serverModule.default;
 
 const NOW = new Date('2026-11-30T06:00:00.000Z');
 const LONG_BIO = 'I teach mathematics and physics to secondary school students.';
+const LONG_ANSWER = 'When a student joined my class she had decided mathematics was not for her. I started every lesson with one problem she could solve, then built from there. By the end of the term she was volunteering answers in front of the class. That is how I teach every struggling student.';
 
+// The exact missing-item strings for the two stages the incomplete
+// fixture below is missing: '<stage label> — <stage hint>', in
+// application order, as worded by src/utils/teacherApplication.js.
+const STAGE_INTERVIEW = 'Interview answer — Your written answer to the interview question.';
+const STAGE_VIDEO = 'Intro video (YouTube) — Your intro video on YouTube, linked from the application. An uploaded video file does not count — the process asks for the YouTube link.';
+
+// A teacher whose staged application is fully complete (every field the
+// application derivation reads). Still pending_approval / verified:false
+// on purpose: admin approval is not a teacher-actionable item.
 const completeTeacher = {
   id: 't_complete', uid: 'u_complete', name: 'Complete Teacher', status: 'pending_approval', verified: false,
-  govIdUrl: 'https://files.example/id.pdf', degreeUrl: 'https://files.example/degree.pdf', cvUrl: 'https://files.example/cv.pdf',
-  linkedin: 'https://www.linkedin.com/in/complete', socialLinks: { linkedin: 'https://www.linkedin.com/in/complete' },
-  photoStandardMet: true, videoUrl: 'https://files.example/intro.mp4',
-  bio: LONG_BIO, subjects: ['Mathematics'], rate: 500000,
+  whatsapp: '+2348000000000', languages: ['English'],
+  location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
+  photoStandardMet: true,
+  yearsExperience: 6, qualification: 'B.Ed Mathematics', qualificationInstitution: 'University of Lagos',
+  subjects: ['Mathematics'], subjectQualifications: { Mathematics: 'B.Ed in Mathematics, six years teaching it' },
+  bio: LONG_BIO, rate: 500000, availability: { Monday: ['9:00 AM'] },
+  interviewAnswer: LONG_ANSWER,
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
 };
 
+// The same complete application with exactly two stages unmet: the
+// written interview answer and the YouTube intro video.
 const incompleteTeacher = {
-  id: 't_inc', uid: 'u_inc', name: 'Incomplete Teacher', status: 'pending_approval', verified: false,
-  govIdUrl: '', degreeUrl: 'https://files.example/degree.pdf', cvUrl: '',
-  linkedin: '', socialLinks: {},
-  photoStandardMet: true, videoUrl: 'https://files.example/intro.mp4',
-  bio: LONG_BIO, subjects: ['Physics'], rate: 400000,
+  ...completeTeacher,
+  id: 't_inc', uid: 'u_inc', name: 'Incomplete Teacher',
+  interviewAnswer: '',
+  introVideoYoutubeUrl: '',
 };
 
 const userFor = (teacher, email) => ({ uid: teacher.uid, email, displayName: teacher.name, role: 'Teacher' });
@@ -69,38 +90,54 @@ const fakeDb = (collections) => ({
 });
 
 // ── Missing-items computation ───────────────────────────────────────────────
-test('missing items: a fully documented teacher has nothing outstanding', () => {
+test('missing items: a teacher with a complete application has nothing outstanding', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   assert.deepEqual(computeMissingDocItems(completeTeacher), []);
 });
 
-test('missing items: uploaded-but-unverified documents count as done', () => {
-  // completeTeacher is pending_approval and verified:false — every document
-  // is uploaded but NOT admin-verified. None may be reported missing: the
-  // reminder lists only what the teacher can still do themselves.
-  const missing = computeMissingDocItems(completeTeacher);
-  assert.ok(!missing.includes('Government ID'));
-  assert.ok(!missing.includes('Degree / qualification'));
-  assert.ok(!missing.includes('CV'));
+test('missing items: a complete application counts even before admin approval', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // completeTeacher is pending_approval and verified:false — the
+  // application itself is complete, so nothing may be reported missing:
+  // the reminder lists only what the teacher can still do themselves,
+  // and admin approval is not one of those things.
+  assert.deepEqual(computeMissingDocItems(completeTeacher), []);
 });
 
-test('missing items: missing ID + CV + social link are listed exactly', () => {
+test('missing items: the unmet application stages are listed exactly', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   assert.deepEqual(computeMissingDocItems(incompleteTeacher), [
-    'Government ID',
-    'CV',
-    'A social or professional profile link (e.g. LinkedIn)',
+    STAGE_INTERVIEW,
+    STAGE_VIDEO,
   ]);
 });
 
-test('missing items: blob: placeholders never count as uploaded documents', () => {
-  const t = { ...completeTeacher, govIdUrl: 'blob:https://eduvistar.com/abc', cvUrl: 'data:application/pdf;base64,xx' };
-  const missing = computeMissingDocItems(t);
-  assert.ok(missing.includes('Government ID'), 'blob: ID must count as missing');
-  assert.ok(missing.includes('CV'), 'data: CV must count as missing');
+test('missing items: blob:/data: placeholders never satisfy the intro-video stage', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // The old pin was blob:/data: document uploads; the placeholder rule
+  // now bites on the video stage, whose validator rejects both schemes
+  // outright — and a legacy uploaded file in videoUrl does not count
+  // either: the stage requires the YouTube link.
+  for (const bad of ['blob:https://eduvistar.com/abc', 'data:video/mp4;base64,xx']) {
+    const t = { ...completeTeacher, introVideoYoutubeUrl: bad };
+    assert.deepEqual(computeMissingDocItems(t), [STAGE_VIDEO], `${bad} must count as no video`);
+  }
+  const legacy = { ...completeTeacher, introVideoYoutubeUrl: '', videoUrl: 'https://files.example/intro.mp4' };
+  assert.deepEqual(computeMissingDocItems(legacy), [STAGE_VIDEO], 'a legacy uploaded video file must not satisfy the YouTube stage');
 });
 
-test('missing items: legacy field names (govId / degree) are honoured', () => {
-  const t = { ...completeTeacher, govIdUrl: undefined, govId: 'https://files.example/id.pdf', degreeUrl: undefined, degree: 'https://files.example/deg.pdf' };
-  assert.deepEqual(computeMissingDocItems(t), []);
+test('missing items: legacy document fields count for nothing in the new model', () => {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  // The old pin honoured govId/degree field names as document uploads.
+  // Documents are retired: stored IDs/degrees/CVs — under current OR
+  // legacy field names — complete no application stage, so the missing
+  // list for a teacher holding all of them is unchanged.
+  const t = {
+    ...incompleteTeacher,
+    govIdUrl: 'https://files.example/id.pdf', degreeUrl: 'https://files.example/degree.pdf', cvUrl: 'https://files.example/cv.pdf',
+    govId: 'https://files.example/id.pdf', degree: 'https://files.example/deg.pdf',
+  };
+  assert.deepEqual(computeMissingDocItems(t), [STAGE_INTERVIEW, STAGE_VIDEO]);
 });
 
 test('social link: any one non-empty profile satisfies the requirement', () => {
@@ -132,7 +169,8 @@ test('sweep: incomplete teacher is emailed their exact missing items and stamped
   assert.equal(summary.sent, 1);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].to, 'incomplete@gmail.com');
-  assert.deepEqual(calls[0].missingItems, ['Government ID', 'CV', 'A social or professional profile link (e.g. LinkedIn)']);
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  assert.deepEqual(calls[0].missingItems, [STAGE_INTERVIEW, STAGE_VIDEO]);
   assert.equal(collections.teachers[0].lastDocReminderAt, NOW.toISOString(), 'a successful send stamps the cooldown on the stored record');
 });
 
@@ -215,16 +253,19 @@ test('cron gate: maybeRunDocReminders runs the sweep and reports ran:true', asyn
 // ── Email template ──────────────────────────────────────────────────────────
 test('template: docs_incomplete lists the teacher\'s own missing items honestly', () => {
   const to = `docrem_${Date.now().toString(36)}@test.local`;
-  const record = sendTransactionalEmail(to, 'Complete your EduVistar teacher documentation', 'docs_incomplete', {
+  // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+  assert.equal(DOC_REMINDER_SUBJECT, 'Complete your EduVistar teacher application');
+  const record = sendTransactionalEmail(to, DOC_REMINDER_SUBJECT, 'docs_incomplete', {
     displayName: 'Incomplete Teacher',
-    missingItems: ['Government ID', 'CV'],
+    missingItems: [STAGE_INTERVIEW, STAGE_VIDEO],
   });
   assert.equal(record.template, 'docs_incomplete');
   assert.equal(record.status, 'not_sent_no_provider', 'no provider in this test process — the log must say so');
   assert.match(record.body, /Incomplete Teacher/);
-  assert.match(record.body, /- Government ID/);
-  assert.match(record.body, /- CV/);
-  assert.match(record.body, /Provisional/, 'must state the current standing plainly');
+  assert.match(record.body, /- Interview answer/);
+  assert.match(record.body, /- Intro video \(YouTube\)/);
+  assert.match(record.body, /not complete yet/, 'must state the current standing plainly');
+  assert.match(record.body, /not featured in the directory/, 'must state the featuring consequence plainly');
   assert.match(record.body, /Grade B/, 'must name what completing the items leads to');
   assert.match(record.body, /\/dashboard/, 'must link the dashboard');
   assert.ok(!/urgent|act now|limited time/i.test(record.body), 'no fake urgency');

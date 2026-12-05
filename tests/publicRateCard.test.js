@@ -29,6 +29,18 @@ const readRepo = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 const { buildRateCardModel } = await import('../src/utils/teacherRateCard.js');
 
 const GRADE_B = {
+  // Complete staged application (5 Dec 2026 verification redesign) —
+  // the grade is derived from these fields, not from status/tier.
+  whatsapp: '08030000000',
+  languages: ['English'],
+  yearsExperience: 7,
+  qualification: 'B.Ed',
+  qualificationInstitution: 'University of Lagos',
+  subjectQualifications: { 'English Language': 'Degree in English', 'Literature-in-English': 'Degree in English Literature', 'Grammar & Composition': 'Degree in English' },
+  availability: { Monday: ['9:00 AM'] },
+  interviewAnswer: 'I started tutoring after helping a struggling student find confidence through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+  introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  photoStandardMet: true,
   name: 'Dorcas Adenigba', username: 'dorcas-english',
   subjects: ['English Language', 'Literature-in-English', 'Grammar & Composition'],
   curricula: ['WAEC', 'JAMB', 'Middle School (Ages 12-14)', 'High School (Ages 15-18)'],
@@ -43,9 +55,10 @@ const FREEMIUM = {
   status: 'onboarding', verified: false,
 };
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('public rate card: Grade B model badge carries the verified wording', () => {
   const m = buildRateCardModel(GRADE_B);
-  assert.equal(m.badgeText, '✓ VERIFIED PROFESSIONAL · GRADE B');
+  assert.equal(m.badgeText, '✓ VERIFIED TEACHER · GRADE B');
   assert.equal(m.badgeKind, 'emerald');
   assert.equal(m.hasRealPhoto, true);
 });

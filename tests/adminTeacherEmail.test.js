@@ -206,6 +206,21 @@ before(async () => {
     status: 'verified', verified: true,
     bio: 'Experienced mathematics tutor for WAEC and JAMB candidates in Lagos.',
     subjects: ['Mathematics'], rate: 400000, location: 'Lagos, Nigeria',
+    // Fixture completion (5 Dec 2026 verification redesign): the public
+    // pool features only teachers whose staged application is complete,
+    // and the public-payload test below requires the seeded teacher to
+    // be publicly listed — so the profile carries every application
+    // field, not just the old verified-flag fields.
+    whatsapp: '+2348000000000',
+    cities: ['Lagos'], lessonModes: ['online'],
+    photoStandardMet: true,
+    yearsExperience: 6,
+    qualification: 'B.Ed Mathematics', qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'B.Ed in Mathematics, six years teaching it' },
+    languages: ['English'],
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: 'A student joined my class certain that mathematics was not for her. I began every lesson with a problem she could solve, then built from that confidence week after week. She finished the term volunteering answers. That experience shapes how I inspire every struggling student I teach.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   };
   await db.insert('users', { uid: T_JOINED, role: 'Teacher', email: JOINED_EMAIL, displayName: 'Joined Teacher' });
   await db.insert('teachers', { uid: T_JOINED, name: 'Joined Teacher', username: `${RUN}joined`, ...completeProfile });

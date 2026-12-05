@@ -254,9 +254,16 @@ test('onboard: an absent gradeLevels field keeps the declaration already on reco
 
 // ── 4. Directory end-to-end ─────────────────────────────────────────
 const BIO = 'Dedicated tutor with a long record of helping students excel in class and in external examinations.';
+const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
 const seedDirectoryTeacher = async (token, overrides = {}) => {
   const uid = `${RUN}${token}`;
-  await db.insert('teachers', {
+  // Completed application (5 Dec 2026 verification redesign): the public
+  // pool features only registration-complete teachers, so seeded fixtures
+  // carry every application field. The field under test here — the
+  // per-class declaration (gradeLevels) — is NOT an application field:
+  // it stays exactly as each fixture sets it (declared for 'decl',
+  // absent for 'band'), while every other completeness field is present.
+  const record = {
     uid, id: uid,
     name: `Declaration ${token} Teacher ${RUN}`,
     username: `${RUN}${token}`,
@@ -271,8 +278,24 @@ const seedDirectoryTeacher = async (token, overrides = {}) => {
     location: 'Lagos, Nigeria',
     lessonModes: ['online'],
     online: true,
+    whatsapp: '08030001122',
+    languages: ['English'],
+    avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+    photoStandardMet: true,
+    yearsExperience: 5,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: INTERVIEW_ANSWER,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     ...overrides,
-  });
+  };
+  if (!overrides.subjectQualifications) {
+    record.subjectQualifications = Object.fromEntries(
+      (record.subjects || []).map(s => [s, `Degree and classroom experience teaching ${s}`])
+    );
+  }
+  await db.insert('teachers', record);
   return uid;
 };
 

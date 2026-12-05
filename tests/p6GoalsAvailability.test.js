@@ -281,9 +281,15 @@ after(async () => {
 });
 
 const BIO = 'Dedicated tutor with a long record of helping students excel in class and in external examinations.';
+const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
 const seedTeacher = async (token, overrides = {}) => {
   const uid = `${RUN}${token}`;
-  await db.insert('teachers', {
+  // Completed application (5 Dec 2026 verification redesign): the public
+  // pool features only registration-complete teachers, so seeded fixtures
+  // carry every application field, including a declared availability
+  // grid; each fixture's own availability override wins (the 'none'
+  // fixture below overrides with an empty grid — see its re-pin note).
+  const record = {
     uid, id: uid,
     name: `Phase Six ${token} Teacher ${RUN}`,
     username: `${RUN}${token}`,
@@ -298,15 +304,36 @@ const seedTeacher = async (token, overrides = {}) => {
     location: 'Lagos, Nigeria',
     lessonModes: ['online'],
     online: true,
+    whatsapp: '08030001122',
+    languages: ['English'],
+    avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+    photoStandardMet: true,
+    yearsExperience: 5,
+    qualification: 'B.Ed Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: INTERVIEW_ANSWER,
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     ...overrides,
-  });
+  };
+  if (!overrides.subjectQualifications) {
+    record.subjectQualifications = Object.fromEntries(
+      (record.subjects || []).map(s => [s, `Degree and classroom experience teaching ${s}`])
+    );
+  }
+  await db.insert('teachers', record);
   return uid;
 };
 
 test('api: availability param filters on the stored grid — and engages directory mode on its own', async () => {
   await seedTeacher('eve', { availability: { Tuesday: ['6:00 PM'] } });
   await seedTeacher('morn', { availability: { Tuesday: ['9:00 AM'] } });
-  await seedTeacher('none', {});
+  // The 'none' fixture keeps the trait under test — no declared grid —
+  // via an explicit empty-grid override. Under the 5 Dec gate that also
+  // makes its application incomplete, so it is not featured at all; the
+  // filter assertions below are unaffected (an undeclared teacher could
+  // never match a facet anyway).
+  await seedTeacher('none', { availability: {} });
 
   // availability ALONE (no page params) must engage the filtered,
   // paginated directory mode — not fall through to the legacy list.
@@ -322,20 +349,33 @@ test('api: availability param filters on the stored grid — and engages directo
   assert.equal(both.json.total, 0);
 });
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
+// The original premise — an undeclared teacher LISTED in the legacy
+// response, flagged availabilityDeclared:false — is incompatible with
+// the new gate: declared availability is an application stage, so a
+// teacher with no declared grid has an incomplete application and is
+// not featured in any public mode. The honesty property survives in
+// its new form: the declared teacher is listed and flagged true with
+// her grid served as stored; the undeclared teacher is absent from
+// the list entirely; and the shared client matcher, fed the raw
+// undeclared record, still matches no facet.
 test('api: legacy records carry availabilityDeclared so the client filter stays honest', async () => {
   const r = await api('/api/teachers');
   assert.equal(r.status, 200);
   assert.ok(Array.isArray(r.json));
   const eve = r.json.find(t => t.uid === `${RUN}eve`);
   const none = r.json.find(t => t.uid === `${RUN}none`);
-  assert.ok(eve && none, 'seeded teachers are listed');
+  assert.ok(eve, 'the declared seeded teacher is listed');
   assert.equal(eve.availabilityDeclared, true);
   assert.deepEqual(eve.availability, { Tuesday: ['6:00 PM'] }, 'a declared grid is served as stored');
-  assert.equal(none.availabilityDeclared, false, 'an undeclared teacher is flagged, whatever grid the mapping displays');
-  // The client matcher, fed the legacy records, agrees with the server.
+  assert.equal(none, undefined, 'an undeclared teacher is not featured — declared availability is an application stage under the 5 Dec gate');
+  // The client matcher, fed the legacy record and the raw undeclared
+  // record respectively, agrees with the server.
   assert.equal(matchesAvailability(eve, ['evenings']), true);
-  assert.equal(matchesAvailability(none, ['evenings']), false);
-  assert.equal(matchesAvailability(none, ['weekends']), false);
+  const rawNone = db.findOne('teachers', t => t.uid === `${RUN}none`);
+  assert.ok(rawNone, 'the undeclared fixture exists in the store — it is the featuring gate, not the seed, that excludes it');
+  assert.equal(matchesAvailability(rawNone, ['evenings']), false);
+  assert.equal(matchesAvailability(rawNone, ['weekends']), false);
 });
 
 // ── Client wiring pins ──────────────────────────────────────────────────────

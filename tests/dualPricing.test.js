@@ -101,7 +101,27 @@ before(async () => {
   ];
   for (const [uid, name, rates] of teachers) {
     await db.insert('users', { uid, email: `${uid}@test.local`, displayName: name, role: 'Teacher', status: 'active', country: 'Nigeria' });
-    await db.insert('teachers', { uid, name, status: 'verified', verified: true, subjects: ['Mathematics'], curricula: ['WAEC'], bio, yearsExperience: 6, ...rates });
+    // Completed application (5 Dec 2026 verification redesign): the
+    // directory features only registration-complete teachers, so the
+    // fixtures carry every application field; their rates — the fields
+    // under test — are spread last and win.
+    await db.insert('teachers', {
+      uid, name, status: 'verified', verified: true, subjects: ['Mathematics'], curricula: ['WAEC'], bio, yearsExperience: 6,
+      whatsapp: '08030001122',
+      languages: ['English'],
+      location: 'Lagos, Nigeria',
+      cities: ['Lagos'],
+      lessonModes: ['online'],
+      avatar: 'https://res.cloudinary.com/eduvistar/image/upload/teacher-photo.jpg',
+      photoStandardMet: true,
+      qualification: 'B.Ed Mathematics',
+      qualificationInstitution: 'University of Lagos',
+      subjectQualifications: { Mathematics: 'Degree and classroom experience teaching Mathematics' },
+      availability: { Monday: ['9:00 AM'] },
+      interviewAnswer: 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.',
+      introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      ...rates,
+    });
     await db.insert('wallets', { uid, balance: 0, escrow: 0 });
   }
 });

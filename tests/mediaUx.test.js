@@ -62,13 +62,24 @@ test('script: framed by the vetting standard, honestly worded', () => {
   assert.doesNotMatch(INTRO_VIDEO_SCRIPT.promise, /all teachers are verified/i);
 });
 
+// Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('script: guidance rendered at every video-standard location', () => {
-  for (const rel of GUIDANCE_COMPONENTS) {
-    const src = readSrc(rel);
-    assert.ok(src.includes('VIDEO_STANDARD.checklist'), `${rel} still shows the video standard`);
-    assert.ok(src.includes("from './IntroVideoScript'"), `${rel} imports IntroVideoScript`);
-    assert.ok(src.includes('<IntroVideoScript'), `${rel} renders the intro script guidance`);
-  }
+  // TeacherDashboard still shows the legacy video standard + script
+  // guidance for its dashboard video upload.
+  const dash = readSrc('src/components/TeacherDashboard.jsx');
+  assert.ok(dash.includes('VIDEO_STANDARD.checklist'), 'TeacherDashboard still shows the video standard');
+  assert.ok(dash.includes("from './IntroVideoScript'"), 'TeacherDashboard imports IntroVideoScript');
+  assert.ok(dash.includes('<IntroVideoScript'), 'TeacherDashboard renders the intro script guidance');
+  // TeacherOnboarding no longer shows the old introduce-then-teach /
+  // Recordly script guidance: its intro-video step is the YouTube-link
+  // field carrying the verbatim INTRO_VIDEO_BRIEF (≤2 minutes, tripod).
+  const onboarding = readSrc('src/components/TeacherOnboarding.jsx');
+  assert.ok(onboarding.includes('INTRO_VIDEO_BRIEF'), 'TeacherOnboarding shows the new intro-video brief');
+  assert.ok(onboarding.includes("from '../utils/teacherApplication'"), 'TeacherOnboarding imports the brief from teacherApplication');
+  assert.ok(onboarding.includes('{INTRO_VIDEO_BRIEF}'), 'TeacherOnboarding renders the brief verbatim');
+  assert.ok(onboarding.includes('introVideoYoutubeUrl'), 'TeacherOnboarding carries the YouTube-link field');
+  assert.ok(!onboarding.includes('IntroVideoScript'), 'TeacherOnboarding must not render the old script guidance');
+  assert.ok(!onboarding.includes('VIDEO_STANDARD.checklist'), 'TeacherOnboarding must not show the old video standard');
   const script = readSrc('src/components/IntroVideoScript.jsx');
   assert.ok(script.includes('INTRO_VIDEO_SCRIPT.steps'));
   assert.ok(script.includes('INTRO_VIDEO_SCRIPT.promise'));

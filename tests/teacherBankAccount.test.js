@@ -94,12 +94,28 @@ before(async () => {
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 
+  // Fixture completion (5 Dec 2026 verification redesign): the public
+  // pool features only teachers whose staged application is complete,
+  // and the public-directory test below reads this teacher's public
+  // profile — so both seeded teachers carry every application field.
+  const applicationFields = (subject, basis) => ({
+    whatsapp: '+2348000000000',
+    cities: ['Lagos'], lessonModes: ['online'],
+    photoStandardMet: true,
+    qualification: 'B.Ed', qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { [subject]: basis },
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: 'One of my students arrived convinced the subject was beyond her. I started each lesson with a question she could answer, then built carefully from there until she was volunteering answers in front of the class. That is the patience and structure I bring to every struggling student I teach.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  });
+
   await db.insert('users', { uid: TEACHER, email: `${TEACHER}@test.local`, displayName: 'Bank Teacher', role: 'Teacher', status: 'active' });
   await db.insert('teachers', {
     uid: TEACHER, id: TEACHER, name: 'Bank Teacher', username: `${RUN}-teacher`,
     location: 'Lagos, Nigeria', rate: 400000, subjects: ['Mathematics'], curricula: ['WAEC'],
     languages: ['English'], bio: 'A thorough mathematics teacher for WAEC candidates.',
     status: 'verified', verified: true, yearsExperience: 7,
+    ...applicationFields('Mathematics', 'B.Ed in Mathematics, seven years teaching it'),
   });
   await db.insert('wallets', { uid: TEACHER, balance: 100000, escrow: 0 });
 
@@ -109,6 +125,7 @@ before(async () => {
     location: 'Lagos, Nigeria', rate: 400000, subjects: ['English'], curricula: ['WAEC'],
     languages: ['English'], bio: 'An English teacher with no payout account yet.',
     status: 'verified', verified: true, yearsExperience: 7,
+    ...applicationFields('English', 'B.Ed in English, seven years teaching it'),
   });
   await db.insert('wallets', { uid: TEACHER_NO_ACCT, balance: 50000, escrow: 0 });
 

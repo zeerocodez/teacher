@@ -243,6 +243,15 @@ test('F-04: public teacher routes strip NIN and document URLs', async () => {
     uid, username: `${RUN}pubteacher`, name: 'Public Teacher', status: 'verified', verified: true,
     nin: '12345678901', govIdUrl: 'https://files.example/id.pdf', cvUrl: 'https://files.example/cv.pdf',
     degreeUrl: 'https://files.example/deg.pdf', bio: 'A thoroughly documented public teacher profile.', subjects: ['Mathematics'], rate: 400000,
+    // Complete staged application (5 Dec 2026 verification redesign) —
+    // public routes serve only registration-complete teachers.
+    whatsapp: '08030000000', languages: ['English'], location: 'Lagos, Nigeria', cities: ['Lagos'], lessonModes: ['online'],
+    yearsExperience: 6, qualification: 'B.Sc Mathematics', qualificationInstitution: 'University of Lagos',
+    subjectQualifications: { Mathematics: 'Degree in Mathematics and years teaching it' },
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true,
   });
   const single = await api('GET', `/api/teachers/${uid}`);
   assert.equal(single.status, 200);
