@@ -7,9 +7,7 @@ import { runTeacherSignup, buildTeacherRegisterPayload } from '../utils/teacherS
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
 import { validateUsername } from '../utils/teacherUsername';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
-import { TEACHER_COUNTRIES, ringForCountry } from '../utils/teacherCountries';
-import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
-import { CURRICULA } from '../utils/curricula';
+import { TEACHER_COUNTRIES } from '../utils/teacherCountries';
 
 const Linkedin = ({ className }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -65,19 +63,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const [resetComplete, setResetComplete] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Teacher waitlist state (country step, 3 Dec 2026) — declared
-  // before the open-effect below because the effect resets it. The
-  // handlers live further down, beside the signup orchestration.
-  const [waitlistView, setWaitlistView] = useState(false);
-  const [wlName, setWlName] = useState('');
-  const [wlEmail, setWlEmail] = useState('');
-  const [wlPhone, setWlPhone] = useState('');
-  const [wlSubjects, setWlSubjects] = useState([]);
-  const [wlCurricula, setWlCurricula] = useState([]);
-  const [wlSubmitting, setWlSubmitting] = useState(false);
-  const [wlError, setWlError] = useState('');
-  const [wlDone, setWlDone] = useState(null); // { status, country, ring }
-
   React.useEffect(() => {
     if (isOpen) {
       if (initialTab) setActiveTab(initialTab);
@@ -85,9 +70,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       setResetEmailSent(false);
       setResetComplete(false);
       setConfirmPassword('');
-      setWaitlistView(false);
-      setWlDone(null);
-      setWlError('');
       setAuthView(resetToken ? 'reset' : 'auth');
     }
   }, [isOpen, initialTab, initialRole, resetToken]);
@@ -121,54 +103,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // Set once /auth/register has created the account, so a retry never
   // tries to register the same email twice.
   const [registeredSession, setRegisteredSession] = useState(null);
-
-  // Teacher waitlist handlers (country step, 3 Dec 2026): a
-  // non-Nigerian teacher is diverted here from registration — before
-  // any account exists — and leaves a waitlist entry instead of
-  // proceeding into the Nigerian onboarding steps. Name/email are
-  // seeded from what they already typed (wizard step 1, or the
-  // Google profile). State is declared near the top of the component.
-  const openWaitlist = (seedName, seedEmail) => {
-    setWlName(seedName || '');
-    setWlEmail(seedEmail || '');
-    setWlError('');
-    setWlDone(null);
-    setWaitlistView(true);
-  };
-
-  const toggleWlSubject = (s) => setWlSubjects(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]);
-  const toggleWlCurriculum = (c) => setWlCurricula(prev => prev.includes(c) ? prev.filter(x => x !== c) : [...prev, c]);
-
-  const handleWaitlistSubmit = async (e) => {
-    e?.preventDefault();
-    setWlError('');
-    // If they changed the country to Nigeria inside the waitlist
-    // form, the waitlist is the wrong door — registration is open.
-    if (ringForCountry(country) === 1) {
-      setWlError('Good news — teacher registration is open for Nigeria. Go back and complete the standard sign-up instead.');
-      return;
-    }
-    if (!wlName.trim()) { setWlError('Please enter your full name.'); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wlEmail.trim())) { setWlError('Please enter a valid email address.'); return; }
-    setWlSubmitting(true);
-    try {
-      const res = await fetch(`${API_BASE}/teacher-waitlist`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: wlName, email: wlEmail, phone: wlPhone, country, subjects: wlSubjects, curricula: wlCurricula })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setWlError(data?.error || 'Could not join the waitlist. Please try again.');
-        return;
-      }
-      setWlDone({ status: data.status, country: data.entry?.country || country, ring: data.entry?.ring ?? ringForCountry(country) });
-    } catch {
-      setWlError('Network issue — please check your connection and try again.');
-    } finally {
-      setWlSubmitting(false);
-    }
-  };
 
   const API_BASE = '/api';
 
@@ -398,17 +332,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           return;
         }
         setUsername(verdict.username);
-        // Country step (teacher-rings policy, 3 Dec 2026): teacher
-        // registration is open for Nigeria only. A non-Nigerian
-        // teacher is routed to the waitlist HERE — at the earliest
-        // point the country is known, before any account exists and
-        // before the Nigerian onboarding steps (and, beyond them,
-        // the NIN verification and Nigerian bank setup that were
-        // never built for them).
-        if (ringForCountry(country) !== 1) {
-          openWaitlist(name, email);
-          return;
-        }
+        // Country step: the chosen country is recorded on the
+        // account and nothing turns on it here — teacher registration
+        // is open in every country (the 3 Dec rings waitlist diversion
+        // that stood at this point was removed 5 Dec 2026, when
+        // non-Nigerian onboarding opened). Payout availability by
+        // country is disclosed later, in onboarding.
         setSignupStep(2);
       } else if (signupStep === 2) {
         if (!whatsapp) {
@@ -660,16 +589,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const handleGoogleSetupSubmit = async (e) => {
     e.preventDefault();
     if (!googleUserForSetup) return;
-    // Country step (teacher-rings policy, 3 Dec 2026): a non-Nigerian
-    // teacher completing Google sign-up is routed to the waitlist —
-    // no EduVistar account is created for them. A returning
-    // waitlisted teacher who signs in with Google lands here again
-    // (their email has no account, so setup is offered) and is shown
-    // the waitlist holding view, never the Nigerian onboarding.
-    if (role === 'Teacher' && ringForCountry(country) !== 1) {
-      openWaitlist(name || googleUserForSetup.displayName || '', googleUserForSetup.email);
-      return;
-    }
+    // No country diversion here: Google sign-up completes into the
+    // same registration as every other teacher, whatever country was
+    // chosen (non-Nigerian onboarding opened 5 Dec 2026; the rings
+    // waitlist diversion that stood here was removed with it). The
+    // chosen country travels in the payload below and is stored on
+    // the account the server creates.
     setError('');
     setLoading(true);
 
@@ -771,167 +696,6 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   };
 
   if (!isOpen) return null;
-
-  // Teacher waitlist holding view (country step, 3 Dec 2026): shown
-  // instead of every other auth view when a non-Nigerian teacher has
-  // been routed here. No account is created from this view — the
-  // applicant leaves a waitlist entry and is emailed when teacher
-  // registration opens for their country.
-  if (waitlistView) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-        <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative bg-brand-cream border border-brand-moss/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
-          <button onClick={onClose} className="absolute top-6 right-6 text-brand-moss/60 hover:text-brand-moss" aria-label="Close">
-            <X className="w-5 h-5" />
-          </button>
-
-          <BrandLogo light={false} className="h-9 md:h-10 mb-4 transition-transform duration-300 hover:scale-105" />
-
-          {wlDone ? (
-            <div className="animate-fade-up">
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">
-                {wlDone.status === 'updated' ? "You're already on the list" : "You're on the list"}
-              </h3>
-              <p className="font-sans text-sm text-brand-charcoal/75 leading-relaxed mb-3">
-                {wlDone.status === 'updated'
-                  ? <>We already had <strong>{wlEmail}</strong> on the teacher waitlist for <strong>{wlDone.country}</strong> — your details are now up to date.</>
-                  : <>Thanks{wlName ? `, ${wlName.split(' ')[0]}` : ''} — you're on the EduVistar teacher waitlist for <strong>{wlDone.country}</strong>.</>}
-              </p>
-              <p className="font-sans text-sm text-brand-charcoal/75 leading-relaxed mb-6">
-                We'll email <strong>{wlEmail}</strong> as soon as teacher registration opens for teachers in {wlDone.country}. There's nothing else you need to do for now.
-              </p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="btn-magnetic w-full min-h-[48px] py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleWaitlistSubmit} className="animate-fade-up">
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Join the Teacher Waitlist</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed mb-6">
-                Teacher registration is open in Nigeria right now, and we're opening country by country.
-                Join the waitlist for <strong>{country}</strong> and we'll email you as soon as registration
-                opens for teachers there — one email, when it's your turn. No dates we can't keep, and no spam.
-              </p>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Ama Serwaa"
-                    value={wlName}
-                    onChange={(e) => setWlName(e.target.value)}
-                    className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Email Address</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="name@example.com"
-                    value={wlEmail}
-                    onChange={(e) => setWlEmail(e.target.value)}
-                    className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Country of Residence</label>
-                  <select
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  >
-                    {TEACHER_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Phone / WhatsApp (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. +233 24 000 0000"
-                    value={wlPhone}
-                    onChange={(e) => setWlPhone(e.target.value)}
-                    className="w-full min-h-[48px] bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Subjects You Teach</label>
-                  <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
-                    {ALL_SUBJECTS.map(s => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => toggleWlSubject(s)}
-                        className={`min-h-[48px] px-3.5 rounded-full border font-sans font-bold text-[11px] transition-all cursor-pointer ${
-                          wlSubjects.includes(s)
-                            ? 'bg-brand-moss text-white border-brand-moss'
-                            : 'bg-white text-brand-charcoal/70 border-brand-moss/15 hover:border-brand-moss/45'
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Curricula You Can Teach</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CURRICULA.map(c => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => toggleWlCurriculum(c)}
-                        className={`min-h-[48px] px-3.5 rounded-full border font-sans font-bold text-[11px] transition-all cursor-pointer ${
-                          wlCurricula.includes(c)
-                            ? 'bg-brand-moss text-white border-brand-moss'
-                            : 'bg-white text-brand-charcoal/70 border-brand-moss/15 hover:border-brand-moss/45'
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {wlError && (
-                  <p className="font-sans text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-3">{wlError}</p>
-                )}
-
-                <div className="pt-2 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => { setWaitlistView(false); setWlError(''); }}
-                    className="flex-1 min-h-[48px] py-3.5 rounded-full border border-brand-moss/20 hover:border-brand-moss/45 bg-white text-brand-moss font-bold text-xs uppercase tracking-wider cursor-pointer"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={wlSubmitting}
-                    className="flex-1 min-h-[48px] py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 disabled:opacity-50 cursor-pointer"
-                  >
-                    {wlSubmitting ? 'Joining...' : 'Join the Waitlist'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   if (googleUserForSetup) {
     return (

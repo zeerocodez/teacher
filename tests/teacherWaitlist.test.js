@@ -2,6 +2,12 @@
 // step in teacher registration that routes non-Nigerians to the
 // waitlist instead of the NIN/bank walls").
 //
+// Since 5 Dec 2026 the GATE this file originally pinned is gone —
+// non-Nigerian onboarding is open (see points 6–7 below). What the
+// file pins now is the RETAINED waitlist capture machinery (the
+// endpoint, its dedupe, the admin demand map) plus the opened
+// registration paths.
+//
 // What this pins:
 //   1. ONE canonical country list + ring classifier
 //      (src/utils/teacherCountries.js): Ring 1 = Nigeria (registration
@@ -20,14 +26,20 @@
 //      directory.
 //   5. The admin list endpoint is admin-only (401 anonymous, 403
 //      non-admin) and returns the demand-map fields.
-//   6. The registration guarantee: POST /api/auth/register with
-//      role=Teacher + a non-Nigerian country is refused (403,
-//      TEACHER_WAITLIST) before any record exists — while the
-//      Nigerian teacher registration path is unchanged (200).
-//   7. A returning waitlistee who tries to log in is told their
-//      waitlist status (401, TEACHER_WAITLISTED) instead of a bare
-//      "account not found"; a genuinely unknown email keeps the
-//      exact legacy message.
+//   6. Registration is OPEN (changed 5 Dec 2026, when non-Nigerian
+//      onboarding opened and the rings gate was removed): POST
+//      /api/auth/register with role=Teacher + a non-Nigerian country
+//      now succeeds through the standard path (200, user + teacher
+//      records carrying the real country) — the 3 Dec refusal (403,
+//      TEACHER_WAITLIST) is gone from the server entirely, and the
+//      Nigerian path is unchanged.
+//   7. A returning waitlistee who tries to log in gets the generic
+//      "account not found" message (changed 5 Dec 2026): the old
+//      TEACHER_WAITLISTED status answer claimed registration "hasn't
+//      opened for your country yet", which stopped being true the
+//      day onboarding opened — the generic message now points at a
+//      registration that will accept them. Their waitlist entry
+//      itself stays in the collection (the admin demand map).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -49,7 +61,7 @@ const tokenFor = (uid, role) => jwt.sign({ uid, role, email: `${uid}@test.local`
 
 const {
   TEACHER_COUNTRIES, RING_1_COUNTRY, normalizeCountry, isNigeria,
-  ringForCountry, cleanWaitlistCountry,
+  isNonNigerianCountry, ringForCountry, cleanWaitlistCountry,
 } = await import('../src/utils/teacherCountries.js');
 
 const { db, collections } = await import('../server/db.js');
@@ -61,6 +73,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const authModalSource = read('src/components/AuthModal.jsx');
 const adminSource = read('src/components/AdminDashboard.jsx');
+const serverSource = read('server/server.js');
 
 let server;
 let base;
@@ -119,6 +132,15 @@ test('ring classification: Nigeria = 1, other African = 2, rest of world = 3', (
   assert.equal(ringForCountry(undefined), 3);
   assert.equal(isNigeria('Nigeria'), true);
   assert.equal(isNigeria('Ghana'), false);
+  // The payout-disclosure classifier (5 Dec 2026): only a KNOWN
+  // non-Nigeria country counts — blank/unlisted values keep the
+  // standing Nigeria default rather than reading as foreign.
+  assert.equal(isNonNigerianCountry('Ghana'), true);
+  assert.equal(isNonNigerianCountry('Romania'), true);
+  assert.equal(isNonNigerianCountry('Nigeria'), false);
+  assert.equal(isNonNigerianCountry(''), false);
+  assert.equal(isNonNigerianCountry('Atlantis'), false);
+  assert.equal(isNonNigerianCountry(undefined), false);
   assert.equal(normalizeCountry('USA'), 'United States', 'aliases resolve to the canonical spelling');
   assert.equal(normalizeCountry('ghana'), 'Ghana');
   assert.equal(normalizeCountry('Atlantis'), null);
@@ -248,7 +270,7 @@ test('the admin waitlist endpoint is admin-only and carries the demand-map field
   assert.ok(us && us.ring === 3, 'the Ring 3 entry is listed');
 });
 
-// ---------- 6. the registration guarantee ----------
+// ---------- 6. registration is open to every country ----------
 
 const teacherRegisterBody = (email, country) => ({
   email,
@@ -266,14 +288,17 @@ const teacherRegisterBody = (email, country) => ({
   timezone: 'Africa/Lagos',
 });
 
-test('POST /auth/register refuses a non-Nigerian teacher before any record exists', async () => {
+test('POST /auth/register accepts a non-Nigerian teacher through the standard path', async () => {
   const res = await api('POST', '/api/auth/register', { body: teacherRegisterBody(GH_TEACHER_EMAIL, 'Ghana') });
-  assert.equal(res.status, 403, `refused (got ${res.status}: ${res.text})`);
-  assert.equal(res.json.code, 'TEACHER_WAITLIST');
-  assert.equal(res.json.waitlist.country, 'Ghana');
-  assert.equal(res.json.waitlist.ring, 2);
-  assert.equal(db.find('users', u => u.email === GH_TEACHER_EMAIL).length, 0, 'no user record created');
-  assert.equal(db.find('teachers', t => t.uid && db.findOne('users', u => u.uid === t.uid && u.email === GH_TEACHER_EMAIL)).length, 0, 'no teacher record created');
+  assert.equal(res.status, 200, `registers (got ${res.status}: ${res.text})`);
+  assert.ok(res.json.token, 'a session is issued');
+  const user = db.findOne('users', u => u.email === GH_TEACHER_EMAIL);
+  assert.ok(user, 'the user record exists');
+  assert.equal(user.country, 'Ghana', 'the user record carries the real country');
+  const teacher = db.findOne('teachers', t => t.uid === res.json.uid);
+  assert.ok(teacher, 'the teacher record exists');
+  assert.equal(teacher.location, 'Ghana', 'the teacher record starts from the real country');
+  assert.equal(teacher.status, 'pending_approval', 'the teacher lands in the same approval queue as a Nigerian');
 });
 
 test('the Nigerian teacher registration path is unchanged', async () => {
@@ -287,13 +312,11 @@ test('the Nigerian teacher registration path is unchanged', async () => {
 
 // ---------- 7. returning waitlistee at login ----------
 
-test('a waitlisted email at login gets its waitlist status, not a bare not-found', async () => {
+test('a waitlisted email at login gets the generic not-found — registration is open to them now', async () => {
   const res = await api('POST', '/api/auth/login', { body: { email: GH_EMAIL, password: PW } });
   assert.equal(res.status, 401);
-  assert.equal(res.json.code, 'TEACHER_WAITLISTED');
-  assert.match(res.json.error, /waitlist/i);
-  assert.match(res.json.error, /Kenya/, 'the message names the country on their entry');
-  assert.equal(res.json.waitlist.ring, 2);
+  assert.equal(res.json.error, 'Account not found. Please register.', 'no stale waitlist status: the old message claimed registration had not opened, which is no longer true');
+  assert.equal(res.json.code, undefined, 'no TEACHER_WAITLISTED code any more');
 
   const unknown = await api('POST', '/api/auth/login', { body: { email: `${RUN}_nobody@test.local`, password: PW } });
   assert.equal(unknown.status, 401);
@@ -302,12 +325,14 @@ test('a waitlisted email at login gets its waitlist status, not a bare not-found
 
 // ---------- source pins ----------
 
-test('wiring pins: collection registered, client diverts, admin tab exists', () => {
+test('wiring pins: collection registered, the gate is gone, admin tab exists', () => {
   assert.ok(collections.includes('teacher_waitlist'), 'teacher_waitlist is a registered collection');
-  assert.match(authModalSource, /ringForCountry\(country\) !== 1/, 'AuthModal classifies the chosen country');
-  assert.match(authModalSource, /openWaitlist\(name, email\)/, 'the wizard diverts at step 1 with the typed name/email');
-  assert.match(authModalSource, /openWaitlist\(name \|\| googleUserForSetup\.displayName/, 'the Google completion diverts too');
-  assert.match(authModalSource, /\/teacher-waitlist/, 'the waitlist form posts to the endpoint');
+  // The gate is gone (5 Dec 2026): no client diversion, no holding
+  // view, and no TEACHER_WAITLIST refusal anywhere in the server.
+  assert.doesNotMatch(authModalSource, /openWaitlist/, 'the wizard no longer diverts to a waitlist');
+  assert.doesNotMatch(authModalSource, /waitlistView/, 'the waitlist holding view is gone');
+  assert.doesNotMatch(authModalSource, /\/teacher-waitlist/, 'the client no longer posts waitlist entries');
+  assert.doesNotMatch(serverSource, /TEACHER_WAITLIST/, 'no TEACHER_WAITLIST / TEACHER_WAITLISTED refusal remains server-side');
   assert.match(authModalSource, /TEACHER_COUNTRIES\.map/, 'country pickers render the canonical list');
   assert.match(adminSource, /id: 'teacher-waitlist'/, 'the admin dashboard has the waitlist tab');
   assert.match(adminSource, /teacher-waitlist/, 'the admin dashboard fetches the waitlist endpoint');

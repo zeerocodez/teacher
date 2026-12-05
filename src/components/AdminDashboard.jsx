@@ -673,6 +673,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   // Teacher Waitlist (country step, 3 Dec 2026): non-Nigerian teacher
   // applicants routed here from registration — the Ring 2 demand map.
   // Read-only list; entries are created by POST /api/teacher-waitlist.
+  // Since non-Nigerian onboarding opened (5 Dec 2026) the list is a
+  // HISTORICAL record — those teachers can now simply register; no
+  // new entries arrive from the signup flow.
   const [teacherWaitlist, setTeacherWaitlist] = useState([]);
   const [loadingWaitlist, setLoadingWaitlist] = useState(false);
 

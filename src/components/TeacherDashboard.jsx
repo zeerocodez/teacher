@@ -30,6 +30,7 @@ import LessonHome from './LessonHome';
 import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { getApplicationProgress } from '../utils/teacherApplication';
+import { isNonNigerianCountry } from '../utils/teacherCountries';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { teacherBirdsEye, sortClassrooms, previousLessonContext } from '../utils/dashboardSummary';
 import { slotDateLabel } from '../utils/lessonTime';
@@ -52,6 +53,12 @@ export default function TeacherDashboard({
   // Live FX: the rate-form ₦↔$ hints convert at the server's resolved
   // rate when it has landed (the constant inside the helpers until then).
   const fx = useFxRates();
+  // Payout availability by country (5 Dec 2026): a teacher whose
+  // account country is a known non-Nigeria country sees the factual
+  // payout state in the earnings tab instead of the Nigerian
+  // bank-account form — payouts to bank accounts outside Nigeria are
+  // being set up and are not live yet.
+  const nonNigerianTeacher = isNonNigerianCountry(currentUser?.country);
   const [teacherProfile, setTeacherProfile] = useState(null);
   const [bookingRequests, setBookingRequests] = useState([]);
   const [activeSessions, setActiveSessions] = useState([]);
@@ -3062,6 +3069,10 @@ export default function TeacherDashboard({
                     <p className="font-sans text-[11px] text-brand-charcoal/60 leading-relaxed">
                       Paid to your account on file: <strong className="text-brand-moss">{teacherProfile.bankAccount.bankName || 'Bank'} {teacherProfile.bankAccount.accountNumberMasked}</strong> ({teacherProfile.bankAccount.accountName}). Requests are approved by EduVistar admin; the transfer fee is charged to the platform's Paystack balance, not to you.
                     </p>
+                  ) : nonNigerianTeacher ? (
+                    <p className="font-sans text-[11px] font-bold text-amber-700 leading-relaxed">
+                      Payouts are not yet available for your country — see the Payout Bank Account panel for the details.
+                    </p>
                   ) : (
                     <p className="font-sans text-[11px] font-bold text-amber-700 leading-relaxed">
                       No bank account on file yet — add and verify one in the Payout Bank Account panel before requesting a payout.
@@ -3082,20 +3093,31 @@ export default function TeacherDashboard({
                 </form>
 
                 <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-full px-3 py-1 w-fit mt-4">
-                  <ShieldCheck className="w-3.5 h-3.5 text-brand-clay" /> {teacherProfile?.bankAccount ? 'Payout Active' : 'Payout Paused — No Account'}
+                  <ShieldCheck className="w-3.5 h-3.5 text-brand-clay" /> {teacherProfile?.bankAccount ? 'Payout Active' : nonNigerianTeacher ? 'Payout Paused — Not Yet Available For Your Country' : 'Payout Paused — No Account'}
                 </div>
               </div>
 
               {/* Payout bank account settings (Build 4): one verified
-                  account on file replaces the old per-request bank form. */}
+                  account on file replaces the old per-request bank form.
+                  For a non-Nigerian teacher the panel carries the
+                  factual payout state instead of the form (5 Dec 2026):
+                  payout details are not yet available for their
+                  country, and the Nigerian bank-resolution form could
+                  only ever error for them. */}
               <div className="lg:col-span-8 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4 font-sans text-xs">
                 <h5 className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">Payout Bank Account</h5>
-                <BankAccountForm
-                  mode="manage"
-                  getAuthHeaders={getAuthHeaders}
-                  savedAccount={teacherProfile?.bankAccount || null}
-                  onSaved={() => fetchData()}
-                />
+                {nonNigerianTeacher && !teacherProfile?.bankAccount ? (
+                  <p className="font-sans text-[11px] text-brand-charcoal/70 leading-relaxed bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3.5 py-3">
+                    Payout details are not yet available for your country. Payouts to bank accounts outside Nigeria are being set up and are not live yet. Teachers in Nigeria are paid to a Nigerian bank account. Your earnings stay in your wallet until payouts for your country are live.
+                  </p>
+                ) : (
+                  <BankAccountForm
+                    mode="manage"
+                    getAuthHeaders={getAuthHeaders}
+                    savedAccount={teacherProfile?.bankAccount || null}
+                    onSaved={() => fetchData()}
+                  />
+                )}
 
                 {/* payout ledger log */}
                 <div className="pt-4 border-t border-brand-moss/5">
