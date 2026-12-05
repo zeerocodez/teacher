@@ -10282,25 +10282,6 @@ app.post('/api/admin/teachers/:id/email', authenticateToken, requireRole(['Admin
 });
 
 // POST Complete Session & Trigger Escrow Release Countdown + Communication Book Note
-// Best-effort start datetime for a booked slot. Slots carry an ISO
-// dateString ("2026-01-12") and a 12h time ("4:00 PM"). Returns null
-// when the slot has no parseable date (legacy records) — callers must
-// treat null as "unknown", never as "in the future".
-function sessionStartDate(slot) {
-  if (!slot || !slot.dateString) return null;
-  const datePart = String(slot.dateString).trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
-  let timePart = '00:00';
-  const m = String(slot.time || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-  if (m) {
-    let h = Number(m[1]) % 12;
-    if (m[3] && m[3].toUpperCase() === 'PM') h += 12;
-    timePart = `${String(h).padStart(2, '0')}:${m[2]}`;
-  }
-  const d = new Date(`${datePart}T${timePart}:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
 app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { classSummary, homework, topicsCovered, studentEngagement, nextFocus } = req.body || {};
@@ -10343,9 +10324,26 @@ app.post('/api/sessions/:id/complete', authenticateToken, async (req, res) => {
   }
 
   // A lesson whose scheduled start is still in the future has not been
-  // delivered yet, so it cannot be completed by anyone.
-  const startsAt = sessionStartDate(session.slot);
-  if (startsAt && startsAt.getTime() > Date.now()) {
+  // delivered yet, so it cannot be completed by anyone. The start is
+  // read through slotIntervalMs — the same zone-aware interval helper
+  // the /end path uses — so the slot's wall time is honoured in the
+  // session's timezone (Africa/Lagos, stamped on the session at
+  // booking) instead of the server runtime's own zone: an 18:00 Lagos
+  // lesson previously read as 19:00 Lagos to this gate on a UTC host,
+  // blocking completion for the first hour after every lesson. And a
+  // lesson that has verifiably begun — the teacher clocked in, the
+  // arrival handshake was verified, or it sits In Progress — has taken
+  // place by definition, whatever the scheduled-start comparison says
+  // (an early clock-in precedes its slot). A slot that cannot be
+  // placed on the timeline at all (legacy records) stays "unknown",
+  // never "in the future" — the same treatment the old gate gave it.
+  const interval = slotIntervalMs(session.slot);
+  const scheduledStartMs = interval ? interval.start : null;
+  const clockInMs = session.clockInTime ? Date.parse(session.clockInTime) : NaN;
+  const hasClockIn = session.clockedIn === true || Number.isFinite(clockInMs);
+  const lessonUnderway = hasClockIn || session.handshakeVerified === true || session.status === 'In Progress';
+  const startReached = scheduledStartMs !== null && Date.now() >= scheduledStartMs;
+  if (!lessonUnderway && !startReached && scheduledStartMs !== null) {
     return res.status(409).json({ error: "This lesson has not taken place yet, so it cannot be completed." });
   }
 
