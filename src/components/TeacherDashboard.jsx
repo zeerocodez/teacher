@@ -71,6 +71,13 @@ export default function TeacherDashboard({
   const [transactions, setTransactions] = useState([]);
   const [classLinkInputs, setClassLinkInputs] = useState({});
   const [submittingClassLink, setSubmittingClassLink] = useState(null);
+  // Confirm-time class-link prompt (Option 1, 6 Dec 2026): confirming a
+  // booking first asks for THIS lesson's link — prefilled from the
+  // booking's seeded link (which itself prefills from the teacher's
+  // Preferred Classroom Link). One prompt open at a time:
+  // { sessionId, value } | null.
+  const [confirmLinkPrompt, setConfirmLinkPrompt] = useState(null);
+  const [confirmLinkSaving, setConfirmLinkSaving] = useState(false);
 
   // In-Person Home Lesson Arrival PIN Handshake state
   const [handshakeInputSessionId, setHandshakeInputSessionId] = useState(null);
@@ -675,6 +682,51 @@ export default function TeacherDashboard({
       setAvailabilityMsg('✓ Availability schedule updated (Local sandbox mode)');
     } finally {
       setSavingAvailability(false);
+    }
+  };
+
+  // Confirm-time class-link prompt (Option 1, Emmanuel, 6 Dec 2026):
+  // most teachers generate a fresh Zoom / Google Meet / Jitsi link per
+  // lesson, so the standing Preferred Classroom Link is only a prefill
+  // — confirming a booking asks for THIS lesson's link before the
+  // booking is confirmed. The prompt prefills with the booking's seeded
+  // link. Dismissing it ("Confirm Without a Link") never blocks the
+  // confirmation; the pre-lesson nudge covers a lesson that still has
+  // no link an hour before it starts.
+  const openConfirmLinkPrompt = (request) => {
+    setConfirmLinkPrompt({
+      sessionId: request.id,
+      value: typeof request.classLink === 'string' ? request.classLink : ''
+    });
+  };
+
+  const handleSaveConfirmLink = async (request) => {
+    const link = (confirmLinkPrompt?.value || '').trim();
+    if (!link) {
+      alert('Paste the link for this lesson first — or use "Confirm Without a Link".');
+      return;
+    }
+    setConfirmLinkSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/sessions/link`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ sessionId: request.id, classLink: link })
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        alert(errorData.error || 'Failed to save the class link. The booking was not confirmed — please try again.');
+        return;
+      }
+      setConfirmLinkPrompt(null);
+      // The respond handler below owns the confirmation itself (and
+      // its success/error alerts), exactly as a direct Confirm does.
+      await handleBookingRespond(request.id, 'Confirm');
+    } catch (err) {
+      console.error('Error saving confirm-time class link:', err);
+      alert('⚠️ Network error: Could not save the class link. Please check your network and retry.');
+    } finally {
+      setConfirmLinkSaving(false);
     }
   };
 
@@ -1416,7 +1468,7 @@ export default function TeacherDashboard({
                       ? bookingRequests.filter(r => r.seriesId === request.seriesId).length
                       : 0;
                     return (
-                    <div key={request.id} className="bg-brand-cream/30 border border-brand-moss/5 rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover-lift">
+                    <div key={request.id} className="bg-brand-cream/30 border border-brand-moss/5 rounded-2xl p-5 flex flex-col md:flex-row flex-wrap justify-between items-start md:items-center gap-4 hover-lift">
                       <div>
                         <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block mb-1">
                           {request.seriesId ? 'NEW WEEKLY SERIES REQUEST' : 'NEW MANUAL BOOKING REQUEST'}
@@ -1446,7 +1498,7 @@ export default function TeacherDashboard({
                       <div className="w-full md:w-auto">
                         <div className="flex items-center gap-3 w-full md:w-auto">
                           <button
-                            onClick={() => handleBookingRespond(request.id, 'Confirm')}
+                            onClick={() => openConfirmLinkPrompt(request)}
                             className="flex-1 md:flex-none py-2 px-5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
                           >
                             Confirm Booking
@@ -1466,6 +1518,59 @@ export default function TeacherDashboard({
                           Confirming schedules this lesson and holds the parent's payment in escrow. Declining notifies the parent and nothing is charged.
                         </p>
                       </div>
+                      {/* Confirm-time class-link prompt (Option 1,
+                          6 Dec 2026): confirming asks for THIS
+                          lesson's link first — the same "Add Your
+                          Class Link" language and teaching as the
+                          lesson card, because most teachers generate
+                          a fresh link per lesson and the standing
+                          Preferred Classroom Link is only a prefill. */}
+                      {confirmLinkPrompt?.sessionId === request.id && (
+                        <div className="w-full basis-full bg-white border border-brand-moss/15 rounded-2xl p-4">
+                          <span className="font-heading font-bold text-[10px] uppercase tracking-wider text-brand-moss block mb-1.5">Add Your Class Link</span>
+                          <p className="text-[11px] text-brand-charcoal/70 leading-relaxed mb-2.5">
+                            The parent joins this lesson from its link. Paste the link for THIS lesson (Zoom, Google Meet or Jitsi) — you can replace it any time before the lesson in the "Add Your Class Link" box on the lesson card.
+                          </p>
+                          <input
+                            type="url"
+                            placeholder="Paste Class Link (e.g. Zoom/Meet)"
+                            value={confirmLinkPrompt.value}
+                            onChange={e => setConfirmLinkPrompt({ sessionId: request.id, value: e.target.value })}
+                            className="w-full min-w-0 max-sm:min-h-[44px] text-xs px-3 py-2.5 bg-white border border-brand-moss/20 rounded-xl outline-none focus:border-brand-moss"
+                          />
+                          <p className="text-[10px] text-brand-charcoal/55 leading-relaxed mt-2">
+                            {hasUsableClassLink({ classLink: teacherProfile?.classroomLink })
+                              ? (confirmLinkPrompt.value.trim() === (teacherProfile?.classroomLink || '').trim()
+                                ? 'Prefilled from your Preferred Classroom Link — paste a different link if this lesson uses a fresh one. A different link here changes this lesson only.'
+                                : 'Your Preferred Classroom Link stays as your default — the link here is for this lesson only.')
+                              : 'You have no Preferred Classroom Link saved yet — this link will also be saved as your default for future bookings. You can change it any time in your profile.'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2.5 mt-3">
+                            <button
+                              onClick={() => handleSaveConfirmLink(request)}
+                              disabled={confirmLinkSaving}
+                              className="py-2 px-5 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-moss/95 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-50"
+                            >
+                              Save Link & Confirm Booking
+                            </button>
+                            <button
+                              onClick={() => { setConfirmLinkPrompt(null); handleBookingRespond(request.id, 'Confirm'); }}
+                              className="py-2 px-5 max-sm:min-h-[44px] border border-brand-moss/30 hover:bg-brand-moss/5 text-brand-moss rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors"
+                            >
+                              Confirm Without a Link
+                            </button>
+                            <button
+                              onClick={() => setConfirmLinkPrompt(null)}
+                              className="py-2 px-3 max-sm:min-h-[44px] text-brand-charcoal/60 hover:text-brand-charcoal font-sans font-bold text-xs uppercase tracking-wider transition-colors"
+                            >
+                              Not Yet
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-brand-charcoal/55 leading-relaxed mt-2">
+                            Confirming without a link still schedules the lesson — you'll be reminded about an hour before it starts if the link is still missing.
+                          </p>
+                        </div>
+                      )}
                     </div>
                     );
                   })}

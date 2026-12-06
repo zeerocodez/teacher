@@ -35,6 +35,7 @@ import { runCommissionSweep } from './lib/commissionSweep.js';
 import { createBankAccountClient, verifyAndBuildBankDetails, bankAccountView, getStoredBankDetails, payoutBankDetailsSnapshot, bankErrorResponse } from './lib/teacherBankAccount.js';
 import { notifyWhatsApp } from './lib/whatsapp/notify.js';
 import { maybeRunLessonReminders } from './lib/lessonReminders.js';
+import { maybeRunClassLinkNudgeSweep, PLACEHOLDER_CLASS_LINK } from './lib/classLinkNudge.js';
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
@@ -6856,16 +6857,37 @@ app.post('/api/sessions/link', authenticateToken, requireRole(['Teacher']), asyn
   if (!session) {
     return res.status(404).json({ error: "Session not found." });
   }
-  
+
   if (session.teacherId !== req.user.uid) {
     return res.status(403).json({ error: "Access forbidden. Not your session." });
   }
 
-  const updated = await db.update('sessions', sessionId, { 
-    classLink: sanitizeText(classLink)
+  const cleanLink = sanitizeText(classLink).trim();
+  // The platform placeholder is not a meeting room (usable-link
+  // semantics, Commission 8): never let it be saved as a lesson's link.
+  if (cleanLink === PLACEHOLDER_CLASS_LINK) {
+    return res.status(400).json({ error: "That is the platform placeholder, not a meeting link — paste the link for this lesson (Zoom, Google Meet or Jitsi)." });
+  }
+
+  const updated = await db.update('sessions', sessionId, {
+    classLink: cleanLink
   });
-  
-  res.json(updated);
+
+  // Standing default (Option 1, Emmanuel, 6 Dec 2026): the profile's
+  // "Preferred Classroom Link" is only a DEFAULT that prefills new
+  // bookings — most teachers generate a fresh link per lesson, so a
+  // per-lesson save never overwrites an existing default. But a
+  // teacher who has NO usable default yet gets this link saved as it,
+  // so their next booking starts prefilled instead of empty.
+  let standingDefaultSaved = false;
+  const teacherProfile = db.findOne('teachers', t => t.uid === session.teacherId);
+  const standingLink = (teacherProfile && typeof teacherProfile.classroomLink === 'string') ? teacherProfile.classroomLink.trim() : '';
+  if (teacherProfile && (!standingLink || standingLink === PLACEHOLDER_CLASS_LINK)) {
+    await db.update('teachers', teacherProfile.id, { classroomLink: cleanLink });
+    standingDefaultSaved = true;
+  }
+
+  res.json({ ...updated, standingDefaultSaved });
 });
 
 // Helper function: Release escrow funds for a completed session.
@@ -8304,6 +8326,21 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Review nudge sweep failed (escrow result unaffected):", nudgeErr);
       reviewNudge = { ran: false, error: 'review_nudge_failed' };
     }
+    // Class-link nudge (Option 1, 6 Dec 2026): one in-app notification
+    // to a teacher whose confirmed lesson starts within ~1 hour and
+    // whose BOOKING still has no usable class link. Exactly-once via
+    // the session's classLinkNudgeSentAt stamp plus the deduped
+    // notification store. This daily pass is only the backstop — the
+    // standalone runner's 5-minute interval (below) is what lands the
+    // nudge ~1 hour before in practice. Fully isolated like the
+    // sweeps above.
+    let classLinkNudge = { ran: false };
+    try {
+      classLinkNudge = await maybeRunClassLinkNudgeSweep({ db });
+    } catch (nudgeErr) {
+      console.error("Class-link nudge sweep failed (escrow result unaffected):", nudgeErr);
+      classLinkNudge = { ran: false, error: 'class_link_nudge_failed' };
+    }
     // Auto top-up reconcile sweep (5 Dec 2026): piggybacks on this
     // daily cron — credits wallet top-ups whose Paystack webhook
     // never landed and whose browser never returned. The in-process
@@ -8323,7 +8360,7 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Top-up reconcile sweep failed (escrow result unaffected):", sweepErr);
       topupSweep = { ran: false, error: 'topup_sweep_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge, topupSweep });
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge, classLinkNudge, topupSweep });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     // A failed run is recorded too (best-effort): "last run failed"
@@ -10995,6 +11032,22 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
     };
     runTopupSweepSafely('boot');
     setInterval(() => runTopupSweepSafely('interval'), Number(process.env.TOPUP_SWEEP_INTERVAL_MS) || 5 * 60 * 1000);
+
+    // Class-link nudge sweep (Option 1, 6 Dec 2026): boot run +
+    // recurring sweep on the top-up pattern (default every 5 minutes,
+    // CLASS_LINK_NUDGE_INTERVAL_MS overrides) — the 5-minute grain is
+    // what lands the nudge ~1 hour before a lesson whose booking has
+    // no usable class link. On Vercel this block does not run — the
+    // daily cron handler piggybacks the same sweep as a backstop.
+    const runClassLinkNudgeSafely = (source) => {
+      maybeRunClassLinkNudgeSweep({ db })
+        .then((summary) => {
+          if (summary.sent > 0) console.log(`[CLASS LINK NUDGE] ${source}: nudged ${summary.sent} teacher(s) (${summary.eligible} due).`);
+        })
+        .catch(e => console.error("[CLASS LINK NUDGE] Run error:", e));
+    };
+    runClassLinkNudgeSafely('boot');
+    setInterval(() => runClassLinkNudgeSafely('interval'), Number(process.env.CLASS_LINK_NUDGE_INTERVAL_MS) || 5 * 60 * 1000);
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`EduVista Africa Backend Server running on http://0.0.0.0:${PORT}`);
