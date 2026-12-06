@@ -18,6 +18,7 @@ import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
 import { notifyWhatsApp } from '../lib/whatsapp/notify.js';
 import { insertNotificationOnce, dedupeKeyFor } from '../lib/notificationDedupe.js';
+import { PLACEHOLDER_CLASS_LINK } from '../lib/classLinkNudge.js';
 import {
   ACADEMY_PAYMENT_TYPE,
   ACADEMY_PAYMENT_COLLECTION,
@@ -638,6 +639,15 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         // T2): captured at booking time from existing data, or not
         // stored at all.
         const studentClassSnapshot = resolveStudentLevelSnapshot(db, { parentId: effectiveParentId, studentId });
+        // Prefill the booking's own class link from the teacher's
+        // standing Preferred Classroom Link, exactly as the wallet
+        // path seeds it (Option 1, 6 Dec 2026): the standing link is
+        // only a DEFAULT for the booking's link — never the assumed
+        // link for the lesson — and the platform placeholder never
+        // seeds. (This path previously seeded '' unconditionally, so
+        // card bookings ignored the default the wallet path honours.)
+        const cardStoredLink = (teacherRec && typeof teacherRec.classroomLink === 'string') ? teacherRec.classroomLink.trim() : '';
+        const cardClassLink = cardStoredLink === PLACEHOLDER_CLASS_LINK ? '' : cardStoredLink;
         for (const slot of slots) {
           const sessionId = 'sess_' + crypto.randomUUID();
           const createdSession = await db.insert('sessions', {
@@ -662,7 +672,7 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             // is unchanged; a decline reverses it in full (see
             // refundPendingBooking in server.js).
             status: 'Pending Confirmation',
-            classLink: '',
+            classLink: cardClassLink,
             recordingUrl: '',
             cost: costPerSession,
             // Dual pricing stamp (USD-priced bookings only), as on the
