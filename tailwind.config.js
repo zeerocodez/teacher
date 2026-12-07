@@ -25,9 +25,11 @@ export default {
         // highlights, near-black ink. Adopted by the homepage and the
         // shared header/footer chrome first, then by the teacher
         // dashboard + application (Phase 4 reskin, 7 Dec 2026 —
-        // presentation only, behaviour frozen). The brand tokens
-        // above still govern the parent and admin surfaces until
-        // their own rebuild phases adopt this language.
+        // presentation only, behaviour frozen), then by the parent
+        // dashboard (Phase 3) and the admin control room (Phase 5
+        // reskin, 7 Dec 2026 — presentation only, behaviour frozen).
+        // The brand tokens above now survive only in shared
+        // components no phase has adopted yet.
         concept: {
           green: '#0B6B4F',      // Lead green (concept buttons, wordmark)
           deep: '#063F2E',       // Dark green (footer, hover states)

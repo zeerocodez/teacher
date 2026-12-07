@@ -98,15 +98,15 @@ const ANNOUNCEMENT_AUDIENCE_LABELS = {
 // Financials cards, instead of presenting an unknown as a zero.
 function MoneyFigureCard({ label, value, fmt, isCount = false, unavailable = false, note, accent = false }) {
   return (
-    <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{label}</span>
-      <span className={`font-heading font-bold text-2xl block mt-1 ${accent ? 'text-brand-clay' : 'text-brand-moss'}`}>
+    <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">{label}</span>
+      <span className={`font-heading font-bold text-2xl block mt-1 ${accent ? 'text-concept-green' : 'text-concept-deep'}`}>
         {value != null ? (isCount ? Number(value).toLocaleString() : fmt(value)) : '—'}
       </span>
       {unavailable ? (
         <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span>
       ) : (
-        note ? <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">{note}</span> : null
+        note ? <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">{note}</span> : null
       )}
     </div>
   );
@@ -599,7 +599,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       failed: 'bg-red-50 border-red-200 text-red-800',
     };
     const labels = { verified: 'ID: Verified', pending: 'ID: Processing', review: 'ID: Review', failed: 'ID: Failed' };
-    return { style: styles[v.status] || 'bg-brand-moss/5 border-brand-moss/10 text-brand-moss/70', label: labels[v.status] || `ID: ${v.status}` };
+    return { style: styles[v.status] || 'bg-concept-green/5 border-concept-deep/10 text-concept-deep/70', label: labels[v.status] || `ID: ${v.status}` };
   };
 
   const fetchEmailData = async () => {
@@ -2112,18 +2112,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   return (
-    <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
+    <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-concept-mist max-w-7xl mx-auto border-t border-concept-deep/10">
 
       {/* Role banner: state plainly which dashboard this session is viewing */}
-      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-moss px-4 py-3 shadow-sm">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand-cream">
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-concept-deep px-4 py-3 shadow-sm">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-concept-mist">
           Logged in as:
         </span>
-        <span className="rounded-full bg-brand-clay px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+        <span className="rounded-full bg-concept-green px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
           Admin
         </span>
         {(currentUser?.displayName || currentUser?.email) && (
-          <span className="font-sans text-[11px] text-brand-cream/80">
+          <span className="font-sans text-[11px] text-concept-mist/80">
             {currentUser?.displayName || ''}{currentUser?.displayName && currentUser?.email ? ' · ' : ''}{currentUser?.email || ''}
           </span>
         )}
@@ -2131,33 +2131,33 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
       {/* Toast Alert */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-brand-moss border border-brand-cream/20 text-brand-cream py-4 px-6 rounded-2xl shadow-2xl animate-fade-in flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-brand-clay animate-bounce" />
+        <div className="fixed bottom-6 right-6 z-50 bg-concept-deep border border-concept-mist/20 text-concept-mist py-4 px-6 rounded-2xl shadow-2xl animate-fade-in flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-concept-gold animate-bounce" />
           <span className="font-mono text-xs font-bold uppercase tracking-wider">{toastMessage}</span>
         </div>
       )}
 
       {/* Header Suite */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6 mb-12 border-b border-brand-moss/10 pb-8">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6 mb-12 border-b border-concept-deep/10 pb-8">
         <div>
           {onBack && (
             <button 
               onClick={onBack}
-              className="mb-4 hidden lg:inline-flex items-center gap-1.5 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 px-3.5 py-1.5 rounded-full border border-brand-moss/10 transition-colors"
+              className="mb-4 hidden lg:inline-flex items-center gap-1.5 font-sans font-bold text-[10px] uppercase tracking-wider text-concept-deep bg-concept-green/5 hover:bg-concept-deep/10 px-3.5 py-1.5 rounded-full border border-concept-deep/10 transition-colors"
             >
               ← Back to Home
             </button>
           )}
-          <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-1">SYSTEM MONITORING SYSTEM</span>
-          <h2 className="font-heading font-bold text-3xl text-brand-moss">Admin Control Room</h2>
-          <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-1">SYSTEM MONITORING SYSTEM</span>
+          <h2 className="font-heading font-bold text-3xl text-concept-deep">Admin Control Room</h2>
+          <p className="font-sans text-xs text-concept-ink/70 mt-1">
             What needs you first — then the money, the people, the requests, and the tools.
           </p>
         </div>
 
         {/* Global Tab Switcher (ScrollSliderRow: slider shows when
             more tabs remain beyond the edge — Emmanuel, 5 Dec 2026) */}
-        <ScrollSliderRow className="max-w-full" rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss/5 border border-brand-moss/10 rounded-3xl p-1.5 gap-1 scrollbar-none">
+        <ScrollSliderRow className="max-w-full" rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-concept-green/5 border border-concept-deep/10 rounded-3xl p-1.5 gap-1 scrollbar-none">
           {[
             { id: 'overview', label: 'Overview' },
             { id: 'money', label: 'Money' },
@@ -2170,8 +2170,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               onClick={() => setActiveSubSection(tab.id)}
               className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider shrink-0 transition-all duration-300 ${
                 activeSubSection === tab.id
-                  ? 'bg-brand-moss text-white shadow-md'
-                  : 'text-brand-moss hover:bg-brand-moss/5'
+                  ? 'bg-concept-green text-white shadow-md'
+                  : 'text-concept-deep hover:bg-concept-deep/5'
               }`}
             >
               {tab.label}
@@ -2185,14 +2185,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         <div className="flex justify-between items-center px-1">
           <div className="flex items-center gap-2">
             <span className={`inline-block w-2.5 h-2.5 rounded-full animate-pulse ${telemetryDegraded ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/70 font-bold">
+            <span className="font-mono text-[9px] uppercase tracking-widest text-concept-ink/70 font-bold">
               PLATFORM STATUS — ACTION QUEUES
             </span>
           </div>
           <div className="flex items-center gap-2">
             {/* The sync claim is earned, not decorative: it renders only
                 when the last fetch pass read every feed truthfully. */}
-            <span className={`font-mono text-[9px] hidden sm:inline ${telemetryDegraded ? 'text-amber-600 font-bold' : 'text-brand-charcoal/40'}`}>
+            <span className={`font-mono text-[9px] hidden sm:inline ${telemetryDegraded ? 'text-amber-600 font-bold' : 'text-concept-ink/40'}`}>
               {telemetryDegraded
                 ? 'Some data temporarily unavailable — retrying'
                 : adminStats
@@ -2201,7 +2201,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </span>
             <button
               onClick={fetchAdminData}
-              className="font-mono text-[9px] uppercase tracking-wider text-brand-moss hover:text-brand-clay font-bold flex items-center gap-1.5 bg-brand-moss/5 hover:bg-brand-moss/10 px-3 py-1 max-sm:min-h-[44px] rounded-full border border-brand-moss/10 transition-colors"
+              className="font-mono text-[9px] uppercase tracking-wider text-concept-deep hover:text-concept-green font-bold flex items-center gap-1.5 bg-concept-green/5 hover:bg-concept-deep/10 px-3 py-1 max-sm:min-h-[44px] rounded-full border border-concept-deep/10 transition-colors"
               title="Refresh telemetry metrics from server"
             >
               <RefreshCw className="w-3 h-3" /> Sync Live Stats
@@ -2219,66 +2219,66 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <button
             type="button"
             onClick={() => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); })}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Vetting Waiting</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{pendingApps.length}</span>
-            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(pendingApps.map(a => a.createdAt)) || 'Queue cleared'}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Vetting Waiting</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{pendingApps.length}</span>
+            <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{oldestWaitLabel(pendingApps.map(a => a.createdAt)) || 'Queue cleared'}</span>
           </button>
           <button
             type="button"
             onClick={() => goToQueue('people', () => setPeopleTab('teachers'))}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Practicals to Mark</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{practicalQueue.length}</span>
-            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(practicalQueue.map(i => i.submittedAt)) || 'Queue cleared'}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Practicals to Mark</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{practicalQueue.length}</span>
+            <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{oldestWaitLabel(practicalQueue.map(i => i.submittedAt)) || 'Queue cleared'}</span>
           </button>
           <button
             type="button"
             onClick={() => goToQueue('money', () => setMoneyTab('finance'))}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Payouts Waiting</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{pendingPayouts.length}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Payouts Waiting</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{pendingPayouts.length}</span>
             {failedPayouts.length > 0 ? (
               <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{failedPayouts.length} failed — action required</span>
             ) : pendingPayouts.length > 0 ? (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{formatCurrency(convertMinor(pendingPayoutsTotal, selectedCurrency), selectedCurrency)} waiting · {oldestWaitLabel(pendingPayouts.map(p => p.date)) || ''}</span>
+              <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{formatCurrency(convertMinor(pendingPayoutsTotal, selectedCurrency), selectedCurrency)} waiting · {oldestWaitLabel(pendingPayouts.map(p => p.date)) || ''}</span>
             ) : (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">Queue cleared</span>
+              <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">Queue cleared</span>
             )}
           </button>
           <button
             type="button"
             onClick={() => goToQueue('money', () => setMoneyTab('disputes'))}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disputes Open</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{openDisputes.length}</span>
-            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)) || 'Queue cleared'}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Disputes Open</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{openDisputes.length}</span>
+            <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{oldestWaitLabel(openDisputes.map(d => d.createdAt || d.reportedAt)) || 'Queue cleared'}</span>
           </button>
           <button
             type="button"
             onClick={() => goToQueue('requests')}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Requests Unassigned</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{unassignedOnlyRequests.length}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Requests Unassigned</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{unassignedOnlyRequests.length}</span>
             {overdueOnlyRequests.length > 0 ? (
               <span className="font-mono text-[8px] text-rose-600 font-bold block mt-1">{overdueOnlyRequests.length} overdue &gt;4h</span>
             ) : (
-              <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{oldestWaitLabel(unassignedOnlyRequests.map(r => r.submittedAt || r.createdAt)) || 'Queue cleared'}</span>
+              <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{oldestWaitLabel(unassignedOnlyRequests.map(r => r.submittedAt || r.createdAt)) || 'Queue cleared'}</span>
             )}
           </button>
           <button
             type="button"
             onClick={() => goToQueue('requests')}
-            className="min-h-[44px] bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm text-left hover:border-brand-clay/40 hover:shadow-md transition-all"
+            className="min-h-[44px] bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm text-left hover:border-concept-green/40 hover:shadow-md transition-all"
           >
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Match Approvals</span>
-            <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{matchApprovalRequests.length}</span>
-            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1">{matchApprovalRequests.length > 0 ? (oldestWaitLabel(matchApprovalRequests.map(r => r.submittedAt || r.createdAt)) || 'Awaiting your decision') : 'Queue cleared'}</span>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Match Approvals</span>
+            <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{matchApprovalRequests.length}</span>
+            <span className="font-mono text-[8px] text-concept-ink/50 block mt-1">{matchApprovalRequests.length > 0 ? (oldestWaitLabel(matchApprovalRequests.map(r => r.submittedAt || r.createdAt)) || 'Awaiting your decision') : 'Queue cleared'}</span>
           </button>
         </div>
 
@@ -2286,9 +2286,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             actually live, and when the escrow-release cron last ran
             (or that no run has ever been recorded). */}
         <div className="px-1">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+          <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50">
             {adminStats?.systemHealth
-              ? <>System — Database: <b className="text-brand-charcoal/70">{backendLabels[adminStats.systemHealth.backend] || adminStats.systemHealth.backend}</b> · Escrow-release cron: {healthCronLabel}</>
+              ? <>System — Database: <b className="text-concept-ink/70">{backendLabels[adminStats.systemHealth.backend] || adminStats.systemHealth.backend}</b> · Escrow-release cron: {healthCronLabel}</>
               : 'System — status connecting…'}
           </span>
         </div>
@@ -2307,7 +2307,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               key={tab.id}
               type="button"
               onClick={() => setMoneyTab(tab.id)}
-              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${moneyTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${moneyTab === tab.id ? 'bg-concept-green text-white shadow-md' : 'bg-white text-concept-deep border border-concept-deep/15 hover:border-concept-green/40'}`}
             >
               {tab.label}
             </button>
@@ -2325,7 +2325,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               key={tab.id}
               type="button"
               onClick={() => setPeopleTab(tab.id)}
-              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${peopleTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${peopleTab === tab.id ? 'bg-concept-green text-white shadow-md' : 'bg-white text-concept-deep border border-concept-deep/15 hover:border-concept-green/40'}`}
             >
               {tab.label}
             </button>
@@ -2343,7 +2343,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               key={tab.id}
               type="button"
               onClick={() => setToolsTab(tab.id)}
-              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${toolsTab === tab.id ? 'bg-brand-moss text-white shadow-md' : 'bg-white text-brand-moss border border-brand-moss/15 hover:border-brand-clay/40'}`}
+              className={`min-h-[44px] py-2 px-5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider transition-all ${toolsTab === tab.id ? 'bg-concept-green text-white shadow-md' : 'bg-white text-concept-deep border border-concept-deep/15 hover:border-concept-green/40'}`}
             >
               {tab.label}
             </button>
@@ -2356,9 +2356,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {activeSubSection === 'overview' && (
         <div className="space-y-8 animate-fade-up">
           <div>
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">OVERVIEW</span>
-            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">What needs you</h3>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/50 mt-2">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">OVERVIEW</span>
+            <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">What needs you</h3>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/50 mt-2">
               {adminStats?.approvedTeachers ?? '—'} approved teachers · {adminStats?.registeredParents ?? '—'} registered parents · {adminStats?.activeStudents ?? '—'} active students
               {adminStats?.newTeachersThisWeek != null && adminStats?.newParentsThisWeek != null
                 ? ` · +${adminStats.newTeachersThisWeek} teachers, +${adminStats.newParentsThisWeek} parents this week`
@@ -2366,7 +2366,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </p>
           </div>
 
-          <div className="bg-white border border-brand-moss/10 rounded-3xl shadow-sm overflow-hidden">
+          <div className="bg-white border border-concept-deep/10 rounded-3xl shadow-sm overflow-hidden">
             {[
               { title: 'Teacher vetting', count: pendingApps.length, sub: oldestWaitLabel(pendingApps.map(a => a.createdAt)), go: () => goToQueue('people', () => { setPeopleTab('teachers'); showTeacherQueue('pending'); }) },
               { title: 'Academy practicals to mark', count: practicalQueue.length, sub: oldestWaitLabel(practicalQueue.map(i => i.submittedAt)), go: () => goToQueue('people', () => setPeopleTab('teachers')) },
@@ -2380,15 +2380,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 key={row.title}
                 type="button"
                 onClick={row.go}
-                className={`w-full min-h-[44px] flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-brand-cream/40 transition-colors ${i > 0 ? 'border-t border-brand-moss/5' : ''}`}
+                className={`w-full min-h-[44px] flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-concept-mist/40 transition-colors ${i > 0 ? 'border-t border-concept-deep/5' : ''}`}
               >
                 <span>
-                  <span className="font-heading font-bold text-sm text-brand-moss block">{row.title}</span>
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mt-0.5">{row.count > 0 ? (row.sub || 'Waiting') : 'Queue cleared'}</span>
+                  <span className="font-heading font-bold text-sm text-concept-deep block">{row.title}</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block mt-0.5">{row.count > 0 ? (row.sub || 'Waiting') : 'Queue cleared'}</span>
                 </span>
                 <span className="flex items-center gap-3 shrink-0">
-                  <span className="font-heading font-extrabold text-2xl text-brand-moss">{row.count}</span>
-                  <span className="text-brand-clay font-bold">→</span>
+                  <span className="font-heading font-extrabold text-2xl text-concept-deep">{row.count}</span>
+                  <span className="text-concept-green font-bold">→</span>
                 </span>
               </button>
             ))}
@@ -2402,34 +2402,34 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               with the escrow each one is holding. A null pulse (a source
               collection unreadable) renders unavailable, never zeros. */}
           <div>
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TODAY'S MONEY LOOP</span>
-            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Bookings → lessons → sign-off → review</h3>
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">TODAY'S MONEY LOOP</span>
+            <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Bookings → lessons → sign-off → review</h3>
             {adminStats?.pulse ? (
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Bookings today</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.bookingsToday}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Made today, still active</span>
+                  <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Bookings today</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.pulse.bookingsToday}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">Made today, still active</span>
                   </div>
-                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Lessons today</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.lessonsToday}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Scheduled for today</span>
+                  <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Lessons today</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.pulse.lessonsToday}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">Scheduled for today</span>
                   </div>
-                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.pulse.signOffsPending.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-brand-moss/10'}`}>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Sign-offs pending</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.signOffsPending.count}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.pulse.signOffsPending.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-concept-deep/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Sign-offs pending</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.pulse.signOffsPending.count}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">
                       {adminStats.pulse.signOffsPending.count > 0
                         ? `${formatCurrency(convertMinor(adminStats.pulse.signOffsPending.heldMinor, selectedCurrency), selectedCurrency)} held${ageLabel(adminStats.pulse.signOffsPending.oldestAgeMs) ? ` · oldest ${ageLabel(adminStats.pulse.signOffsPending.oldestAgeMs)}` : ''}`
                         : 'No lesson is waiting on a parent'}
                     </span>
                   </div>
-                  <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Reviews today</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.pulse.reviewsToday}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Arrived today</span>
+                  <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Reviews today</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.pulse.reviewsToday}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">Arrived today</span>
                   </div>
                 </div>
                 {adminStats.pulse.signOffsPending.items.length > 0 && (
@@ -2437,8 +2437,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <span className="font-mono text-[9px] uppercase tracking-wider text-amber-700 font-bold block px-5 pt-4">Ended lessons still awaiting parent sign-off — oldest first</span>
                     {adminStats.pulse.signOffsPending.items.map((item, i) => (
                       <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-amber-200/60' : ''}`}>
-                        <span className="font-sans text-xs text-brand-charcoal/80">
-                          <b className="text-brand-moss">{item.studentName || 'Student'}</b>
+                        <span className="font-sans text-xs text-concept-ink/80">
+                          <b className="text-concept-deep">{item.studentName || 'Student'}</b>
                           {item.teacherName ? <> with {item.teacherName}</> : null}
                           {item.subject ? <> · {item.subject}</> : null}
                           {ageLabel(item.ageMs) ? <> · ended {ageLabel(item.ageMs)} ago</> : null}
@@ -2474,24 +2474,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               /api/admin/stats `noShows`; a null block (sessions
               collection unreadable) renders unavailable, never zeros. */}
           <div>
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TEACHER NO-SHOWS</span>
-            <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Lessons that never happened</h3>
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">TEACHER NO-SHOWS</span>
+            <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Lessons that never happened</h3>
             {adminStats?.noShows ? (
               <>
                 <div className="grid grid-cols-2 gap-4 mt-4">
-                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.reported.count > 0 ? 'border-rose-300 ring-2 ring-rose-200/60' : 'border-brand-moss/10'}`}>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Reported no-shows</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.noShows.reported.count}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.reported.count > 0 ? 'border-rose-300 ring-2 ring-rose-200/60' : 'border-concept-deep/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Reported no-shows</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.noShows.reported.count}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">
                       {adminStats.noShows.reported.count > 0
                         ? `${formatCurrency(convertMinor(adminStats.noShows.reported.refundedMinor, selectedCurrency), selectedCurrency)} refunded to parents in full`
                         : 'No parent has reported a no-show'}
                     </span>
                   </div>
-                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.suspected.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-brand-moss/10'}`}>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Suspected — awaiting a report</span>
-                    <span className="font-heading font-extrabold text-2xl text-brand-moss block mt-1">{adminStats.noShows.suspected.count}</span>
-                    <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">
+                  <div className={`bg-white border rounded-3xl p-5 shadow-sm ${adminStats.noShows.suspected.count > 0 ? 'border-amber-300 ring-2 ring-amber-200/60' : 'border-concept-deep/10'}`}>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Suspected — awaiting a report</span>
+                    <span className="font-heading font-extrabold text-2xl text-concept-deep block mt-1">{adminStats.noShows.suspected.count}</span>
+                    <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">
                       {adminStats.noShows.suspected.count > 0
                         ? `${formatCurrency(convertMinor(adminStats.noShows.suspected.heldMinor, selectedCurrency), selectedCurrency)} still held in escrow`
                         : 'No lesson is past its start without a clock-in'}
@@ -2503,8 +2503,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <span className="font-mono text-[9px] uppercase tracking-wider text-rose-700 font-bold block px-5 pt-4">Reported — refunded in full, strike recorded</span>
                     {adminStats.noShows.reported.items.map((item, i) => (
                       <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-rose-200/60' : ''}`}>
-                        <span className="font-sans text-xs text-brand-charcoal/80">
-                          <b className="text-brand-moss">{item.teacherName || 'Tutor'}</b>
+                        <span className="font-sans text-xs text-concept-ink/80">
+                          <b className="text-concept-deep">{item.teacherName || 'Tutor'}</b>
                           {item.studentName ? <> · {item.studentName}</> : null}
                           {item.subject ? <> · {item.subject}</> : null}
                           {item.parentName ? <> · parent {item.parentName}</> : null}
@@ -2527,8 +2527,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <span className="font-mono text-[9px] uppercase tracking-wider text-amber-700 font-bold block px-5 pt-4">Suspected — past start + 20 minutes, no clock-in, no report yet</span>
                     {adminStats.noShows.suspected.items.map((item, i) => (
                       <div key={item.id || i} className={`flex items-center justify-between gap-4 px-5 py-3 ${i > 0 ? 'border-t border-amber-200/60' : ''}`}>
-                        <span className="font-sans text-xs text-brand-charcoal/80">
-                          <b className="text-brand-moss">{item.teacherName || 'Tutor'}</b>
+                        <span className="font-sans text-xs text-concept-ink/80">
+                          <b className="text-concept-deep">{item.teacherName || 'Tutor'}</b>
                           {item.studentName ? <> · {item.studentName}</> : null}
                           {item.subject ? <> · {item.subject}</> : null}
                           {item.slotDay ? <> · {item.slotDay}{item.slotTime ? ` at ${item.slotTime}` : ''}</> : null}
@@ -2560,20 +2560,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               totals are built from — one compact row, honest degraded
               rendering, no second set of numbers. */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Disbursed to date</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{adminStats?.disbursedToDate != null ? formatCurrency(convertMinor(adminStats.disbursedToDate, selectedCurrency), selectedCurrency) : '—'}</span>
-              {adminStats?.unavailableCollections?.includes('payout_requests') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">To verified teacher accounts</span>}
+            <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Disbursed to date</span>
+              <span className="font-heading font-bold text-2xl text-concept-deep block mt-1">{adminStats?.disbursedToDate != null ? formatCurrency(convertMinor(adminStats.disbursedToDate, selectedCurrency), selectedCurrency) : '—'}</span>
+              {adminStats?.unavailableCollections?.includes('payout_requests') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">To verified teacher accounts</span>}
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Held in Live Escrow</span>
-              <span className="font-heading font-bold text-2xl text-brand-clay block mt-1">{adminStats?.heldInEscrow != null ? formatCurrency(convertMinor(adminStats.heldInEscrow, selectedCurrency), selectedCurrency) : '—'}</span>
-              {adminStats?.unavailableCollections?.includes('wallets') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Locked for booked lessons</span>}
+            <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Held in Live Escrow</span>
+              <span className="font-heading font-bold text-2xl text-concept-green block mt-1">{adminStats?.heldInEscrow != null ? formatCurrency(convertMinor(adminStats.heldInEscrow, selectedCurrency), selectedCurrency) : '—'}</span>
+              {adminStats?.unavailableCollections?.includes('wallets') ? <span className="font-mono text-[9px] text-amber-600 font-bold block mt-1">Temporarily unavailable — retrying</span> : <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">Locked for booked lessons</span>}
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-3xl p-5 shadow-sm">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Commission Balance</span>
-              <span className="font-heading font-bold text-2xl text-brand-moss block mt-1">{formatCurrency(convertMinor(adminWalletBalance, selectedCurrency), selectedCurrency)}</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Admin wallet — full detail under Money</span>
+            <div className="bg-white border border-concept-deep/10 rounded-3xl p-5 shadow-sm">
+              <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Commission Balance</span>
+              <span className="font-heading font-bold text-2xl text-concept-deep block mt-1">{formatCurrency(convertMinor(adminWalletBalance, selectedCurrency), selectedCurrency)}</span>
+              <span className="font-mono text-[9px] text-concept-ink/40 block mt-1">Admin wallet — full detail under Money</span>
             </div>
           </div>
         </div>
@@ -2600,8 +2600,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">MONEY VIEW</span>
-                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Platform Money</h3>
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">MONEY VIEW</span>
+                <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Platform Money</h3>
               </div>
               <div className="flex flex-wrap gap-2">
                 {[
@@ -2614,7 +2614,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     key={kind}
                     type="button"
                     onClick={() => setMoneyPeriod(kind)}
-                    className={`min-h-[44px] px-4 rounded-xl border text-xs font-bold transition-all ${moneyPeriod === kind ? 'bg-brand-moss text-white border-brand-moss' : 'bg-white text-brand-charcoal border-brand-moss/15 hover:border-brand-clay/40'}`}
+                    className={`min-h-[44px] px-4 rounded-xl border text-xs font-bold transition-all ${moneyPeriod === kind ? 'bg-concept-green text-white border-concept-deep' : 'bg-white text-concept-ink border-concept-deep/15 hover:border-concept-green/40'}`}
                   >
                     {label}
                   </button>
@@ -2623,29 +2623,29 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             </div>
 
             {moneyPeriod === 'custom' && (
-              <div className="flex flex-wrap items-end gap-3 bg-white border border-brand-moss/10 rounded-3xl p-4 shadow-sm">
+              <div className="flex flex-wrap items-end gap-3 bg-white border border-concept-deep/10 rounded-3xl p-4 shadow-sm">
                 <label className="block">
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">From</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block mb-1">From</span>
                   <input
                     type="date"
                     value={moneyFrom}
                     onChange={(e) => setMoneyFrom(e.target.value)}
-                    className="min-h-[44px] bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-3 text-sm focus:outline-none"
+                    className="min-h-[44px] bg-concept-mist/60 border border-concept-deep/10 rounded-xl px-3 text-sm focus:outline-none"
                   />
                 </label>
                 <label className="block">
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">To</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block mb-1">To</span>
                   <input
                     type="date"
                     value={moneyTo}
                     onChange={(e) => setMoneyTo(e.target.value)}
-                    className="min-h-[44px] bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-3 text-sm focus:outline-none"
+                    className="min-h-[44px] bg-concept-mist/60 border border-concept-deep/10 rounded-xl px-3 text-sm focus:outline-none"
                   />
                 </label>
                 <button
                   type="button"
                   onClick={() => fetchMoneyView('custom', moneyFrom, moneyTo)}
-                  className="min-h-[44px] px-5 rounded-xl bg-brand-clay text-white text-xs font-bold hover:opacity-90 transition-all"
+                  className="min-h-[44px] px-5 rounded-xl bg-concept-green text-white text-xs font-bold hover:opacity-90 transition-all"
                 >
                   Apply Range
                 </button>
@@ -2671,7 +2671,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               return (
                 <>
                   <div>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">Totals — right now</span>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 block mb-2">Totals — right now</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                       <MoneyFigureCard label="Total Parent Wallet Balances" value={moneyData?.totals?.parentWalletBalances} fmt={fmt} unavailable={srcDown('wallets', 'users')} note="Spendable balance across parent wallets" />
                       <MoneyFigureCard label="Held in Escrow" value={moneyData?.totals?.heldInEscrow} fmt={fmt} unavailable={srcDown('wallets')} note="Locked for booked lessons" accent />
@@ -2682,7 +2682,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         type="button"
                         onClick={handleReleaseCommission}
                         disabled={commissionRelease.status === 'working'}
-                        className="min-h-[44px] px-5 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="min-h-[44px] px-5 bg-concept-green hover:bg-concept-deep text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Send the retained (unreleased) commission to the bank account configured on the server (COMMISSION_SWEEP_* settings) — the destination is never typed here and never guessed"
                       >
                         {commissionRelease.status === 'working' ? 'Releasing…' : 'Release commission to bank'}
@@ -2693,13 +2693,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </p>
                       )}
                     </div>
-                    <p className="font-sans text-[11px] text-brand-charcoal/55 leading-relaxed">
+                    <p className="font-sans text-[11px] text-concept-ink/55 leading-relaxed">
                       Moves the retained commission{moneyData?.totals?.commissionBalance != null ? ` (${fmt(moneyData.totals.commissionBalance)})` : ''} to the Morichcare account configured on the server. It answers "not configured" until the sweep account is set.
                     </p>
                   </div>
 
                   <div>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 block mb-2">
                       Flows{periodLabel ? ` — ${periodLabel} (Africa/Lagos)` : ''}
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -2712,7 +2712,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </div>
 
                   <div>
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mb-2">Revenue</span>
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 block mb-2">Revenue</span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <MoneyFigureCard
                         label="MRR"
@@ -2736,21 +2736,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <div className="space-y-8">
             <div className="space-y-8">
               {/* Payout approval queue */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
-              <div className="flex justify-between items-center border-b border-brand-moss/5 pb-3">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-6">
+              <div className="flex justify-between items-center border-b border-concept-deep/5 pb-3">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SETTLEMENT ENGINE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Payout Queue Log</h3>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">SETTLEMENT ENGINE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep">Payout Queue Log</h3>
                 </div>
                 <button
                   onClick={handleBulkApprovePayouts}
                   disabled={bulkApproving}
-                  className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold border border-brand-clay/20 px-3 py-1.5 rounded-full hover:bg-brand-clay hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
+                  className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold border border-concept-green/20 px-3 py-1.5 rounded-full hover:bg-concept-deep hover:text-white transition-all duration-300 flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {bulkApproving ? 'Approving…' : 'Approve All Pending'}
                 </button>
               </div>
-              <p className="font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+              <p className="font-sans text-[10px] text-concept-ink/55 leading-relaxed">
                 Approve All Pending approves every pending request in this queue. Each sends real money from the Paystack balance — check the balance below first.
               </p>
 
@@ -2760,24 +2760,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   released into a teacher's wallet on this platform, and
                   the copy keeps the two apart. Null = unreadable right
                   now, shown as such, never invented. */}
-              <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl px-4 py-3">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Paystack balance available for payouts</span>
-                <span className="font-heading font-extrabold text-xl text-brand-moss block mt-0.5">
+              <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl px-4 py-3">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Paystack balance available for payouts</span>
+                <span className="font-heading font-extrabold text-xl text-concept-deep block mt-0.5">
                   {paystackAvailableMinor != null ? formatCurrency(convertMinor(paystackAvailableMinor, selectedCurrency), selectedCurrency) : 'Unavailable — could not be read'}
                 </span>
-                <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-relaxed">
+                <span className="font-sans text-[10px] text-concept-ink/55 block mt-1 leading-relaxed">
                   Approvals pay out from this balance. Card top-ups settle into it on business days — separately from lesson money released to teacher wallets on this platform.
                 </span>
               </div>
 
               {/* Payout Queue Filters */}
-              <div className="grid grid-cols-3 gap-2 bg-brand-cream/10 p-2.5 rounded-2xl border border-brand-moss/5 text-[9px] font-mono">
+              <div className="grid grid-cols-3 gap-2 bg-concept-mist/10 p-2.5 rounded-2xl border border-concept-deep/5 text-[9px] font-mono">
                 <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Processor</label>
+                  <label className="block text-concept-ink/50 uppercase mb-1">Processor</label>
                   <select 
                     value={payoutFilterProcessor} 
                     onChange={(e) => setPayoutFilterProcessor(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                    className="w-full bg-white border border-concept-deep/10 rounded-lg p-1 text-[9px] focus:outline-none"
                   >
                     <option value="All">All</option>
                     <option value="Paystack">Paystack</option>
@@ -2785,11 +2785,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </select>
                 </div>
                 <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Status</label>
+                  <label className="block text-concept-ink/50 uppercase mb-1">Status</label>
                   <select 
                     value={payoutFilterStatus} 
                     onChange={(e) => setPayoutFilterStatus(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                    className="w-full bg-white border border-concept-deep/10 rounded-lg p-1 text-[9px] focus:outline-none"
                   >
                     <option value="All">All</option>
                     <option value="Unverified">Unverified</option>
@@ -2801,11 +2801,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </select>
                 </div>
                 <div>
-                  <label className="block text-brand-charcoal/50 uppercase mb-1">Amount</label>
+                  <label className="block text-concept-ink/50 uppercase mb-1">Amount</label>
                   <select 
                     value={payoutFilterAmount} 
                     onChange={(e) => setPayoutFilterAmount(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
+                    className="w-full bg-white border border-concept-deep/10 rounded-lg p-1 text-[9px] focus:outline-none"
                   >
                     <option value="All">All</option>
                     <option value="Under 2M">Under ₦2M</option>
@@ -2818,11 +2818,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && (payoutFilterStatus === 'All' || payoutFilterStatus === 'Failed')).length > 0 && (
                 <div className="space-y-2.5">
                   <span className="font-mono text-[8px] font-bold text-rose-600 block tracking-wider uppercase animate-pulse">Failed Transfers (Action Required)</span>
-                  <p className="font-sans text-[10px] text-brand-charcoal/60">A failed transfer automatically refunds the teacher's wallet, so the teacher can request a new payout. A failed payout request itself is closed — there is no retry.</p>
+                  <p className="font-sans text-[10px] text-concept-ink/60">A failed transfer automatically refunds the teacher's wallet, so the teacher can request a new payout. A failed payout request itself is closed — there is no retry.</p>
                   {payouts.filter(p => p.status === 'Failed' && (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor)).map(p => (
                     <div key={p.id} className="border border-rose-200 bg-rose-50/10 rounded-2xl p-3 flex justify-between items-center text-xs">
                       <div>
-                        <span className="font-bold text-brand-moss block">{p.name}</span>
+                        <span className="font-bold text-concept-deep block">{p.name}</span>
                         <span className="font-mono text-[8px] text-rose-700 mt-0.5 block">{p.error}</span>
                       </div>
                     </div>
@@ -2831,29 +2831,29 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               )}
 
               <div className="space-y-3">
-                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Payout Request Logs</span>
+                <span className="font-mono text-[8px] text-concept-ink/50 uppercase block tracking-wider pt-2 border-t border-concept-deep/5">Payout Request Logs</span>
                 {payouts.filter(p => p.status !== 'Failed' && 
                   (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && 
                   (payoutFilterStatus === 'All' || p.status === payoutFilterStatus) && 
                   (payoutFilterAmount === 'All' || (payoutFilterAmount === 'Under 2M' ? p.amount < 200000000 : p.amount >= 200000000))
                 ).map((pay) => (
-                  <div key={pay.id} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3 bg-brand-cream/5">
+                  <div key={pay.id} className="border border-concept-deep/10 rounded-2xl p-4 space-y-3 bg-concept-mist/5">
                     <div className="flex justify-between items-start gap-4">
                       <div>
-                        <h4 className="font-heading font-bold text-xs text-brand-moss">{pay.name}</h4>
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 block uppercase mt-0.5">
+                        <h4 className="font-heading font-bold text-xs text-concept-deep">{pay.name}</h4>
+                        <span className="font-mono text-[9px] text-concept-ink/50 block uppercase mt-0.5">
                           Method: {pay.processor} · Scheduled: {pay.date}
                         </span>
                         {pay.bankDetails && pay.bankDetails.accountNumber && (
-                          <div className="bg-brand-cream border border-brand-moss/10 p-2.5 rounded-xl text-[10px] text-brand-moss mt-2 font-mono space-y-0.5 w-fit">
-                            <div className="font-bold text-brand-clay uppercase tracking-wider text-[8px] mb-1">Destination Bank Account</div>
-                            <div>Acc: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountNumber}</span></div>
-                            <div>Name: <span className="font-bold text-brand-charcoal">{pay.bankDetails.accountName}</span></div>
-                            <div>Bank: <span className="font-bold text-brand-charcoal">{pay.bankDetails.bankName || 'N/A'}</span></div>
+                          <div className="bg-concept-mist border border-concept-deep/10 p-2.5 rounded-xl text-[10px] text-concept-deep mt-2 font-mono space-y-0.5 w-fit">
+                            <div className="font-bold text-concept-green uppercase tracking-wider text-[8px] mb-1">Destination Bank Account</div>
+                            <div>Acc: <span className="font-bold text-concept-ink">{pay.bankDetails.accountNumber}</span></div>
+                            <div>Name: <span className="font-bold text-concept-ink">{pay.bankDetails.accountName}</span></div>
+                            <div>Bank: <span className="font-bold text-concept-ink">{pay.bankDetails.bankName || 'N/A'}</span></div>
                           </div>
                         )}
                         {(pay.transferReference || pay.transferStatus) && (
-                          <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1.5 uppercase">
+                          <span className="font-mono text-[8px] text-concept-ink/50 block mt-1.5 uppercase">
                             Transfer: {pay.transferReference || '—'} · Paystack status: {pay.transferStatus || '—'}
                           </span>
                         )}
@@ -2864,7 +2864,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         )}
                       </div>
                       <div className="text-right">
-                        <span className="font-heading font-bold text-xs text-brand-moss block">
+                        <span className="font-heading font-bold text-xs text-concept-deep block">
                           {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}
                         </span>
                         <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border block w-fit ml-auto mt-1 ${
@@ -2878,40 +2878,40 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     </div>
 
                     {pay.status === 'Pending' && (
-                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
+                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-concept-deep/5">
                         {pay.bankDetails?.accountNumber ? (
                           <button
                             onClick={() => handleExecuteDirectTransfer(pay)}
                             disabled={transferringPayoutId === pay.id}
-                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                            className="bg-concept-green hover:bg-concept-deep/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
                           >
-                            <CheckCircle2 className={`w-3 h-3 text-brand-clay ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
+                            <CheckCircle2 className={`w-3 h-3 text-concept-green ${transferringPayoutId === pay.id ? 'animate-spin' : ''}`} />
                             {transferringPayoutId === pay.id ? 'Sending…' : `Approve & Send ${formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}`}
                           </button>
                         ) : (
                           <button
                             onClick={() => handlePayoutAction(pay.id, 'Scheduled')}
-                            className="bg-brand-moss hover:bg-brand-moss/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all"
+                            className="bg-concept-green hover:bg-concept-deep/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all"
                           >
                             Approve
                           </button>
                         )}
                         <button
                           onClick={() => handlePayoutAction(pay.id, 'Rejected')}
-                          className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline"
+                          className="font-mono text-[9px] uppercase font-bold text-concept-green hover:underline"
                         >
                           Reject & Refund
                         </button>
                         {/* What each action does with real money, stated
                             on the row (persona review §9, rows 10–11). */}
-                        <p className="w-full text-right font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+                        <p className="w-full text-right font-sans text-[10px] text-concept-ink/55 leading-relaxed">
                           Approving sends {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)} from the Paystack balance (shown above) to {pay.name}'s bank. If the balance can't cover it, nothing is sent and the amount returns to the teacher's wallet. Rejecting returns the amount to {pay.name}'s EduVistar wallet — nothing leaves the platform.
                         </p>
                       </div>
                     )}
 
                     {pay.status === 'Processing' && (
-                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
+                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-concept-deep/5">
                         <button
                           onClick={() => handleRecheckPayout(pay)}
                           disabled={recheckingPayoutId === pay.id}
@@ -2919,7 +2919,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         >
                           {recheckingPayoutId === pay.id ? 'Checking…' : 'Re-check transfer at Paystack'}
                         </button>
-                        <p className="w-full text-right font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+                        <p className="w-full text-right font-sans text-[10px] text-concept-ink/55 leading-relaxed">
                           Paystack accepted this transfer but had not confirmed it when it was approved, so it is NOT marked paid. Re-checking asks Paystack for the final state: success settles it as paid; failure refunds {pay.name}'s wallet.
                         </p>
                       </div>
@@ -2929,54 +2929,54 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Automated 24h Escrow Release Engine & Holds */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
                   <div className="min-w-0">
-                    <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">TIMED ESCROW PROTOCOL</span>
-                    <h3 className="font-heading font-bold text-base text-brand-moss mt-0.5">Automated 24h Escrow Release</h3>
-                    <p className="font-sans text-[11px] text-brand-charcoal/60 mt-0.5">
+                    <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">TIMED ESCROW PROTOCOL</span>
+                    <h3 className="font-heading font-bold text-base text-concept-deep mt-0.5">Automated 24h Escrow Release</h3>
+                    <p className="font-sans text-[11px] text-concept-ink/60 mt-0.5">
                       Background cron auto-disburses tutor payouts 24h after class ends unless a dispute is lodged.
                     </p>
                   </div>
                   <button
                     onClick={handleTriggerEscrowCron}
                     disabled={isRunningEscrowCron}
-                    className="shrink-0 max-sm:self-start max-sm:min-h-[44px] bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[9px] uppercase font-bold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                    className="shrink-0 max-sm:self-start max-sm:min-h-[44px] bg-concept-green hover:bg-concept-deep/90 text-white font-mono text-[9px] uppercase font-bold py-2 px-3.5 rounded-xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isRunningEscrowCron ? 'animate-spin' : ''}`} />
                     {isRunningEscrowCron ? 'Running...' : 'Run Escrow Cron ⚡'}
                   </button>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-brand-moss/5">
-                  <div className="flex justify-between items-center text-[10px] font-mono text-brand-charcoal/50">
+                <div className="space-y-2 pt-2 border-t border-concept-deep/5">
+                  <div className="flex justify-between items-center text-[10px] font-mono text-concept-ink/50">
                     <span>Sessions in 24h Cooling Window ({activeEscrowHolds.length})</span>
                     <span className="text-emerald-600 font-bold">● Active Escrow Worker</span>
                   </div>
 
                   {activeEscrowHolds.length === 0 ? (
-                    <div className="p-4 bg-brand-cream/20 rounded-2xl border border-brand-moss/5 text-center text-[11px] text-brand-charcoal/50 font-sans">
+                    <div className="p-4 bg-concept-mist/20 rounded-2xl border border-concept-deep/5 text-center text-[11px] text-concept-ink/50 font-sans">
                       All completed sessions have cleared their 24h cooling window and been settled to tutors.
                     </div>
                   ) : (
                     activeEscrowHolds.map(hold => (
-                      <div key={hold.id} className="p-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl flex justify-between items-center text-xs">
+                      <div key={hold.id} className="p-3 bg-concept-mist/30 border border-concept-deep/10 rounded-2xl flex justify-between items-center text-xs">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-brand-moss">{hold.teacherName}</span>
-                            <span className="font-mono text-[8px] bg-brand-moss/10 text-brand-moss px-1.5 py-0.5 rounded">{hold.subject}</span>
+                            <span className="font-bold text-concept-deep">{hold.teacherName}</span>
+                            <span className="font-mono text-[8px] bg-concept-green/10 text-concept-deep px-1.5 py-0.5 rounded">{hold.subject}</span>
                           </div>
-                          <span className="text-[10px] text-brand-charcoal/60 block mt-0.5">
-                            Auto-release in: <b className="text-brand-clay font-mono">{hold.timeLeftFormatted || 'under 24h'}</b>
+                          <span className="text-[10px] text-concept-ink/60 block mt-0.5">
+                            Auto-release in: <b className="text-concept-green font-mono">{hold.timeLeftFormatted || 'under 24h'}</b>
                           </span>
                         </div>
                         <div className="text-right flex items-center gap-2">
-                          <span className="font-mono font-bold text-brand-moss block">
+                          <span className="font-mono font-bold text-concept-deep block">
                             {formatCurrency(convertMinor(hold.cost, selectedCurrency), selectedCurrency)}
                           </span>
                           <button
                             onClick={() => handleEarlyEscrowRelease(hold.id)}
-                            className="font-mono text-[8px] uppercase tracking-wider bg-brand-moss text-white px-2 py-1 rounded-lg hover:bg-brand-moss/90 font-bold"
+                            className="font-mono text-[8px] uppercase tracking-wider bg-concept-green text-white px-2 py-1 rounded-lg hover:bg-concept-deep/90 font-bold"
                             title={`Releases this lesson's escrow to ${hold.teacherName} immediately, skipping the rest of the 24h cooling window`}
                           >
                             Release Escrow Now
@@ -2989,16 +2989,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Withdraw Platform Commission Card */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">COMMISSION WITHDRAWAL</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Withdraw Commission</h3>
-                  <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-1">Transfer platform commission to connected bank/Paystack account.</span>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">COMMISSION WITHDRAWAL</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep">Withdraw Commission</h3>
+                  <span className="font-sans text-[10px] text-concept-ink/50 block mt-1">Transfer platform commission to connected bank/Paystack account.</span>
                 </div>
                 
                 <form onSubmit={handleAdminWithdraw} className="space-y-3 font-sans text-xs">
                   <div>
-                    <label className="font-bold text-[9px] uppercase tracking-wider text-brand-charcoal/50 block mb-1">Withdrawal Amount ({selectedCurrency})</label>
+                    <label className="font-bold text-[9px] uppercase tracking-wider text-concept-ink/50 block mb-1">Withdrawal Amount ({selectedCurrency})</label>
                     <input
                       type="number"
                       required
@@ -3007,26 +3007,26 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       placeholder={`e.g. ${selectedCurrency === 'NGN' ? '10000' : '50'}`}
                       value={adminWithdrawAmount}
                       onChange={(e) => setAdminWithdrawAmount(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-2.5 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl p-2.5 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green"
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-1">Payout Method</label>
+                    <label className="block text-[9px] text-concept-ink/50 uppercase font-bold mb-1">Payout Method</label>
                     <select
                       value={adminPayoutMethod}
                       onChange={(e) => setAdminPayoutMethod(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none"
+                      className="w-full bg-white border border-concept-deep/10 rounded-xl px-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none"
                     >
                       <option value="Wise Bank Direct">Wise Bank Direct</option>
                       <option value="Paystack Bank Account">Paystack Bank Account</option>
                     </select>
                   </div>
                   {adminPayoutMethod === 'Paystack Bank Account' && (
-                    <div className="border border-brand-moss/10 bg-brand-cream/10 p-4 rounded-2xl space-y-3 mt-1.5 animate-fade-in text-[10px]">
-                      <span className="font-mono text-[9px] text-brand-clay font-bold tracking-widest uppercase block mb-1">Local NGN Bank Details</span>
+                    <div className="border border-concept-deep/10 bg-concept-mist/10 p-4 rounded-2xl space-y-3 mt-1.5 animate-fade-in text-[10px]">
+                      <span className="font-mono text-[9px] text-concept-green font-bold tracking-widest uppercase block mb-1">Local NGN Bank Details</span>
                       <div className="space-y-2">
                         <div>
-                          <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-0.5">Account Number</label>
+                          <label className="block text-[9px] text-concept-ink/50 uppercase font-bold mb-0.5">Account Number</label>
                           <input
                             type="text"
                             required
@@ -3034,22 +3034,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             maxLength="10"
                             value={adminAccountNumber}
                             onChange={(e) => setAdminAccountNumber(e.target.value.replace(/\D/g, ''))}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
+                            className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-0.5">Account Name</label>
+                          <label className="block text-[9px] text-concept-ink/50 uppercase font-bold mb-0.5">Account Name</label>
                           <input
                             type="text"
                             required
                             placeholder="e.g. John Doe"
                             value={adminAccountName}
                             onChange={(e) => setAdminAccountName(e.target.value)}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
+                            className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-0.5">Select Bank</label>
+                          <label className="block text-[9px] text-concept-ink/50 uppercase font-bold mb-0.5">Select Bank</label>
                           <select
                             value={adminSelectedBankCode}
                             onChange={(e) => {
@@ -3066,7 +3066,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               ].find(b => b.code === val)?.name || 'GTBank';
                               setAdminSelectedBankName(bName);
                             }}
-                            className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none text-xs"
+                            className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none text-xs"
                           >
                             <option value="058">Guaranty Trust Bank (GTBank)</option>
                             <option value="057">Zenith Bank</option>
@@ -3083,11 +3083,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <button
                     type="submit"
                     disabled={isRequestingAdminPayout || adminWalletBalance <= 0}
-                    className="w-full py-2.5 bg-brand-clay hover:bg-brand-clay/90 disabled:bg-brand-charcoal/20 text-white rounded-xl font-heading font-bold uppercase text-[10px] tracking-wider transition-colors"
+                    className="w-full py-2.5 bg-concept-green hover:bg-concept-deep/90 disabled:bg-concept-ink/20 text-white rounded-xl font-heading font-bold uppercase text-[10px] tracking-wider transition-colors"
                   >
                     {isRequestingAdminPayout ? 'Processing...' : 'Request Withdrawal'}
                   </button>
-                  <p className="font-sans text-[10px] text-brand-charcoal/50 leading-relaxed">
+                  <p className="font-sans text-[10px] text-concept-ink/50 leading-relaxed">
                     Requests this amount from the admin wallet as a payout to the account selected above — the request joins the payout queue.
                   </p>
                   {adminPayoutMessage && (
@@ -3110,80 +3110,80 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {/* Vetting Header & Controls */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">EDUCATOR ONBOARDING & QUALITY ASSURANCE</span>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss">Teacher Verification & Directory</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">EDUCATOR ONBOARDING & QUALITY ASSURANCE</span>
+              <h3 className="font-heading font-bold text-2xl text-concept-deep">Teacher Verification & Directory</h3>
+              <p className="font-sans text-xs text-concept-ink/70 mt-0.5">
                 Audit credentials, verify background clearance, and approve educator tiers.
               </p>
             </div>
           </div>
 
           {/* ACADEMY PRACTICAL MARKING QUEUE */}
-          <div className="bg-white border border-brand-moss/10 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="bg-white border border-concept-deep/10 rounded-3xl p-6 shadow-sm space-y-4">
             <div className="flex flex-wrap justify-between items-start gap-3">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">EDUVISTAR ACADEMY</span>
-                <h4 className="font-heading font-bold text-lg text-brand-moss">Practical Marking Queue ({practicalQueue.length} awaiting)</h4>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">EDUVISTAR ACADEMY</span>
+                <h4 className="font-heading font-bold text-lg text-concept-deep">Practical Marking Queue ({practicalQueue.length} awaiting)</h4>
+                <p className="font-sans text-xs text-concept-ink/70 mt-0.5">
                   Mark each submitted practical against its module rubric and pass standard. A passed practical plus a passed quiz completes the module and unlocks the next one.
                 </p>
               </div>
-              <button onClick={fetchPracticalQueue} className="py-2 px-4 max-sm:min-h-[44px] rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
+              <button onClick={fetchPracticalQueue} className="py-2 px-4 max-sm:min-h-[44px] rounded-full bg-concept-green text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0">
                 Refresh queue
               </button>
             </div>
             {practicalMarkMsg && (
-              <div className="bg-brand-sand/60 border border-brand-moss/10 text-brand-charcoal p-3 rounded-xl font-sans text-xs">{practicalMarkMsg}</div>
+              <div className="bg-concept-mist border border-concept-deep/10 text-concept-ink p-3 rounded-xl font-sans text-xs">{practicalMarkMsg}</div>
             )}
             {!practicalQueueLoaded ? (
-              <button onClick={fetchPracticalQueue} className="py-2 px-5 rounded-full border border-brand-moss/20 text-brand-moss font-heading font-bold text-[10px] uppercase tracking-wider">
+              <button onClick={fetchPracticalQueue} className="py-2 px-5 rounded-full border border-concept-deep/20 text-concept-deep font-heading font-bold text-[10px] uppercase tracking-wider">
                 Load pending practicals
               </button>
             ) : practicalQueue.length === 0 ? (
-              <p className="font-sans text-xs text-brand-charcoal/60">No practicals are waiting for marking right now.</p>
+              <p className="font-sans text-xs text-concept-ink/60">No practicals are waiting for marking right now.</p>
             ) : (
               <div className="space-y-3">
                 {practicalQueue.map(item => (
-                  <div key={item.recordId} className="border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                  <div key={item.recordId} className="border border-concept-deep/10 rounded-2xl p-4 space-y-3">
                     <div className="flex flex-wrap justify-between items-start gap-3">
                       <div>
-                        <span className="font-heading font-bold text-sm text-brand-charcoal block">{item.teacherName} — Module {item.moduleId}: {item.moduleTitle}</span>
-                        <span className="font-sans text-2xs text-brand-charcoal/60 block">
+                        <span className="font-heading font-bold text-sm text-concept-ink block">{item.teacherName} — Module {item.moduleId}: {item.moduleTitle}</span>
+                        <span className="font-sans text-2xs text-concept-ink/60 block">
                           Practical: {item.practicalTitle} · Submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : '—'} · Quiz {item.quizPassed ? 'passed ✓' : 'not yet passed'}
                         </span>
                       </div>
                       <button
                         onClick={() => setExpandedPractical(expandedPractical === item.recordId ? null : item.recordId)}
-                        className="py-1.5 px-4 rounded-full bg-brand-clay text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0"
+                        className="py-1.5 px-4 rounded-full bg-concept-green text-white font-heading font-bold text-[10px] uppercase tracking-wider shrink-0"
                       >
                         {expandedPractical === item.recordId ? 'Close' : 'Review submission'}
                       </button>
                     </div>
                     {expandedPractical === item.recordId && (
-                      <div className="space-y-3 border-t border-brand-moss/10 pt-3">
+                      <div className="space-y-3 border-t border-concept-deep/10 pt-3">
                         {item.submission?.text && (
                           <div>
-                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Teacher's written submission</span>
-                            <p className="font-sans text-xs text-brand-charcoal/85 leading-relaxed whitespace-pre-line bg-brand-sand/40 rounded-xl p-3">{item.submission.text}</p>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold block mb-1">Teacher's written submission</span>
+                            <p className="font-sans text-xs text-concept-ink/85 leading-relaxed whitespace-pre-line bg-concept-mist/70 rounded-xl p-3">{item.submission.text}</p>
                           </div>
                         )}
                         {item.submission?.artifactUrl && (
                           <div>
-                            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Uploaded evidence</span>
-                            <a href={item.submission.artifactUrl} target="_blank" rel="noopener noreferrer" className="font-sans text-xs text-brand-clay underline break-all">{item.submission.artifactUrl}</a>
+                            <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold block mb-1">Uploaded evidence</span>
+                            <a href={item.submission.artifactUrl} target="_blank" rel="noopener noreferrer" className="font-sans text-xs text-concept-green underline break-all">{item.submission.artifactUrl}</a>
                           </div>
                         )}
                         {item.submission?.checklistAttested && (
-                          <p className="font-sans text-xs text-brand-charcoal/75">☑ The teacher attested completion of the module's checklist / pledge in full.</p>
+                          <p className="font-sans text-xs text-concept-ink/75">☑ The teacher attested completion of the module's checklist / pledge in full.</p>
                         )}
                         <div>
-                          <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">Rubric &amp; pass standard</span>
+                          <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold block mb-1">Rubric &amp; pass standard</span>
                           {(item.rubric || []).map((r, i) => (
-                            <p key={i} className="font-sans text-2xs text-brand-charcoal/75 leading-relaxed">
-                              <span className="font-semibold text-brand-charcoal">{r.criterion}:</span> {r.pass}
+                            <p key={i} className="font-sans text-2xs text-concept-ink/75 leading-relaxed">
+                              <span className="font-semibold text-concept-ink">{r.criterion}:</span> {r.pass}
                             </p>
                           ))}
-                          <p className="font-sans text-2xs text-brand-charcoal/60 leading-relaxed pt-1">
+                          <p className="font-sans text-2xs text-concept-ink/60 leading-relaxed pt-1">
                             <span className="font-semibold">Pass standard:</span> {item.passStandard}
                           </p>
                         </div>
@@ -3191,7 +3191,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           value={practicalFeedback[item.recordId] || ''}
                           onChange={(e) => setPracticalFeedback(prev => ({ ...prev, [item.recordId]: e.target.value }))}
                           placeholder="Feedback for the teacher (required for Not yet — name the exact gap and what to redo)"
-                          className="w-full bg-white border border-brand-moss/15 rounded-xl p-3 font-sans text-xs h-20 resize-y focus:outline-none focus:border-brand-clay"
+                          className="w-full bg-white border border-concept-deep/15 rounded-xl p-3 font-sans text-xs h-20 resize-y focus:outline-none focus:border-concept-green"
                         />
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -3221,7 +3221,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               pipeline/directory switch and the Users-tab registry view
               of the same records are gone; this filter is the only
               switch, and the dossier still opens from the queue list) */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-concept-deep/10 rounded-2xl p-2.5 shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: 'pending', label: `Pending (${applications.filter(a => a.status === 'pending_approval' || a.status === 'onboarding').length})` },
@@ -3235,8 +3235,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   onClick={() => showTeacherQueue(f.id)}
                   className={`min-h-[44px] py-2 px-4 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                     teacherStatusFilter === f.id
-                      ? 'bg-brand-moss text-white shadow-sm'
-                      : 'text-brand-moss hover:bg-brand-moss/5'
+                      ? 'bg-concept-green text-white shadow-sm'
+                      : 'text-concept-deep hover:bg-concept-deep/5'
                   }`}
                 >
                   {f.label}
@@ -3247,7 +3247,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="flex items-center gap-2">
               <button
                 onClick={downloadTeachersCsv}
-                className="py-1.5 px-3 max-sm:min-h-[44px] rounded-lg border border-brand-moss/20 hover:bg-brand-moss hover:text-white text-brand-moss text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="py-1.5 px-3 max-sm:min-h-[44px] rounded-lg border border-concept-deep/20 hover:bg-concept-deep hover:text-white text-concept-deep text-xs font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Download Teachers CSV"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -3255,7 +3255,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </button>
               <button
                 onClick={fetchAdminData}
-                className="p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg border border-brand-moss/10 hover:bg-brand-moss/5 text-brand-moss transition-colors cursor-pointer"
+                className="p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg border border-concept-deep/10 hover:bg-concept-deep/5 text-concept-deep transition-colors cursor-pointer"
                 title="Refresh from server"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -3270,12 +3270,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 
                 {/* Left column application cards */}
                 <div className="lg:col-span-7 space-y-4">
-                  <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
+                  <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm">
                     <div className="flex justify-between items-center mb-4">
-                      <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">
+                      <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">
                         EDUCATOR CANDIDATE QUEUE (CLICK TO AUDIT DOSSIER)
                       </span>
-                      <span className="font-mono text-[9px] text-brand-charcoal/40">
+                      <span className="font-mono text-[9px] text-concept-ink/40">
                         {applications.filter(a => {
                           if (pipelineFilter === 'sla') return a.slaHoursElapsed > 24;
                           if (pipelineFilter === 'revision') return a.status === 'needs_revision' || a.status === 'info_requested';
@@ -3295,13 +3295,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     }).length === 0 ? (
                       <div className="py-16 text-center space-y-3 font-sans">
                         <CheckCircle2 className="w-12 h-12 text-emerald-500/40 mx-auto" />
-                        <h4 className="font-heading font-bold text-base text-brand-moss">Queue Cleared</h4>
-                        <p className="text-xs text-brand-charcoal/60 max-w-sm mx-auto">
+                        <h4 className="font-heading font-bold text-base text-concept-deep">Queue Cleared</h4>
+                        <p className="text-xs text-concept-ink/60 max-w-sm mx-auto">
                           All onboarding candidate dossiers have been processed. Use the <b>All</b> filter above to view approved profiles, promote to Grade A, or adjust settings.
                         </p>
                         <button
                           onClick={() => showTeacherQueue('all')}
-                          className="mt-3 py-2 px-5 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase tracking-wider font-bold hover:bg-brand-moss/90 transition-all"
+                          className="mt-3 py-2 px-5 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-concept-green text-white rounded-full font-mono text-[10px] uppercase tracking-wider font-bold hover:bg-concept-deep/90 transition-all"
                         >
                           View All {applications.length} Registered Teachers →
                         </button>
@@ -3326,36 +3326,36 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               onClick={() => handleSelectApp(app)}
                               className={`border rounded-2xl p-4 flex justify-between items-center gap-4 cursor-pointer transition-all duration-300 hover-lift ${
                                 selectedApp?.uid === app.uid 
-                                  ? 'border-brand-clay bg-brand-clay/5 ring-2 ring-brand-clay/20'
-                                  : 'border-brand-moss/10 bg-brand-cream/10 hover:border-brand-moss/30'
+                                  ? 'border-concept-green bg-concept-gold/5 ring-2 ring-concept-green/20'
+                                  : 'border-concept-deep/10 bg-concept-mist/10 hover:border-concept-deep/30'
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <img 
                                   src={getTeacherAvatar(app.avatar, app.name)} 
                                   alt={app.name || 'Tutor'} 
-                                  className="w-12 h-12 rounded-full object-cover border border-brand-moss/15 shrink-0"
+                                  className="w-12 h-12 rounded-full object-cover border border-concept-deep/15 shrink-0"
                                   onError={handleAvatarError(app.name)}
                                 />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <h4 className="font-heading font-bold text-sm text-brand-moss truncate">{app.name}</h4>
+                                    <h4 className="font-heading font-bold text-sm text-concept-deep truncate">{app.name}</h4>
                                     {app.username && (
-                                      <span className="font-mono text-[9px] text-brand-charcoal/40 hidden sm:inline">@{app.username}</span>
+                                      <span className="font-mono text-[9px] text-concept-ink/40 hidden sm:inline">@{app.username}</span>
                                     )}
                                   </div>
-                                  <span className="font-mono text-[9px] text-brand-charcoal/60 block mt-0.5 uppercase">
+                                  <span className="font-mono text-[9px] text-concept-ink/60 block mt-0.5 uppercase">
                                     {app.location} · {formatCurrency(convertMinor(app.rate, selectedCurrency), selectedCurrency)}/hr
                                   </span>
                                   {app.subjects && app.subjects.length > 0 && (
                                     <div className="flex flex-wrap gap-1 mt-1">
                                       {app.subjects.slice(0, 2).map((s, idx) => (
-                                        <span key={idx} className="font-mono text-[8px] bg-brand-moss/5 text-brand-moss px-1.5 py-0.5 rounded">
+                                        <span key={idx} className="font-mono text-[8px] bg-concept-green/5 text-concept-deep px-1.5 py-0.5 rounded">
                                           {s}
                                         </span>
                                       ))}
                                       {app.subjects.length > 2 && (
-                                        <span className="font-mono text-[8px] text-brand-charcoal/40">+{app.subjects.length - 2}</span>
+                                        <span className="font-mono text-[8px] text-concept-ink/40">+{app.subjects.length - 2}</span>
                                       )}
                                     </div>
                                   )}
@@ -3370,12 +3370,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                     ? 'bg-purple-50 border-purple-200 text-purple-800'
                                     : isVerified
                                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                    : 'bg-brand-moss/5 border-brand-moss/10 text-brand-moss'
+                                    : 'bg-concept-green/5 border-concept-deep/10 text-concept-deep'
                                 }`}>
                                   {isPending ? 'Pending Audit' : isRevision ? 'Revision Req' : isVerified ? 'Verified' : app.status}
                                 </span>
 
-                                <span className="font-mono text-[8px] font-bold py-0.5 px-2 rounded border uppercase bg-brand-moss/5 border-brand-moss/10 text-brand-moss/70">
+                                <span className="font-mono text-[8px] font-bold py-0.5 px-2 rounded border uppercase bg-concept-green/5 border-concept-deep/10 text-concept-deep/70">
                                   {app.submittedTime || `${app.slaHoursElapsed || 1}h ago`}
                                 </span>
 
@@ -3396,43 +3396,43 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 {/* Right column Application detail expansion */}
                 <div className="lg:col-span-5">
                   {selectedApp ? (
-                    <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-6 animate-fade-up">
+                    <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-6 animate-fade-up">
                       <div>
                         <div className="flex justify-between items-start mb-2">
-                          <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">
+                          <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">
                             EDUCATOR DOSSIER AUDIT
                           </span>
-                          <span className="font-mono text-[8px] font-bold text-brand-charcoal/60 uppercase tracking-widest">
+                          <span className="font-mono text-[8px] font-bold text-concept-ink/60 uppercase tracking-widest">
                             Submitted: {selectedApp.submittedTime || `${selectedApp.slaHoursElapsed || 1}h ago`}
                           </span>
                         </div>
 
-                        <div className="flex items-start gap-4 pb-4 border-b border-brand-moss/5">
+                        <div className="flex items-start gap-4 pb-4 border-b border-concept-deep/5">
                           <img 
                             src={getTeacherAvatar(selectedApp.avatar, selectedApp.name)} 
                             alt={selectedApp.name || 'Tutor'} 
-                            className="w-16 h-16 rounded-[1.25rem] object-cover border border-brand-moss/10 shrink-0"
+                            className="w-16 h-16 rounded-[1.25rem] object-cover border border-concept-deep/10 shrink-0"
                             onError={handleAvatarError(selectedApp.name)}
                           />
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-heading font-bold text-lg text-brand-moss leading-tight">{selectedApp.name}</h3>
+                            <h3 className="font-heading font-bold text-lg text-concept-deep leading-tight">{selectedApp.name}</h3>
                             {selectedApp.username && (
-                              <p className="font-mono text-[10px] text-brand-charcoal/50">@{selectedApp.username}</p>
+                              <p className="font-mono text-[10px] text-concept-ink/50">@{selectedApp.username}</p>
                             )}
-                            <p className="font-mono text-[10px] text-brand-clay block mt-0.5">{selectedApp.location}</p>
-                            <span className="font-sans font-bold text-xs text-brand-charcoal/80 block mt-1">
+                            <p className="font-mono text-[10px] text-concept-green block mt-0.5">{selectedApp.location}</p>
+                            <span className="font-sans font-bold text-xs text-concept-ink/80 block mt-1">
                               Hourly Floor: {formatCurrency(convertMinor(selectedApp.rate, selectedCurrency), selectedCurrency)}/hr
                             </span>
 
                             {/* Direct Contact Links */}
-                            <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-brand-moss/5">
+                            <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-concept-deep/5">
                               <button
                                 type="button"
                                 onClick={() => setIsEditingProfile(!isEditingProfile)}
                                 className={`inline-flex items-center gap-1 font-mono text-[9px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-full transition-all cursor-pointer ${
                                   isEditingProfile 
                                     ? 'bg-rose-100 text-rose-700 border border-rose-300' 
-                                    : 'bg-brand-moss text-white hover:bg-brand-moss/90 shadow-sm'
+                                    : 'bg-concept-green text-white hover:bg-concept-deep/90 shadow-sm'
                                 }`}
                               >
                                 <Edit3 className="w-2.5 h-2.5" />
@@ -3451,7 +3451,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   href={`/teacher/${selectedApp.username}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 border border-brand-moss/10 px-2 py-0.5 rounded-full transition-colors"
+                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-concept-deep bg-concept-green/5 hover:bg-concept-deep/10 border border-concept-deep/10 px-2 py-0.5 rounded-full transition-colors"
                                 >
                                   <ExternalLink className="w-2.5 h-2.5" /> Public URL
                                 </a>
@@ -3468,16 +3468,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           message the text rides along prefilled. It opens in
                           the admin's own WhatsApp — there is no WhatsApp API
                           send behind it. */}
-                      <div className="bg-brand-cream/50 border border-brand-moss/15 rounded-2xl p-4 space-y-4 font-sans text-xs shadow-sm">
-                        <h5 className="font-heading font-bold text-brand-moss text-xs flex items-center gap-1.5">
-                          <Send className="w-3.5 h-3.5 text-brand-clay" /> Contact Teacher
+                      <div className="bg-concept-mist/50 border border-concept-deep/15 rounded-2xl p-4 space-y-4 font-sans text-xs shadow-sm">
+                        <h5 className="font-heading font-bold text-concept-deep text-xs flex items-center gap-1.5">
+                          <Send className="w-3.5 h-3.5 text-concept-green" /> Contact Teacher
                         </h5>
 
                         {/* Direct email */}
                         <form onSubmit={handleSendTeacherEmail} className="space-y-2">
-                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50">
                             Email{selectedApp.email
-                              ? <> — sends to <span className="text-brand-moss font-bold normal-case tracking-normal">{selectedApp.email}</span></>
+                              ? <> — sends to <span className="text-concept-deep font-bold normal-case tracking-normal">{selectedApp.email}</span></>
                               : ' — no email on file'}
                           </p>
                           {selectedApp.email ? (
@@ -3488,7 +3488,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 onChange={(e) => setTeacherEmailSubject(e.target.value)}
                                 placeholder="Subject"
                                 maxLength={200}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs"
                               />
                               <textarea
                                 value={teacherEmailMessage}
@@ -3496,7 +3496,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 placeholder="Write your message to this teacher…"
                                 rows={4}
                                 maxLength={5000}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs"
                               />
                               {teacherEmailResult && (
                                 <p className={`text-[11px] px-3 py-2 rounded-xl border ${teacherEmailResult.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
@@ -3506,19 +3506,19 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               <button
                                 type="submit"
                                 disabled={teacherEmailSending}
-                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-brand-moss/90 transition-all disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 py-2 px-4 bg-concept-green text-white rounded-full font-mono text-[10px] uppercase font-bold tracking-wider hover:bg-concept-deep/90 transition-all disabled:opacity-50 cursor-pointer"
                               >
                                 <Mail className="w-3 h-3" /> {teacherEmailSending ? 'Sending…' : 'Send Email'}
                               </button>
                             </>
                           ) : (
-                            <p className="text-[11px] text-brand-charcoal/60">No email address on file for this teacher — email is unavailable.</p>
+                            <p className="text-[11px] text-concept-ink/60">No email address on file for this teacher — email is unavailable.</p>
                           )}
                         </form>
 
                         {/* WhatsApp hand-off */}
-                        <div className="space-y-2 pt-3 border-t border-brand-moss/10">
-                          <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50">
+                        <div className="space-y-2 pt-3 border-t border-concept-deep/10">
+                          <p className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50">
                             WhatsApp{selectedApp.whatsapp ? ' — opens in your WhatsApp' : ' — no phone on file'}
                           </p>
                           {selectedApp.whatsapp ? (
@@ -3528,7 +3528,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 onChange={(e) => setTeacherWhatsAppMessage(e.target.value)}
                                 placeholder="Type a message (optional — leave empty to just open the chat)"
                                 rows={3}
-                                className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs"
+                                className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs"
                               />
                               <a
                                 href={buildWhatsAppLink(selectedApp.whatsapp, teacherWhatsAppMessage)}
@@ -3538,24 +3538,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               >
                                 <Phone className="w-3 h-3" /> {teacherWhatsAppMessage.trim() ? 'Send via WhatsApp' : 'Open WhatsApp Chat'}
                               </a>
-                              <p className="text-[10px] text-brand-charcoal/50">
+                              <p className="text-[10px] text-concept-ink/50">
                                 Opens WhatsApp with this teacher's number{teacherWhatsAppMessage.trim() ? ' and your message prefilled' : ''} — the message sends from your own WhatsApp.
                               </p>
                             </>
                           ) : (
-                            <p className="text-[11px] text-brand-charcoal/60">No phone number on file for this teacher — WhatsApp is unavailable.</p>
+                            <p className="text-[11px] text-concept-ink/60">No phone number on file for this teacher — WhatsApp is unavailable.</p>
                           )}
                         </div>
                       </div>
 
                       {/* Live Educator Profile Editor Form */}
                       {isEditingProfile && (
-                        <form onSubmit={handleSaveTeacherProfile} className="bg-brand-cream/50 border-2 border-brand-moss/20 rounded-2xl p-4 space-y-3 font-sans text-xs animate-fade-up shadow-sm">
-                          <div className="flex items-center justify-between pb-2 border-b border-brand-moss/10">
-                            <h5 className="font-heading font-bold text-brand-moss text-xs flex items-center gap-1.5">
-                              <Edit3 className="w-3.5 h-3.5 text-brand-clay" /> Edit Educator Profile Details
+                        <form onSubmit={handleSaveTeacherProfile} className="bg-concept-mist/50 border-2 border-concept-deep/20 rounded-2xl p-4 space-y-3 font-sans text-xs animate-fade-up shadow-sm">
+                          <div className="flex items-center justify-between pb-2 border-b border-concept-deep/10">
+                            <h5 className="font-heading font-bold text-concept-deep text-xs flex items-center gap-1.5">
+                              <Edit3 className="w-3.5 h-3.5 text-concept-green" /> Edit Educator Profile Details
                             </h5>
-                            <span className="font-mono text-[9px] text-brand-charcoal/50">Admin Exclusive</span>
+                            <span className="font-mono text-[9px] text-concept-ink/50">Admin Exclusive</span>
                           </div>
 
                           {editSuccessMsg && (
@@ -3566,7 +3566,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           )}
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               Educator Full Name
                             </label>
                             <input
@@ -3574,12 +3574,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               value={editForm.name}
                               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                               required
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-bold"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl px-3 py-2 text-xs text-concept-deep focus:outline-none focus:border-concept-green font-bold"
                             />
                           </div>
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               Teaching Subjects (Comma-separated)
                             </label>
                             <input
@@ -3588,15 +3588,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               onChange={(e) => setEditForm({ ...editForm, subjects: e.target.value })}
                               placeholder="e.g. English Literature, Chemistry, WAEC Preparatory"
                               required
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-mono"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl px-3 py-2 text-xs text-concept-deep focus:outline-none focus:border-concept-green font-mono"
                             />
-                            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
+                            <span className="font-mono text-[8px] text-concept-ink/50 block mt-0.5">
                               Subjects directly control marketplace search and categorization tags.
                             </span>
                           </div>
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               Target Curricula (Comma-separated)
                             </label>
                             <input
@@ -3604,12 +3604,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               value={editForm.curricula}
                               onChange={(e) => setEditForm({ ...editForm, curricula: e.target.value })}
                               placeholder="e.g. WAEC, NECO, Cambridge IGCSE, JAMB"
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-mono"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl px-3 py-2 text-xs text-concept-deep focus:outline-none focus:border-concept-green font-mono"
                             />
                           </div>
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               Hourly Fee Floor (₦ / hour)
                             </label>
                             <input
@@ -3620,15 +3620,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               required
                               min="0"
                               step="1"
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-bold"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl px-3 py-2 text-xs text-concept-deep focus:outline-none focus:border-concept-green font-bold"
                             />
-                            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
+                            <span className="font-mono text-[8px] text-concept-ink/50 block mt-0.5">
                               Saved as {parseInt(editForm.rate, 10) ? `₦${Number(editForm.rate).toLocaleString()}/hr` : '₦0/hr'}
                             </span>
                           </div>
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               International Rate ($ / hour, optional)
                             </label>
                             <input
@@ -3638,15 +3638,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               placeholder="e.g. 20"
                               min="0"
                               step="0.50"
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl px-3 py-2 text-xs text-brand-moss focus:outline-none focus:border-brand-clay font-bold"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl px-3 py-2 text-xs text-concept-deep focus:outline-none focus:border-concept-green font-bold"
                             />
-                            <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-0.5">
+                            <span className="font-mono text-[8px] text-concept-ink/50 block mt-0.5">
                               {Number(editForm.rateUsd) > 0 ? `Charged to parents outside Nigeria at $${Number(editForm.rateUsd).toLocaleString()}/hr (converted to ₦ at booking)` : 'Not set — international parents pay the ₦ rate'}
                             </span>
                           </div>
 
                           <div>
-                            <label className="font-mono text-[9px] uppercase font-bold text-brand-charcoal/60 block mb-1">
+                            <label className="font-mono text-[9px] uppercase font-bold text-concept-ink/60 block mb-1">
                               Educator Biography / Background
                             </label>
                             <textarea
@@ -3654,13 +3654,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               value={editForm.bio}
                               onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
                               placeholder="Verified pedagogical background, certifications..."
-                              className="w-full bg-white border border-brand-moss/15 rounded-xl p-3 text-xs text-brand-moss focus:outline-none focus:border-brand-clay"
+                              className="w-full bg-white border border-concept-deep/15 rounded-xl p-3 text-xs text-concept-deep focus:outline-none focus:border-concept-green"
                             />
                             <div className="flex items-center justify-between mt-1">
-                              <span className="font-mono text-[8px] text-brand-charcoal/50">
+                              <span className="font-mono text-[8px] text-concept-ink/50">
                                 Maximum {MAX_BIO_CHARS} characters — the same cap teachers save under.
                               </span>
-                              <span className={`font-mono text-[9px] font-bold ${isBioWithinMax(editForm.bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                              <span className={`font-mono text-[9px] font-bold ${isBioWithinMax(editForm.bio) ? 'text-emerald-700' : 'text-concept-green'}`}>
                                 {bioLength(editForm.bio)} / {MAX_BIO_CHARS}
                               </span>
                             </div>
@@ -3670,7 +3670,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <button
                               type="submit"
                               disabled={editSaving}
-                              className="flex-1 py-2 px-3 bg-brand-moss hover:bg-brand-moss/90 text-white rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+                              className="flex-1 py-2 px-3 bg-concept-green hover:bg-concept-deep/90 text-white rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm disabled:opacity-50"
                             >
                               {editSaving ? (
                                 <>
@@ -3685,7 +3685,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <button
                               type="button"
                               onClick={() => setIsEditingProfile(false)}
-                              className="py-2 px-3 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider transition-all"
+                              className="py-2 px-3 bg-white border border-concept-deep/20 text-concept-deep hover:bg-concept-deep/5 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider transition-all"
                             >
                               Cancel
                             </button>
@@ -3698,35 +3698,35 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           lists (see utils/vettingPrechecks.js). Checks that
                           cannot be computed honestly are not shown at all. */}
                       {selectedAppPrechecks && (
-                        <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
-                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <Shield className="w-4 h-4 text-brand-clay" /> Application Pre-checks
+                        <div className="bg-concept-mist/30 border border-concept-deep/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
+                          <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Shield className="w-4 h-4 text-concept-green" /> Application Pre-checks
                           </h5>
                           <div className="grid grid-cols-2 gap-2 text-center text-[10px]">
-                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Bio Length</span>
+                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Bio Length</span>
                               <span className={`font-mono font-bold block mt-1 text-sm ${
-                                selectedAppPrechecks.bio.meetsMinimum ? 'text-emerald-600' : 'text-brand-clay'
+                                selectedAppPrechecks.bio.meetsMinimum ? 'text-emerald-600' : 'text-concept-green'
                               }`}>{selectedAppPrechecks.bio.chars} chars</span>
-                              <span className="text-[8px] font-mono text-brand-charcoal/40 block">
+                              <span className="text-[8px] font-mono text-concept-ink/40 block">
                                 {selectedAppPrechecks.bio.meetsMinimum ? `Meets the ${selectedAppPrechecks.bio.minChars}-char minimum` : `Below the ${selectedAppPrechecks.bio.minChars}-char minimum`}
                               </span>
                             </div>
-                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Duplicate Signals</span>
+                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Duplicate Signals</span>
                               <span className={`font-mono font-bold block mt-1 text-sm ${
-                                selectedAppPrechecks.duplicates.length === 0 ? 'text-emerald-600' : 'text-brand-clay'
+                                selectedAppPrechecks.duplicates.length === 0 ? 'text-emerald-600' : 'text-concept-green'
                               }`}>{selectedAppPrechecks.duplicates.length === 0 ? 'None found' : `${selectedAppPrechecks.duplicates.length} match${selectedAppPrechecks.duplicates.length === 1 ? '' : 'es'}`}</span>
                             </div>
                           </div>
                           {selectedAppPrechecks.duplicates.length > 0 && (
-                            <ul className="text-[10px] text-brand-clay font-semibold space-y-0.5">
+                            <ul className="text-[10px] text-concept-green font-semibold space-y-0.5">
                               {selectedAppPrechecks.duplicates.map((d, i) => (
                                 <li key={i}>⚠ {d.detail}</li>
                               ))}
                             </ul>
                           )}
-                          <p className="text-[9px] text-brand-charcoal/45">
+                          <p className="text-[9px] text-concept-ink/45">
                             Computed from this application and the loaded account lists.
                           </p>
                         </div>
@@ -3742,21 +3742,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           retry, or reject) through the normal vetting
                           actions. */}
                       {selectedApp.verification && typeof selectedApp.verification === 'object' && selectedApp.verification.status && selectedApp.verification.status !== 'none' && (
-                        <div className="bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
-                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-brand-clay" /> Automated Identity Verification
+                        <div className="bg-concept-mist/30 border border-concept-deep/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
+                          <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-concept-green" /> Automated Identity Verification
                             {(() => { const chip = verificationChipFor(selectedApp); return chip ? (
                               <span className={`font-mono text-[8px] font-bold py-0.5 px-2 rounded-full border uppercase tracking-wider ${chip.style}`}>{chip.label}</span>
                             ) : null; })()}
                           </h5>
                           <div className="grid grid-cols-2 gap-2 text-[10px]">
-                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Name on national record</span>
-                              <span className="font-bold block mt-1 text-brand-charcoal">{selectedApp.verification.verifiedName || '—'}</span>
+                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Name on national record</span>
+                              <span className="font-bold block mt-1 text-concept-ink">{selectedApp.verification.verifiedName || '—'}</span>
                             </div>
-                            <div className="bg-white border border-brand-moss/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-brand-charcoal/50 uppercase block">Provider / Reference</span>
-                              <span className="font-mono font-bold block mt-1 text-brand-charcoal break-all">
+                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
+                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Provider / Reference</span>
+                              <span className="font-mono font-bold block mt-1 text-concept-ink break-all">
                                 {selectedApp.verification.provider || 'dojah'}{selectedApp.verification.referenceId ? ` · ${selectedApp.verification.referenceId}` : ''}
                               </span>
                             </div>
@@ -3770,9 +3770,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               const c = selectedApp.verification.checks?.[key];
                               if (!c) return null;
                               return (
-                                <li key={key} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-brand-moss/5 rounded-lg px-2.5 py-1.5">
-                                  <span className="font-bold text-brand-charcoal/80">{label}</span>
-                                  <span className="font-mono text-[9px] text-brand-charcoal/55">
+                                <li key={key} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-concept-deep/5 rounded-lg px-2.5 py-1.5">
+                                  <span className="font-bold text-concept-ink/80">{label}</span>
+                                  <span className="font-mono text-[9px] text-concept-ink/55">
                                     {c.status}
                                     {typeof c.confidence === 'number' ? ` · confidence ${c.confidence}%` : ''}
                                     {c.reasonCode ? ` · ${c.reasonCode}` : ''}
@@ -3782,7 +3782,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               );
                             })}
                           </ul>
-                          <p className="text-[9px] text-brand-charcoal/45">
+                          <p className="text-[9px] text-concept-ink/45">
                             Checked against the national identity database via Dojah with the teacher's recorded consent
                             {selectedApp.verification.consentAt ? ` (${new Date(selectedApp.verification.consentAt).toLocaleString()})` : ''}.
                             Only the result and reference are stored — never the NIN or the selfie.
@@ -3793,8 +3793,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       {/* Bio & Details */}
                       <div className="space-y-4 font-sans text-xs">
                         <div>
-                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] mb-1">Tutor Biography</h5>
-                          <p className="text-brand-charcoal/80 leading-relaxed italic bg-brand-cream/20 p-3 rounded-xl border border-brand-moss/5 text-xs">
+                          <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] mb-1">Tutor Biography</h5>
+                          <p className="text-concept-ink/80 leading-relaxed italic bg-concept-mist/20 p-3 rounded-xl border border-concept-deep/5 text-xs">
                             "{selectedApp.bio || 'Educator committed to African student excellence.'}"
                           </p>
                         </div>
@@ -3802,15 +3802,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         {/* Subject & Curricula tags */}
                         {selectedApp.subjects && selectedApp.subjects.length > 0 && (
                           <div>
-                            <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] mb-1.5">Subjects & Curricula</h5>
+                            <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] mb-1.5">Subjects & Curricula</h5>
                             <div className="flex flex-wrap gap-1.5">
                               {selectedApp.subjects.map((sub, i) => (
-                                <span key={i} className="font-mono text-[9px] bg-brand-moss/10 text-brand-moss px-2 py-0.5 rounded-full font-bold">
+                                <span key={i} className="font-mono text-[9px] bg-concept-green/10 text-concept-deep px-2 py-0.5 rounded-full font-bold">
                                   {sub}
                                 </span>
                               ))}
                               {(selectedApp.curricula || []).map((curr, i) => (
-                                <span key={i} className="font-mono text-[9px] bg-brand-clay/10 text-brand-clay px-2 py-0.5 rounded-full font-bold">
+                                <span key={i} className="font-mono text-[9px] bg-concept-gold/10 text-concept-green px-2 py-0.5 rounded-full font-bold">
                                   {curr}
                                 </span>
                               ))}
@@ -3827,16 +3827,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             as missing documents for a step that no longer
                             exists. Stored document fields on the
                             record are untouched. */}
-                        <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
+                        <div className="bg-concept-green/5 border border-concept-deep/10 rounded-2xl p-4 space-y-3">
                           {/* Social / professional profiles for vetting */}
                           <div className="pt-1">
-                            <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1">Social / Professional Profiles</span>
+                            <span className="text-[9px] uppercase font-bold text-concept-ink/50 block mb-1">Social / Professional Profiles</span>
                             {Object.keys(normaliseSocialLinks(selectedApp)).length === 0 ? (
                               <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">None provided — at least one is required</span>
                             ) : (
                               <div className="flex flex-wrap gap-2">
                                 {Object.entries(normaliseSocialLinks(selectedApp)).map(([key, url]) => (
-                                  <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-brand-clay font-bold hover:underline">
+                                  <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-concept-green font-bold hover:underline">
                                     {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
                                   </a>
                                 ))}
@@ -3844,8 +3844,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             )}
                           </div>
                           {/* Grade criteria — the WHY, identical to what teacher + parents see */}
-                          <div className="pt-2 border-t border-brand-moss/10">
-                            <span className="text-[9px] uppercase font-bold text-brand-charcoal/50 block mb-1.5">Teacher Grade & Criteria</span>
+                          <div className="pt-2 border-t border-concept-deep/10">
+                            <span className="text-[9px] uppercase font-bold text-concept-ink/50 block mb-1.5">Teacher Grade & Criteria</span>
                             <div className="mb-2"><TeacherGradeBadge teacher={selectedApp} showWhy={false} /></div>
                             <GradeCriteriaList teacher={selectedApp} />
                           </div>
@@ -3860,11 +3860,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           certification from the server's academy_progress
                           records before issuing anything. */}
                       {selectedApp.academyCompleted && (
-                        <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-3">
-                          <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <Award className="w-4 h-4 text-brand-clay" /> Academy Certification
+                        <div className="bg-concept-green/5 border border-concept-deep/10 rounded-2xl p-4 space-y-3">
+                          <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Award className="w-4 h-4 text-concept-green" /> Academy Certification
                           </h5>
-                          <p className="font-sans text-[11px] text-brand-charcoal/75 leading-relaxed">
+                          <p className="font-sans text-[11px] text-concept-ink/75 leading-relaxed">
                             This teacher has completed the EduVista Teacher Academy
                             {selectedApp.academyCompletedAt
                               ? ` — completed on ${new Date(selectedApp.academyCompletedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`
@@ -3881,7 +3881,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               type="button"
                               onClick={() => openCertificate(selectedApp)}
                               disabled={certLoading}
-                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-white border border-concept-deep/20 text-concept-deep hover:bg-concept-deep/5 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
                             >
                               <Eye className="w-3.5 h-3.5" /> View Certificate
                             </button>
@@ -3889,7 +3889,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               type="button"
                               onClick={() => openCertificate(selectedApp, { download: true })}
                               disabled={certLoading}
-                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 py-2 px-4 bg-concept-green text-white hover:bg-concept-deep/90 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider transition-all disabled:opacity-50"
                             >
                               <Download className="w-3.5 h-3.5" /> Download Certificate PDF
                             </button>
@@ -3900,8 +3900,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       {/* Video introduction — SAME shared player parents use,
                           so "admin can see it but parents can't" cannot recur. */}
                       <div>
-                        <h5 className="font-heading font-bold text-brand-moss uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1">
-                          <Video className="w-4 h-4 text-brand-clay" /> Video Introduction Material
+                        <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1">
+                          <Video className="w-4 h-4 text-concept-green" /> Video Introduction Material
                         </h5>
                         {/* State label (5 Dec 2026): the player below plays
                             the record's videoUrl, which for pre-redesign
@@ -3913,14 +3913,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         {isYouTubeVideoUrl(selectedApp.introVideoYoutubeUrl) ? (
                           <p className="font-sans text-[10px] font-bold text-emerald-700 mb-2">YouTube intro video — the link this application counts.</p>
                         ) : isYouTubeVideoUrl(selectedApp.videoUrl) ? (
-                          <p className="font-sans text-[10px] font-bold text-brand-clay mb-2">YouTube video saved on the profile — the application link itself is still outstanding.</p>
+                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">YouTube video saved on the profile — the application link itself is still outstanding.</p>
                         ) : selectedApp.videoUrl ? (
-                          <p className="font-sans text-[10px] font-bold text-brand-clay mb-2">Uploaded video (legacy) — YouTube link still outstanding.</p>
+                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">Uploaded video (legacy) — YouTube link still outstanding.</p>
                         ) : null}
                         {selectedApp.videoUrl ? (
                           <TeacherVideoPlayer videoUrl={selectedApp.videoUrl} teacherName={selectedApp.name} />
                         ) : (
-                          <div className="py-4 text-center font-sans text-brand-charcoal/40 text-[10px] border border-dashed border-brand-moss/20 rounded-2xl bg-brand-cream/10">
+                          <div className="py-4 text-center font-sans text-concept-ink/40 text-[10px] border border-dashed border-concept-deep/20 rounded-2xl bg-concept-mist/10">
                             Candidate did not submit an intro video link.
                           </div>
                         )}
@@ -3933,19 +3933,19 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       {(() => {
                         const progress = getApplicationProgress(selectedApp);
                         return (
-                          <div className="pt-4 border-t border-brand-moss/10">
-                            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold mb-2">
+                          <div className="pt-4 border-t border-concept-deep/10">
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block font-bold mb-2">
                               APPLICATION PROGRESS — {progress.percent}% COMPLETE{progress.complete ? ' · READY TO FEATURE' : ''}
                             </span>
                             <ul className="space-y-1.5">
                               {progress.stages.map(s => (
                                 <li key={s.key} className="flex items-start gap-2 text-[11px] font-sans">
-                                  <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-brand-clay font-bold'}>{s.met ? '✓' : '○'}</span>
-                                  <span className="text-brand-charcoal/85"><b>{s.label}</b> — {s.met ? 'complete' : 'outstanding'}</span>
+                                  <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-concept-green font-bold'}>{s.met ? '✓' : '○'}</span>
+                                  <span className="text-concept-ink/85"><b>{s.label}</b> — {s.met ? 'complete' : 'outstanding'}</span>
                                 </li>
                               ))}
                             </ul>
-                            <p className="text-[10px] font-sans text-brand-charcoal/55 mt-2">
+                            <p className="text-[10px] font-sans text-concept-ink/55 mt-2">
                               Grade is derived, never assigned: complete application = Grade B; + Academy course = Grade A. Only complete, approved applications earn a grade; the 22 re-registration-cohort teachers are relisted while they complete (7 Dec 2026) and show as Application Incomplete until they finish.
                             </p>
                           </div>
@@ -3955,8 +3955,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       {/* APPLICATION DECISION SUITE — one approval (5 Dec
                           2026): grades are derived from the record, so
                           there are no tier buttons anymore. */}
-                      <div className="space-y-3 pt-4 border-t border-brand-moss/10">
-                        <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">
+                      <div className="space-y-3 pt-4 border-t border-concept-deep/10">
+                        <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block font-bold">
                           APPLICATION DECISION
                         </span>
 
@@ -3964,7 +3964,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <button
                             onClick={() => handleRespond(selectedApp.uid, 'Approve')}
                             disabled={loading}
-                            className="w-full btn-magnetic py-3 px-4 bg-brand-moss hover:bg-brand-moss/95 text-white rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-md transition-all"
+                            className="w-full btn-magnetic py-3 px-4 bg-concept-green hover:bg-concept-deep/95 text-white rounded-2xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-between shadow-md transition-all"
                           >
                             <span className="flex items-center gap-2">
                               <ShieldCheck className="w-4 h-4 text-emerald-300" />
@@ -3981,7 +3981,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <button
                             onClick={() => handleRequestMoreInfo(selectedApp.uid)}
                             disabled={loading}
-                            className="flex-1 py-2.5 px-3 bg-brand-cream border border-brand-moss/20 hover:bg-brand-moss/10 text-brand-moss rounded-xl font-mono font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
+                            className="flex-1 py-2.5 px-3 bg-concept-mist border border-concept-deep/20 hover:bg-concept-deep/10 text-concept-deep rounded-xl font-mono font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
                           >
                             <RefreshCw className="w-3.5 h-3.5" /> Request Revisions
                           </button>
@@ -4011,8 +4011,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-brand-moss/5 border border-dashed border-brand-moss/20 rounded-[2.5rem] p-12 text-center font-sans text-brand-charcoal/40 text-xs flex flex-col items-center justify-center h-80">
-                      <ShieldCheck className="w-10 h-10 text-brand-moss/30 mb-3" />
+                    <div className="bg-concept-green/5 border border-dashed border-concept-deep/20 rounded-[2.5rem] p-12 text-center font-sans text-concept-ink/40 text-xs flex flex-col items-center justify-center h-80">
+                      <ShieldCheck className="w-10 h-10 text-concept-deep/30 mb-3" />
                       <span className="max-w-xs">Select any teacher candidate from the left queue to audit their credentials, check documents, verify identity, and trigger 1-click tier elevation.</span>
                     </div>
                   )}
@@ -4026,22 +4026,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {teacherViewMode === 'directory' && (
             <div className="space-y-6 animate-fade-up">
               {/* Directory Search & Tier Filters Bar */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-6 shadow-sm space-y-4">
                 <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                   {/* Search input */}
                   <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-brand-charcoal/40 absolute left-4 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-concept-ink/40 absolute left-4 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={directorySearch}
                       onChange={(e) => setDirectorySearch(e.target.value)}
                       placeholder="Search teachers by name, @username, subject, curriculum, or email..."
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-2xl pl-11 pr-4 py-3 text-xs text-brand-moss placeholder:text-brand-charcoal/40 focus:outline-none focus:border-brand-clay transition-all"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-2xl pl-11 pr-4 py-3 text-xs text-concept-deep placeholder:text-concept-ink/40 focus:outline-none focus:border-concept-green transition-all"
                     />
                     {directorySearch && (
                       <button 
                         onClick={() => setDirectorySearch('')} 
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-charcoal/40 hover:text-brand-moss font-mono text-xs"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-concept-ink/40 hover:text-concept-deep font-mono text-xs"
                       >
                         ✕
                       </button>
@@ -4049,15 +4049,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </div>
 
                   {/* Quick summary stats pill */}
-                  <div className="flex items-center gap-2 font-mono text-[10px] text-brand-charcoal/60 self-center">
-                    <span className="bg-brand-moss/5 px-3 py-1.5 rounded-full border border-brand-moss/10">
-                      Total: <b className="text-brand-moss">{applications.length}</b> Educators
+                  <div className="flex items-center gap-2 font-mono text-[10px] text-concept-ink/60 self-center">
+                    <span className="bg-concept-green/5 px-3 py-1.5 rounded-full border border-concept-deep/10">
+                      Total: <b className="text-concept-deep">{applications.length}</b> Educators
                     </span>
                   </div>
                 </div>
 
                 {/* Filter Pills */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-brand-moss/5">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-concept-deep/5">
                   {[
                     { id: 'all', label: `All Grades (${applications.length})` },
                     { id: 'grade_a', label: `👑 Grade A (${applications.filter(a => a.tier === 'Grade A').length})` },
@@ -4069,8 +4069,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       onClick={() => setDirectoryFilter(tab.id)}
                       className={`py-1.5 px-3.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all border ${
                         directoryFilter === tab.id
-                          ? 'bg-brand-moss text-white border-brand-moss shadow-sm'
-                          : 'bg-white text-brand-moss/70 border-brand-moss/10 hover:border-brand-moss/30'
+                          ? 'bg-concept-green text-white border-concept-deep shadow-sm'
+                          : 'bg-white text-concept-deep/70 border-concept-deep/10 hover:border-concept-deep/30'
                       }`}
                     >
                       {tab.label}
@@ -4116,15 +4116,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                 if (filtered.length === 0) {
                   return (
-                    <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-16 text-center space-y-3 font-sans">
-                      <Search className="w-10 h-10 text-brand-charcoal/30 mx-auto" />
-                      <h4 className="font-heading font-bold text-base text-brand-moss">No educators found</h4>
-                      <p className="text-xs text-brand-charcoal/60 max-w-sm mx-auto">
+                    <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-16 text-center space-y-3 font-sans">
+                      <Search className="w-10 h-10 text-concept-ink/30 mx-auto" />
+                      <h4 className="font-heading font-bold text-base text-concept-deep">No educators found</h4>
+                      <p className="text-xs text-concept-ink/60 max-w-sm mx-auto">
                         No teachers matched your search query or filter. Try clearing the search or switching filters.
                       </p>
                       <button
                         onClick={() => { setDirectorySearch(''); setDirectoryFilter('all'); setTeacherStatusFilter('all'); }}
-                        className="mt-2 py-2 px-4 bg-brand-moss text-white rounded-full font-mono text-[10px] uppercase font-bold"
+                        className="mt-2 py-2 px-4 bg-concept-green text-white rounded-full font-mono text-[10px] uppercase font-bold"
                       >
                         Reset All Filters
                       </button>
@@ -4143,7 +4143,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       return (
                         <div
                           key={teacher.uid || teacher.id}
-                          className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-5"
+                          className="bg-white border border-concept-deep/10 hover:border-concept-green/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-5"
                         >
                           {/* Card Header */}
                           <div>
@@ -4153,7 +4153,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <img
                                     src={getTeacherAvatar(teacher.avatar, teacher.name)}
                                     alt={teacher.name}
-                                    className="w-14 h-14 min-w-[3.5rem] rounded-full object-cover border-2 border-brand-moss/10 shrink-0"
+                                    className="w-14 h-14 min-w-[3.5rem] rounded-full object-cover border-2 border-concept-deep/10 shrink-0"
                                     onError={handleAvatarError(teacher.name)}
                                   />
                                   <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${
@@ -4161,11 +4161,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   }`} />
                                 </div>
                                 <div>
-                                  <h4 className="font-heading font-bold text-base text-brand-moss leading-tight">{teacher.name}</h4>
+                                  <h4 className="font-heading font-bold text-base text-concept-deep leading-tight">{teacher.name}</h4>
                                   {teacher.username && (
-                                    <span className="font-mono text-[10px] text-brand-charcoal/50 block mt-0.5">@{teacher.username}</span>
+                                    <span className="font-mono text-[10px] text-concept-ink/50 block mt-0.5">@{teacher.username}</span>
                                   )}
-                                  <span className="font-mono text-[9px] text-brand-clay block mt-0.5">
+                                  <span className="font-mono text-[9px] text-concept-green block mt-0.5">
                                     {teacher.location} · {formatCurrency(convertMinor(teacher.rate, selectedCurrency), selectedCurrency)}/hr
                                   </span>
                                 </div>
@@ -4187,12 +4187,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             {teacher.subjects && teacher.subjects.length > 0 && (
                               <div className="flex flex-wrap gap-1 mt-3">
                                 {teacher.subjects.slice(0, 3).map((sub, i) => (
-                                  <span key={i} className="font-mono text-[8px] bg-brand-moss/5 text-brand-moss px-2 py-0.5 rounded font-medium">
+                                  <span key={i} className="font-mono text-[8px] bg-concept-green/5 text-concept-deep px-2 py-0.5 rounded font-medium">
                                     {sub}
                                   </span>
                                 ))}
                                 {teacher.subjects.length > 3 && (
-                                  <span className="font-mono text-[8px] text-brand-charcoal/40 self-center">
+                                  <span className="font-mono text-[8px] text-concept-ink/40 self-center">
                                     +{teacher.subjects.length - 3} more
                                   </span>
                                 )}
@@ -4200,7 +4200,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             )}
 
                             {/* Direct Contact Bar */}
-                            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-brand-moss/5">
+                            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-concept-deep/5">
                               {teacher.whatsapp && (
                                 <a
                                   href={buildWhatsAppLink(teacher.whatsapp)}
@@ -4224,7 +4224,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   href={`/teacher/${teacher.username}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 border border-brand-moss/10 px-2 py-0.5 rounded-full transition-colors"
+                                  className="inline-flex items-center gap-1 font-mono text-[9px] text-concept-deep bg-concept-green/5 hover:bg-concept-deep/10 border border-concept-deep/10 px-2 py-0.5 rounded-full transition-colors"
                                 >
                                   <ExternalLink className="w-2.5 h-2.5" /> Profile ↗
                                 </a>
@@ -4233,7 +4233,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
 
                           {/* Action Footer */}
-                          <div className="space-y-2 pt-3 border-t border-brand-moss/10">
+                          <div className="space-y-2 pt-3 border-t border-concept-deep/10">
                             {/* Email Teacher — opens the dossier, whose Contact
                                 Teacher composer sends to the signup address */}
                             <button
@@ -4243,7 +4243,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               }}
                               disabled={!teacher.email}
                               title={teacher.email ? `Email ${teacher.email}` : 'No email address on file for this teacher'}
-                              className="w-full py-2 px-3 bg-brand-moss text-white hover:bg-brand-moss/90 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="w-full py-2 px-3 bg-concept-green text-white hover:bg-concept-deep/90 rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               <Mail className="w-3.5 h-3.5" /> {teacher.email ? 'Email Teacher' : 'No Email on File'}
                             </button>
@@ -4254,7 +4254,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 handleSelectApp(teacher);
                                 setTeacherViewMode('pipeline');
                               }}
-                              className="w-full py-2 px-3 bg-brand-cream/60 hover:bg-brand-cream border border-brand-moss/15 text-brand-moss rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all"
+                              className="w-full py-2 px-3 bg-concept-mist/60 hover:bg-concept-mist border border-concept-deep/15 text-concept-deep rounded-xl font-mono text-[10px] uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all"
                             >
                               <Clipboard className="w-3.5 h-3.5" /> Inspect Dossier & Credentials
                             </button>
@@ -4265,7 +4265,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               {isPending && (
                                 <button
                                   onClick={() => handleRespond(teacher.uid, 'Approve')}
-                                  className="flex-1 py-1.5 bg-brand-moss hover:bg-brand-moss/90 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
+                                  className="flex-1 py-1.5 bg-concept-green hover:bg-concept-deep/90 text-white rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider"
                                 >
                                   Approve Application
                                 </button>
@@ -4315,20 +4315,20 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {/* REJECT MODAL / REASON DROPDOWN */}
           {showRejectModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-              <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={() => setShowRejectModal(false)} />
-              <div className="relative bg-white border border-brand-moss/20 rounded-[2.5rem] w-full max-w-md p-8 shadow-2xl z-10 font-sans text-xs">
-                <h3 className="font-heading font-bold text-base text-brand-moss mb-4">Reject Applicant Application</h3>
-                <p className="text-brand-charcoal/70 mb-4 leading-relaxed">
+              <div className="absolute inset-0 bg-concept-ink/60 backdrop-blur-sm" onClick={() => setShowRejectModal(false)} />
+              <div className="relative bg-white border border-concept-deep/20 rounded-[2.5rem] w-full max-w-md p-8 shadow-2xl z-10 font-sans text-xs">
+                <h3 className="font-heading font-bold text-base text-concept-deep mb-4">Reject Applicant Application</h3>
+                <p className="text-concept-ink/70 mb-4 leading-relaxed">
                   Please select a structured reason for rejecting <b>{selectedApp?.name}</b>'s verification credentials. This feedback will be sent directly to their inbox.
                 </p>
 
                 <div className="space-y-4">
                   <div>
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Rejection Reason</label>
+                    <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Rejection Reason</label>
                     <select
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-3 font-medium text-xs focus:outline-none"
+                      className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-3 font-medium text-xs focus:outline-none"
                     >
                       <option value="Blurry ID document">Blurry ID document / Government match failure</option>
                       <option value="Unprofessional intro video">Unprofessional introductory video presentation</option>
@@ -4340,13 +4340,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <div className="flex gap-3 pt-4">
                     <button
                       onClick={handleConfirmReject}
-                      className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider rounded-full"
+                      className="flex-1 py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-bold text-xs uppercase tracking-wider rounded-full"
                     >
                       Confirm Rejection
                     </button>
                     <button
                       onClick={() => setShowRejectModal(false)}
-                      className="flex-1 py-3 border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider rounded-full"
+                      className="flex-1 py-3 border border-concept-deep/20 hover:bg-concept-deep/5 text-concept-deep font-bold text-xs uppercase tracking-wider rounded-full"
                     >
                       Cancel
                     </button>
@@ -4366,8 +4366,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="flex items-center gap-3">
               <AlertOctagon className="w-8 h-8 text-rose-600 shrink-0 animate-pulse" />
               <div>
-                <h4 className="font-heading font-bold text-sm text-brand-moss">Active Dispute Resolution Centre</h4>
-                <p className="font-sans text-[11px] text-brand-charcoal/70">
+                <h4 className="font-heading font-bold text-sm text-concept-deep">Active Dispute Resolution Centre</h4>
+                <p className="font-sans text-[11px] text-concept-ink/70">
                   {(() => {
                     const open = disputes.filter(d => !String(d.status).includes('Resolved'));
                     const oldest = oldestWaitLabel(open.map(d => d.createdAt));
@@ -4380,22 +4380,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
           <div>
             {/* Disputes Management Panel */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-              <div className="flex justify-between items-center flex-wrap gap-4 border-b border-brand-moss/5 pb-3">
+            <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+              <div className="flex justify-between items-center flex-wrap gap-4 border-b border-concept-deep/5 pb-3">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">OPEN DISPUTES PIPELINE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Arbitration Cases</h3>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">OPEN DISPUTES PIPELINE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep">Arbitration Cases</h3>
                 </div>
               </div>
               
               <div className="space-y-3">
                 {disputes.map((dispute) => (
-                  <div key={dispute.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-4 bg-brand-cream/5">
+                  <div key={dispute.id} className="border border-concept-deep/10 rounded-2xl p-5 space-y-4 bg-concept-mist/5">
                     <div className="flex justify-between items-start gap-4">
                       <div>
-                        <span className="font-mono text-[9px] text-brand-clay font-bold block uppercase">{dispute.sessionId}</span>
-                        <h4 className="font-heading font-bold text-sm text-brand-moss mt-0.5">Dispute Reason: "{dispute.reason}"</h4>
-                        <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-1">
+                        <span className="font-mono text-[9px] text-concept-green font-bold block uppercase">{dispute.sessionId}</span>
+                        <h4 className="font-heading font-bold text-sm text-concept-deep mt-0.5">Dispute Reason: "{dispute.reason}"</h4>
+                        <span className="font-sans text-[11px] text-concept-ink/60 block mt-1">
                           Parent: <b>{dispute.parentName}</b> · Teacher: <b>{dispute.teacherName}</b>
                         </span>
                       </div>
@@ -4410,63 +4410,63 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </span>
                     </div>
 
-                    <div className="bg-white border border-brand-moss/5 rounded-xl p-3 space-y-1.5 text-xs font-sans">
+                    <div className="bg-white border border-concept-deep/5 rounded-xl p-3 space-y-1.5 text-xs font-sans">
                       <div>
-                        <span className="text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/40 block">Server session logs</span>
-                        <p className="font-mono font-bold text-[10px] text-brand-moss">{dispute.clockLog}</p>
+                        <span className="text-[8px] font-mono uppercase tracking-widest text-concept-ink/40 block">Server session logs</span>
+                        <p className="font-mono font-bold text-[10px] text-concept-deep">{dispute.clockLog}</p>
                       </div>
-                      <div className="h-px bg-brand-moss/5" />
+                      <div className="h-px bg-concept-green/5" />
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <span className="text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/40 block">Parent claim justification</span>
-                          <p className="text-brand-charcoal/80 italic">"{dispute.description}"</p>
-                          <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href={dispute.evidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-brand-clay">{dispute.evidenceUrl}</a></span>
+                          <span className="text-[8px] font-mono uppercase tracking-widest text-concept-ink/40 block">Parent claim justification</span>
+                          <p className="text-concept-ink/80 italic">"{dispute.description}"</p>
+                          <span className="font-mono text-[8px] text-concept-ink/45 mt-1 block">Evidence: <a href={dispute.evidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-concept-green">{dispute.evidenceUrl}</a></span>
                         </div>
-                        <div className="border-l border-brand-moss/5 pl-4">
-                          <span className="text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/40 block">Teacher response defense</span>
-                          <p className="text-brand-charcoal/80 italic">"{dispute.teacherResponse || 'Awaiting tutor formal response.'}"</p>
+                        <div className="border-l border-concept-deep/5 pl-4">
+                          <span className="text-[8px] font-mono uppercase tracking-widest text-concept-ink/40 block">Teacher response defense</span>
+                          <p className="text-concept-ink/80 italic">"{dispute.teacherResponse || 'Awaiting tutor formal response.'}"</p>
                           {dispute.teacherEvidenceUrl && (
-                            <span className="font-mono text-[8px] text-brand-charcoal/45 mt-1 block">Evidence: <a href={dispute.teacherEvidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-brand-clay">{dispute.teacherEvidenceUrl}</a></span>
+                            <span className="font-mono text-[8px] text-concept-ink/45 mt-1 block">Evidence: <a href={dispute.teacherEvidenceUrl} target="_blank" rel="noopener noreferrer" className="underline font-bold text-concept-green">{dispute.teacherEvidenceUrl}</a></span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap justify-between items-center gap-4 pt-2 border-t border-brand-moss/5">
-                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-brand-charcoal/50">
+                    <div className="flex flex-wrap justify-between items-center gap-4 pt-2 border-t border-concept-deep/5">
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-concept-ink/50">
                         <FileText className="w-3.5 h-3.5" /> Case Dossier Review Logs (SLA: 48h resolution track)
                       </div>
 
                       {/* Resolution Notes & Actions */}
                       {!dispute.status.includes('Resolved') && (
-                        <div className="w-full space-y-3 pt-2 border-t border-brand-moss/5 text-right">
+                        <div className="w-full space-y-3 pt-2 border-t border-concept-deep/5 text-right">
                           <div className="text-left">
-                            <label className="block text-[8px] font-mono uppercase tracking-widest text-brand-charcoal/50 mb-1">Resolution Justification (Required to resolve)</label>
+                            <label className="block text-[8px] font-mono uppercase tracking-widest text-concept-ink/50 mb-1">Resolution Justification (Required to resolve)</label>
                             <textarea 
                               rows="1"
                               required
                               placeholder="Type arbitration justification notes sent to both parties..."
                               value={disputeResolutionNotes[dispute.id] || ''}
                               onChange={(e) => setDisputeResolutionNotes({ ...disputeResolutionNotes, [dispute.id]: e.target.value })}
-                              className="w-full bg-white border border-brand-moss/10 rounded-lg p-2 text-xs focus:outline-none focus:border-brand-clay"
+                              className="w-full bg-white border border-concept-deep/10 rounded-lg p-2 text-xs focus:outline-none focus:border-concept-green"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
                             <button 
                               onClick={() => handleResolveDispute(dispute.id, 'Ruled in favor of Parent')}
-                              className="bg-brand-moss text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-brand-clay transition-all"
+                              className="bg-concept-green text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-concept-deep transition-all"
                             >
                               In favor of Parent
                             </button>
                             <button 
                               onClick={() => handleResolveDispute(dispute.id, 'Ruled in favor of Teacher')}
-                              className="border border-brand-moss text-brand-moss font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-brand-moss/5 transition-all"
+                              className="border border-concept-deep text-concept-deep font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-concept-deep/5 transition-all"
                             >
                               In favor of Teacher
                             </button>
                             <button 
                               onClick={() => handleResolveDispute(dispute.id, 'Split 50/50')}
-                              className="bg-brand-cream border border-brand-moss/10 text-brand-moss font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-brand-cream/80 transition-all"
+                              className="bg-concept-mist border border-concept-deep/10 text-concept-deep font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg hover:bg-concept-mist/80 transition-all"
                             >
                               Split
                             </button>
@@ -4489,13 +4489,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         <div className="space-y-8 animate-fade-up">
           
           {/* Sub-tab selection */}
-          <div className="flex border-b border-brand-moss/10 mb-6 gap-6">
+          <div className="flex border-b border-concept-deep/10 mb-6 gap-6">
             <button
               onClick={() => setB2bSubTab('accounts')}
               className={`pb-2 text-xs font-bold uppercase tracking-wider transition-all border-b-2 ${
                 b2bSubTab === 'accounts'
-                  ? 'border-brand-moss text-brand-moss'
-                  : 'border-transparent text-brand-charcoal/50 hover:text-brand-moss'
+                  ? 'border-concept-deep text-concept-deep'
+                  : 'border-transparent text-concept-ink/50 hover:text-concept-deep'
               }`}
             >
               Partnership Accounts
@@ -4504,8 +4504,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               onClick={() => setB2bSubTab('api_manager')}
               className={`pb-2 text-xs font-bold uppercase tracking-wider transition-all border-b-2 ${
                 b2bSubTab === 'api_manager'
-                  ? 'border-brand-moss text-brand-moss'
-                  : 'border-transparent text-brand-charcoal/50 hover:text-brand-moss'
+                  ? 'border-concept-deep text-concept-deep'
+                  : 'border-transparent text-concept-ink/50 hover:text-concept-deep'
               }`}
             >
               School B2B API Manager
@@ -4516,11 +4516,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
               {/* Create & Manage B2B School Accounts */}
-              <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
+              <div className="lg:col-span-7 bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">CORPORATE PARTNERS</span>
-                  <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">B2B School Partnerships</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">CORPORATE PARTNERS</span>
+                  <h3 className="font-heading font-bold text-xl text-concept-deep mt-0.5">B2B School Partnerships</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1">
                     Configure contract levels, school renewal alerts, and aggregate progress reporting.
                   </p>
                 </div>
@@ -4528,11 +4528,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 <div className="space-y-4">
 
                   {b2bSchools.map((sch) => (
-                    <div key={sch.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-3 bg-brand-cream/5">
+                    <div key={sch.id} className="border border-concept-deep/10 rounded-2xl p-5 space-y-3 bg-concept-mist/5">
                       <div className="flex justify-between items-start gap-4">
                         <div>
-                          <h4 className="font-heading font-bold text-sm text-brand-moss">{sch.name}</h4>
-                          <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-0.5">
+                          <h4 className="font-heading font-bold text-sm text-concept-deep">{sch.name}</h4>
+                          <span className="font-sans text-[11px] text-concept-ink/60 block mt-0.5">
                             Point of Contact: <b>{sch.contact}</b>
                           </span>
                           
@@ -4540,7 +4540,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           {(() => {
                             if (!sch.renewalDate) {
                               return (
-                                <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1.5">
+                                <span className="font-mono text-[9px] text-concept-ink/40 block mt-1.5">
                                   Renewal: no date on record
                                 </span>
                               );
@@ -4559,7 +4559,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               );
                             }
                             return (
-                              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1.5">
+                              <span className="font-mono text-[9px] text-concept-ink/40 block mt-1.5">
                                 Renewal: {sch.renewalDate} (Contract in good standing)
                               </span>
                             );
@@ -4569,7 +4569,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               it reflects the school record's status;
                               the old toggle flipped local state only) */}
                           <div className="flex items-center gap-2 mt-2">
-                            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50">Admin Portal Access:</span>
+                            <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50">Admin Portal Access:</span>
                             <span className={`font-mono text-[8px] uppercase tracking-widest font-bold py-0.5 px-2 rounded border ${
                               sch.portalAccess
                                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -4581,25 +4581,25 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </div>
 
                         <div className="text-right">
-                          <span className="font-heading font-bold text-xs text-brand-clay block">
+                          <span className="font-heading font-bold text-xs text-concept-green block">
                             {formatCurrency(convertMinor(sch.flatFee, selectedCurrency), selectedCurrency)} /mo
                           </span>
-                          <span className="font-mono text-[8px] text-brand-charcoal/50 block uppercase mt-0.5">Flat Monthly Contract</span>
+                          <span className="font-mono text-[8px] text-concept-ink/50 block uppercase mt-0.5">Flat Monthly Contract</span>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 font-mono text-[9px] text-center pt-2 border-t border-brand-moss/5 bg-white rounded-xl p-3 border border-brand-moss/5">
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[9px] text-center pt-2 border-t border-concept-deep/5 bg-white rounded-xl p-3 border border-concept-deep/5">
                         <div>
-                          <span className="text-brand-charcoal/50 block">Total Value</span>
-                          <span className="font-bold text-brand-moss text-xs">{formatCurrency(convertMinor(sch.contractValue, selectedCurrency), selectedCurrency)}</span>
+                          <span className="text-concept-ink/50 block">Total Value</span>
+                          <span className="font-bold text-concept-deep text-xs">{formatCurrency(convertMinor(sch.contractValue, selectedCurrency), selectedCurrency)}</span>
                         </div>
                         <div>
-                          <span className="text-brand-charcoal/50 block">Student slots</span>
-                          <span className="font-bold text-brand-moss text-xs">{sch.studentsCount} / {sch.studentsLimit ?? '—'} accounts</span>
+                          <span className="text-concept-ink/50 block">Student slots</span>
+                          <span className="font-bold text-concept-deep text-xs">{sch.studentsCount} / {sch.studentsLimit ?? '—'} accounts</span>
                         </div>
                         <div>
-                          <span className="text-brand-charcoal/50 block">Assigned Teachers</span>
-                          <span className="font-bold text-brand-moss text-xs">{sch.teachersCount} Tutors</span>
+                          <span className="text-concept-ink/50 block">Assigned Teachers</span>
+                          <span className="font-bold text-concept-deep text-xs">{sch.teachersCount} Tutors</span>
                         </div>
                       </div>
 
@@ -4614,84 +4614,84 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <div className="lg:col-span-5 space-y-6">
                 
                 {/* Add school */}
-                <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REGISTRATION SUITE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Add School Account</h3>
+                <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">REGISTRATION SUITE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep">Add School Account</h3>
                   
                   <form onSubmit={handleAddB2bSchool} className="space-y-3 font-sans text-xs">
                     <div>
-                      <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">School Name</label>
+                      <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">School Name</label>
                       <input 
                         type="text" 
                         required 
                         placeholder="e.g. Corona Schools Trust"
                         value={newSchoolName}
                         onChange={(e) => setNewSchoolName(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                        className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Administrative Contact Person</label>
+                      <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Administrative Contact Person</label>
                       <input 
                         type="text" 
                         required 
                         placeholder="e.g. Dr. Alabi"
                         value={newSchoolContact}
                         onChange={(e) => setNewSchoolContact(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                        className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Contract Value (NGN)</label>
+                        <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Contract Value (NGN)</label>
                         <input 
                           type="number" 
                           required 
                           placeholder="e.g. 1200000"
                           value={newSchoolContract}
                           onChange={(e) => setNewSchoolContract(e.target.value)}
-                          className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                          className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Monthly Flat Fee (NGN)</label>
+                        <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Monthly Flat Fee (NGN)</label>
                         <input 
                           type="number" 
                           required 
                           placeholder="e.g. 400000"
                           value={newSchoolFee}
                           onChange={(e) => setNewSchoolFee(e.target.value)}
-                          className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                          className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                         />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Student Accounts Limit</label>
+                        <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Student Accounts Limit</label>
                         <input 
                           type="number" 
                           required 
                           placeholder="e.g. 100"
                           value={newSchoolStudentsLimit}
                           onChange={(e) => setNewSchoolStudentsLimit(e.target.value)}
-                          className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                          className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1">Assigned Teachers</label>
+                        <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Assigned Teachers</label>
                         <input 
                           type="text" 
                           required 
                           placeholder="e.g. Adebayo, Chioma"
                           value={newSchoolTeachersList}
                           onChange={(e) => setNewSchoolTeachersList(e.target.value)}
-                          className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2.5 focus:outline-none"
+                          className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2.5 focus:outline-none"
                         />
                       </div>
                     </div>
                     <button 
                       type="submit" 
-                      className="w-full bg-brand-moss hover:bg-brand-moss/95 text-white font-bold text-xs uppercase tracking-wider py-3.5 rounded-full shadow-md transition-colors"
+                      className="w-full bg-concept-green hover:bg-concept-deep/95 text-white font-bold text-xs uppercase tracking-wider py-3.5 rounded-full shadow-md transition-colors"
                     >
                       Create School Account
                     </button>
@@ -4700,27 +4700,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                 {/* School Reporting Detail Panel */}
                 {selectedB2bSchool && (
-                  <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4 animate-fade-up">
-                    <div className="flex justify-between items-start border-b border-brand-moss/5 pb-2">
-                      <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">ANONYMISED REPORTING</span>
-                      <button onClick={() => setSelectedB2bSchool(null)} className="text-[10px] font-mono text-brand-clay font-bold hover:underline">Close</button>
+                  <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4 animate-fade-up">
+                    <div className="flex justify-between items-start border-b border-concept-deep/5 pb-2">
+                      <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">ANONYMISED REPORTING</span>
+                      <button onClick={() => setSelectedB2bSchool(null)} className="text-[10px] font-mono text-concept-green font-bold hover:underline">Close</button>
                     </div>
-                    <h4 className="font-heading font-bold text-sm text-brand-moss">{selectedB2bSchool.name} Reports</h4>
+                    <h4 className="font-heading font-bold text-sm text-concept-deep">{selectedB2bSchool.name} Reports</h4>
                     {selectedB2bSchool.reporting ? (
-                      <div className="space-y-2 text-xs font-sans text-brand-charcoal/80">
+                      <div className="space-y-2 text-xs font-sans text-concept-ink/80">
                         <div className="flex justify-between"><span>Anonymised sessions:</span><b>{selectedB2bSchool.reporting.totalSessions} Sessions</b></div>
                         <div className="flex justify-between"><span>Average student progress:</span><b>{selectedB2bSchool.reporting.avgProgress}</b></div>
                         <div>
                           <span className="block mb-1">Subjects categories used:</span>
                           <div className="flex flex-wrap gap-1.5">
                             {selectedB2bSchool.reporting.subjectsUsed.map(s => (
-                              <span key={s} className="bg-brand-moss/5 text-brand-moss font-mono text-[9px] px-2 py-0.5 rounded border border-brand-moss/10">{s}</span>
+                              <span key={s} className="bg-concept-green/5 text-concept-deep font-mono text-[9px] px-2 py-0.5 rounded border border-concept-deep/10">{s}</span>
                             ))}
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <p className="font-sans text-xs text-brand-charcoal/60">No report data has been recorded for this school yet.</p>
+                      <p className="font-sans text-xs text-concept-ink/60">No report data has been recorded for this school yet.</p>
                     )}
                   </div>
                 )}
@@ -4732,22 +4732,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
               
               {/* API Key Control Center */}
-              <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
+              <div className="lg:col-span-7 bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">API CONTROLS</span>
-                  <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">School API Key Management</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">API CONTROLS</span>
+                  <h3 className="font-heading font-bold text-xl text-concept-deep mt-0.5">School API Key Management</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1">
                     Issue client authorization tokens and configure server integration levels.
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   {b2bSchools.map((sch) => (
-                    <div key={sch.id} className="border border-brand-moss/10 rounded-2xl p-5 space-y-3 bg-brand-cream/5">
+                    <div key={sch.id} className="border border-concept-deep/10 rounded-2xl p-5 space-y-3 bg-concept-mist/5">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-heading font-bold text-sm text-brand-moss">{sch.name}</h4>
-                          <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-0.5">
+                          <h4 className="font-heading font-bold text-sm text-concept-deep">{sch.name}</h4>
+                          <span className="font-mono text-[9px] text-concept-ink/40 block mt-0.5">
                             ID: {sch.id}
                           </span>
                         </div>
@@ -4769,8 +4769,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </div>
 
                       {sch.apiKey ? (
-                        <div className="bg-white border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center gap-2">
-                          <div className="font-mono text-[10px] text-brand-moss font-bold select-all truncate max-w-[60%]">
+                        <div className="bg-white border border-concept-deep/10 rounded-xl p-3 flex justify-between items-center gap-2">
+                          <div className="font-mono text-[10px] text-concept-deep font-bold select-all truncate max-w-[60%]">
                             {sch.apiKeyStatus === 'active' ? sch.apiKey : '••••••••••••••••••••••••'}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -4780,7 +4780,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   navigator.clipboard.writeText(sch.apiKey);
                                   triggerToast("API Key copied to clipboard!");
                                 }}
-                                className="p-1.5 text-brand-charcoal/50 hover:text-brand-moss rounded-lg border border-brand-moss/10 hover:bg-brand-cream/30"
+                                className="p-1.5 text-concept-ink/50 hover:text-concept-deep rounded-lg border border-concept-deep/10 hover:bg-concept-mist/30"
                                 title="Copy API Key"
                               >
                                 <Clipboard className="w-3.5 h-3.5" />
@@ -4797,8 +4797,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </div>
                         </div>
                       ) : (
-                        <div className="flex justify-between items-center bg-brand-cream/20 border border-dashed border-brand-moss/20 rounded-xl p-4 text-center">
-                          <span className="font-sans text-[11px] text-brand-charcoal/50">No API authorization key is active for this school. Key issuance is not available in this console.</span>
+                        <div className="flex justify-between items-center bg-concept-mist/20 border border-dashed border-concept-deep/20 rounded-xl p-4 text-center">
+                          <span className="font-sans text-[11px] text-concept-ink/50">No API authorization key is active for this school. Key issuance is not available in this console.</span>
                         </div>
                       )}
                     </div>
@@ -4808,52 +4808,52 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
               {/* API Integration Specifications */}
               <div className="lg:col-span-5 space-y-6 w-full">
-                <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">TECHNICAL SPECS</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss">Integration Endpoints</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 font-bold">
+                <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">TECHNICAL SPECS</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep">Integration Endpoints</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 font-bold">
                     Integrate EduVista matching and tracking systems directly into your school's LMS/ERP portal using these secure API endpoints.
                   </p>
 
                   <div className="space-y-4 font-sans text-xs">
                     {/* Endpoint 1 */}
-                    <div className="border border-brand-moss/5 rounded-xl p-3 bg-brand-cream/10 space-y-2">
+                    <div className="border border-concept-deep/5 rounded-xl p-3 bg-concept-mist/10 space-y-2">
                       <div className="flex items-center gap-2">
                         <span className="bg-emerald-100 text-emerald-800 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded">GET</span>
-                        <span className="font-mono text-[10px] font-bold text-brand-moss truncate">/api/b2b/schools/tutors</span>
+                        <span className="font-mono text-[10px] font-bold text-concept-deep truncate">/api/b2b/schools/tutors</span>
                       </div>
-                      <p className="text-[10px] text-brand-charcoal/70">
+                      <p className="text-[10px] text-concept-ink/70">
                         Query vetted teachers matching custom subjects and max rate parameters.
                       </p>
-                      <div className="bg-brand-moss text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
+                      <div className="bg-concept-green text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
                         <code>curl -H "x-b2b-api-key: [API_KEY]" "http://localhost:5000/api/b2b/schools/tutors?subject=Mathematics&maxRate=500000"</code>
                       </div>
                     </div>
 
                     {/* Endpoint 2 */}
-                    <div className="border border-brand-moss/5 rounded-xl p-3 bg-brand-cream/10 space-y-2">
+                    <div className="border border-concept-deep/5 rounded-xl p-3 bg-concept-mist/10 space-y-2">
                       <div className="flex items-center gap-2">
                         <span className="bg-blue-100 text-blue-800 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded">POST</span>
-                        <span className="font-mono text-[10px] font-bold text-brand-moss truncate">/api/b2b/schools/register-bulk-students</span>
+                        <span className="font-mono text-[10px] font-bold text-concept-deep truncate">/api/b2b/schools/register-bulk-students</span>
                       </div>
-                      <p className="text-[10px] text-brand-charcoal/70">
+                      <p className="text-[10px] text-concept-ink/70">
                         Programmatically provision parent and student profile accounts.
                       </p>
-                      <div className="bg-brand-moss text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
+                      <div className="bg-concept-green text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
                         <code>{`curl -X POST -H "x-b2b-api-key: [API_KEY]" -H "Content-Type: application/json" -d '{"students": [{"name": "Adebayo Jnr", "dob": "2013-05-14", "subjects": ["Mathematics"]}]}' "http://localhost:5000/api/b2b/schools/register-bulk-students"`}</code>
                       </div>
                     </div>
 
                     {/* Endpoint 3 */}
-                    <div className="border border-brand-moss/5 rounded-xl p-3 bg-brand-cream/10 space-y-2">
+                    <div className="border border-concept-deep/5 rounded-xl p-3 bg-concept-mist/10 space-y-2">
                       <div className="flex items-center gap-2">
                         <span className="bg-emerald-100 text-emerald-800 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded">GET</span>
-                        <span className="font-mono text-[10px] font-bold text-brand-moss truncate">/api/b2b/schools/compliance</span>
+                        <span className="font-mono text-[10px] font-bold text-concept-deep truncate">/api/b2b/schools/compliance</span>
                       </div>
-                      <p className="text-[10px] text-brand-charcoal/70">
+                      <p className="text-[10px] text-concept-ink/70">
                         Audit student lesson clock sheets, session compliance status, and escrow wallet values.
                       </p>
-                      <div className="bg-brand-moss text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
+                      <div className="bg-concept-green text-white font-mono text-[9px] p-2.5 rounded-lg overflow-x-auto relative group">
                         <code>curl -H "x-b2b-api-key: [API_KEY]" "http://localhost:5000/api/b2b/schools/compliance"</code>
                       </div>
                     </div>
@@ -4872,11 +4872,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             {/* Left Panel: Audit Log of Sent Emails */}
-            <div className="lg:col-span-7 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
+            <div className="lg:col-span-7 bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">AUDIT TRAIL LOGS</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">Sent Transactional Emails</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">AUDIT TRAIL LOGS</span>
+                <h3 className="font-heading font-bold text-xl text-concept-deep mt-0.5">Sent Transactional Emails</h3>
+                <p className="font-sans text-xs text-concept-ink/70 mt-1">
                   Trace and audit all emails generated by billing escrow updates, registrations, and administrative announcements.
                 </p>
               </div>
@@ -4889,13 +4889,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     placeholder="Search logs by recipient or subject..."
                     value={emailSearch}
                     onChange={(e) => setEmailSearch(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-full py-2.5 pl-4 pr-10 max-sm:min-h-[44px] text-xs font-sans text-brand-charcoal focus:outline-none focus:border-brand-clay focus:ring-1 focus:ring-brand-clay"
+                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-full py-2.5 pl-4 pr-10 max-sm:min-h-[44px] text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green focus:ring-1 focus:ring-concept-green"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={fetchEmailData}
-                  className="px-4 py-2 max-sm:min-w-[44px] max-sm:min-h-[44px] bg-brand-cream hover:bg-brand-moss/5 border border-brand-moss/10 rounded-full flex items-center justify-center text-brand-moss transition-colors"
+                  className="px-4 py-2 max-sm:min-w-[44px] max-sm:min-h-[44px] bg-concept-mist hover:bg-concept-deep/5 border border-concept-deep/10 rounded-full flex items-center justify-center text-concept-deep transition-colors"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${emailLogsLoading ? 'animate-spin' : ''}`} />
                 </button>
@@ -4907,7 +4907,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   e.to.toLowerCase().includes(emailSearch.toLowerCase()) || 
                   e.subject.toLowerCase().includes(emailSearch.toLowerCase())
                 ).length === 0 ? (
-                  <div className="py-12 text-center text-brand-charcoal/40 text-xs font-sans">
+                  <div className="py-12 text-center text-concept-ink/40 text-xs font-sans">
                     {emailLogsLoading ? "Loading email records..." : "No email records found matching the search."}
                   </div>
                 ) : (
@@ -4918,14 +4918,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     <div 
                       key={item.id}
                       onClick={() => setSelectedViewEmail(item)}
-                      className={`p-4 rounded-2xl border text-left cursor-pointer transition-all duration-200 hover:shadow-sm hover:border-brand-clay/30 ${
+                      className={`p-4 rounded-2xl border text-left cursor-pointer transition-all duration-200 hover:shadow-sm hover:border-concept-green/30 ${
                         selectedViewEmail?.id === item.id 
-                          ? 'bg-brand-clay/5 border-brand-clay' 
-                          : 'bg-brand-cream/10 border-brand-moss/5 hover:bg-brand-cream/20'
+                          ? 'bg-concept-gold/5 border-concept-green' 
+                          : 'bg-concept-mist/10 border-concept-deep/5 hover:bg-concept-mist/20'
                       }`}
                     >
                       <div className="flex justify-between items-start gap-2 mb-1">
-                        <span className="font-heading text-xs font-bold text-brand-moss">{item.subject}</span>
+                        <span className="font-heading text-xs font-bold text-concept-deep">{item.subject}</span>
                         <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                           item.status === 'sent' 
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
@@ -4936,9 +4936,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           {item.status}
                         </span>
                       </div>
-                      <div className="flex justify-between items-center text-[10px] text-brand-charcoal/60 mt-2 font-mono">
+                      <div className="flex justify-between items-center text-[10px] text-concept-ink/60 mt-2 font-mono">
                         <div>
-                          To: <span className="font-bold text-brand-moss">{item.to}</span>
+                          To: <span className="font-bold text-concept-deep">{item.to}</span>
                         </div>
                         <div>
                           {new Date(item.sentAt).toLocaleString()}
@@ -4954,24 +4954,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="lg:col-span-5 space-y-6">
               
               {/* Send Welcome Email */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">SEND WELCOME TEMPLATE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Welcome Onboarding Email</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">SEND WELCOME TEMPLATE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Welcome Onboarding Email</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     Fire the standard transactional welcome email containing login info, verification links, and system guides to a user.
                   </p>
                 </div>
 
                 <form onSubmit={handleSendWelcomeEmail} className="space-y-4 pt-2">
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Select Recipient User
                     </label>
                     <select
                       value={selectedUserForWelcome}
                       onChange={(e) => setSelectedUserForWelcome(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                     >
                       {platformUsers.length === 0 ? (
                         <option value="">No users found</option>
@@ -4988,7 +4988,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <button
                     type="submit"
                     disabled={sendingWelcome || platformUsers.length === 0}
-                    className="w-full py-3 bg-brand-moss hover:bg-brand-moss/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2"
                   >
                     {sendingWelcome ? "Sending welcome email..." : "Send Onboarding Email"}
                   </button>
@@ -4996,24 +4996,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Send Broadcast Notification */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">BROADCAST BULLETIN</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">System Update & Email Broadcast</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">BROADCAST BULLETIN</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">System Update & Email Broadcast</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     Creates an in-app notification displayed in the notification bell and triggers a matching administrative email copy to target.
                   </p>
                 </div>
 
                 <form onSubmit={handleSendNotification} className="space-y-4 pt-2">
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Target Audience
                     </label>
                     <select
                       value={selectedUserForNotif}
                       onChange={(e) => setSelectedUserForNotif(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                     >
                       <option value="all">📢 All Users (Global Broadcast)</option>
                       {platformUsers.map(u => (
@@ -5025,7 +5025,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Announcement Title
                     </label>
                     <input
@@ -5033,12 +5033,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       placeholder="e.g. Scheduled Platform Maintenance Window"
                       value={notifTitle}
                       onChange={(e) => setNotifTitle(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                     />
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Message Content (Body)
                     </label>
                     <textarea
@@ -5046,14 +5046,14 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       rows="4"
                       value={notifBody}
                       onChange={(e) => setNotifBody(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-none"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 text-xs text-concept-ink focus:outline-none focus:border-concept-green font-sans resize-none"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={sendingNotif}
-                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10"
+                    className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-concept-green/10"
                   >
                     {sendingNotif ? "Broadcasting message..." : "Broadcast Update Now"}
                   </button>
@@ -5061,30 +5061,30 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Announcement Composer */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">ANNOUNCEMENT BUILDER</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Announce to Teachers & Parents</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">ANNOUNCEMENT BUILDER</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Announce to Teachers & Parents</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     Sends an email and an in-app bell notification to every member of the chosen audience. Fixture and test accounts are always excluded. In the body, <span className="font-mono">{'{firstName}'}</span> and <span className="font-mono">{'{pageUrl}'}</span> are replaced per teacher with their own name and public page link.
                   </p>
                 </div>
 
                 <form onSubmit={handleSendAnnouncement} className="space-y-4 pt-2">
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Audience
                     </label>
                     <select
                       value={annAudience}
                       onChange={(e) => { setAnnAudience(e.target.value); setAnnResult(null); }}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                     >
                       <option value="approved_teachers">Approved teachers</option>
                       <option value="all_teachers">All teachers</option>
                       <option value="parents">Parents</option>
                     </select>
-                    <p className="font-sans text-[11px] text-brand-charcoal/60 mt-1.5">
+                    <p className="font-sans text-[11px] text-concept-ink/60 mt-1.5">
                       {annCount === null
                         ? 'Counting recipients…'
                         : `${annCount} recipient${annCount === 1 ? '' : 's'} will receive this announcement.`}
@@ -5092,47 +5092,47 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Subject
                     </label>
                     <input
                       type="text"
                       value={annSubject}
                       onChange={(e) => setAnnSubject(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 max-sm:min-h-[44px] text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                     />
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       Email Body
                     </label>
                     <textarea
                       rows="12"
                       value={annBody}
                       onChange={(e) => setAnnBody(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-y"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 text-xs text-concept-ink focus:outline-none focus:border-concept-green font-sans resize-y"
                     />
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-charcoal/60 block mb-2">
+                    <label className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink/60 block mb-2">
                       In-App Notification Text
                     </label>
                     <textarea
                       rows="3"
                       value={annNotifText}
                       onChange={(e) => setAnnNotifText(e.target.value)}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl py-2 px-3 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay font-sans resize-none"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl py-2 px-3 text-xs text-concept-ink focus:outline-none focus:border-concept-green font-sans resize-none"
                     />
                   </div>
 
                   {annResult && (
-                    <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                    <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-4 font-sans text-[11px] text-concept-ink space-y-1">
                       {annResult.duplicate ? (
-                        <p className="font-bold text-brand-moss">Already sent — an identical announcement went out within the last 10 minutes, so nothing was re-sent.</p>
+                        <p className="font-bold text-concept-deep">Already sent — an identical announcement went out within the last 10 minutes, so nothing was re-sent.</p>
                       ) : (
-                        <p className="font-bold text-brand-moss">Announcement sent to {annResult.recipients} recipients.</p>
+                        <p className="font-bold text-concept-deep">Announcement sent to {annResult.recipients} recipients.</p>
                       )}
                       <p>Emails sent: {annResult.emailsSent} · Emails failed: {annResult.emailsFailed} · In-app notifications: {annResult.notificationsCreated}</p>
                       {annResult.skippedNoProvider > 0 && (
@@ -5147,7 +5147,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   <button
                     type="submit"
                     disabled={annSending || annCount === 0}
-                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10"
+                    className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-concept-green/10"
                   >
                     {annSending ? "Sending announcement..." : `Send Announcement${annCount !== null ? ` (${annCount})` : ''}`}
                   </button>
@@ -5167,19 +5167,19 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {activeSubSection === 'tools' && toolsTab === 'maintenance' && (
         <div className="space-y-8 animate-fade-up">
           <div>
-            <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block">TOOLS — DATA MAINTENANCE</span>
-            <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Data Maintenance</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xl">
+            <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold block">TOOLS — DATA MAINTENANCE</span>
+            <h3 className="font-heading font-bold text-2xl text-concept-deep mt-1">Data Maintenance</h3>
+            <p className="font-sans text-xs text-concept-ink/70 mt-1 max-w-xl">
               Rare, deliberate operations on live data. Each one is confirm-guarded and reports exactly what it did — nothing here runs on a schedule.
             </p>
           </div>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
               {/* Years of Experience Backfill */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Years of Experience Backfill</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Years of Experience Backfill</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     Copies the years of experience each teacher stated on their application into the canonical yearsExperience field the Grade A criterion reads. Records that already carry a canonical value are never changed, and records with no usable stated value are skipped — never guessed. Run a dry-run first: it writes nothing and shows exactly what would change.
                   </p>
                 </div>
@@ -5188,27 +5188,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   type="button"
                   onClick={handleYearsBackfillDryRun}
                   disabled={yearsRunning || yearsApplying}
-                  className="w-full py-3 bg-brand-moss hover:bg-brand-moss/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {yearsRunning ? "Running dry-run..." : "Run Dry-Run"}
                 </button>
 
                 {yearsPlan && (
-                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-2">
-                    <p className="font-bold text-brand-moss">
+                  <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-4 font-sans text-[11px] text-concept-ink space-y-2">
+                    <p className="font-bold text-concept-deep">
                       Dry-run: {yearsPlan.scanned} teacher{yearsPlan.scanned === 1 ? '' : 's'} scanned · {yearsPlan.changes.length} to update · {yearsPlan.alreadyRecorded.length} already recorded · {yearsPlan.skipped.length} skipped. Nothing was written.
                     </p>
                     {yearsPlan.changes.length > 0 && (
                       <ul className="space-y-1">
                         {yearsPlan.changes.map((c) => (
                           <li key={c.id}>
-                            <span className="font-bold text-brand-moss">{c.name || c.uid}</span>: yearsExperience = {c.to} <span className="text-brand-charcoal/60">(from {c.from.field}: {JSON.stringify(c.from.value)})</span>
+                            <span className="font-bold text-concept-deep">{c.name || c.uid}</span>: yearsExperience = {c.to} <span className="text-concept-ink/60">(from {c.from.field}: {JSON.stringify(c.from.value)})</span>
                           </li>
                         ))}
                       </ul>
                     )}
                     {yearsPlan.skipped.length > 0 && (
-                      <ul className="space-y-1 text-brand-charcoal/60">
+                      <ul className="space-y-1 text-concept-ink/60">
                         {yearsPlan.skipped.map((s) => (
                           <li key={s.id}>
                             Skipped — <span className="font-bold">{s.name || s.uid}</span>: {s.reason}
@@ -5220,8 +5220,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 )}
 
                 {yearsResult && (
-                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
-                    <p className="font-bold text-brand-moss">Backfill applied.</p>
+                  <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-4 font-sans text-[11px] text-concept-ink space-y-1">
+                    <p className="font-bold text-concept-deep">Backfill applied.</p>
                     <p>{yearsResult.updated} record{yearsResult.updated === 1 ? '' : 's'} updated · {yearsResult.alreadyRecorded} already recorded · {yearsResult.skipped} skipped (of {yearsResult.scanned} scanned). Run a fresh dry-run before applying again.</p>
                   </div>
                 )}
@@ -5230,18 +5230,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   type="button"
                   onClick={handleYearsBackfillApply}
                   disabled={yearsApplying || yearsRunning || !yearsPlan || yearsPlan.changes.length === 0}
-                  className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                  className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-concept-green/10 disabled:opacity-50"
                 >
                   {yearsApplying ? "Applying backfill..." : `Apply Backfill${yearsPlan && yearsPlan.changes.length > 0 ? ` (${yearsPlan.changes.length})` : ''}`}
                 </button>
               </div>
 
               {/* Wallet Balance Reset */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Reset All Wallet Balances</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Reset All Wallet Balances</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     Sets every parent's spendable wallet balance to ₦0. Escrow — money held against booked sessions — is never touched. Each zeroed account gets an audit ledger entry recording its previous balance, and wallets that belong to no user account are skipped and reported, never modified. This cannot be undone from the dashboard.
                   </p>
                 </div>
@@ -5251,21 +5251,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     type="button"
                     onClick={() => { setWalletResetArmed(true); setWalletResetResult(null); }}
                     disabled={walletResetRunning}
-                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                    className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-concept-green/10 disabled:opacity-50"
                   >
                     Reset All Wallet Balances…
                   </button>
                 ) : (
-                  <div className="bg-brand-cream/40 border border-brand-clay/30 rounded-2xl p-4 space-y-3">
-                    <p className="font-sans text-[11px] text-brand-charcoal leading-relaxed">
-                      <span className="font-bold text-brand-clay">Final confirmation.</span> Every parent wallet balance will be set to ₦0 immediately. Escrow balances stay exactly as they are.
+                  <div className="bg-concept-mist/40 border border-concept-green/30 rounded-2xl p-4 space-y-3">
+                    <p className="font-sans text-[11px] text-concept-ink leading-relaxed">
+                      <span className="font-bold text-concept-green">Final confirmation.</span> Every parent wallet balance will be set to ₦0 immediately. Escrow balances stay exactly as they are.
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={handleWalletResetExecute}
                         disabled={walletResetRunning}
-                        className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                        className="flex-1 py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
                       >
                         {walletResetRunning ? "Resetting..." : "Yes — Reset Every Balance to ₦0"}
                       </button>
@@ -5273,7 +5273,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         type="button"
                         onClick={() => setWalletResetArmed(false)}
                         disabled={walletResetRunning}
-                        className="flex-1 py-3 bg-white border border-brand-moss/20 text-brand-moss font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                        className="flex-1 py-3 bg-white border border-concept-deep/20 text-concept-deep font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -5282,21 +5282,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 )}
 
                 {walletResetResult && (
-                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-2">
-                    <p className="font-bold text-brand-moss">
+                  <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-4 font-sans text-[11px] text-concept-ink space-y-2">
+                    <p className="font-bold text-concept-deep">
                       Reset complete: {walletResetResult.resetCount} account{walletResetResult.resetCount === 1 ? '' : 's'} zeroed · ₦{(walletResetResult.totalZeroedKobo / 100).toLocaleString()} total cleared.
                     </p>
                     {walletResetResult.accounts.length > 0 && (
                       <ul className="space-y-1">
                         {walletResetResult.accounts.map((a) => (
                           <li key={a.uid}>
-                            <span className="font-bold text-brand-moss">{a.email || a.uid}</span>: was ₦{(a.previousBalanceKobo / 100).toLocaleString()} → ₦0
+                            <span className="font-bold text-concept-deep">{a.email || a.uid}</span>: was ₦{(a.previousBalanceKobo / 100).toLocaleString()} → ₦0
                           </li>
                         ))}
                       </ul>
                     )}
                     {walletResetResult.skippedOrphans.count > 0 && (
-                      <p className="text-brand-charcoal/60">
+                      <p className="text-concept-ink/60">
                         Skipped {walletResetResult.skippedOrphans.count} orphan wallet{walletResetResult.skippedOrphans.count === 1 ? '' : 's'} (₦{(walletResetResult.skippedOrphans.totalKobo / 100).toLocaleString()}) — no matching user account, left untouched for reconciliation.
                       </p>
                     )}
@@ -5305,23 +5305,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Payment Reconciliation */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
-                  <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Reconcile a Payment</h3>
-                  <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">DATA MAINTENANCE</span>
+                  <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Reconcile a Payment</h3>
+                  <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                     For a Paystack payment that succeeded but never reached the parent's wallet — for example, a top-up whose webhook credit was parked in the wrong wallet before the identity fix. Paste the transaction reference: the server verifies the payment directly with Paystack and credits the parent's wallet through the same path the webhook uses. Safe to run twice — an already-credited payment is reported and nothing is written.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-[9px] text-brand-charcoal/50 uppercase font-bold mb-0.5">Paystack Transaction Reference</label>
+                  <label className="block text-[9px] text-concept-ink/50 uppercase font-bold mb-0.5">Paystack Transaction Reference</label>
                   <input
                     type="text"
                     placeholder="e.g. T829336365805594"
                     value={reconcileRef}
                     onChange={(e) => { setReconcileRef(e.target.value); setReconcileArmed(false); setReconcileResult(null); }}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-brand-clay text-xs font-mono"
+                    className="w-full bg-white border border-concept-deep/10 rounded-xl p-2 max-sm:min-h-[44px] focus:outline-none focus:border-concept-green text-xs font-mono"
                   />
                 </div>
 
@@ -5330,21 +5330,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     type="button"
                     onClick={() => { setReconcileArmed(true); setReconcileResult(null); }}
                     disabled={reconcileRunning || !reconcileRef.trim()}
-                    className="w-full py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-brand-clay/10 disabled:opacity-50"
+                    className="w-full py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors flex items-center justify-center gap-2 shadow-md shadow-concept-green/10 disabled:opacity-50"
                   >
                     Reconcile Payment…
                   </button>
                 ) : (
-                  <div className="bg-brand-cream/40 border border-brand-clay/30 rounded-2xl p-4 space-y-3">
-                    <p className="font-sans text-[11px] text-brand-charcoal leading-relaxed">
-                      <span className="font-bold text-brand-clay">Final confirmation.</span> Payment <span className="font-mono font-bold">{reconcileRef.trim()}</span> will be verified with Paystack and, if it succeeded, credited to the paying parent's wallet. This moves real money.
+                  <div className="bg-concept-mist/40 border border-concept-green/30 rounded-2xl p-4 space-y-3">
+                    <p className="font-sans text-[11px] text-concept-ink leading-relaxed">
+                      <span className="font-bold text-concept-green">Final confirmation.</span> Payment <span className="font-mono font-bold">{reconcileRef.trim()}</span> will be verified with Paystack and, if it succeeded, credited to the paying parent's wallet. This moves real money.
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={handlePaymentReconcile}
                         disabled={reconcileRunning}
-                        className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                        className="flex-1 py-3 bg-concept-green hover:bg-concept-deep/90 text-white font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
                       >
                         {reconcileRunning ? "Verifying..." : "Yes — Verify & Credit"}
                       </button>
@@ -5352,7 +5352,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         type="button"
                         onClick={() => setReconcileArmed(false)}
                         disabled={reconcileRunning}
-                        className="flex-1 py-3 bg-white border border-brand-moss/20 text-brand-moss font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
+                        className="flex-1 py-3 bg-white border border-concept-deep/20 text-concept-deep font-sans text-2xs font-bold uppercase tracking-wider rounded-full transition-colors disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -5361,22 +5361,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 )}
 
                 {reconcileResult && (
-                  <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 font-sans text-[11px] text-brand-charcoal space-y-1">
+                  <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-4 font-sans text-[11px] text-concept-ink space-y-1">
                     {reconcileResult.status === 'credited' && (
                       <>
-                        <p className="font-bold text-brand-moss">Payment credited.</p>
+                        <p className="font-bold text-concept-deep">Payment credited.</p>
                         <p>₦{((reconcileResult.amountKobo || 0) / 100).toLocaleString()} was credited to {reconcileResult.email || 'the parent'}'s wallet for reference <span className="font-mono">{reconcileResult.reference}</span>.{reconcileResult.reconciled ? ' The money was moved out of the stranded wallet it had been parked in.' : ''}</p>
                       </>
                     )}
                     {reconcileResult.status === 'already_credited' && (
                       <>
-                        <p className="font-bold text-brand-moss">Already credited.</p>
+                        <p className="font-bold text-concept-deep">Already credited.</p>
                         <p>This payment is already in {reconcileResult.email || 'the parent'}'s wallet. Nothing was written.</p>
                       </>
                     )}
                     {reconcileResult.status === 'flagged' && (
                       <>
-                        <p className="font-bold text-brand-clay">Flagged for manual reconciliation.</p>
+                        <p className="font-bold text-concept-green">Flagged for manual reconciliation.</p>
                         {reconcileResult.reason && (
                           <p>Reason: <span className="font-mono font-bold">{reconcileResult.reason}</span></p>
                         )}
@@ -5385,13 +5385,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     )}
                     {reconcileResult.status === 'payer_lookup_unavailable' && (
                       <>
-                        <p className="font-bold text-brand-clay">Lookup unavailable — nothing was written.</p>
+                        <p className="font-bold text-concept-green">Lookup unavailable — nothing was written.</p>
                         <p>{reconcileResult.message}</p>
                       </>
                     )}
                     {(reconcileResult.status === 'not_successful' || reconcileResult.status === 'not_found' || reconcileResult.status === 'dva_out_of_scope' || reconcileResult.status === 'booked') && (
                       <>
-                        <p className="font-bold text-brand-moss">No credit made.</p>
+                        <p className="font-bold text-concept-deep">No credit made.</p>
                         <p>{reconcileResult.message}</p>
                       </>
                     )}
@@ -5400,33 +5400,33 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               </div>
 
               {/* Refund Calculator */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">REFUND ESTIMATOR</span>
-                <h3 className="font-heading font-bold text-base text-brand-moss">Refund Amount Calculator</h3>
+              <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">REFUND ESTIMATOR</span>
+                <h3 className="font-heading font-bold text-base text-concept-deep">Refund Amount Calculator</h3>
                 <div className="space-y-3 font-sans text-xs">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Lesson Cost (NGN)</label>
+                      <label className="block text-[8px] font-mono text-concept-ink/50 uppercase mb-1">Lesson Cost (NGN)</label>
                       <input 
                         type="number" 
                         value={refundCalcCost}
                         onChange={(e) => setRefundCalcCost(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
+                        className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[8px] font-mono text-brand-charcoal/50 uppercase mb-1">Deduction Fee (%)</label>
+                      <label className="block text-[8px] font-mono text-concept-ink/50 uppercase mb-1">Deduction Fee (%)</label>
                       <input 
                         type="number" 
                         value={refundCalcDeduct}
                         onChange={(e) => setRefundCalcDeduct(e.target.value)}
-                        className="w-full bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-2 focus:outline-none"
+                        className="w-full bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-3 py-2 focus:outline-none"
                       />
                     </div>
                   </div>
-                  <div className="bg-brand-cream/50 border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center">
-                    <span className="font-bold text-[10px] text-brand-moss">Estimated Net Refund:</span>
-                    <span className="font-heading font-bold text-sm text-brand-clay">₦{refundCalcResult.toLocaleString()}</span>
+                  <div className="bg-concept-mist/50 border border-concept-deep/10 rounded-xl p-3 flex justify-between items-center">
+                    <span className="font-bold text-[10px] text-concept-deep">Estimated Net Refund:</span>
+                    <span className="font-heading font-bold text-sm text-concept-green">₦{refundCalcResult.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
@@ -5434,11 +5434,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             {/* Clear Test Parents — moved from the Parents registry
                 header (Phase 2 demotion): a rare maintenance action,
                 not a registry action */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
+            <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-4">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block">DATA MAINTENANCE</span>
-                <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">Clear Test Parents</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">DATA MAINTENANCE</span>
+                <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">Clear Test Parents</h3>
+                <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed">
                   Removes legacy mock/test parent accounts. The server only deletes test-pattern records and requires an explicit confirmation first — real parent accounts are never touched by this tool.
                 </p>
               </div>
@@ -5457,41 +5457,41 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {/* VIEW EMAIL PREVIEW MODAL */}
       {selectedViewEmail && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-2xs" onClick={() => setSelectedViewEmail(null)} />
-          <div className="relative bg-white border border-brand-moss/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-2xl p-5 sm:p-8 shadow-2xl z-10 font-sans text-xs max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start mb-6 pb-2 border-b border-brand-moss/10">
+          <div className="absolute inset-0 bg-concept-ink/60 backdrop-blur-2xs" onClick={() => setSelectedViewEmail(null)} />
+          <div className="relative bg-white border border-concept-deep/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-2xl p-5 sm:p-8 shadow-2xl z-10 font-sans text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-6 pb-2 border-b border-concept-deep/10">
               <div>
-                <span className="font-mono text-[8px] uppercase tracking-wider text-brand-clay block font-bold">
+                <span className="font-mono text-[8px] uppercase tracking-wider text-concept-green block font-bold">
                   TRANSACTIONAL EMAIL SYSTEM PREVIEW
                 </span>
-                <h3 className="font-heading font-bold text-base text-brand-moss mt-0.5">
+                <h3 className="font-heading font-bold text-base text-concept-deep mt-0.5">
                   Audit Log Details
                 </h3>
               </div>
               <button 
                 onClick={() => setSelectedViewEmail(null)} 
-                className="text-brand-clay hover:underline font-mono text-[10px] font-bold"
+                className="text-concept-green hover:underline font-mono text-[10px] font-bold"
               >
                 Close Details
               </button>
             </div>
 
             {/* Email card mock */}
-            <div className="border border-brand-moss/10 rounded-2xl p-6 bg-brand-cream/10 space-y-4">
-              <div className="space-y-1 font-mono text-[10px] border-b border-brand-moss/5 pb-3">
-                <div><span className="text-brand-charcoal/40">ID:</span> <span className="text-brand-moss font-bold">{selectedViewEmail.id}</span></div>
-                <div><span className="text-brand-charcoal/40">FROM:</span> <span className="text-brand-moss">{selectedViewEmail.from || 'EduVista Africa <support@eduvistar.com>'}</span></div>
-                <div><span className="text-brand-charcoal/40">TO:</span> <span className="text-brand-moss font-bold">{selectedViewEmail.to}</span></div>
-                <div><span className="text-brand-charcoal/40">SUBJECT:</span> <span className="text-brand-clay font-bold">{selectedViewEmail.subject}</span></div>
-                <div><span className="text-brand-charcoal/40">DATE:</span> <span className="text-brand-charcoal">{new Date(selectedViewEmail.sentAt).toLocaleString()}</span></div>
-                <div><span className="text-brand-charcoal/40">TEMPLATE:</span> <span className="text-brand-charcoal/60 uppercase">{selectedViewEmail.template}</span></div>
+            <div className="border border-concept-deep/10 rounded-2xl p-6 bg-concept-mist/10 space-y-4">
+              <div className="space-y-1 font-mono text-[10px] border-b border-concept-deep/5 pb-3">
+                <div><span className="text-concept-ink/40">ID:</span> <span className="text-concept-deep font-bold">{selectedViewEmail.id}</span></div>
+                <div><span className="text-concept-ink/40">FROM:</span> <span className="text-concept-deep">{selectedViewEmail.from || 'EduVista Africa <support@eduvistar.com>'}</span></div>
+                <div><span className="text-concept-ink/40">TO:</span> <span className="text-concept-deep font-bold">{selectedViewEmail.to}</span></div>
+                <div><span className="text-concept-ink/40">SUBJECT:</span> <span className="text-concept-green font-bold">{selectedViewEmail.subject}</span></div>
+                <div><span className="text-concept-ink/40">DATE:</span> <span className="text-concept-ink">{new Date(selectedViewEmail.sentAt).toLocaleString()}</span></div>
+                <div><span className="text-concept-ink/40">TEMPLATE:</span> <span className="text-concept-ink/60 uppercase">{selectedViewEmail.template}</span></div>
                 {selectedViewEmail.messageId && (
-                  <div><span className="text-brand-charcoal/40">SMTP ID:</span> <span className="text-brand-moss font-bold">{selectedViewEmail.messageId}</span></div>
+                  <div><span className="text-concept-ink/40">SMTP ID:</span> <span className="text-concept-deep font-bold">{selectedViewEmail.messageId}</span></div>
                 )}
               </div>
 
               {/* Email Content body */}
-              <div className="bg-white border border-brand-moss/5 rounded-xl p-6 text-xs text-brand-charcoal leading-relaxed whitespace-pre-wrap font-sans max-h-[300px] overflow-y-auto">
+              <div className="bg-white border border-concept-deep/5 rounded-xl p-6 text-xs text-concept-ink leading-relaxed whitespace-pre-wrap font-sans max-h-[300px] overflow-y-auto">
                 {selectedViewEmail.body}
               </div>
             </div>
@@ -5499,7 +5499,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="flex justify-end gap-3 mt-6">
               <button 
                 onClick={() => setSelectedViewEmail(null)}
-                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md"
+                className="py-2.5 px-6 bg-concept-green hover:bg-concept-deep/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md"
               >
                 Close Preview
               </button>
@@ -5512,18 +5512,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {activeSubSection === 'people' && peopleTab === 'parents' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">
+                <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold">
                   REGISTRY & DATA MANAGEMENT
                 </span>
                 <span className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-[9px] font-mono px-2 py-0.5 rounded-full font-bold">
                   NDPR & GDPR Compliant
                 </span>
               </div>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Registered Parents</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xl">
+              <h3 className="font-heading font-bold text-2xl text-concept-deep mt-1">Registered Parents</h3>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1 max-w-xl">
                 Inspect parent accounts and export the registry to CSV. Teachers live in the Teachers list above — one list, one place.
               </p>
             </div>
@@ -5532,7 +5532,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <button
                 type="button"
                 onClick={downloadParentsCsv}
-                className="py-2.5 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-brand-clay/20 transition-all cursor-pointer"
+                className="py-2.5 px-4 rounded-full bg-concept-green hover:bg-concept-deep/90 text-white font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-concept-green/20 transition-all cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download Parents (CSV)</span>
@@ -5540,7 +5540,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <button
                 type="button"
                 onClick={fetchAdminData}
-                className="p-2.5 rounded-full border border-brand-moss/15 hover:bg-brand-moss/5 text-brand-moss transition-colors cursor-pointer"
+                className="p-2.5 rounded-full border border-concept-deep/15 hover:bg-concept-deep/5 text-concept-deep transition-colors cursor-pointer"
                 title="Refresh user data"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -5549,18 +5549,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           </div>
 
           {/* Search Bar */}
-          <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold">
+          <div className="bg-white border border-concept-deep/10 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-concept-ink/50 font-bold">
               {parentsList.length} registered parents
             </span>
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-brand-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-concept-ink/40 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
                 placeholder="Search parents by name, email, phone..."
-                className="w-full bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-9 pr-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none focus:border-brand-clay"
+                className="w-full bg-concept-mist/30 border border-concept-deep/15 rounded-xl pl-9 pr-3 py-2 max-sm:min-h-[44px] text-xs focus:outline-none focus:border-concept-green"
               />
             </div>
           </div>
@@ -5569,10 +5569,10 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {(
             <div className="space-y-4">
               {filteredParents.length === 0 ? (
-                <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-12 text-center space-y-3 font-sans">
-                  <Users className="w-10 h-10 text-brand-moss/30 mx-auto" />
-                  <h4 className="font-heading font-bold text-lg text-brand-moss">No Registered Parents Found</h4>
-                  <p className="text-xs text-brand-charcoal/60 max-w-sm mx-auto">
+                <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-12 text-center space-y-3 font-sans">
+                  <Users className="w-10 h-10 text-concept-deep/30 mx-auto" />
+                  <h4 className="font-heading font-bold text-lg text-concept-deep">No Registered Parents Found</h4>
+                  <p className="text-xs text-concept-ink/60 max-w-sm mx-auto">
                     New parents who create an account or request a tutor will automatically appear here with their verified credentials.
                   </p>
                 </div>
@@ -5581,11 +5581,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   {filteredParents.map((parent) => (
                     <div
                       key={parent.uid}
-                      className="bg-white border border-brand-moss/10 rounded-2xl p-5 shadow-xs hover:border-brand-clay/30 hover:shadow-md transition-all flex flex-col justify-between"
+                      className="bg-white border border-concept-deep/10 rounded-2xl p-5 shadow-xs hover:border-concept-green/30 hover:shadow-md transition-all flex flex-col justify-between"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="w-10 h-10 rounded-full bg-brand-moss/10 text-brand-moss flex items-center justify-center font-heading font-bold text-sm shrink-0">
+                          <div className="w-10 h-10 rounded-full bg-concept-green/10 text-concept-deep flex items-center justify-center font-heading font-bold text-sm shrink-0">
                             {parent.name?.charAt(0) || 'P'}
                           </div>
                           <span className="font-mono text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
@@ -5594,25 +5594,25 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </div>
 
                         <div>
-                          <h4 className="font-heading font-bold text-base text-brand-moss truncate">{parent.name}</h4>
-                          <span className="font-mono text-[11px] text-brand-charcoal/60 block truncate">{parent.email || 'No email provided'}</span>
+                          <h4 className="font-heading font-bold text-base text-concept-deep truncate">{parent.name}</h4>
+                          <span className="font-mono text-[11px] text-concept-ink/60 block truncate">{parent.email || 'No email provided'}</span>
                           {parent.phone && parent.phone !== 'Not provided' && (
-                            <span className="font-mono text-[10px] text-brand-clay block mt-0.5">{parent.phone}</span>
+                            <span className="font-mono text-[10px] text-concept-green block mt-0.5">{parent.phone}</span>
                           )}
                         </div>
 
-                        <div className="pt-2 border-t border-brand-moss/5 space-y-1.5 font-sans text-xs">
-                          <div className="flex justify-between items-center text-brand-charcoal/70">
+                        <div className="pt-2 border-t border-concept-deep/5 space-y-1.5 font-sans text-xs">
+                          <div className="flex justify-between items-center text-concept-ink/70">
                             <span className="text-[11px]">Enrolled Students:</span>
-                            <span className="font-bold text-brand-moss">
+                            <span className="font-bold text-concept-deep">
                               {Array.isArray(parent.students) && parent.students.length > 0 ? parent.students.join(', ') : 'None registered yet'}
                             </span>
                           </div>
-                          <div className="flex justify-between items-center text-brand-charcoal/70">
+                          <div className="flex justify-between items-center text-concept-ink/70">
                             <span className="text-[11px]">Total Bookings:</span>
-                            <span className="font-bold text-brand-moss">{parent.totalBookings || 0}</span>
+                            <span className="font-bold text-concept-deep">{parent.totalBookings || 0}</span>
                           </div>
-                          <div className="flex justify-between items-center text-brand-charcoal/70">
+                          <div className="flex justify-between items-center text-concept-ink/70">
                             <span className="text-[11px]">Wallet Balance:</span>
                             <span className="font-mono font-bold text-emerald-700">
                               ₦{(parent.walletBalance ? Math.round(parent.walletBalance / 100) : 0).toLocaleString()}
@@ -5621,13 +5621,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-brand-moss/5 mt-4 flex items-center justify-between text-[10px] font-mono text-brand-charcoal/50">
+                      <div className="pt-3 border-t border-concept-deep/5 mt-4 flex items-center justify-between text-[10px] font-mono text-concept-ink/50">
                         <span>Joined: {parent.createdAt ? new Date(parent.createdAt).toLocaleDateString() : 'Active'}</span>
                         <span className="text-emerald-700 font-bold">NDPR Protected</span>
                       </div>
 
                       {parent.uid !== currentUser?.uid && (
-                        <div className="pt-3 mt-3 border-t border-brand-moss/5 flex justify-end">
+                        <div className="pt-3 mt-3 border-t border-concept-deep/5 flex justify-end">
                           <button
                             type="button"
                             disabled={deletingUserUid === parent.uid}
@@ -5654,18 +5654,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       {activeSubSection === 'requests' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-6 sm:p-8 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold">
+                <span className="font-mono text-[9px] uppercase tracking-widest text-concept-green font-bold">
                   CONCIERGE INTAKE ENGINE
                 </span>
-                <span className="bg-brand-clay/10 text-brand-clay text-[9px] font-mono px-2 py-0.5 rounded-full font-bold">
+                <span className="bg-concept-gold/10 text-concept-green text-[9px] font-mono px-2 py-0.5 rounded-full font-bold">
                   {tutorRequests.filter(r => r.status === 'Pending Match').length} Awaiting Match
                 </span>
               </div>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss mt-1">Parent Tutor Matching CRM</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-xl">
+              <h3 className="font-heading font-bold text-2xl text-concept-deep mt-1">Parent Tutor Matching CRM</h3>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1 max-w-xl">
                 Match incoming parent requests with verified educators for home lessons and global virtual classes. Dispatch 1-click WhatsApp proposals.
               </p>
             </div>
@@ -5674,7 +5674,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <button
                 type="button"
                 onClick={fetchTutorRequests}
-                className="py-2.5 px-4 max-sm:min-h-[44px] rounded-full border border-brand-moss/15 hover:bg-brand-moss/5 text-brand-moss font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                className="py-2.5 px-4 max-sm:min-h-[44px] rounded-full border border-concept-deep/15 hover:bg-concept-deep/5 text-concept-deep font-mono text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingRequests ? 'animate-spin' : ''}`} />
                 <span>Refresh Feed</span>
@@ -5698,8 +5698,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                 onClick={() => setConciergeStatusFilter(tab.id)}
                 className={`py-1.5 px-4 shrink-0 whitespace-nowrap max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-200 cursor-pointer ${
                   conciergeStatusFilter === tab.id
-                    ? 'bg-brand-moss text-white shadow-xs'
-                    : 'bg-white hover:bg-brand-cream border border-brand-moss/10 text-brand-charcoal/70'
+                    ? 'bg-concept-green text-white shadow-xs'
+                    : 'bg-white hover:bg-concept-mist border border-concept-deep/10 text-concept-ink/70'
                 }`}
               >
                 {tab.label}
@@ -5709,12 +5709,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
           {/* Requests Grid / Empty State */}
           {tutorRequests.length === 0 ? (
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-12 text-center max-w-md mx-auto shadow-sm">
-              <div className="w-14 h-14 rounded-full bg-brand-clay/10 text-brand-clay flex items-center justify-center mx-auto mb-3">
+            <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-12 text-center max-w-md mx-auto shadow-sm">
+              <div className="w-14 h-14 rounded-full bg-concept-gold/10 text-concept-green flex items-center justify-center mx-auto mb-3">
                 <Users className="w-7 h-7" />
               </div>
-              <h4 className="font-heading font-bold text-base text-brand-moss mb-1">No Tutor Requests Yet</h4>
-              <p className="font-sans text-xs text-brand-charcoal/60 leading-relaxed mb-4">
+              <h4 className="font-heading font-bold text-base text-concept-deep mb-1">No Tutor Requests Yet</h4>
+              <p className="font-sans text-xs text-concept-ink/60 leading-relaxed mb-4">
                 Parent intake requests submitted via the "Request a Tutor" concierge wizard will appear here in real time.
               </p>
             </div>
@@ -5738,27 +5738,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       key={req.id} 
                       className={`bg-white border rounded-[2rem] p-6 shadow-sm space-y-4 transition-all ${
                         req.status === 'Pending Match' 
-                          ? 'border-brand-clay/40 ring-1 ring-brand-clay/10' 
-                          : 'border-brand-moss/10'
+                          ? 'border-concept-green/40 ring-1 ring-concept-green/10' 
+                          : 'border-concept-deep/10'
                       }`}
                     >
                       {/* Top Row: Parent Name & Status */}
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 font-bold">
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 font-bold">
                               {req.id}
                             </span>
-                            <span className="text-brand-charcoal/20">·</span>
-                            <span className="font-mono text-[9px] text-brand-charcoal/50">
+                            <span className="text-concept-ink/20">·</span>
+                            <span className="font-mono text-[9px] text-concept-ink/50">
                               {new Date(req.createdAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </span>
                             {(() => {
                               const age = requestAge(req);
                               return age.label ? (
                                 <>
-                                  <span className="text-brand-charcoal/20">·</span>
-                                  <span className="font-mono text-[9px] text-brand-charcoal/50 flex items-center gap-1">
+                                  <span className="text-concept-ink/20">·</span>
+                                  <span className="font-mono text-[9px] text-concept-ink/50 flex items-center gap-1">
                                     <Clock className="w-3 h-3" /> {age.label}
                                   </span>
                                   {age.overdue && (
@@ -5770,11 +5770,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               ) : null;
                             })()}
                           </div>
-                          <h4 className="font-heading font-bold text-lg text-brand-moss mt-0.5">{req.parentName}</h4>
-                          <span className="font-sans text-xs text-brand-charcoal/70 flex items-center gap-1.5 mt-0.5">
+                          <h4 className="font-heading font-bold text-lg text-concept-deep mt-0.5">{req.parentName}</h4>
+                          <span className="font-sans text-xs text-concept-ink/70 flex items-center gap-1.5 mt-0.5">
                             <Phone className="w-3.5 h-3.5 text-emerald-600" />
                             <b>{req.phone}</b>
-                            {req.email && <span className="text-brand-charcoal/40">({req.email})</span>}
+                            {req.email && <span className="text-concept-ink/40">({req.email})</span>}
                           </span>
                         </div>
 
@@ -5810,38 +5810,38 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       </div>
 
                       {/* Request Specs Matrix */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-3.5 text-xs font-sans">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-concept-mist/40 border border-concept-deep/10 rounded-2xl p-3.5 text-xs font-sans">
                         <div>
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Grade / Stage</span>
-                          <span className="font-bold text-brand-moss">{levelLabel(req.studentClass) || 'Primary / Secondary'}</span>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Grade / Stage</span>
+                          <span className="font-bold text-concept-deep">{levelLabel(req.studentClass) || 'Primary / Secondary'}</span>
                         </div>
                         <div>
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Delivery Mode</span>
-                          <span className="font-bold text-brand-clay flex items-center gap-1">
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Delivery Mode</span>
+                          <span className="font-bold text-concept-green flex items-center gap-1">
                             {req.lessonMode?.includes('Home') ? '🏡 Home Lessons' : '💻 Online Classes'}
                           </span>
                         </div>
                         <div>
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Schedule</span>
-                          <span className="font-bold text-brand-moss">{req.frequency || '3 days/week'}</span>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Schedule</span>
+                          <span className="font-bold text-concept-deep">{req.frequency || '3 days/week'}</span>
                         </div>
                         <div>
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Curriculum</span>
-                          <span className="font-bold text-brand-moss">{req.curriculum ? curriculumLabel(req.curriculum) : 'Not specified'}</span>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Curriculum</span>
+                          <span className="font-bold text-concept-deep">{req.curriculum ? curriculumLabel(req.curriculum) : 'Not specified'}</span>
                         </div>
                         {req.yearGroupLabel && (
                           <div>
-                            <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Class / Year Group</span>
-                            <span className="font-bold text-brand-moss">{req.yearGroupLabel}</span>
+                            <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Class / Year Group</span>
+                            <span className="font-bold text-concept-deep">{req.yearGroupLabel}</span>
                           </div>
                         )}
                         <div>
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Requester Timezone</span>
-                          <span className="font-bold text-brand-moss">{req.timezone || 'Africa/Lagos'}</span>
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Requester Timezone</span>
+                          <span className="font-bold text-concept-deep">{req.timezone || 'Africa/Lagos'}</span>
                         </div>
                         <div className="col-span-2 sm:col-span-3">
-                          <span className="font-mono text-[8px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">Location Hub / Neighborhood</span>
-                          <span className="text-brand-charcoal/80 font-medium">
+                          <span className="font-mono text-[8px] uppercase tracking-wider text-concept-ink/50 block font-bold">Location Hub / Neighborhood</span>
+                          <span className="text-concept-ink/80 font-medium">
                             {req.locationCity} {req.locationArea ? `(${req.locationArea})` : ''}
                           </span>
                         </div>
@@ -5849,12 +5849,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                       {/* Subjects Pills */}
                       <div>
-                        <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold mb-1.5">
+                        <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block font-bold mb-1.5">
                           Requested Subjects:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {(Array.isArray(req.subjects) ? req.subjects : [req.subjects]).map((sub, sIdx) => (
-                            <span key={sIdx} className="bg-brand-moss/10 text-brand-moss px-2.5 py-0.5 rounded-full text-xs font-bold">
+                            <span key={sIdx} className="bg-concept-green/10 text-concept-deep px-2.5 py-0.5 rounded-full text-xs font-bold">
                               {sub}
                             </span>
                           ))}
@@ -5863,7 +5863,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                       {/* Special Notes / Learning Goals */}
                       {req.notes && (
-                        <div className="bg-white border border-brand-moss/10 rounded-xl p-3 text-xs font-sans text-brand-charcoal/80 italic">
+                        <div className="bg-white border border-concept-deep/10 rounded-xl p-3 text-xs font-sans text-concept-ink/80 italic">
                           "{req.notes}"
                         </div>
                       )}
@@ -5875,11 +5875,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       {Array.isArray(req.matches) && req.matches.length > 0 && (
                         <div className="bg-emerald-50/60 border border-emerald-600/15 rounded-2xl p-4 space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="font-heading font-bold text-[11px] text-brand-moss uppercase tracking-wider flex items-center gap-1.5">
+                            <span className="font-heading font-bold text-[11px] text-concept-deep uppercase tracking-wider flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                               Smart Matches ({req.matches.length})
                             </span>
-                            <span className="font-mono text-[8px] text-brand-charcoal/45 uppercase tracking-wider">
+                            <span className="font-mono text-[8px] text-concept-ink/45 uppercase tracking-wider">
                               Ranked at submission{req.matchedAt ? ` · ${new Date(req.matchedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
                             </span>
                           </div>
@@ -5887,11 +5887,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             {req.matches.map((m, mIdx) => {
                               const isAssigned = req.assignedTeacherId === m.teacherId;
                               return (
-                                <div key={m.teacherId} className={`bg-white border rounded-xl p-3 flex items-start gap-3 ${isAssigned ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-brand-moss/10'}`}>
-                                  <span className="font-mono text-[10px] font-bold text-brand-charcoal/40 mt-0.5">#{mIdx + 1}</span>
+                                <div key={m.teacherId} className={`bg-white border rounded-xl p-3 flex items-start gap-3 ${isAssigned ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-concept-deep/10'}`}>
+                                  <span className="font-mono text-[10px] font-bold text-concept-ink/40 mt-0.5">#{mIdx + 1}</span>
                                   <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-heading font-bold text-xs text-brand-moss">{m.name}</span>
+                                      <span className="font-heading font-bold text-xs text-concept-deep">{m.name}</span>
                                       <span className={`font-mono text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wide ${
                                         m.grade === 'Grade A'
                                           ? 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -5906,11 +5906,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                           Application incomplete
                                         </span>
                                       )}
-                                      <span className="font-mono text-[9px] text-brand-charcoal/45">
+                                      <span className="font-mono text-[9px] text-concept-ink/45">
                                         Score {m.score}/100{m.rate ? ` · ₦${Number(m.rate).toLocaleString()}/hr` : ''}
                                       </span>
                                     </div>
-                                    <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-0.5 leading-relaxed">
+                                    <span className="font-sans text-[10px] text-concept-ink/60 block mt-0.5 leading-relaxed">
                                       {(m.reasons || []).join(' · ')}
                                     </span>
                                   </div>
@@ -5928,7 +5928,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                     <button
                                       type="button"
                                       onClick={() => handleAssignTutor(req.id, m.teacherId)}
-                                      className="shrink-0 py-1.5 px-3 rounded-full bg-brand-moss hover:bg-brand-moss/90 text-white font-heading font-bold text-[9px] uppercase tracking-wider transition-all cursor-pointer"
+                                      className="shrink-0 py-1.5 px-3 rounded-full bg-concept-green hover:bg-concept-deep/90 text-white font-heading font-bold text-[9px] uppercase tracking-wider transition-all cursor-pointer"
                                     >
                                       Assign
                                     </button>
@@ -5938,7 +5938,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             })}
                           </div>
                           {req.assignedTeacherId && (
-                            <span className="font-mono text-[8px] text-brand-charcoal/45 block">
+                            <span className="font-mono text-[8px] text-concept-ink/45 block">
                               {req.matchApprovalStatus === 'Awaiting Approval' ? 'Match proposed' : 'Assignment recorded'}{req.assignedAt ? ` · ${new Date(req.assignedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}{req.matchApprovalStatus === 'Approved' && req.matchApprovedAt ? ` · Match approved ${new Date(req.matchApprovedAt).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
                             </span>
                           )}
@@ -5964,18 +5964,18 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
                                 Home Lessons Match — Approval Required
                               </span>
-                              <span className="font-mono text-[8px] text-brand-charcoal/45 uppercase tracking-wider">
+                              <span className="font-mono text-[8px] text-concept-ink/45 uppercase tracking-wider">
                                 Tutor &amp; parent not yet notified
                               </span>
                             </div>
                             <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
-                              <span className="text-brand-charcoal/70">Proposed tutor:</span>
-                              <span className="font-heading font-bold text-brand-moss">{proposedName}</span>
+                              <span className="text-concept-ink/70">Proposed tutor:</span>
+                              <span className="font-heading font-bold text-concept-deep">{proposedName}</span>
                               <a
                                 href={`https://eduvistar.com/teacher/${proposedProfileId}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-clay hover:underline"
+                                className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-concept-green hover:underline"
                               >
                                 View Profile <ExternalLink className="w-3 h-3" />
                               </a>
@@ -6006,7 +6006,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   value={disapproveReason}
                                   onChange={(e) => setDisapproveReason(e.target.value)}
                                   placeholder="Reason for disapproving this match (required — recorded with the decision)"
-                                  className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-brand-charcoal outline-none focus:border-rose-400"
+                                  className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-concept-ink outline-none focus:border-rose-400"
                                 />
                                 <div className="flex flex-wrap gap-2">
                                   <button
@@ -6021,7 +6021,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <button
                                     type="button"
                                     onClick={() => { setDisapproveBoxFor(null); setDisapproveReason(''); }}
-                                    className="py-2 px-3 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
+                                    className="py-2 px-3 rounded-full border border-concept-deep/20 hover:bg-concept-deep/5 text-concept-deep font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -6064,7 +6064,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       })()}
 
                       {/* Actions Strip */}
-                      <div className="pt-2 border-t border-brand-moss/10 flex flex-wrap items-center justify-between gap-3">
+                      <div className="pt-2 border-t border-concept-deep/10 flex flex-wrap items-center justify-between gap-3">
                         <button
                           type="button"
                           onClick={() => {
@@ -6081,7 +6081,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               setSelectedTutorsForProposal(smartIds.length > 0 ? smartIds : matchedTeachers.map(t => t.id || t.uid));
                             }
                           }}
-                          className="py-2 px-4 rounded-full bg-brand-clay text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 hover:bg-brand-clay/90 transition-all shadow-xs cursor-pointer"
+                          className="py-2 px-4 rounded-full bg-concept-green text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1.5 hover:bg-concept-deep/90 transition-all shadow-xs cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>{isMatchingThis ? 'Hide Match Panel' : 'Manual Tutor Search'}</span>
@@ -6129,7 +6129,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             value={declineReason}
                             onChange={(e) => setDeclineReason(e.target.value)}
                             placeholder="Reason for declining this request (required — recorded with the decision, not sent to the parent)"
-                            className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-brand-charcoal outline-none focus:border-rose-400"
+                            className="w-full bg-white border border-rose-300/60 rounded-xl px-3.5 py-2.5 text-xs font-sans text-concept-ink outline-none focus:border-rose-400"
                           />
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -6144,7 +6144,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <button
                               type="button"
                               onClick={() => { setDeclineBoxFor(null); setDeclineReason(''); }}
-                              className="py-2 px-3 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
+                              className="py-2 px-3 rounded-full border border-concept-deep/20 hover:bg-concept-deep/5 text-concept-deep font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -6154,12 +6154,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                       {/* Matching Drawer */}
                       {isMatchingThis && (
-                        <div className="bg-brand-cream/50 border border-brand-clay/20 rounded-2xl p-4 space-y-3 animate-fade-in mt-3">
+                        <div className="bg-concept-mist/50 border border-concept-green/20 rounded-2xl p-4 space-y-3 animate-fade-in mt-3">
                           <div className="flex justify-between items-center">
-                            <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">
+                            <span className="font-heading font-bold text-xs text-concept-deep uppercase tracking-wider">
                               Manual Subject Matches ({matchedTeachers.length})
                             </span>
-                            <span className="font-mono text-[9px] text-brand-charcoal/50">
+                            <span className="font-mono text-[9px] text-concept-ink/50">
                               Select tutors to include in proposal
                             </span>
                           </div>
@@ -6179,27 +6179,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   }}
                                   className={`p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
                                     isPicked 
-                                      ? 'bg-white border-brand-clay ring-1 ring-brand-clay shadow-xs' 
-                                      : 'bg-white/60 border-brand-moss/10 hover:border-brand-moss/30'
+                                      ? 'bg-white border-concept-green ring-1 ring-concept-green shadow-xs' 
+                                      : 'bg-white/60 border-concept-deep/10 hover:border-concept-deep/30'
                                   }`}
                                 >
                                   <img
                                     src={getTeacherAvatar(t.avatar, t.name)}
                                     alt={t.name}
-                                    className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-brand-moss/10 shrink-0"
+                                    className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-concept-deep/10 shrink-0"
                                     onError={handleAvatarError(t.name)}
                                   />
                                   <div className="min-w-0 flex-1 text-left">
-                                    <h5 className="font-heading font-bold text-xs text-brand-moss truncate">{t.name}</h5>
-                                    <span className="text-[10px] text-brand-clay font-bold block">
+                                    <h5 className="font-heading font-bold text-xs text-concept-deep truncate">{t.name}</h5>
+                                    <span className="text-[10px] text-concept-green font-bold block">
                                       ₦{(Number(t.rate) / 100).toLocaleString()}/hr · {(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ (${t.reviewsCount} review${t.reviewsCount === 1 ? '' : 's'})` : 'No reviews yet'}
                                     </span>
-                                    <span className="text-[9px] text-brand-charcoal/50 truncate block">
+                                    <span className="text-[9px] text-concept-ink/50 truncate block">
                                       {Array.isArray(t.subjects) ? t.subjects.slice(0, 2).join(', ') : t.subjects}
                                     </span>
                                   </div>
                                   <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                                    isPicked ? 'bg-brand-clay border-brand-clay text-white' : 'border-brand-moss/30'
+                                    isPicked ? 'bg-concept-green border-concept-green text-white' : 'border-concept-deep/30'
                                   }`}>
                                     {isPicked && <Check className="w-2.5 h-2.5" />}
                                   </div>
@@ -6214,7 +6214,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             const proposalMsg = `Hello ${req.parentName}! This is EduVista Africa Academic Advisors following up on your request for private tutoring in ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.lessonMode} - ${req.studentClass}).\n\nWe have audited and matched these verified educators for your child:\n\n${pickedTutorObjects.map((t, i) => `${i + 1}. *${t.name}* (${(t.reviewsCount > 0 && t.rating != null) ? `${Number(t.rating).toFixed(1)}★ from ${t.reviewsCount} parent review${t.reviewsCount === 1 ? '' : 's'} · ` : ''}verified educator)\n   Specializes in: ${Array.isArray(t.subjects) ? t.subjects.slice(0, 3).join(', ') : t.subjects}\n   Rate: ₦${(Number(t.rate) / 100).toLocaleString()}/hr (payment held in escrow)\n   Profile: https://eduvistar.com/teacher/${t.username || t.uid}\n`).join('\n')}\nWould you like us to schedule your child's 1st lesson test-drive?`;
 
                             return (
-                              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-moss/10">
+                              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-concept-deep/10">
                                 <a
                                   href={`https://wa.me/${phoneClean}?text=${encodeURIComponent(proposalMsg)}`}
                                   target="_blank"
@@ -6229,7 +6229,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <button
                                   type="button"
                                   onClick={() => handleUpdateRequestStatus(req.id, 'Matched', selectedTutorsForProposal)}
-                                  className="py-2 px-3 rounded-full border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
+                                  className="py-2 px-3 rounded-full border border-concept-deep/20 hover:bg-concept-deep/5 text-concept-deep font-mono text-[9px] uppercase tracking-wider font-bold cursor-pointer"
                                 >
                                   Mark as Matched
                                 </button>
@@ -6255,51 +6255,51 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           contains the certificate alone. */}
       {certData && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/50 backdrop-blur-xs" onClick={() => setCertData(null)} />
-          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2rem] p-6 w-full max-w-3xl relative z-10 shadow-2xl max-h-[92vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-concept-ink/50 backdrop-blur-xs" onClick={() => setCertData(null)} />
+          <div className="bg-concept-mist border border-concept-deep/10 rounded-[2rem] p-6 w-full max-w-3xl relative z-10 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div
               id="academy-certificate-print"
-              className="bg-[#FAF8F5] text-brand-charcoal border-8 border-brand-clay rounded-[2rem] p-8 md:p-12 relative"
+              className="bg-[#FAF8F5] text-concept-ink border-8 border-concept-green rounded-[2rem] p-8 md:p-12 relative"
               style={{ borderStyle: 'double' }}
             >
-              <div className="absolute top-5 left-5 right-5 bottom-5 border border-brand-moss/10 pointer-events-none" />
+              <div className="absolute top-5 left-5 right-5 bottom-5 border border-concept-deep/10 pointer-events-none" />
               <div className="text-center space-y-5 relative z-10">
-                <span className="font-mono text-[10px] tracking-widest text-brand-clay font-bold block uppercase">
+                <span className="font-mono text-[10px] tracking-widest text-concept-green font-bold block uppercase">
                   EduVista Africa
                 </span>
-                <h3 className="font-heading font-extrabold text-2xl md:text-3xl text-brand-moss tracking-tight uppercase leading-snug">
+                <h3 className="font-heading font-extrabold text-2xl md:text-3xl text-concept-deep tracking-tight uppercase leading-snug">
                   {certData.programme}
                 </h3>
-                <p className="font-sans text-xs italic text-brand-charcoal/60">
+                <p className="font-sans text-xs italic text-concept-ink/60">
                   This certificate of completion is proudly awarded to
                 </p>
-                <div className="py-2 border-b-2 border-brand-clay/40 max-w-md mx-auto">
-                  <h4 className="font-heading font-bold text-2xl md:text-3xl text-brand-moss tracking-tight">
+                <div className="py-2 border-b-2 border-concept-green/40 max-w-md mx-auto">
+                  <h4 className="font-heading font-bold text-2xl md:text-3xl text-concept-deep tracking-tight">
                     {certData.teacherName}
                   </h4>
                 </div>
-                <p className="font-sans text-[11px] text-brand-charcoal/80 leading-relaxed max-w-lg mx-auto">
+                <p className="font-sans text-[11px] text-concept-ink/80 leading-relaxed max-w-lg mx-auto">
                   For successfully completing all {certData.totalModules} modules of the {certData.programme}:
                 </p>
-                <ul className="font-sans text-[11px] text-brand-charcoal/80 space-y-1 max-w-md mx-auto text-left inline-block">
+                <ul className="font-sans text-[11px] text-concept-ink/80 space-y-1 max-w-md mx-auto text-left inline-block">
                   {certData.modules.map((m) => (
                     <li key={m.id}>Module {m.id}: {m.title}</li>
                   ))}
                 </ul>
-                <div className="pt-6 border-t border-brand-moss/10 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[9px] text-brand-charcoal/60 text-left">
+                <div className="pt-6 border-t border-concept-deep/10 flex flex-col sm:flex-row justify-between gap-3 font-mono text-[9px] text-concept-ink/60 text-left">
                   <div>
                     DATE COMPLETED:{' '}
-                    <span className="font-bold text-brand-charcoal">
+                    <span className="font-bold text-concept-ink">
                       {certData.completedAt
                         ? new Date(certData.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
                         : 'Not recorded'}
                     </span>
                   </div>
                   <div>
-                    CERTIFICATE REFERENCE: <span className="font-bold text-brand-charcoal">{certData.reference}</span>
+                    CERTIFICATE REFERENCE: <span className="font-bold text-concept-ink">{certData.reference}</span>
                   </div>
                   <div>
-                    ISSUED BY: <span className="font-bold text-brand-charcoal">EduVista Administration</span>
+                    ISSUED BY: <span className="font-bold text-concept-ink">EduVista Administration</span>
                   </div>
                 </div>
               </div>
@@ -6308,13 +6308,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setCertData(null)}
-                className="py-2.5 px-6 bg-white border border-brand-moss/20 text-brand-moss hover:bg-brand-moss/5 font-mono text-[9px] uppercase tracking-wider font-bold rounded-full"
+                className="py-2.5 px-6 bg-white border border-concept-deep/20 text-concept-deep hover:bg-concept-deep/5 font-mono text-[9px] uppercase tracking-wider font-bold rounded-full"
               >
                 Close
               </button>
               <button
                 onClick={() => window.print()}
-                className="py-2.5 px-6 bg-brand-moss hover:bg-brand-moss/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md inline-flex items-center gap-1.5"
+                className="py-2.5 px-6 bg-concept-green hover:bg-concept-deep/95 text-white font-mono text-[9px] uppercase tracking-wider font-bold rounded-full shadow-md inline-flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" /> Download Certificate PDF
               </button>

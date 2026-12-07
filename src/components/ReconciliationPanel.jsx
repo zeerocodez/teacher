@@ -38,10 +38,10 @@ const StatusChip = ({ status }) => (
 );
 
 const Figure = ({ label, value, sub }) => (
-  <div className="bg-white border border-brand-moss/10 rounded-2xl px-4 py-3">
-    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">{label}</span>
-    <span className="font-heading font-extrabold text-lg text-brand-moss block mt-0.5">{value}</span>
-    {sub && <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 block mt-0.5">{sub}</span>}
+  <div className="bg-white border border-concept-deep/10 rounded-2xl px-4 py-3">
+    <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">{label}</span>
+    <span className="font-heading font-extrabold text-lg text-concept-deep block mt-0.5">{value}</span>
+    {sub && <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 block mt-0.5">{sub}</span>}
   </div>
 );
 
@@ -81,14 +81,14 @@ export default function ReconciliationPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">RECONCILIATION</span>
-          <h3 className="font-heading font-bold text-lg text-brand-moss mt-0.5">One point to reconcile accounts</h3>
-          <p className="text-sm text-brand-charcoal/60 mt-1 max-w-2xl">
+          <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block">RECONCILIATION</span>
+          <h3 className="font-heading font-bold text-lg text-concept-deep mt-0.5">One point to reconcile accounts</h3>
+          <p className="text-sm text-concept-ink/60 mt-1 max-w-2xl">
             Platform records lined up against Paystack, live. This view is read-only — it moves no money and edits
             nothing. Fixes stay in the payout and commission tools.
           </p>
           {data && (
-            <p className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/40 mt-2">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/40 mt-2">
               Generated {fmtTime(data.generatedAt)} · Paystack read at {fmtTime(data.external?.fetchedAt)}
               {data.external?.simulated ? ' · simulated Paystack environment' : ''}
               {data.degraded ? ` · Unavailable collections: ${data.unavailableCollections.join(', ')}` : ''}
@@ -99,7 +99,7 @@ export default function ReconciliationPanel() {
           type="button"
           onClick={load}
           disabled={loading}
-          className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full bg-brand-moss text-white font-heading font-bold text-[11px] uppercase tracking-wider shadow-md disabled:opacity-60"
+          className="min-h-[44px] inline-flex items-center gap-2 px-5 rounded-full bg-concept-green text-white font-heading font-bold text-[11px] uppercase tracking-wider shadow-md disabled:opacity-60"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> {loading ? 'Reading…' : 'Refresh'}
         </button>
@@ -110,7 +110,7 @@ export default function ReconciliationPanel() {
       )}
 
       {!data && !error && (
-        <div className="bg-white border border-brand-moss/10 rounded-3xl px-5 py-8 text-center text-brand-charcoal/50 text-sm">
+        <div className="bg-white border border-concept-deep/10 rounded-3xl px-5 py-8 text-center text-concept-ink/50 text-sm">
           Reading platform records and Paystack…
         </div>
       )}
@@ -125,14 +125,14 @@ export default function ReconciliationPanel() {
                 ? <HelpCircle className="text-amber-600 shrink-0 mt-0.5" size={20} />
                 : <ShieldCheck className="text-emerald-600 shrink-0 mt-0.5" size={20} />}
             <div>
-              <span className="font-heading font-bold text-sm text-brand-charcoal block">
+              <span className="font-heading font-bold text-sm text-concept-ink block">
                 {data.overall === 'fail'
                   ? `${discrepancies.length} discrepancy(ies) need your eyes`
                   : data.overall === 'unverified'
                     ? 'No discrepancies proven — but some checks could not be verified'
                     : 'Everything reconciles'}
               </span>
-              <span className="text-sm text-brand-charcoal/60 block mt-0.5">
+              <span className="text-sm text-concept-ink/60 block mt-0.5">
                 {data.overall === 'fail'
                   ? 'Each item below names the record, the amount and what Paystack says. Nothing here has been changed — the fix tools are in Finance.'
                   : data.overall === 'unverified'
@@ -148,10 +148,10 @@ export default function ReconciliationPanel() {
                 <div key={i} className="bg-white border border-red-200 rounded-2xl px-5 py-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-heading font-bold text-sm text-red-700">{d.checkLabel}{d.kind ? ` — ${d.kind.replace(/_/g, ' ')}` : ''}</span>
-                    {d.amountMinor !== undefined && <span className="font-heading font-extrabold text-brand-moss">{fmtNgn(d.amountMinor)}</span>}
+                    {d.amountMinor !== undefined && <span className="font-heading font-extrabold text-concept-deep">{fmtNgn(d.amountMinor)}</span>}
                   </div>
-                  <p className="text-sm text-brand-charcoal/70 mt-1">{d.detail}</p>
-                  <p className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 mt-1.5">
+                  <p className="text-sm text-concept-ink/70 mt-1">{d.detail}</p>
+                  <p className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 mt-1.5">
                     {d.teacherName ? `${d.teacherName} · ` : ''}{d.id ? `Record ${d.id} · ` : ''}{d.reference ? `Ref ${d.reference} · ` : ''}{d.accountMasked ? `Acct ${d.accountMasked} · ` : ''}{d.recipientAccountMasked ? `Recipient ${d.recipientAccountMasked} · ` : ''}{d.createdAt ? fmtTime(d.createdAt) : ''}
                   </p>
                 </div>
@@ -160,18 +160,18 @@ export default function ReconciliationPanel() {
           )}
 
           {/* Checks */}
-          <div className="bg-white border border-brand-moss/10 rounded-3xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-brand-moss/5 flex items-center gap-2">
-              <Scale size={16} className="text-brand-moss" />
-              <span className="font-heading font-bold text-sm text-brand-moss">Checks</span>
+          <div className="bg-white border border-concept-deep/10 rounded-3xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-concept-deep/5 flex items-center gap-2">
+              <Scale size={16} className="text-concept-deep" />
+              <span className="font-heading font-bold text-sm text-concept-deep">Checks</span>
             </div>
             {data.checks.map((check, i) => (
-              <div key={check.id} className={`px-5 py-4 ${i > 0 ? 'border-t border-brand-moss/5' : ''}`}>
+              <div key={check.id} className={`px-5 py-4 ${i > 0 ? 'border-t border-concept-deep/5' : ''}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-heading font-bold text-sm text-brand-charcoal">{check.label}</span>
+                  <span className="font-heading font-bold text-sm text-concept-ink">{check.label}</span>
                   <StatusChip status={check.status} />
                 </div>
-                <p className="text-sm text-brand-charcoal/60 mt-1">{check.summary}</p>
+                <p className="text-sm text-concept-ink/60 mt-1">{check.summary}</p>
                 {check.id === 'conservation' && check.components && (
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-3">
                     <Figure label="Top-ups in (all time)" value={fmtNgn(check.components.topupsIn)} />
@@ -184,13 +184,13 @@ export default function ReconciliationPanel() {
                   </div>
                 )}
                 {check.id === 'conservation' && (check.notes || []).map((n, j) => (
-                  <p key={j} className="font-mono text-[10px] text-brand-charcoal/45 mt-2">{n}</p>
+                  <p key={j} className="font-mono text-[10px] text-concept-ink/45 mt-2">{n}</p>
                 ))}
                 {check.id === 'processing_fresh' && (check.items || []).length > 0 && (
                   <div className="mt-3 space-y-1.5">
                     {check.items.map((item, j) => (
-                      <div key={j} className="flex flex-wrap items-center justify-between gap-2 bg-brand-cream/40 rounded-xl px-3.5 py-2.5">
-                        <span className="text-sm text-brand-charcoal/80">
+                      <div key={j} className="flex flex-wrap items-center justify-between gap-2 bg-concept-mist/40 rounded-xl px-3.5 py-2.5">
+                        <span className="text-sm text-concept-ink/80">
                           <b>{item.kind === 'sweep' ? 'Commission sweep' : `Payout — ${item.name}`}</b>
                           {' · '}{fmtNgn(item.amountMinor)}
                           {' · '}internal: {item.internalStatus}
@@ -214,7 +214,7 @@ export default function ReconciliationPanel() {
           {/* Accounts */}
           <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/50 flex items-center gap-1.5"><Wallet size={12} /> Platform records (stored)</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/50 flex items-center gap-1.5"><Wallet size={12} /> Platform records (stored)</span>
               <div className="grid grid-cols-2 gap-2">
                 <Figure label="Parent wallet balances" value={fmtNgn(data.accounts.parentWalletBalances)} />
                 <Figure label="Held in escrow" value={fmtNgn(data.accounts.heldInEscrow)} />
@@ -231,13 +231,13 @@ export default function ReconciliationPanel() {
               {(data.accounts.nonFinalSweeps || []).map((s) => (
                 <div key={s.id} className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
                   <span className="font-mono text-[9px] uppercase tracking-wider text-amber-700 block">Sweep {s.status} — {s.id}</span>
-                  <span className="font-heading font-bold text-sm text-brand-charcoal block mt-0.5">{fmtNgn(s.amountMinor)}</span>
+                  <span className="font-heading font-bold text-sm text-concept-ink block mt-0.5">{fmtNgn(s.amountMinor)}</span>
                   {s.recordedError && <span className="text-xs text-red-600 block mt-0.5">Paystack said: {s.recordedError}</span>}
                 </div>
               ))}
             </div>
             <div className="space-y-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/50 flex items-center gap-1.5"><Building size={12} /> Paystack (live at {fmtTime(data.external?.fetchedAt)})</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/50 flex items-center gap-1.5"><Building size={12} /> Paystack (live at {fmtTime(data.external?.fetchedAt)})</span>
               {data.external?.paystackBalance
                 ? <Figure label="Transfer balance available" value={fmtNgn(data.external.paystackBalance.availableMinor)} sub={data.external.paystackBalance.currency} />
                 : <Figure label="Transfer balance available" value="Unverified" sub={data.external?.errors?.balance || 'Could not be read'} />}
@@ -251,18 +251,18 @@ export default function ReconciliationPanel() {
                   ))
                   : <Figure label="Settlements" value="None returned" sub="Paystack returned no settlement batches" />
                 : <Figure label="Settlements" value="Unverified" sub={data.external?.errors?.settlements || 'Could not be read'} />}
-              <div className="bg-brand-cream/50 border border-brand-moss/10 rounded-2xl px-4 py-3">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block">Flutterwave MFB commission account — manual confirmation</span>
-                <span className="font-heading font-extrabold text-lg text-brand-moss block mt-0.5">
+              <div className="bg-concept-mist/50 border border-concept-deep/10 rounded-2xl px-4 py-3">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block">Flutterwave MFB commission account — manual confirmation</span>
+                <span className="font-heading font-extrabold text-lg text-concept-deep block mt-0.5">
                   {fmtNgn(data.accounts.flutterwaveCommissionAccount.sweptTotalMinor)}
                 </span>
-                <span className="text-xs text-brand-charcoal/60 block mt-0.5">
+                <span className="text-xs text-concept-ink/60 block mt-0.5">
                   Swept per platform records across {data.accounts.flutterwaveCommissionAccount.successfulSweeps ?? '—'} successful sweep(s)
                   {data.accounts.flutterwaveCommissionAccount.accountNumber
                     ? ` to account ${data.accounts.flutterwaveCommissionAccount.accountNumber} (bank code ${data.accounts.flutterwaveCommissionAccount.bankCode})`
                     : ' — sweep destination not configured in env'}.
                 </span>
-                <span className="text-xs text-brand-charcoal/50 block mt-1">{data.accounts.flutterwaveCommissionAccount.note}</span>
+                <span className="text-xs text-concept-ink/50 block mt-1">{data.accounts.flutterwaveCommissionAccount.note}</span>
               </div>
             </div>
           </div>
