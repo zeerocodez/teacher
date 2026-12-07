@@ -589,18 +589,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     const checks = v.checks || {};
     return ['nin', 'ninSelfie', 'liveness'].some(k => checks[k]?.status === 'review' || checks[k]?.status === 'failed');
   };
-  const verificationChipFor = (app) => {
-    const v = app?.verification;
-    if (!v || typeof v !== 'object' || !v.status || v.status === 'none') return null;
-    const styles = {
-      verified: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-      pending: 'bg-sky-50 border-sky-200 text-sky-800',
-      review: 'bg-amber-50 border-amber-200 text-amber-800',
-      failed: 'bg-red-50 border-red-200 text-red-800',
-    };
-    const labels = { verified: 'ID: Verified', pending: 'ID: Processing', review: 'ID: Review', failed: 'ID: Failed' };
-    return { style: styles[v.status] || 'bg-concept-green/5 border-concept-deep/10 text-concept-deep/70', label: labels[v.status] || `ID: ${v.status}` };
-  };
 
   const fetchEmailData = async () => {
     try {
@@ -2148,7 +2136,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               ← Back to Home
             </button>
           )}
-          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-1">SYSTEM MONITORING SYSTEM</span>
           <h2 className="font-heading font-bold text-3xl text-concept-deep">Admin Control Room</h2>
           <p className="font-sans text-xs text-concept-ink/70 mt-1">
             What needs you first — then the money, the people, the requests, and the tools.
@@ -3318,7 +3305,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           const isPending = app.status === 'pending_approval' || app.status === 'onboarding';
                           const isRevision = app.status === 'needs_revision' || app.status === 'info_requested';
                           const isVerified = app.verified || app.status === 'verified';
-                          const vChip = verificationChipFor(app);
                           
                           return (
                             <div 
@@ -3379,11 +3365,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   {app.submittedTime || `${app.slaHoursElapsed || 1}h ago`}
                                 </span>
 
-                                {vChip && (
-                                  <span className={`font-mono text-[8px] font-bold py-0.5 px-2 rounded-full border uppercase tracking-wider ${vChip.style}`}>
-                                    {vChip.label}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           );
@@ -3728,64 +3709,6 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           )}
                           <p className="text-[9px] text-concept-ink/45">
                             Computed from this application and the loaded account lists.
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Automated identity verification (Dojah) — written
-                          only by the server verification service after a
-                          check against the national identity database. A
-                          'Verified' result satisfies the Government ID
-                          grade criterion on its own; Review / Failed
-                          cases are the exception queue and need an admin
-                          decision (approve on other evidence, ask for a
-                          retry, or reject) through the normal vetting
-                          actions. */}
-                      {selectedApp.verification && typeof selectedApp.verification === 'object' && selectedApp.verification.status && selectedApp.verification.status !== 'none' && (
-                        <div className="bg-concept-mist/30 border border-concept-deep/10 rounded-2xl p-4 space-y-3 font-sans text-xs">
-                          <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                            <ShieldCheck className="w-4 h-4 text-concept-green" /> Automated Identity Verification
-                            {(() => { const chip = verificationChipFor(selectedApp); return chip ? (
-                              <span className={`font-mono text-[8px] font-bold py-0.5 px-2 rounded-full border uppercase tracking-wider ${chip.style}`}>{chip.label}</span>
-                            ) : null; })()}
-                          </h5>
-                          <div className="grid grid-cols-2 gap-2 text-[10px]">
-                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Name on national record</span>
-                              <span className="font-bold block mt-1 text-concept-ink">{selectedApp.verification.verifiedName || '—'}</span>
-                            </div>
-                            <div className="bg-white border border-concept-deep/5 rounded-xl p-2.5 shadow-sm">
-                              <span className="text-[8px] font-mono text-concept-ink/50 uppercase block">Provider / Reference</span>
-                              <span className="font-mono font-bold block mt-1 text-concept-ink break-all">
-                                {selectedApp.verification.provider || 'dojah'}{selectedApp.verification.referenceId ? ` · ${selectedApp.verification.referenceId}` : ''}
-                              </span>
-                            </div>
-                          </div>
-                          <ul className="space-y-1">
-                            {[
-                              { key: 'nin', label: 'NIN check' },
-                              { key: 'ninSelfie', label: 'NIN + selfie match' },
-                              { key: 'liveness', label: 'Liveness check' },
-                            ].map(({ key, label }) => {
-                              const c = selectedApp.verification.checks?.[key];
-                              if (!c) return null;
-                              return (
-                                <li key={key} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-concept-deep/5 rounded-lg px-2.5 py-1.5">
-                                  <span className="font-bold text-concept-ink/80">{label}</span>
-                                  <span className="font-mono text-[9px] text-concept-ink/55">
-                                    {c.status}
-                                    {typeof c.confidence === 'number' ? ` · confidence ${c.confidence}%` : ''}
-                                    {c.reasonCode ? ` · ${c.reasonCode}` : ''}
-                                    {c.checkedAt ? ` · ${new Date(c.checkedAt).toLocaleString()}` : ''}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                          <p className="text-[9px] text-concept-ink/45">
-                            Checked against the national identity database via Dojah with the teacher's recorded consent
-                            {selectedApp.verification.consentAt ? ` (${new Date(selectedApp.verification.consentAt).toLocaleString()})` : ''}.
-                            Only the result and reference are stored — never the NIN or the selfie.
                           </p>
                         </div>
                       )}

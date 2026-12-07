@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, Download, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
+import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, validateIntroVideoUrl } from '../utils/avatar';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
@@ -3739,12 +3739,6 @@ export default function TeacherDashboard({
               </div>
             </div>
 
-            <button
-              onClick={() => alert('Clock Log evidence PDF exported and downloaded successfully!')}
-              className="btn-magnetic w-full py-3 bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
-            >
-              <Download className="w-4 h-4" /> Download Evidence PDF
-            </button>
           </div>
         </div>
       )}
