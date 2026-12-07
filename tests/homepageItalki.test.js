@@ -122,8 +122,15 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   const banner = appJsx.indexOf('Learning From Abroad');
   const faq = appJsx.indexOf('Questions, answered plainly');
   const voices = appJsx.indexOf('Verified Parent Voices');
-  const pitch = appJsx.indexOf('FOR TEACHERS');
-  const cta = appJsx.indexOf('Give your child the learning experience they deserve');
+  // — RE-PINNED again 7 Dec 2026 (CTA panels, Emmanuel: "add these
+  // as it is"): the teacher pitch and the final-CTA band were
+  // replaced by the concept's two-panel close in a single section —
+  // the pitch anchor is now the teacher panel's eyebrow and the CTA
+  // anchor is the parent panel's headline in the concept's own
+  // title case. Order is unchanged: pitch panel before parent panel,
+  // both after the testimonials, closing the page.
+  const pitch = appJsx.indexOf('For Exceptional Educators');
+  const cta = appJsx.indexOf('Give Your Child the Learning Experience They Deserve');
   for (const [name, idx] of Object.entries({ holiday, hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, voices, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }

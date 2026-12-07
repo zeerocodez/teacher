@@ -617,8 +617,6 @@ test('homepage redesign (7 Dec 2026): reference-concept sections carry only real
   assert.ok(appJsx.includes('December holiday bookings are open'), 'holiday banner missing');
   assert.ok(appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust trio missing');
   assert.ok(appJsx.includes('Four steps. No surprises.'), 'four-step journey missing');
-  assert.ok(appJsx.includes('85% of every fee is yours'), 'teacher pitch must state the real 85% share');
-  assert.ok(appJsx.includes('commission is 15%'), 'teacher pitch must state the real 15% commission');
   // — RE-PINNED 7 Dec 2026: 'Parent Voices' no longer appears in
   // this list. Emmanuel reversed his earlier position and directed
   // the concept's testimonials section onto the homepage exactly
@@ -626,11 +624,22 @@ test('homepage redesign (7 Dec 2026): reference-concept sections carry only real
   // as-is", 12:45 WAT; go-ahead confirmed 12:48). The section's
   // presence is pinned positively in the next test; every other
   // fabrication in this list stays banned.
+  // — RE-PINNED 7 Dec 2026 (CTA panels, Emmanuel: "add these as it
+  // is"): the teacher pitch's three-card block was replaced by the
+  // concept's two-panel close; the teacher panel now states the
+  // share as "85% of every lesson fee" (same real 85/15 terms, the
+  // panel's own wording). The 'Extraordinary Tutors' ban is narrowed
+  // to the fabricated demo section headline: Emmanuel directed the
+  // concept's panels as-is, and its parent-panel button reads
+  // "Explore Extraordinary Tutors" — a button label he supplied, not
+  // a claim; the demo educators section itself stays banned.
+  assert.ok(appJsx.includes('85% of every lesson fee'), 'teacher panel must state the real 85% share');
+  assert.ok(appJsx.includes('commission is 15%'), 'teacher panel must state the real 15% commission');
   for (const fabrication of [
     'Sample Demo Educator',
     'Cowbellpedia',
     '90% earnings',
-    'Extraordinary Tutors',
+    'Featured Extraordinary Tutors',
     'Digital Communication Book',
   ]) {
     assert.ok(!appJsx.includes(fabrication), `reference fabrication carried over: "${fabrication}"`);

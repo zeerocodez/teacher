@@ -31,7 +31,11 @@ export default {
           deep: '#063F2E',       // Dark green (footer, hover states)
           gold: '#E2A81D',       // Banner lead-ins / eyebrows on green
           ink: '#111714',        // Near-black headline ink
-          mist: '#F2F7F4'        // Pale green-grey section wash
+          mist: '#F2F7F4',       // Pale green-grey section wash
+          // CTA panels (Emmanuel, 7 Dec 2026: the concept's two-panel
+          // close "as it is"): the teacher panel's violet eyebrow/button.
+          violet: '#6D28D9',     // Teacher-panel eyebrow + button
+          'violet-deep': '#5B21B6' // Teacher-panel button hover
         }
       },
       fontFamily: {

@@ -26,8 +26,7 @@ import {
   Play,
   Search,
   Menu,
-  LogOut,
-  BookOpen
+  LogOut
 } from 'lucide-react';
 
 import { translations } from './locales/i18n';
@@ -2619,8 +2618,7 @@ export default function App() {
           "add them as-is", 12:45 WAT, go-ahead confirmed 12:48).
           Eyebrow, headline and the three quotes are carried over
           exactly as the concept presents them, in the concept's
-          position: ahead of the closing teacher pitch and final
-          CTA. This is fixed copy, deliberately separate from
+          position: ahead of the closing two-panel CTA section. This is fixed copy, deliberately separate from
           HomeReviews above — that component renders only real
           reviews pulled from live teacher records and remains the
           data-driven path; nothing here reads from or feeds into
@@ -2668,97 +2666,54 @@ export default function App() {
         </div>
       </section>
 
-      {/* For Teachers — the reference concept's teacher pitch,
-          rebuilt with the platform's real terms (homepage redesign,
-          7 Dec 2026): teachers set their own rates, 85% of every
-          lesson fee is the teacher's (the platform's commission is
-          15% — the figure two real December lessons settled at, and
-          the rate in platform_config), listing is the completed
-          application (Grade B), the Academy is the road to Grade A.
-          The reference promised teachers a bigger share than the
-          real 85/15 split — not carried over.
-          The CTA opens the same teacher signup flow as the header's
-          "Become a Tutor". */}
-      <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">FOR TEACHERS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
-              Teach on EduVistar
+      {/* Closing CTA panels (Emmanuel, 7 Dec 2026: "add these as it
+          is" — the reference concept's two-panel close): LEFT invites
+          teachers, RIGHT invites parents. These panels REPLACE the
+          earlier teacher-pitch section and final-CTA band, which did
+          the same two jobs — one job, one home (no repetitions).
+          The concept's copy survives with two honesty corrections:
+          the earnings share is the platform's real 85/15, not the
+          reference's 90%; and earnings land in the teacher's wallet
+          once the parent confirms the lesson (escrow release, 24h
+          backstop) — bank payout is a separate withdrawal step, so
+          nothing here promises pay "directly after" a lesson.
+          Buttons keep the destinations the replaced blocks used:
+          the teacher signup flow and the tutor grid. */}
+      <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white border border-black/10 rounded-[2rem] p-8 sm:p-10 shadow-sm">
+            <span className="font-sans text-sm font-bold text-concept-violet block mb-4">For Exceptional Educators</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight leading-tight">
+              Great Teachers Should Never Be Limited by Geography.
             </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-4 text-sm sm:text-base leading-relaxed">
-              Set your own hourly rate, and teach live online, in your students&apos; homes, or both. Parents pay into escrow before the lesson — so a lesson that happens is a lesson you are paid for.
+            <p className="font-sans text-brand-charcoal/70 mt-5 text-sm sm:text-base leading-relaxed">
+              Complete Eduvistar Academy, showcase your 1-minute introduction video, set your own hourly rates, and teach children across Africa. Keep 85% of every lesson fee — EduVistar&apos;s commission is 15% — and your earnings land in your EduVistar wallet once the parent confirms the lesson.
             </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
-              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">85% of every fee is yours</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                EduVistar&apos;s commission is 15%. The rate on your profile is the rate parents see — no hidden deductions after the lesson.
-              </p>
-            </div>
-            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
-              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">Listed when your application is complete</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                The staged questions, a written interview answer and a short intro video — complete them and you are listed as a Grade B tutor. Finish the EduVistar Academy to reach Grade A.
-              </p>
-            </div>
-            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
-              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">Paid into your wallet, then your bank</h3>
-              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                Earnings land in your EduVistar wallet when the parent confirms the lesson, ready to withdraw to your bank account.
-              </p>
-            </div>
-          </div>
-
-          <div className="text-center mt-10">
             <button
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-concept-green/20"
+              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-concept-violet text-white hover:bg-concept-violet-deep px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-concept-violet/25"
             >
-              <span>Start your application</span>
+              <span>Become an Eduvistar Tutor</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-        </div>
-      </section>
 
-      {/* Final CTA (homepage redesign, 7 Dec 2026): the reference
-          concept closes on one parent-facing invitation. The
-          headline is the reference's own closing line — a sentiment,
-          not a claim; everything actionable under it (browse real
-          tutors, watch their videos, escrow on booking) is a live
-          platform fact stated once, here at the end. */}
-      <section className="bg-concept-green text-white px-6 md:px-16 lg:px-24 py-16 sm:py-20">
-        <div className="max-w-3xl mx-auto text-center">
-          <span className="font-mono text-xs uppercase tracking-widest text-concept-gold font-bold block mb-3">START TODAY</span>
-          <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight text-white">
-            Give your child the learning experience they deserve.
-          </h2>
-          <p className="font-sans text-white/80 mt-5 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
-            Browse real tutors, watch their intro videos, and book a first lesson knowing the fee stays in escrow until the lesson happens.
-          </p>
-          <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="bg-concept-green text-white rounded-[2rem] p-8 sm:p-10 shadow-sm">
+            <span className="font-sans text-sm font-bold text-concept-gold block mb-4">Start Learning Today</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight leading-tight text-white">
+              Give Your Child the Learning Experience They Deserve.
+            </h2>
+            <p className="font-sans text-white/85 mt-5 text-sm sm:text-base leading-relaxed">
+              Your child is not ordinary. Their learning experience shouldn&apos;t be either. Find the teacher who sees your child&apos;s potential today.
+            </p>
             <button
               type="button"
               onClick={() => scrollToHomeSection('marketplace')}
-              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
+              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-concept-gold text-concept-ink hover:bg-white px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
             >
               <Search className="w-4 h-4" />
-              <span>Find a tutor</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openRequestTutor()}
-              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-transparent border border-white/50 text-white hover:bg-white/10 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Request a Tutor</span>
+              <span>Explore Extraordinary Tutors</span>
             </button>
           </div>
         </div>
