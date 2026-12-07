@@ -100,8 +100,15 @@ test('header dropdowns: LOGOUT and BACK TO PUBLIC SITE stay in the bar; row cann
   // Flex resilience: the middle nav group may shrink (min-w-0) instead
   // of pushing the right cluster past the viewport, and the user-name
   // block truncates and yields below xl.
+  // — RE-PINNED 7 Dec 2026 (concept visual match): the desktop nav is
+  // now the concept's five-item centred group; it keeps the same
+  // resilience contract — min-w-0 shrinkable, now also flex-1 with
+  // justify-center so it absorbs slack instead of pushing the right
+  // cluster out. The selector dropdowns moved to xl+ (hidden xl:flex)
+  // to make room for the wider nav at lg; both stay reachable at
+  // every width via the mobile drawer (pinned below).
   assert.ok(
-    appJsx.includes('hidden lg:flex items-center gap-5 xl:gap-7 min-w-0'),
+    appJsx.includes('hidden lg:flex flex-1 items-center justify-center gap-5 xl:gap-9 min-w-0'),
     'desktop nav group must be shrinkable (min-w-0)'
   );
   const nameIdx = appJsx.indexOf('{currentUser.displayName}');

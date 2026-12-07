@@ -28,6 +28,7 @@ import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
+import { isLessonDelivered, isLessonReportLocked, validateLessonReportInput, buildLessonReport, LESSON_REPORT_REQUIRED_FIELDS } from './lib/lessonReport.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
 import { maybeRunParentActivation } from './lib/parentActivation.js';
@@ -10684,6 +10685,65 @@ app.post('/api/sessions/:id/communication-book', authenticateToken, requireRole(
   }
 
   res.json({ success: true, message: "Communication book entry updated and sent to parent.", communicationBook });
+});
+
+// POST the structured Lesson Report for a session (Communication Book,
+// spec 7 Dec 2026). Teacher-owner ONLY — not even Admin writes a report
+// in the teacher's name. The report is stored as `lessonReport` on the
+// session record and surfaces to the parent through the existing session
+// reads (sign-off screen + lesson history).
+//
+// HARD RULE: this write NEVER touches escrow, status, or sign-off state,
+// and the release paths never read `lessonReport` — sign-off and the 24h
+// backstop work exactly as they do with no report present (pinned by
+// tests/lessonReport.test.js).
+app.post('/api/sessions/:id/report', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const { id } = req.params;
+  const session = db.findOne('sessions', s => s.id === id);
+  if (!session) return res.status(404).json({ error: "Session not found." });
+  if (session.teacherId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Only the session's teacher can write its lesson report." });
+  }
+  if (!isLessonDelivered(session)) {
+    return res.status(409).json({ error: "The lesson report can only be written after the lesson has ended." });
+  }
+  if (isLessonReportLocked(session)) {
+    return res.status(409).json({ error: "This lesson report is locked — the parent has signed off or the 24-hour edit window has passed." });
+  }
+
+  const { value, errors } = validateLessonReportInput(req.body);
+  if (errors) {
+    return res.status(400).json({
+      error: `Please complete the required report fields: ${errors.join(', ')}.`,
+      missingFields: errors.filter(f => LESSON_REPORT_REQUIRED_FIELDS.includes(f))
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const isFirstSubmission = !session.lessonReport;
+  const lessonReport = buildLessonReport(session.lessonReport, {
+    topicsCovered: sanitizeText(value.topicsCovered),
+    strengths: sanitizeText(value.strengths),
+    areasToImprove: sanitizeText(value.areasToImprove),
+    homework: sanitizeText(value.homework),
+    note: sanitizeText(value.note)
+  }, nowIso);
+
+  const updated = await db.update('sessions', session.id, { lessonReport });
+
+  // First submission only: tell the parent the report is ready to read
+  // before they sign off. Edits update silently — the parent's session
+  // reads already carry the freshest copy.
+  if (isFirstSubmission) {
+    await createNotification(
+      session.parentId,
+      'lesson_report_ready',
+      'Lesson Report Ready',
+      `${session.teacherName || 'Your tutor'} has written the lesson report for ${session.studentName || 'your child'}'s ${session.subject || 'lesson'}. Read it in the lesson before you sign off.`
+    );
+  }
+
+  res.json({ success: true, lessonReport, session: updated });
 });
 
 // POST Generate a Communication Book DRAFT for the teacher to review (L4-3)

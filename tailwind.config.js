@@ -17,6 +17,21 @@ export default {
           accent: '#B84A26',
           bg: '#F2F0E9',
           dark: '#1A1A1A'
+        },
+        // Concept skin (homepage visual match, Emmanuel 7 Dec 2026:
+        // "the site was meant to look like the eduvistar.ai.studio
+        // copy — make it look identical"): the AI Studio concept's
+        // design language — white canvas, deep green lead, gold
+        // highlights, near-black ink. Scoped to the homepage and the
+        // shared header/footer chrome for now; the brand tokens
+        // above still govern the dashboards until their own rebuild
+        // phases (2–5) adopt this language.
+        concept: {
+          green: '#0B6B4F',      // Lead green (concept buttons, wordmark)
+          deep: '#063F2E',       // Dark green (footer, hover states)
+          gold: '#E2A81D',       // Banner lead-ins / eyebrows on green
+          ink: '#111714',        // Near-black headline ink
+          mist: '#F2F7F4'        // Pale green-grey section wash
         }
       },
       fontFamily: {
