@@ -126,6 +126,22 @@ test('provisional matches are flagged with an honest reason', () => {
   assert.equal(out[0].gradeLabel, 'Application Incomplete');
 });
 
+test('a relisted provisional match is NOT claimed to be unfeatured (7 Dec 2026)', () => {
+  // Added 7 Dec 2026: Emmanuel's relist override publicly lists the
+  // re-registration cohort while their applications are incomplete, so
+  // the provisional reason must track the real gate — a relisted
+  // teacher (cohort uid + relist flag on the record) is described as
+  // listed, never as "not featured publicly".
+  const out = matchTutorsForRequest(homeRequest, [mkTeacher({
+    uid: '01FgVp2ka9S8Kx556FWToI0Jcv23', username: 'teachermckendra', relisted: true,
+    avatar: '', photoStandardMet: false,
+  })]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].provisional, true);
+  assert.ok(out[0].reasons.some(r => /listed publicly as Application Incomplete, review before assigning/.test(r)), `expected the listed wording, got: ${JSON.stringify(out[0].reasons)}`);
+  assert.ok(!out[0].reasons.some(r => /not featured publicly/.test(r)), 'must not claim a relisted teacher is unfeatured');
+});
+
 // ── Unit: subject filter + synonym expansion ────────────────────────────────
 test('teachers without a subject match are excluded', () => {
   const pool = [mkTeacher({ uid: 'french', subjects: ['French'] })];
