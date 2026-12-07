@@ -110,15 +110,15 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // the Google completion form. Rendered only for Parent accounts.
   const renderLearnerFork = () => (
     <div>
-      <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Who are the lessons for?</label>
+      <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Who are the lessons for?</label>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => setLearnerType('child')}
           className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
             learnerType === 'child'
-              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-              : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+              ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+              : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
           <span>👨‍👩‍👦</span> My child
@@ -128,8 +128,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           onClick={() => setLearnerType('self')}
           className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
             learnerType === 'self'
-              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-              : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+              ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+              : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
           <span>🙋</span> Myself
@@ -704,16 +704,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={() => { setGoogleUserForSetup(null); onClose(); }} />
         
         {/* Modal Container */}
-        <div className="relative bg-brand-cream border border-brand-moss/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
+        <div className="relative bg-white border border-black/10 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
           {/* Close Button */}
-          <button onClick={() => { setGoogleUserForSetup(null); onClose(); }} className="absolute top-6 right-6 text-brand-moss/60 hover:text-brand-moss">
+          <button onClick={() => { setGoogleUserForSetup(null); onClose(); }} className="absolute top-6 right-6 text-brand-charcoal/50 hover:text-concept-ink">
             <X className="w-5 h-5" />
           </button>
 
           {/* Logo Icon */}
           <BrandLogo light={false} className="h-9 md:h-10 mb-4 transition-transform duration-300 hover:scale-105" />
 
-          <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Complete Registration</h3>
+          <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Complete Registration</h3>
           <p className="font-sans text-xs text-brand-charcoal/70 mb-6">
             Just a few more details to set up your account for <strong>{googleUserForSetup.email}</strong>.
           </p>
@@ -728,30 +728,30 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {/* Form */}
           <form onSubmit={handleGoogleSetupSubmit} className="space-y-4 font-sans text-xs">
             <div>
-              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Full Name</label>
+              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Full Name</label>
               <div className="relative flex items-center">
-                <User className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                <User className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                 <input
                   type="text"
                   required
                   placeholder="e.g. Ngozi Adeleke"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Account Role</label>
+              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Account Role</label>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setRole('Parent')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Parent'
-                      ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
                   <span>👨‍👩‍👦</span> Parent
@@ -761,8 +761,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   onClick={() => setRole('Teacher')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Teacher'
-                      ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
                   <span>👨‍🏫</span> Teacher
@@ -772,8 +772,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   onClick={() => setRole('Student')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Student'
-                      ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                      : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
                   <span>🎓</span> Student
@@ -785,7 +785,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {role === 'Teacher' && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Public Username</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Public Username</label>
                 <div className="relative flex items-center">
                   <span className="absolute left-4 font-mono text-xs text-brand-charcoal/40">@</span>
                   <input
@@ -794,7 +794,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="adebayo-maths"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
                   />
                 </div>
               </div>
@@ -802,14 +802,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {role === 'Teacher' && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Elite Teachers Certificate (Optional)</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Elite Teachers Certificate (Optional)</label>
                 <div className="relative flex items-center">
                   <input
                     type="text"
                     placeholder="e.g. ETA-2026-XXXXXX"
                     value={eliteCertificate}
                     onChange={(e) => setEliteCertificate(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -817,11 +817,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {(role === 'Parent' || role === 'Teacher') && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Country of Residence</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Country of Residence</label>
                 <select
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 >
                   {TEACHER_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -832,14 +832,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               <button
                 type="button"
                 onClick={() => setGoogleUserForSetup(null)}
-                className="flex-grow py-4 rounded-full border border-brand-moss/20 hover:border-brand-moss/45 bg-white text-brand-moss font-bold text-xs uppercase tracking-wider text-center cursor-pointer"
+                className="flex-grow py-4 rounded-full border border-black/15 hover:border-black/30 bg-white text-brand-charcoal font-bold text-xs uppercase tracking-wider text-center cursor-pointer"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-grow btn-magnetic py-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-grow btn-magnetic py-4 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? 'Processing...' : 'Complete'}
               </button>
@@ -858,9 +858,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={onClose} />
       
       {/* Modal Container */}
-      <div className="relative bg-brand-cream border border-brand-moss/20 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
+      <div className="relative bg-white border border-black/10 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-md p-6 sm:p-7 md:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto scrollbar-none">
         {/* Close Button */}
-        <button onClick={onClose} className="absolute top-2 right-2 sm:top-3 sm:right-3 p-3 text-brand-moss/60 hover:text-brand-moss cursor-pointer" aria-label="Close">
+        <button onClick={onClose} className="absolute top-2 right-2 sm:top-3 sm:right-3 p-3 text-brand-charcoal/50 hover:text-concept-ink cursor-pointer" aria-label="Close">
           <X className="w-5 h-5" />
         </button>
 
@@ -869,13 +869,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
         {/* Tab Switcher */}
         {authView === 'auth' && (
-        <div className="flex bg-brand-moss/5 border border-brand-moss/10 rounded-full p-1 mb-4">
+        <div className="flex bg-concept-mist border border-black/5 rounded-full p-1 mb-4">
           <button
             onClick={() => { setActiveTab('login'); setError(''); }}
             className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 max-sm:min-h-[44px] ${
               activeTab === 'login'
-                ? 'bg-brand-moss text-white shadow-md'
-                : 'text-brand-moss hover:bg-brand-moss/5'
+                ? 'bg-concept-green text-white shadow-md'
+                : 'text-brand-charcoal/70 hover:text-concept-green hover:bg-white'
             }`}
           >
             Log In
@@ -884,8 +884,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             onClick={() => { setActiveTab('register'); setError(''); }}
             className={`flex-1 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 max-sm:min-h-[44px] ${
               activeTab === 'register'
-                ? 'bg-brand-moss text-white shadow-md'
-                : 'text-brand-moss hover:bg-brand-moss/5'
+                ? 'bg-concept-green text-white shadow-md'
+                : 'text-brand-charcoal/70 hover:text-concept-green hover:bg-white'
             }`}
           >
             Sign Up
@@ -896,7 +896,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         {/* Session notice (e.g. "Your session expired. Please sign in
             again." after a token rejection bounced the user here) */}
         {notice && authView === 'auth' && (
-          <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-2.5 rounded-xl mb-4 font-sans leading-relaxed">
+          <div className="bg-concept-mist border-concept-green/20 text-concept-deep text-xs px-4 py-2.5 rounded-xl mb-4 font-sans leading-relaxed">
             {notice}
           </div>
         )}
@@ -911,16 +911,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         {/* FORGOT PASSWORD VIEW */}
         {authView === 'forgot' && (
           <div className="font-sans text-xs">
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Reset your password</h3>
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Reset your password</h3>
             {resetEmailSent ? (
               <>
-                <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
+                <div className="bg-concept-mist border-concept-green/20 text-concept-deep text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
                   If an account exists for that email, a password reset link is on its way. The link expires in 1 hour.
                 </div>
                 <button
                   type="button"
                   onClick={backToLogin}
-                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer"
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 cursor-pointer"
                 >
                   Back to Log In
                 </button>
@@ -931,16 +931,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   Enter the email address for your account and we will send you a link to set a new password.
                 </p>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Email Address</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-1.5">Email Address</label>
                   <div className="relative flex items-center">
-                    <Mail className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="email"
                       required
                       placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
@@ -948,14 +948,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   <button
                     type="button"
                     onClick={backToLogin}
-                    className="flex-1 py-3.5 rounded-full border border-brand-moss/20 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                    className="flex-1 py-3.5 rounded-full border border-black/15 bg-white hover:bg-concept-mist text-brand-charcoal font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" /> Back
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-magnetic flex-1 py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="btn-magnetic flex-1 py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? 'Sending...' : 'Send Reset Link'}
                   </button>
@@ -968,16 +968,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         {/* RESET PASSWORD VIEW (arrived from the emailed link) */}
         {authView === 'reset' && (
           <div className="font-sans text-xs">
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Set a new password</h3>
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Set a new password</h3>
             {resetComplete ? (
               <>
-                <div className="bg-brand-moss/5 border border-brand-moss/20 text-brand-moss text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
+                <div className="bg-concept-mist border-concept-green/20 text-concept-deep text-xs px-4 py-3 rounded-xl mb-4 leading-relaxed">
                   Your password has been updated. You can now log in with your new password.
                 </div>
                 <button
                   type="button"
                   onClick={backToLogin}
-                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer"
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 cursor-pointer"
                 >
                   Back to Log In
                 </button>
@@ -988,37 +988,37 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   Choose a new password for your account — at least 8 characters.
                 </p>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">New Password</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-1.5">New Password</label>
                   <div className="relative flex items-center">
-                    <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="password"
                       required
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Confirm New Password</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-1.5">Confirm New Password</label>
                   <div className="relative flex items-center">
-                    <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="password"
                       required
                       placeholder="••••••••"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn-magnetic w-full py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? 'Updating...' : 'Update Password'}
                 </button>
@@ -1032,9 +1032,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-3.5 font-sans text-xs">
           {activeTab === 'register' && role === 'Teacher' && (
-            <div className="flex items-center justify-between mb-2 border-b border-brand-moss/10 pb-3">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold">Teacher Application</span>
-              <span className="bg-brand-moss/10 text-brand-moss text-[10px] font-bold font-mono px-2 py-0.5 rounded-full">Step {signupStep} of 3</span>
+            <div className="flex items-center justify-between mb-2 border-b border-black/5 pb-3">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold">Teacher Application</span>
+              <span className="bg-concept-green/10 text-concept-deep text-[10px] font-bold font-mono px-2 py-0.5 rounded-full">Step {signupStep} of 3</span>
             </div>
           )}
 
@@ -1042,31 +1042,31 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'login' && (
             <>
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Email Address</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-1.5">Email Address</label>
                 <div className="relative flex items-center">
-                  <Mail className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="email"
                     required
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-1.5">Password</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-1.5">Password</label>
                 <div className="relative flex items-center">
-                  <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="password"
                     required
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -1075,7 +1075,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <button
                   type="button"
                   onClick={() => { setAuthView('forgot'); setError(''); }}
-                  className="text-brand-clay font-bold text-xs hover:underline cursor-pointer max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mr-2"
+                  className="text-concept-green font-bold text-xs hover:underline cursor-pointer max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mr-2"
                 >
                   Forgot password?
                 </button>
@@ -1087,16 +1087,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'register' && (role !== 'Teacher' || signupStep === 1) && (
             <>
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Full Name</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Full Name</label>
                 <div className="relative flex items-center">
-                  <User className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <User className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="text"
                     required
                     placeholder="e.g. Ngozi Adeleke"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -1104,7 +1104,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               {role === 'Teacher' && (
                 <>
                   <div>
-                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Public Username</label>
+                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Public Username</label>
                     <div className="relative flex items-center">
                       <span className="absolute left-4 font-mono text-xs text-brand-charcoal/40">@</span>
                       <input
@@ -1113,20 +1113,20 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                         placeholder="adebayo-maths"
                         value={username}
                         onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono"
+                        className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Elite Certificate (Optional)</label>
+                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Elite Certificate (Optional)</label>
                     <div className="relative flex items-center">
                       <input
                         type="text"
                         placeholder="e.g. ETA-2026-XXXXXX"
                         value={eliteCertificate}
                         onChange={(e) => setEliteCertificate(e.target.value)}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                        className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                       />
                     </div>
                   </div>
@@ -1134,45 +1134,45 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               )}
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Email Address</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Email Address</label>
                 <div className="relative flex items-center">
-                  <Mail className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="email"
                     required
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Password</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Password</label>
                 <div className="relative flex items-center">
-                  <Lock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="password"
                     required
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Account Role</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Account Role</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => { setRole('Parent'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Parent'
-                        ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                        : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
                     <span>👨‍👩‍👦</span> Parent
@@ -1182,8 +1182,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     onClick={() => { setRole('Teacher'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Teacher'
-                        ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                        : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
                     <span>👨‍🏫</span> Teacher
@@ -1193,8 +1193,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     onClick={() => { setRole('Student'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Student'
-                        ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal'
-                        : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
                     <span>🎓</span> Student
@@ -1206,11 +1206,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
               {(role === 'Parent' || role === 'Teacher') && (
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Country of Residence</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Country of Residence</label>
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   >
                     {TEACHER_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
@@ -1223,32 +1223,32 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'register' && role === 'Teacher' && signupStep === 2 && (
             <div className="space-y-4 animate-fade-up">
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">WhatsApp Contact Number</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">WhatsApp Contact Number</label>
                 <div className="relative flex items-center">
-                  <Phone className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Phone className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="text"
                     required
                     placeholder="e.g. +234 813 645 1607"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Social / Professional Profiles — at least ONE is required</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Social / Professional Profiles — at least ONE is required</label>
                 <p className="text-[10px] text-brand-charcoal/50 mb-2">Add any active profiles you have. LinkedIn is welcome but not mandatory — Instagram, X, Facebook, TikTok or YouTube count too. Our vetting team checks that the profile is active and really yours.</p>
                 <div className="space-y-2">
                   <div className="relative flex items-center">
-                    <Linkedin className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <Linkedin className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="url"
                       placeholder="LinkedIn — https://linkedin.com/in/yourname (optional)"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono text-xs"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
                     />
                   </div>
                   {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
@@ -1258,7 +1258,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder={`${n.label} profile URL (optional)`}
                       value={socialLinks[n.key] || ''}
                       onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono text-xs"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
                     />
                   ))}
                 </div>
@@ -1271,24 +1271,24 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             <div className="space-y-4 animate-fade-up">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Hourly Rate</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Hourly Rate</label>
                   <div className="relative flex items-center">
-                    <DollarSign className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <DollarSign className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="number"
                       required
                       min="1"
                       value={rate}
                       onChange={(e) => setRate(parseInt(e.target.value) || 0)}
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Years of Experience</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Years of Experience</label>
                   <div className="relative flex items-center">
-                    <Clock className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                    <Clock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
                       type="number"
                       required
@@ -1297,17 +1297,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       value={yearsExperience}
                       onChange={(e) => setYearsExperience(e.target.value)}
                       placeholder="e.g. 5"
-                      className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Base Currency</label>
+                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Base Currency</label>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm h-[46px]"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm h-[46px]"
                   >
                     <option value="NGN">NGN (₦)</option>
                     <option value="USD">USD ($)</option>
@@ -1320,13 +1320,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Preferred Timezone</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Preferred Timezone</label>
                 <div className="relative flex items-center">
-                  <Globe className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Globe className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <select
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm appearance-none"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm appearance-none"
                   >
                     <option value="Africa/Lagos">West Africa Time (Lagos, UTC+1)</option>
                     <option value="Africa/Nairobi">East Africa Time (Nairobi, UTC+3)</option>
@@ -1339,25 +1339,25 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Preferred Classroom Link</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Preferred Classroom Link</label>
                 <div className="relative flex items-center">
-                  <Link2 className="absolute left-4 w-4 h-4 text-brand-moss/40" />
+                  <Link2 className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
                     type="url"
                     placeholder="e.g. Google Meet or Zoom classroom url"
                     value={classroomLink}
                     onChange={(e) => setClassroomLink(e.target.value)}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Classroom Recording Tool</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Classroom Recording Tool</label>
                 <select
                   value={recordingTool}
                   onChange={(e) => setRecordingTool(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 >
                   <option value="recordly.site">Recordly.site (Recommended)</option>
                   <option value="zoom-cloud">Zoom Cloud Native</option>
@@ -1366,7 +1366,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 </select>
               </div>
 
-              <p className="text-[11px] text-brand-charcoal/60 bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-3 py-2.5">
+              <p className="text-[11px] text-brand-charcoal/60 bg-concept-mist border border-black/5 rounded-xl px-3 py-2.5">
                 After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then upload your CV, government ID, degree certificate and a 1-minute intro video for verification. Nothing you have entered here will be asked again.
               </p>
             </div>
@@ -1378,7 +1378,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               <button
                 type="button"
                 onClick={() => setSignupStep(prev => prev - 1)}
-                className="flex-1 py-3.5 rounded-full border border-brand-moss/20 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="flex-1 py-3.5 rounded-full border border-black/15 bg-white hover:bg-concept-mist text-brand-charcoal font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" /> Back
               </button>
@@ -1388,7 +1388,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               <button
                 type="button"
                 onClick={handleSubmit}
-                className="flex-1 py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 Next <ArrowRight className="w-4 h-4" />
               </button>
@@ -1396,7 +1396,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 cursor-pointer"
+                className="btn-magnetic w-full py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? 'Processing...' : 'Log In'}
               </button>
@@ -1404,7 +1404,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-magnetic w-full py-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="btn-magnetic w-full py-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {loading ? 'Creating Account...' : (role === 'Teacher' ? 'Apply to Teach' : 'Create Account')}
               </button>
@@ -1415,16 +1415,16 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
         {/* Dynamic divider and Google Auth Button */}
         <div className="relative my-3 flex py-1 items-center">
-          <div className="flex-grow border-t border-brand-moss/10"></div>
+          <div className="flex-grow border-t border-black/10"></div>
           <span className="flex-shrink mx-3 text-2xs text-brand-charcoal/40 uppercase font-mono">or</span>
-          <div className="flex-grow border-t border-brand-moss/10"></div>
+          <div className="flex-grow border-t border-black/10"></div>
         </div>
 
         <button
           type="button"
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full py-2.5 sm:py-3 max-sm:min-h-[44px] rounded-full border border-brand-moss/20 hover:border-brand-moss/45 bg-white hover:bg-brand-moss/5 text-brand-moss font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm cursor-pointer hover:shadow-md"
+          className="w-full py-2.5 sm:py-3 max-sm:min-h-[44px] rounded-full border border-black/15 hover:border-black/30 bg-white hover:bg-concept-mist text-brand-charcoal font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm cursor-pointer hover:shadow-md"
         >
           <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
             <path
@@ -1448,7 +1448,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         </button>
 
         <div className="mt-3.5 flex items-center justify-center gap-1.5 text-[10px] text-brand-charcoal/50">
-          <Shield className="w-3.5 h-3.5 text-brand-moss/40" />
+          <Shield className="w-3.5 h-3.5 text-brand-charcoal/40" />
           <span>Secured zero-trust local environment authentication.</span>
         </div>
         </>
