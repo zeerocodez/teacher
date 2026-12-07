@@ -27,6 +27,7 @@ import TeacherShareCard from './TeacherShareCard';
 import TeacherRateCard from './TeacherRateCard';
 import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
+import { LessonReportView, LessonReportForm, hasLessonReport, isLessonReportLocked } from './LessonReport';
 import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
 import { getApplicationProgress } from '../utils/teacherApplication';
@@ -102,6 +103,11 @@ export default function TeacherDashboard({
   const [commSuccessMsg, setCommSuccessMsg] = useState('');
   const [commDrafting, setCommDrafting] = useState(false);
   const [commDraftNote, setCommDraftNote] = useState('');
+
+  // Structured Lesson Report (Communication Book, spec 7 Dec 2026): the
+  // session whose report form is open, or null. The form itself posts to
+  // /api/sessions/:id/report and handles the edit-lock state.
+  const [reportSession, setReportSession] = useState(null);
 
   // Tab State
   // Session continuity: resume on the tab the teacher last used.
@@ -477,7 +483,7 @@ export default function TeacherDashboard({
   useDashboardPolling(() => fetchData({ includeProfileForm: false }), {
     shouldSkip: () => Boolean(
       isCommBookModalOpen || isLessonNoteOpen || isClockLogOpen ||
-      lessonHomeSessionId || handshakeInputSessionId || commSession ||
+      lessonHomeSessionId || handshakeInputSessionId || commSession || reportSession ||
       commSubmitting || commDrafting || lessonSaving || savingAvailability ||
       submittingClassLink || avatarUploading || videoUploading ||
       aiReportLoading || isVerifyingHandshake || startRequestSessionId
@@ -1454,6 +1460,37 @@ export default function TeacherDashboard({
               }}
               ariaLabel="Teacher overview at a glance"
             />
+            {/* Lesson-report nudge (Communication Book, spec 7 Dec 2026):
+                ended/completed lessons still missing their structured
+                report, while the edit window is open. Parents read the
+                report before signing off — it never holds up payment. */}
+            {(() => {
+              const missingReports = (activeSessions || []).filter(s =>
+                (s.lessonEnded === true || s.status === 'Completed') && !hasLessonReport(s) && !isLessonReportLocked(s)
+              );
+              if (!missingReports.length) return null;
+              const first = missingReports[0];
+              return (
+                <div className="bg-amber-50 border border-amber-200 rounded-[2rem] p-5 md:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                  <div>
+                    <span className="font-heading font-bold text-sm text-amber-900 block">
+                      📝 {missingReports.length === 1
+                        ? '1 lesson still needs its lesson report'
+                        : `${missingReports.length} lessons still need their lesson reports`}
+                    </span>
+                    <p className="font-sans text-xs text-amber-900/75 mt-1 leading-relaxed">
+                      Parents read the report before they sign off. Start with {first.studentName || 'your student'}'s {first.subject || 'lesson'} — reports lock when the parent signs off or 24 hours after the lesson ended.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setReportSession(first)}
+                    className="py-2.5 px-5 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+                  >
+                    Write the Report
+                  </button>
+                </div>
+              );
+            })()}
             {/* Incoming Booking Requests */}
             <div id="teacher-booking-requests" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
               <h3 className="font-heading font-bold text-xl text-brand-moss mb-4 flex items-center justify-between">
@@ -1705,6 +1742,13 @@ export default function TeacherDashboard({
                               )}
                             </div>
                           )}
+
+                          {/* Structured Lesson Report snippet (spec 7 Dec 2026) */}
+                          {hasLessonReport(session) && (
+                            <div className="mt-3 w-full sm:w-96">
+                              <LessonReportView report={session.lessonReport} />
+                            </div>
+                          )}
                         </div>
                         <div className="flex gap-2 self-start md:self-center flex-wrap items-center">
                           <button
@@ -1770,6 +1814,18 @@ export default function TeacherDashboard({
                               <BookOpen className="w-3.5 h-3.5" /> End Lesson & Log Note
                             </button>
                           )}
+                          {/* Lesson Report entry point (spec 7 Dec 2026): once
+                              the lesson has ended, the teacher writes the
+                              structured report the parent reads at sign-off. */}
+                          {session.lessonEnded && session.status !== 'Completed' && session.status !== 'Disputed' && (
+                            <button
+                              onClick={() => setReportSession(session)}
+                              className="py-2 px-3.5 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                              title="Write the structured lesson report — topics, strengths, areas to improve, homework"
+                            >
+                              <PenLine className="w-3.5 h-3.5" /> {hasLessonReport(session) ? 'Edit Lesson Report' : 'Write Lesson Report'}
+                            </button>
+                          )}
                           {session.status === 'Completed' && (
                             <>
                               <button
@@ -1778,6 +1834,13 @@ export default function TeacherDashboard({
                                 title="View or update Communication Book entry"
                               >
                                 <BookOpen className="w-3.5 h-3.5" /> 📖 Communication Note
+                              </button>
+                              <button
+                                onClick={() => setReportSession(session)}
+                                className="py-2 px-3 min-h-[44px] bg-emerald-700/10 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-700 hover:text-white rounded-xl font-heading font-bold text-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+                                title="Write or edit the structured lesson report — topics, strengths, areas to improve, homework"
+                              >
+                                <PenLine className="w-3.5 h-3.5" /> {hasLessonReport(session) ? 'Lesson Report ✓' : 'Write Lesson Report'}
                               </button>
                               <button
                                 onClick={() => {
@@ -3812,6 +3875,38 @@ export default function TeacherDashboard({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* LESSON REPORT MODAL (Communication Book, spec 7 Dec 2026) */}
+      {reportSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={() => setReportSession(null)} />
+          <div className="relative bg-white border border-brand-moss/10 rounded-[2.5rem] w-full max-w-lg p-6 sm:p-8 shadow-2xl z-10 max-h-[92vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setReportSession(null)}
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal/60 cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="mb-5">
+              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-clay font-bold block mb-1">
+                LESSON REPORT // COMMUNICATION BOOK
+              </span>
+              <h3 className="font-heading font-bold text-2xl text-brand-moss">
+                {hasLessonReport(reportSession) ? 'Lesson Report' : 'Write the Lesson Report'}
+              </h3>
+              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                Student: <strong className="text-brand-moss">{reportSession.studentName}</strong> · Subject: <strong>{reportSession.subject}</strong>
+              </p>
+            </div>
+            <LessonReportForm
+              session={reportSession}
+              onSaved={() => { setReportSession(null); fetchData(); }}
+              onCancel={() => setReportSession(null)}
+            />
           </div>
         </div>
       )}

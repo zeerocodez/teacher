@@ -11,6 +11,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import LessonTimer from './LessonTimer';
+import { LessonReportView, LessonReportForm, hasLessonReport, isLessonReportLocked } from './LessonReport';
 import { lessonHomeRole, deriveLessonState, hasUsableClassLink, hasRealCommBookEntry, hasPendingStartConfirmation, startConfirmationCopy } from '../utils/lessonHome';
 
 // The Lesson Home: one place per booked session where the parent and the
@@ -52,6 +53,7 @@ export default function LessonHome({
   const [pinMsg, setPinMsg] = useState('');
   const [startBusy, setStartBusy] = useState(false);
   const [startMsg, setStartMsg] = useState('');
+  const [reportFormOpen, setReportFormOpen] = useState(false);
 
   // Always render the freshest copy of the session the dashboard holds,
   // so actions taken here (or elsewhere) reflect without reopening.
@@ -78,6 +80,14 @@ export default function LessonHome({
   const state = deriveLessonState(live);
   const usableLink = hasUsableClassLink(live);
   const report = hasRealCommBookEntry(live) ? live.communicationBook : null;
+  // Structured Lesson Report (Communication Book, spec 7 Dec 2026): the
+  // teacher's post-lesson report. Shown to the parent directly above the
+  // sign-off button so they read it before confirming; the teacher writes
+  // and edits it from the Lesson Report section below until sign-off or
+  // 24h after the lesson ended. It never gates the sign-off itself.
+  const structuredReport = hasLessonReport(live) ? live.lessonReport : null;
+  const lessonDelivered = live.lessonEnded === true || live.status === 'Completed';
+  const reportLocked = isLessonReportLocked(live);
   const money = (minor) => (formatCurrency && convertMinor)
     ? formatCurrency(convertMinor(minor, selectedCurrency), selectedCurrency)
     : `₦${(Number(minor || 0) / 100).toLocaleString()}`;
@@ -430,6 +440,11 @@ export default function LessonHome({
             {role === 'Parent' && state.key === 'ended_awaiting_signoff' && onSignoff && (
               <div>
                 <span className={sectionTitle}>Confirm the Lesson</span>
+                {structuredReport && (
+                  <div className="mb-3">
+                    <LessonReportView report={structuredReport} />
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => onSignoff(live)}
@@ -482,6 +497,39 @@ export default function LessonHome({
             {/* Lesson report / Communication Book */}
             <div>
               <span className={sectionTitle}>Lesson Report</span>
+              {structuredReport && !reportFormOpen && (
+                <div className="mb-3">
+                  <LessonReportView report={structuredReport} />
+                </div>
+              )}
+              {role === 'Teacher' && lessonDelivered && reportFormOpen && (
+                <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 mb-3 shadow-2xs">
+                  <LessonReportForm
+                    session={live}
+                    onSaved={() => { setReportFormOpen(false); if (onRefresh) onRefresh(); }}
+                    onCancel={() => setReportFormOpen(false)}
+                  />
+                </div>
+              )}
+              {role === 'Teacher' && lessonDelivered && !reportFormOpen && !reportLocked && (
+                <div className="mb-3">
+                  <button
+                    type="button"
+                    onClick={() => setReportFormOpen(true)}
+                    className={`${bigButton} bg-emerald-700 hover:bg-emerald-800 text-white shadow-md`}
+                  >
+                    <BookOpen className="w-4 h-4" /> {structuredReport ? 'Edit the Lesson Report' : 'Write the Lesson Report'}
+                  </button>
+                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-snug">
+                    The parent reads your report before signing off. You can edit it until they sign off or 24 hours after the lesson ended.
+                  </p>
+                </div>
+              )}
+              {role === 'Teacher' && lessonDelivered && !reportFormOpen && reportLocked && !structuredReport && (
+                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3 leading-snug">
+                  The window to write this lesson's report has closed — it locks 24 hours after the lesson or when the parent signs off.
+                </p>
+              )}
               {report ? (
                 <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 space-y-2 text-xs font-sans shadow-2xs">
                   {report.classSummary && <p className="text-brand-charcoal/85 leading-relaxed">“{report.classSummary}”</p>}

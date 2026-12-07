@@ -35,6 +35,7 @@ import Marketplace from './Marketplace';
 import TutorDirectory from './TutorDirectory';
 import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
+import { LessonReportView, hasLessonReport } from './LessonReport';
 import ProgressPassport from './ProgressPassport';
 import { translations } from '../locales/i18n';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
@@ -1636,6 +1637,16 @@ export default function ParentDashboard({
                           <LessonTimer session={session} viewerRole="Parent" onEndLesson={handleEndLesson} />
                         </div>
 
+                        {/* Teacher's lesson report (Communication Book, spec
+                            7 Dec 2026): read before signing off. Its absence
+                            never blocks sign-off — escrow works the same
+                            with or without a report. */}
+                        {session.lessonEnded && session.status !== 'Completed' && hasLessonReport(session) && (
+                          <div className="mt-3">
+                            <LessonReportView report={session.lessonReport} />
+                          </div>
+                        )}
+
                         {/* Ended-lesson banner: who ended it, how long it ran,
                             and the sign-off that releases escrow */}
                         {session.lessonEnded && session.status !== 'Completed' && (
@@ -2005,6 +2016,15 @@ export default function ParentDashboard({
                               </button>
                             </div>
                           )}
+                        </div>
+                      )}
+
+                      {/* Structured Lesson Report (Communication Book, spec
+                          7 Dec 2026) — the report stays readable in lesson
+                          history after sign-off. */}
+                      {hasLessonReport(session) && (
+                        <div className="mt-3 w-full">
+                          <LessonReportView report={session.lessonReport} />
                         </div>
                       )}
 
