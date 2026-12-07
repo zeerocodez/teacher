@@ -129,13 +129,21 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // over it on an ambiguous approval; he corrected the record and
   // the "Find" is restored verbatim. The generic-claim discipline
   // stands — what changed is whose wording the headline carries.
-  assert.ok(i18n.includes('heroTitleFirst: "Find an extraordinary tutor"'), 'hero headline line 1 (Emmanuel\'s agreed copy) missing from i18n');
+  // — RE-PINNED 7 Dec 2026 (concept visual match, Emmanuel: "the
+  // site was meant to look like the eduvistar.ai.studio copy. same
+  // design etc — make it look identical"): the hero headline is now
+  // the concept's own headline, which supersedes the 4 Dec agreed
+  // copy pinned above ("Find an extraordinary tutor / for your
+  // child"). The strapline pins below are unchanged — Emmanuel's
+  // statement line still runs under the headline. FR/SW carry
+  // translations of the concept headline.
+  assert.ok(i18n.includes('heroTitleFirst: "Your Child Deserves More Than"'), 'hero headline line 1 (concept copy, 7 Dec 2026) missing from i18n');
   assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
   assert.ok(i18n.includes('School is not enough — our children deserve more.'), 'hero strapline must open with the statement line');
   assert.ok(!appJsx.includes('School is not enough'), 'statement line must appear once only — in the hero strapline, not as a standalone section');
-  assert.ok(i18n.includes('heroTitleSecond: "for your child"'), 'child-only hero headline line 2 (EN) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "pour votre enfant"'), 'child-only hero headline line 2 (FR) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "kwa mtoto wako"'), 'child-only hero headline line 2 (SW) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "Ordinary Lessons."'), 'concept hero headline line 2 (EN) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "des leçons ordinaires."'), 'concept hero headline line 2 (FR) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "masomo ya kawaida."'), 'concept hero headline line 2 (SW) missing from i18n');
   assert.ok(!i18n.includes('— or for you'), 'dual-audience hero headline tail (EN) is back in i18n');
   assert.ok(!i18n.includes('— ou pour vous'), 'dual-audience hero headline tail (FR) is back in i18n');
   assert.ok(!i18n.includes('au kwa ajili yako mwenyewe'), 'dual-audience hero headline tail (SW) is back in i18n');

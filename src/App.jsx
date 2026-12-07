@@ -33,7 +33,6 @@ import {
 import { translations } from './locales/i18n';
 import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import BrandLogo from './components/BrandLogo';
 import HomeReviews from './components/HomeReviews';
 import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
@@ -174,12 +173,12 @@ function MobileFindTutorBar({ suppressed, onFind }) {
       className="find-tutor-bar fixed inset-x-4 z-40 lg:hidden"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-center gap-2 bg-brand-moss text-white rounded-full pl-5 pr-1.5 py-1.5 shadow-2xl shadow-brand-moss/40 border border-white/10">
+      <div className="flex items-center gap-2 bg-concept-green text-white rounded-full pl-5 pr-1.5 py-1.5 shadow-2xl shadow-concept-green/40 border border-white/10">
         <span className="font-sans text-sm font-semibold flex-1 leading-tight">Looking for a tutor?</span>
         <button
           type="button"
           onClick={onFind}
-          className="min-h-[44px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-5 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+          className="min-h-[44px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-5 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
         >
           Find a tutor
         </button>
@@ -1424,21 +1423,25 @@ export default function App() {
 
 
   return (
-    <div className="relative min-h-screen bg-brand-cream text-brand-charcoal overflow-x-hidden selection:bg-brand-clay selection:text-white">
+    <div className="relative min-h-screen bg-brand-cream text-brand-charcoal overflow-x-hidden selection:bg-concept-green selection:text-white">
       
 
 
-      {/* Slim Header Navbar (italki-pattern redesign, 4 Dec 2026):
-          BrandLogo · Find a Tutor · How It Works · Become a Tutor ·
-          Log In / Sign Up. Mobile account access is an acceptance
-          item: the hamburger and — for logged-in users — the avatar
-          account button are ALWAYS rendered below lg (never hidden),
-          with 44px+ tap targets; Log out lives in the avatar menu
-          AND in the drawer. Logged out, Log In is visible in the bar
-          itself on mobile; Sign Up lives in the drawer. */}
-      <nav className="w-full bg-brand-charcoal text-white border-b border-brand-cream/10 z-50 relative">
+      {/* Header Navbar — concept visual match (7 Dec 2026): white
+          bar, bold dark-green "Eduvistar" text wordmark, centred
+          concept nav (Find Tutors · Beyond Classroom · For Parents ·
+          For Teachers · Admin) and a dark-green Sign In pill. The
+          4 Dec mobile acceptance guarantees are unchanged: the
+          hamburger and — for logged-in users — the avatar account
+          button are ALWAYS rendered below lg (never hidden), with
+          44px+ tap targets; Log out lives in the avatar menu AND in
+          the drawer. Logged out, Sign In is visible in the bar
+          itself on mobile; Sign Up lives in the drawer. The logged-in
+          cluster (bell, dashboard, logout) keeps every control it
+          had, restyled into the same white/green language. */}
+      <nav className="w-full bg-white text-brand-charcoal border-b border-black/10 z-50 relative">
         <div className="max-w-7xl mx-auto px-4 max-[359px]:px-2 sm:px-6 lg:px-8 xl:px-12">
-          <div className="flex items-center justify-between gap-3 max-[359px]:gap-1.5 min-h-[76px] py-3">
+          <div className="relative flex items-center justify-between gap-3 max-[359px]:gap-1.5 min-h-[76px] py-3">
             <div
               onClick={() => {
                 setIsMobileMenuOpen(false);
@@ -1447,34 +1450,62 @@ export default function App() {
               }}
               className="cursor-pointer select-none shrink-0 max-[359px]:scale-[0.85] max-[359px]:origin-left max-[359px]:-mr-6"
             >
-              <BrandLogo light={true} className="h-9 sm:h-10 shrink-0 transition-transform duration-300 hover:scale-105" />
+              <span className="font-heading font-extrabold tracking-tight text-concept-green text-[1.7rem] sm:text-[1.9rem] leading-none select-none">Eduvistar</span>
             </div>
 
-            {/* Desktop public nav links */}
-            <div className="hidden lg:flex items-center gap-5 xl:gap-7 min-w-0 font-sans font-semibold text-xs uppercase tracking-wider text-white/85">
+            {/* Desktop public nav links — concept header (visual
+                match, 7 Dec 2026): centred text nav in the AI Studio
+                concept's arrangement. Every item lands somewhere
+                real: Find Tutors opens the full directory view;
+                Beyond Classroom / For Parents / For Teachers scroll
+                to the homepage sections that carry those audiences
+                (the diaspora strip, the trust trio, the teacher
+                pitch); Admin opens the admin dashboard for an admin
+                user and the sign-in modal for everyone else (admins
+                sign in there — never a dead link). */}
+            <div className="hidden lg:flex flex-1 items-center justify-center gap-5 xl:gap-9 min-w-0 font-sans font-medium text-sm xl:text-[15px] text-brand-charcoal/85">
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('marketplace')}
-                className="hover:text-brand-clay transition-colors cursor-pointer py-2"
+                onClick={handleViewAllTutors}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
-                Find a Tutor
+                Find Tutors
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('how-it-works')}
-                className="hover:text-brand-clay transition-colors cursor-pointer py-2"
+                onClick={() => scrollToHomeSection('beyond-classroom')}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
-                How It Works
+                Beyond Classroom
               </button>
-              {(!currentUser || !hasCapability(currentUser, 'Teacher')) && (
-                <button
-                  type="button"
-                  onClick={handleOpenTeacherSignup}
-                  className="hover:text-brand-clay transition-colors cursor-pointer py-2"
-                >
-                  Become a Tutor
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('for-parents')}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
+              >
+                For Parents
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('for-teachers')}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
+              >
+                For Teachers
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentUser?.role === 'Admin') {
+                    setCurrentView(currentView === 'dashboard' ? 'home' : 'dashboard');
+                  } else {
+                    setAuthTab('login');
+                    setIsAuthOpen(true);
+                  }
+                }}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
+              >
+                Admin
+              </button>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -1487,7 +1518,7 @@ export default function App() {
                 past the right edge. Each is now one small button that
                 opens a menu (same pattern as the account menu:
                 overlay click-away + Esc to close, 44px targets). */}
-            <div className="hidden lg:flex items-center gap-2">
+            <div className="hidden xl:flex items-center gap-2">
               {/* Language dropdown */}
               <div
                 className="relative"
@@ -1496,18 +1527,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => { setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false); }}
-                  className="min-h-[44px] px-3 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-cream cursor-pointer transition-all"
+                  className="min-h-[44px] px-3 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-black/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-charcoal cursor-pointer transition-all"
                   aria-label="Language"
                   aria-haspopup="menu"
                   aria-expanded={isLangMenuOpen}
                 >
-                  <Globe className="w-4 h-4 text-white/70" />
+                  <Globe className="w-4 h-4 text-concept-green" />
                   {[
                     { code: 'en', label: 'EN' },
                     { code: 'fr', label: 'FR' },
                     { code: 'sw', label: 'SW' }
                   ].find(item => item.code === lang)?.label || 'EN'}
-                  <ChevronDown className={`w-3.5 h-3.5 text-white/60 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isLangMenuOpen && (
                   <>
@@ -1527,7 +1558,7 @@ export default function App() {
                         >
                           <span className="font-mono text-[11px] font-bold w-7">{item.label}</span>
                           <span>{item.name}</span>
-                          {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-brand-clay" />}
+                          {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-concept-green" />}
                         </button>
                       ))}
                     </div>
@@ -1543,7 +1574,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => { setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false); }}
-                  className="min-h-[44px] px-3 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 hover:border-white/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-cream cursor-pointer transition-all"
+                  className="min-h-[44px] px-3 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-black/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-charcoal cursor-pointer transition-all"
                   aria-label="Preferred Currency"
                   aria-haspopup="menu"
                   aria-expanded={isCurrencyMenuOpen}
@@ -1556,7 +1587,7 @@ export default function App() {
                     { code: 'GHS', label: '₵ GHS' },
                     { code: 'CAD', label: '$ CAD' }
                   ].find(curr => curr.code === selectedCurrency)?.label || selectedCurrency}
-                  <ChevronDown className={`w-3.5 h-3.5 text-white/60 transition-transform duration-200 ${isCurrencyMenuOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${isCurrencyMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isCurrencyMenuOpen && (
                   <>
@@ -1578,7 +1609,7 @@ export default function App() {
                           className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${selectedCurrency === curr.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
                         >
                           <span className="font-mono text-[12px] font-bold">{curr.label}</span>
-                          {selectedCurrency === curr.code && <CheckCircle2 className="w-4 h-4 ml-auto text-brand-clay" />}
+                          {selectedCurrency === curr.code && <CheckCircle2 className="w-4 h-4 ml-auto text-concept-green" />}
                         </button>
                       ))}
                     </div>
@@ -1593,11 +1624,11 @@ export default function App() {
                 <div className="relative">
                   <button
                     onClick={() => setShowNotificationsDropdown(!showNotificationsDropdown)}
-                    className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full relative transition-colors text-white hover:bg-white/10"
+                    className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full relative transition-colors text-brand-charcoal hover:bg-concept-mist"
                   >
                     <Bell className="w-4.5 h-4.5" />
                     {unreadCount > 0 && (
-                      <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-brand-clay text-white font-sans text-[10px] font-bold leading-none rounded-full border border-white flex items-center justify-center">
+                      <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-concept-green text-white font-sans text-[10px] font-bold leading-none rounded-full border border-white flex items-center justify-center">
                         {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
@@ -1617,7 +1648,7 @@ export default function App() {
                         {unreadCount > 0 && (
                           <button 
                             onClick={handleMarkAllNotificationsRead}
-                            className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline"
+                            className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold hover:underline"
                           >
                             Mark all read
                           </button>
@@ -1656,10 +1687,10 @@ export default function App() {
                   {/* Desktop user cluster (unchanged controls) */}
                   <div className="hidden lg:flex items-center gap-3">
                 <div className="hidden xl:flex flex-col text-right min-w-0">
-                  <span className="text-[10px] font-bold text-white max-w-[150px] truncate">
+                  <span className="text-[10px] font-bold text-brand-charcoal max-w-[150px] truncate">
                     {currentUser.displayName}
                   </span>
-                  <span className="text-[8px] font-mono opacity-70 uppercase tracking-widest text-brand-clay">
+                  <span className="text-[8px] font-mono opacity-70 uppercase tracking-widest text-concept-green">
                     {currentUser.role}
                   </span>
                 </div>
@@ -1671,7 +1702,7 @@ export default function App() {
                       setIsTutorOnboarding(true);
                       setCurrentView('dashboard');
                     }}
-                    className="hidden lg:flex btn-magnetic bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full items-center gap-1.5 shadow-md shadow-brand-clay/20 cursor-pointer"
+                    className="hidden lg:flex btn-magnetic bg-concept-green hover:bg-concept-deep text-white font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full items-center gap-1.5 shadow-md shadow-concept-green/20 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                     Register as a Tutor
@@ -1682,7 +1713,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setCurrentView(currentView === 'dashboard' ? 'home' : 'dashboard')}
-                    className="hidden lg:flex btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white items-center gap-1.5 shadow-md shadow-emerald-900/20 cursor-pointer"
+                    className="hidden lg:flex btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-concept-green hover:bg-concept-deep text-white items-center gap-1.5 shadow-md shadow-concept-green/20 cursor-pointer"
                   >
                     <Shield className="w-3.5 h-3.5" />
                     {currentView === 'dashboard' ? 'Back to Public Site' : 'Admin Dashboard'}
@@ -1691,14 +1722,14 @@ export default function App() {
                   currentView === 'dashboard' ? (
                     <button
                       onClick={handleBackToHome}
-                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border border-white text-white hover:bg-white hover:text-brand-charcoal"
+                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border border-concept-green text-concept-green hover:bg-concept-green hover:text-white"
                     >
                       Back to Home
                     </button>
                   ) : (
                     <button
                       onClick={() => setCurrentView('dashboard')}
-                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-brand-clay text-white hover:bg-brand-clay/90"
+                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-concept-green text-white hover:bg-concept-deep"
                     >
                       Go to Dashboard
                     </button>
@@ -1707,7 +1738,7 @@ export default function App() {
 
                 <button
                   onClick={handleLogout}
-                  className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border bg-brand-cream border-brand-cream text-brand-moss hover:bg-brand-clay hover:border-brand-clay hover:text-white"
+                  className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border bg-white border-black/15 text-brand-charcoal hover:bg-concept-green hover:border-concept-green hover:text-white"
                 >
                   Logout
                 </button>
@@ -1720,11 +1751,11 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsAccountMenuOpen(!isAccountMenuOpen)}
-                      className="min-w-[44px] min-h-[44px] px-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 flex items-center justify-center gap-1 cursor-pointer"
+                      className="min-w-[44px] min-h-[44px] px-2 rounded-full bg-concept-mist hover:bg-concept-green/10 border border-black/10 flex items-center justify-center gap-1 cursor-pointer"
                       aria-label="Account menu"
                       aria-expanded={isAccountMenuOpen}
                     >
-                      <span className="w-7 h-7 rounded-full bg-brand-clay text-white flex items-center justify-center font-heading font-bold text-[11px]">
+                      <span className="w-7 h-7 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-bold text-[11px]">
                         {(currentUser.displayName || 'U').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
                       </span>
                       <ChevronDown className={`w-3.5 h-3.5 max-[359px]:hidden transition-transform duration-200 ${isAccountMenuOpen ? 'rotate-180' : ''}`} />
@@ -1736,7 +1767,7 @@ export default function App() {
                         <div className="absolute right-0 mt-2 w-60 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal">
                           <div className="px-3 py-2.5 border-b border-brand-moss/5">
                             <span className="text-xs font-bold text-brand-charcoal block truncate">{currentUser.displayName}</span>
-                            <span className="text-[9px] font-mono opacity-70 uppercase tracking-widest text-brand-clay block mt-0.5">{currentUser.role}</span>
+                            <span className="text-[9px] font-mono opacity-70 uppercase tracking-widest text-concept-green block mt-0.5">{currentUser.role}</span>
                           </div>
                           {currentUser.role === 'Admin' ? (
                             <button
@@ -1782,6 +1813,10 @@ export default function App() {
               ) : (
                 <>
                   <div className="hidden lg:flex items-center gap-3">
+                    {/* Concept header (visual match, 7 Dec 2026): one
+                        dark-green pill — Sign In. Registration stays
+                        one tap away inside the auth modal's tabs and
+                        in the mobile drawer. */}
                     <button
                       type="button"
                       onClick={() => {
@@ -1789,20 +1824,9 @@ export default function App() {
                       setAuthRole('Parent');
                       setIsAuthOpen(true);
                       }}
-                      className="btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border border-white/20 text-white hover:bg-white/10"
+                      className="btn-magnetic font-sans text-xs uppercase tracking-wider font-bold py-2.5 px-6 rounded-full bg-concept-green text-white hover:bg-concept-deep shadow-md shadow-concept-green/20"
                     >
-                      Log In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                      setAuthTab('register');
-                      setAuthRole('Parent');
-                      setIsAuthOpen(true);
-                      }}
-                      className="btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-white text-brand-moss hover:bg-brand-cream"
-                    >
-                      Sign Up
+                      Sign In
                     </button>
                   </div>
 
@@ -1813,10 +1837,10 @@ export default function App() {
                       setAuthTab('login');
                       setIsAuthOpen(true);
                     }}
-                    className="flex lg:hidden items-center gap-1.5 min-h-[44px] px-4 rounded-full font-sans text-[11px] font-bold uppercase tracking-wider text-white bg-white/15 hover:bg-white/25 border border-white/35 transition-all shrink-0 cursor-pointer"
+                    className="flex lg:hidden items-center gap-1.5 min-h-[44px] px-4 rounded-full font-sans text-[11px] font-bold uppercase tracking-wider text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
                   >
-                    <User className="w-3.5 h-3.5 text-brand-clay" />
-                    <span>Log In</span>
+                    <User className="w-3.5 h-3.5 text-white" />
+                    <span>Sign In</span>
                   </button>
                 </>
               )}
@@ -1824,7 +1848,7 @@ export default function App() {
               {/* Mobile hamburger — always rendered below lg */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden min-w-[44px] min-h-[44px] p-2 rounded-full text-white hover:bg-white/10 transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
+                className="lg:hidden min-w-[44px] min-h-[44px] p-2 rounded-full text-brand-charcoal hover:bg-concept-mist transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
                 aria-label="Toggle Menu"
                 aria-expanded={isMobileMenuOpen}
               >
@@ -1839,38 +1863,59 @@ export default function App() {
             signed out), then the quiet lang/currency row. Every row is
             a 44px+ tap target. */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-white/10 animate-slide-down">
+          <div className="lg:hidden border-t border-black/10 animate-slide-down bg-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-1">
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('marketplace')}
-                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-white/90 hover:text-brand-clay transition-colors text-left cursor-pointer"
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
                 Find a Tutor
               </button>
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('how-it-works')}
-                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-white/90 hover:text-brand-clay transition-colors text-left cursor-pointer"
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
                 How It Works
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('beyond-classroom')}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                Beyond Classroom
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('for-parents')}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                For Parents
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('for-teachers')}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                For Teachers
               </button>
               {(!currentUser || !hasCapability(currentUser, 'Teacher')) && (
                 <button
                   type="button"
                   onClick={() => { setIsMobileMenuOpen(false); handleOpenTeacherSignup(); }}
-                  className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-white/90 hover:text-brand-clay transition-colors text-left cursor-pointer"
+                  className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
                 >
                   Become a Tutor
                 </button>
               )}
 
-              <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4 mt-2">
+              <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 mt-2">
                 {currentUser ? (
                   <>
-                    <div className="bg-white/5 rounded-2xl p-3 flex flex-col">
-                      <span className="text-xs font-bold text-white">{currentUser.displayName}</span>
-                      <span className="text-[9px] font-mono opacity-70 uppercase tracking-widest text-brand-clay mt-0.5">{currentUser.role}</span>
+                    <div className="bg-concept-mist rounded-2xl p-3 flex flex-col">
+                      <span className="text-xs font-bold text-brand-charcoal">{currentUser.displayName}</span>
+                      <span className="text-[9px] font-mono opacity-70 uppercase tracking-widest text-concept-green mt-0.5">{currentUser.role}</span>
                     </div>
                     {(currentUser.role === 'Teacher' || (hasCapability(currentUser, 'Parent') && !hasCapability(currentUser, 'Teacher'))) && (
                       <button
@@ -1880,7 +1925,7 @@ export default function App() {
                           setIsTutorOnboarding(true);
                           setCurrentView('dashboard');
                         }}
-                        className="bg-brand-clay hover:bg-brand-clay/90 text-white font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 text-center shadow-md cursor-pointer"
+                        className="bg-concept-green hover:bg-concept-deep text-white font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl flex items-center justify-center gap-1.5 text-center shadow-md cursor-pointer"
                       >
                         <Sparkles className="w-4 h-4" />
                         Register as a Tutor
@@ -1893,7 +1938,7 @@ export default function App() {
                           setIsMobileMenuOpen(false);
                           setCurrentView(currentView === 'dashboard' ? 'home' : 'dashboard');
                         }}
-                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800 text-center flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-concept-green text-white hover:bg-concept-deep text-center flex items-center justify-center gap-2 shadow-md cursor-pointer"
                       >
                         <Shield className="w-4 h-4" />
                         {currentView === 'dashboard' ? 'Back to Public Site' : 'Open Admin Dashboard'}
@@ -1905,7 +1950,7 @@ export default function App() {
                           setIsMobileMenuOpen(false);
                           handleBackToHome();
                         }}
-                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl border border-white text-white hover:bg-white hover:text-brand-charcoal text-center cursor-pointer"
+                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl border border-concept-green text-concept-green hover:bg-concept-green hover:text-white text-center cursor-pointer"
                       >
                         Back to Home
                       </button>
@@ -1916,7 +1961,7 @@ export default function App() {
                           setIsMobileMenuOpen(false);
                           setCurrentView('dashboard');
                         }}
-                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-brand-clay text-white hover:bg-brand-clay/90 text-center cursor-pointer"
+                        className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-concept-green text-white hover:bg-concept-deep text-center cursor-pointer"
                       >
                         Go to Dashboard
                       </button>
@@ -1924,7 +1969,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-white text-brand-moss hover:bg-brand-clay hover:text-white text-center flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3 px-4 rounded-xl bg-white border border-black/15 text-brand-charcoal hover:bg-concept-mist text-center flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
                       Log out
@@ -1940,7 +1985,7 @@ export default function App() {
                         setAuthRole('Parent');
                         setIsAuthOpen(true);
                       }}
-                      className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3.5 px-4 rounded-xl bg-white text-brand-moss hover:bg-brand-cream text-center cursor-pointer"
+                      className="w-full font-sans text-xs uppercase tracking-wider font-bold min-h-[48px] py-3.5 px-4 rounded-xl bg-concept-green text-white hover:bg-concept-deep text-center cursor-pointer"
                     >
                       Sign Up
                     </button>
@@ -1951,7 +1996,7 @@ export default function App() {
                         setAuthTab('login');
                         setIsAuthOpen(true);
                       }}
-                      className="w-full font-sans text-sm font-semibold text-white/85 hover:text-white text-center min-h-[48px] py-2.5 cursor-pointer"
+                      className="w-full font-sans text-sm font-semibold text-concept-green hover:text-concept-deep text-center min-h-[48px] py-2.5 cursor-pointer"
                     >
                       Log In
                     </button>
@@ -1960,30 +2005,30 @@ export default function App() {
               </div>
 
             {/* Lang & Currency — one quiet row, small and out of the way */}
-            <div className="flex items-center gap-4 border-t border-white/5 pt-4">
+            <div className="flex items-center gap-4 border-t border-black/5 pt-4">
               <label className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-white/40">Lang</span>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40">Lang</span>
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value)}
-                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
+                  className="bg-transparent border border-black/15 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-brand-charcoal/80 outline-none cursor-pointer"
                   aria-label="Language"
                 >
-                  <option value="en" className="text-white bg-brand-charcoal">EN</option>
-                  <option value="fr" className="text-white bg-brand-charcoal">FR</option>
-                  <option value="sw" className="text-white bg-brand-charcoal">SW</option>
+                  <option value="en" className="text-brand-charcoal bg-white">EN</option>
+                  <option value="fr" className="text-brand-charcoal bg-white">FR</option>
+                  <option value="sw" className="text-brand-charcoal bg-white">SW</option>
                 </select>
               </label>
               <label className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-white/40">Currency</span>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40">Currency</span>
                 <select
                   value={selectedCurrency}
                   onChange={(e) => handleCurrencyChange(e.target.value)}
-                  className="bg-transparent border border-white/10 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-white/70 outline-none cursor-pointer"
+                  className="bg-transparent border border-black/15 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-brand-charcoal/80 outline-none cursor-pointer"
                   aria-label="Currency"
                 >
                   {['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'CAD'].map(curr => (
-                    <option key={curr} value={curr} className="text-white bg-brand-charcoal">{curr}</option>
+                    <option key={curr} value={curr} className="text-brand-charcoal bg-white">{curr}</option>
                   ))}
                 </select>
               </label>
@@ -2148,72 +2193,92 @@ export default function App() {
               the live tutors below for the holiday weeks) and routes
               into the grid. Seasonal copy: retire it when the January
               term starts. */}
-          <div className="bg-brand-moss text-brand-cream px-6 py-3.5">
+          <div className="bg-concept-green text-white px-6 py-3.5">
             <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center">
               <p className="font-sans text-xs sm:text-sm leading-relaxed flex items-center justify-center gap-2">
-                <Calendar className="w-4 h-4 text-brand-clay-light shrink-0" />
+                <Calendar className="w-4 h-4 text-concept-gold shrink-0" />
                 <span>
-                  <strong className="font-heading font-bold">December holiday bookings are open.</strong>{' '}
+                  <strong className="font-heading font-bold text-concept-gold">December holiday bookings are open.</strong>{' '}
                   Schools break up this month — line up your child&apos;s holiday tutor now.
                 </span>
               </p>
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('marketplace')}
-                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-brand-clay-light underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
+                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-concept-gold underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
               >
                 Find a tutor
               </button>
             </div>
           </div>
 
-          {/* Hero (italki-pattern redesign, Emmanuel 4 Dec 2026): one
-          headline, one subline, one search bar. Premium polish (same
-          day): one framed, licensed photo under the search — a real
-          tutoring scene, credited in public/images/home/CREDITS.md.
-          It is atmosphere, never a claimed EduVistar teacher or
-          student; the real teachers are the grid directly below. */}
-      <section className="relative bg-brand-cream px-6 md:px-16 lg:px-24 pt-14 pb-12 sm:pt-20 sm:pb-16 border-b border-brand-moss/10">
-        <div aria-hidden="true" className="hero-glow pointer-events-none absolute inset-0" />
-        <div className="relative max-w-3xl mx-auto text-center">
-          <h1 className="font-heading font-bold text-brand-moss text-4xl sm:text-5xl md:text-6xl tracking-tight flex flex-col gap-2">
-            {/* Mobile-first headline fit (4 Dec 2026): measured in the
-                real Poppins 700, "An extraordinary tutor" at text-4xl
-                (36px) is ~397px wide — at a 360–400px phone (312–352px
-                of content) it wrapped and orphaned "tutor" on its own
-                line. At 28px it measures ~309px and sets on ONE line
-                across the whole phone range; from 480px up the settled
-                scale returns untouched. The italic second line (48px,
-                ~295px) already fits every phone width as-is.
-                — UPDATED later 4 Dec 2026 (Emmanuel's correction,
-                20:28 WAT): the headline is HIS agreed copy, "Find an
-                extraordinary tutor" — the "Find" is restored (the
-                positioning pass had shipped a Zeero recommendation
-                without it). Measured the same way, the restored line
-                is ~371px at 28px and ~318px at 24px — both over the
-                312px content width of a 360px phone — and ~305px at
-                23px, so the phone size steps down to 23px and the
-                line again sets on ONE line across the phone range.
-                The settled scale from 480px up is unchanged. */}
-            <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
-            <span className="hero-fade font-drama italic font-light text-brand-clay text-5xl sm:text-6xl md:text-7xl block leading-tight">
-              {t('heroTitleSecond')}
-            </span>
-          </h1>
-          <p className="hero-fade font-sans text-brand-charcoal/70 text-base sm:text-lg leading-relaxed mt-6 max-w-2xl mx-auto">
-            {t('heroStrapline')}
-          </p>
+          {/* Hero — concept visual match (Emmanuel, 7 Dec 2026: "the
+          site was meant to look like the eduvistar.ai.studio copy —
+          make it look identical"): white two-column hero in the
+          concept's composition. Left: the concept's headline in
+          near-black ink (i18n heroTitleFirst/Second now carry it),
+          Emmanuel's strapline under it, and the concept's dark-green
+          uppercase pill CTA into the real grid. Right: the concept's
+          own hero scene (a parent learning with her children on
+          laptops — generic scene imagery from Emmanuel's concept
+          site, used at his direction; it depicts no EduVistar tutor
+          or family). The real-filters search (subject · level ·
+          grade level, canonical lists only, seeding the live grid)
+          sits under the columns as the concept's filter bar does.
+          The previous hero's copy history is in git and in the
+          homepageClaims test notes. */}
+      <section className="relative bg-white px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
+        <div className="relative max-w-7xl mx-auto">
+          <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+            <div className="text-center lg:text-left">
+              <h1 className="font-heading font-extrabold text-concept-ink tracking-tight flex flex-col gap-1">
+                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
+                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleSecond')}</span>
+              </h1>
+              <p className="hero-fade font-sans text-brand-charcoal/70 text-base sm:text-lg leading-relaxed mt-6 max-w-xl mx-auto lg:mx-0">
+                {t('heroStrapline')}
+              </p>
+              <div className="hero-fade mt-8">
+                <button
+                  type="button"
+                  onClick={() => scrollToHomeSection('marketplace')}
+                  className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-concept-green/25"
+                >
+                  <span>Find an Extraordinary Tutor</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Hero photo: the concept's own scene, in the concept's
+                large rounded frame. Framed (never full-bleed), with
+                the slow Ken Burns zoom as the hero's single motion
+                treatment and a reserved aspect box (no layout
+                shift). Preloaded from index.html. */}
+            <div className="hero-fade relative">
+              <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-concept-green/20 ring-1 ring-black/5 aspect-[4/3]">
+                <HomePhoto
+                  base="concept-hero-learning"
+                  widths={[800, 1376]}
+                  sizes="(max-width: 1024px) 100vw, 640px"
+                  eager
+                  alt="A parent and her children learning together at home, following an online lesson on their laptops"
+                  className="absolute inset-0 block h-full w-full"
+                  imgClassName="hero-photo-zoom h-full w-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
 
           <form
             onSubmit={handleHeroSearch}
-            className="hero-fade mt-9 bg-white border border-brand-moss/15 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-brand-moss/5 text-left"
+            className="hero-fade mt-12 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-black/5 text-left max-w-4xl mx-auto"
           >
             <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px]">
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Subject</span>
               <select
                 value={heroSubject}
                 onChange={(e) => setHeroSubject(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
                 aria-label="Subject"
               >
                 <option value="All">All subjects</option>
@@ -2222,12 +2287,12 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-brand-moss/10">
+            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-black/10">
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Level</span>
               <select
                 value={heroLevel}
                 onChange={(e) => setHeroLevel(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
                 aria-label="Level"
               >
                 {HOME_LEVELS.map(l => (
@@ -2235,12 +2300,12 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-brand-moss/10">
+            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-black/10">
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Grade Level</span>
               <select
                 value={heroClass}
                 onChange={(e) => setHeroClass(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
                 aria-label="Grade Level"
               >
                 {GRADE_LEVEL_OPTIONS.map(o => (
@@ -2250,45 +2315,24 @@ export default function App() {
             </label>
             <button
               type="submit"
-              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-brand-clay/25"
+              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-concept-green/25"
             >
               <Search className="w-4 h-4" />
               <span>Find Tutors</span>
             </button>
           </form>
 
-          <p className="hero-fade font-sans text-xs text-brand-charcoal/60 mt-5 leading-relaxed">
+          <p className="hero-fade font-sans text-xs text-brand-charcoal/60 mt-5 leading-relaxed text-center">
             Booking for yourself, not a child? Adults learn on EduVistar too —{' '}
             <button
               type="button"
               onClick={() => openRequestTutor()}
-              className="font-semibold text-brand-clay underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
+              className="font-semibold text-concept-green underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
             >
               request a tutor for yourself
             </button>
             {' '}and the form starts by asking who the lessons are for.
           </p>
-        </div>
-
-        {/* Hero photo: the page's one piece of photography above the
-            fold. Framed (never full-bleed), with the slow Ken Burns
-            zoom as the hero's single motion treatment, a reserved
-            aspect box (no layout shift) and a soft moss gradient at
-            its foot so it settles into the page. Preloaded from
-            index.html; the largest WebP is ~64 KB. */}
-        <div className="hero-fade relative max-w-5xl mx-auto mt-12 sm:mt-14">
-          <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-brand-moss/20 ring-1 ring-brand-moss/10 aspect-[4/3] sm:aspect-[16/8]">
-            <HomePhoto
-              base="hero-tutor-lesson"
-              widths={[800, 1600]}
-              sizes="(max-width: 768px) 100vw, 1024px"
-              eager
-              alt="A tutor guiding a young pupil through his open workbook at a desk"
-              className="absolute inset-0 block h-full w-full"
-              imgClassName="hero-photo-zoom h-full w-full object-cover"
-            />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-moss/25 via-transparent to-transparent" />
-          </div>
         </div>
       </section>
 
@@ -2329,44 +2373,44 @@ export default function App() {
           (Emmanuel's no-repetitions rule): the steps say what the
           parent DOES; these cards say why it is safe — the escrow
           detail (24h backstop, no-lesson refund) lives here only. */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
+      <section id="for-parents" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
               Checked tutors. Protected payments. Honest reviews.
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Reveal className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Approved tutors, honestly labelled</h3>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Approved tutors, honestly labelled</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video on YouTube — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={120} className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Your money is held in escrow</h3>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Your money is held in escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   You pay by card or bank transfer through Paystack. When you book, that lesson&apos;s fee is held in escrow — it is released to the tutor only when you confirm the lesson happened, or automatically 24 hours later. If the lesson doesn&apos;t happen, the fee returns to your wallet.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={240} className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
                   <Star className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Reviews come from real lessons</h3>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Reviews come from real lessons</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   A review can only be written after a completed, paid lesson — nobody can buy one, and we don&apos;t write them ourselves. A tutor with no reviews yet says &ldquo;No reviews yet&rdquo; on their profile, plainly.
                 </p>
@@ -2377,23 +2421,26 @@ export default function App() {
       </section>
 
       {/* How It Works — exactly four steps */}
-      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-brand-cream border-b border-brand-moss/10 scroll-mt-24">
+      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-concept-mist border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">HOW EDUVISTAR WORKS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">HOW EDUVISTAR WORKS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
               Four steps. No surprises.
             </h2>
           </div>
 
-          {/* Supporting photo (licensed, CREDITS.md): learning at
-              home — the home end of the steps below. */}
-          <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-brand-moss/10 ring-1 ring-brand-moss/10 aspect-[16/10] sm:aspect-[21/9] mb-12">
+          {/* Supporting photo: the concept's Beyond Classroom scene
+              (children building a robotics car and coding together),
+              sourced from Emmanuel's concept site at his direction
+              (7 Dec 2026) — generic scene imagery, depicting no
+              EduVistar tutor or student. See CREDITS.md. */}
+          <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-concept-green/10 ring-1 ring-black/5 aspect-[16/10] sm:aspect-[21/9] mb-12">
             <HomePhoto
-              base="steps-family-learning"
-              widths={[800, 1400]}
+              base="concept-beyond-classroom"
+              widths={[800, 1200]}
               sizes="(max-width: 768px) 100vw, 1152px"
-              alt="A mother and grandmother reading a book together with a young girl at home"
+              alt="Children building a robotics car and coding together in a hands-on learning session"
               className="absolute inset-0 block h-full w-full"
               imgClassName="h-full w-full object-cover object-[50%_28%]"
             />
@@ -2401,36 +2448,36 @@ export default function App() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <Reveal className="h-full">
-              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pick a tutor</h3>
+              <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Pick a tutor</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Browse the tutors above by subject, level and price. Every profile shows the tutor&apos;s grade, subjects and intro video, so you can check who will teach your child before you book.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={120} className="h-full">
-              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pay into escrow</h3>
+              <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Pay into escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Top up your wallet by card or bank transfer and book the lesson. That lesson&apos;s fee is held in escrow — it is not handed to the tutor upfront.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={240} className="h-full">
-              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn live</h3>
+              <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Learn live</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   The lesson happens live online — or at your home, where a tutor offers home lessons. Afterwards, your tutor writes up what was covered.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={360} className="h-full">
-              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Confirm the lesson</h3>
+              <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Confirm the lesson</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Sign off the lesson in your dashboard and the payment is released to the tutor. Then leave a review, so the next parent books with real information.
                 </p>
@@ -2450,7 +2497,7 @@ export default function App() {
           one line, one link into the same Request a Tutor flow (which
           asks curriculum + timezone). The pillar copy stays in i18n
           for the surfaces that still use it. */}
-      <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-10 border-b border-brand-moss/10">
+      <section id="beyond-classroom" className="bg-concept-green text-white px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
         <Reveal>
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           {/* Supporting photo (licensed, CREDITS.md): learning at a
@@ -2466,7 +2513,7 @@ export default function App() {
             imgClassName="absolute inset-0 h-full w-full object-cover"
           />
           <div className="text-center sm:text-left sm:flex-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay-light font-bold block mb-2">{t('intlEyebrow')}</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-concept-gold font-bold block mb-2">{t('intlEyebrow')}</span>
             <p className="font-heading font-bold text-xl sm:text-2xl text-white leading-snug">
               {t('intlTitleFirst')} {t('intlTitleSecond')}
             </p>
@@ -2474,7 +2521,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => openRequestTutor()}
-            className="btn-magnetic shrink-0 min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-brand-clay/25"
+            className="btn-magnetic shrink-0 min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
           >
             <Globe className="w-4 h-4" />
             <span>{t('intlCta')}</span>
@@ -2487,8 +2534,8 @@ export default function App() {
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">COMMON QUESTIONS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">COMMON QUESTIONS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
               Questions, answered plainly
             </h2>
             <p className="font-sans text-brand-charcoal/70 mt-4 text-sm leading-relaxed">
@@ -2497,7 +2544,7 @@ export default function App() {
                 href="https://wa.me/2348136451607"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-brand-clay underline underline-offset-2"
+                className="font-semibold text-concept-green underline underline-offset-2"
               >
                 Message us on WhatsApp
               </a>
@@ -2536,15 +2583,15 @@ export default function App() {
               return (
                 <Reveal key={idx} delay={idx * 60}>
                 <div
-                  className="bg-brand-cream/20 border border-brand-moss/10 rounded-[1.5rem] overflow-hidden transition-all duration-300"
+                  className="bg-concept-mist border border-black/5 rounded-[1.5rem] overflow-hidden transition-all duration-300"
                 >
                   <button
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-brand-moss text-base hover:bg-brand-cream/10 transition-colors cursor-pointer"
+                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-concept-ink text-base hover:bg-concept-green/5 transition-colors cursor-pointer"
                   >
                     <span>{item.q}</span>
-                    <span className={`text-brand-clay font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
+                    <span className={`text-concept-green font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
                       +
                     </span>
                   </button>
@@ -2578,11 +2625,11 @@ export default function App() {
           real 85/15 split — not carried over.
           The CTA opens the same teacher signup flow as the header's
           "Become a Tutor". */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-brand-cream border-b border-brand-moss/10">
+      <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">FOR TEACHERS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">FOR TEACHERS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
               Teach on EduVistar
             </h2>
             <p className="font-sans text-brand-charcoal/70 mt-4 text-sm sm:text-base leading-relaxed">
@@ -2591,23 +2638,23 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
-              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">85% of every fee is yours</h3>
+            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
+              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">85% of every fee is yours</h3>
               <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                 EduVistar&apos;s commission is 15%. The rate on your profile is the rate parents see — no hidden deductions after the lesson.
               </p>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
-              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Listed when your application is complete</h3>
+            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
+              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">Listed when your application is complete</h3>
               <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                 The staged questions, a written interview answer and a short intro video — complete them and you are listed as a Grade B tutor. Finish the EduVistar Academy to reach Grade A.
               </p>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
-              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
-              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Paid into your wallet, then your bank</h3>
+            <div className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-concept-green mb-4" />
+              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">Paid into your wallet, then your bank</h3>
               <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                 Earnings land in your EduVistar wallet when the parent confirms the lesson, ready to withdraw to your bank account.
               </p>
@@ -2618,7 +2665,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-brand-moss text-white hover:bg-brand-moss/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-moss/20"
+              className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-concept-green/20"
             >
               <span>Start your application</span>
               <ChevronRight className="w-4 h-4" />
@@ -2633,20 +2680,20 @@ export default function App() {
           not a claim; everything actionable under it (browse real
           tutors, watch their videos, escrow on booking) is a live
           platform fact stated once, here at the end. */}
-      <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-16 sm:py-20">
+      <section className="bg-concept-green text-white px-6 md:px-16 lg:px-24 py-16 sm:py-20">
         <div className="max-w-3xl mx-auto text-center">
-          <span className="font-mono text-xs uppercase tracking-widest text-brand-clay-light font-bold block mb-3">START TODAY</span>
+          <span className="font-mono text-xs uppercase tracking-widest text-concept-gold font-bold block mb-3">START TODAY</span>
           <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight text-white">
             Give your child the learning experience they deserve.
           </h2>
-          <p className="font-sans text-brand-cream/75 mt-5 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
+          <p className="font-sans text-white/80 mt-5 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
             Browse real tutors, watch their intro videos, and book a first lesson knowing the fee stays in escrow until the lesson happens.
           </p>
           <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => scrollToHomeSection('marketplace')}
-              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-clay/25"
+              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
             >
               <Search className="w-4 h-4" />
               <span>Find a tutor</span>
@@ -2654,7 +2701,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openRequestTutor()}
-              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-transparent border border-brand-cream/40 text-brand-cream hover:bg-white/10 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-transparent border border-white/50 text-white hover:bg-white/10 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <BookOpen className="w-4 h-4" />
               <span>Request a Tutor</span>
@@ -2667,10 +2714,10 @@ export default function App() {
       </div>
 
       {/* Universal Footer */}
-      <footer className={`bg-brand-charcoal text-brand-cream pt-24 pb-12 rounded-t-[4rem] border-t border-brand-cream/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
+      <footer className={`bg-concept-deep text-white pt-24 pb-12 rounded-t-[4rem] border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
           <div className="space-y-4">
-            <BrandLogo light={true} className="h-11 md:h-12 lg:h-13 transition-transform duration-300 hover:scale-105" />
+            <span className="font-heading font-extrabold tracking-tight text-white text-3xl leading-none select-none block">Eduvistar</span>
             <p className="font-sans text-xs text-brand-cream/60 leading-relaxed">
               Tutors you can check. Money that stays protected until the lesson happens. A written report after every lesson.
             </p>
@@ -2680,31 +2727,31 @@ export default function App() {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> Morichcare Educational Enterprise
               </span>
               <span className="font-mono text-[10px] text-brand-cream/70 block">
-                Official Registration: <strong className="text-brand-clay-light">RC 2819279</strong>
+                Official Registration: <strong className="text-concept-gold">RC 2819279</strong>
               </span>
             </div>
             <div className="pt-2 font-mono text-[11px] text-brand-cream/70 flex items-center gap-1.5">
               <span>💬 WhatsApp:</span>
-              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-brand-clay-light hover:underline font-bold inline-block py-2 -my-2">+234 813 645 1607</a>
+              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-concept-gold hover:underline font-bold inline-block py-2 -my-2">+234 813 645 1607</a>
             </div>
           </div>
           
           <div>
-            <h4 className="font-heading font-semibold text-xs text-brand-clay-light mb-4 uppercase tracking-widest">Products</h4>
+            <h4 className="font-heading font-semibold text-xs text-concept-gold mb-4 uppercase tracking-widest">Products</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
-              <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-brand-clay transition-colors block py-2 -my-2">Tutor Directory</a></li>
+              <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-concept-gold transition-colors block py-2 -my-2">Tutor Directory</a></li>
             </ul>
           </div>
           
           <div>
-            <h4 className="font-heading font-semibold text-xs text-brand-clay-light mb-4 uppercase tracking-widest">Security</h4>
+            <h4 className="font-heading font-semibold text-xs text-concept-gold mb-4 uppercase tracking-widest">Security</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
               <li><span className="block text-brand-cream/70">Secure Escrows</span></li>
               <li><span className="block text-brand-cream/70">Published Tutor Grades &amp; Vetting Checklists</span></li>
               <li>
                 <button
                   onClick={() => setIsPrivacyOpen(true)}
-                  className="hover:text-brand-clay text-left transition-colors block text-brand-cream/70 font-semibold py-2 -my-2"
+                  className="hover:text-concept-gold text-left transition-colors block text-brand-cream/70 font-semibold py-2 -my-2"
                 >
                   GDPR, NDPR & Privacy Policy
                 </button>
@@ -2713,7 +2760,7 @@ export default function App() {
           </div>
 
           <div>
-            <h4 className="font-heading font-semibold text-xs text-brand-clay-light mb-4 uppercase tracking-widest text-[10px]">Curriculums</h4>
+            <h4 className="font-heading font-semibold text-xs text-concept-gold mb-4 uppercase tracking-widest text-[10px]">Curriculums</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
               <li><span className="block text-brand-cream/70">WAEC / JAMB prep</span></li>
               <li><span className="block text-brand-cream/70">Cambridge IGCSE</span></li>

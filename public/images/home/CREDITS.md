@@ -19,6 +19,27 @@ locally resized/cropped derivatives (WebP + JPEG) of the originals.
 | `diaspora-online-lesson` | Katerina Holmes | https://www.pexels.com/photo/5905709/ | Learning From Abroad banner — a young pupil in a video lesson, her tutor smiling on the laptop screen (orig. 6000×4000) |
 | `concierge-high-five` | Katerina Holmes | https://www.pexels.com/photo/5905918/ | Tutor-grid concierge card — a pupil high-fiving his tutor over an open workbook (orig. 5809×3873) |
 
+## Concept-site scenes (added 7 Dec 2026, Emmanuel's direction)
+
+Two scenes come from Emmanuel's own AI Studio concept site
+(https://eduvistar.ai.studio), at his explicit direction ("use the
+images as in the eduvistar.ai.studio — make it look identical").
+They are generic scene illustrations from his concept, depicting no
+EduVistar tutor, student, parent or result; teacher cards keep the
+real database photos. Files served are locally resized derivatives
+(JPEG quality 82 / WebP quality 78) of the concept's originals.
+
+| File base | Source | Used as |
+|---|---|---|
+| `concept-hero-learning` | https://eduvistar.ai.studio/src/assets/images/hero_african_learning_1796508417660.jpg (orig. 1376×768) | Hero — a parent and her children learning together at home, following an online lesson on their laptops |
+| `concept-beyond-classroom` | https://eduvistar.ai.studio/src/assets/images/beyond_classroom_skills_1796508418692.jpg (orig. 1200×896) | How It Works — children building a robotics car and coding together in a hands-on learning session |
+
+The concept's tutor portraits and testimonial avatars were NOT
+carried over: they depict invented educators and parents, and
+Emmanuel's honesty rules bar them. The Pexels scenes above remain
+in the repo; `steps-family-learning` is currently unused on the
+homepage, `hero-tutor-lesson` was the previous hero.
+
 Swap note (4 Dec 2026): all four scenes were replaced with African /
 Black models in the same roles, at Emmanuel's direction — a platform
 shipping Africa to the world illustrates itself with African faces.

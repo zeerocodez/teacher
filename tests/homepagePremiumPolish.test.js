@@ -62,15 +62,24 @@ test('premium polish: image variants exist and stay inside the weight budget', (
 });
 
 test('premium polish: hero photo is eager + preloaded; everything else lazy', () => {
-  assert.ok(appJsx.includes('base="hero-tutor-lesson"'), 'hero photo missing from App.jsx');
+  // RE-PINNED 7 Dec 2026 (concept visual match, Emmanuel: "use the
+  // images as in the eduvistar.ai.studio — make it look identical"):
+  // the hero is now the concept site's own scene
+  // (concept-hero-learning) and the How It Works frame carries the
+  // concept's Beyond Classroom scene (concept-beyond-classroom).
+  // Both are generic scene imagery from Emmanuel's own concept,
+  // credited in CREDITS.md; the Pexels scenes they replaced stay
+  // credited and in the repo. The guarantees below are unchanged:
+  // hero eager + preloaded, everything else lazy, real alt text.
+  assert.ok(appJsx.includes('base="concept-hero-learning"'), 'hero photo missing from App.jsx');
   assert.ok(appJsx.includes('eager'), 'hero photo must be eager (it is the LCP)');
   assert.ok(html.includes('rel="preload" as="image"'), 'index.html must preload the hero image');
-  assert.ok(html.includes('/images/home/hero-tutor-lesson-1600.webp'), 'preload must point at the hero WebP');
+  assert.ok(html.includes('/images/home/concept-hero-learning-1376.webp'), 'preload must point at the hero WebP');
   const photo = readSrc('src/components/HomePhoto.jsx');
   assert.ok(photo.includes("loading={eager ? 'eager' : 'lazy'}"), 'HomePhoto must lazy-load below-fold scenes');
   assert.ok(photo.includes('image/webp'), 'HomePhoto must offer WebP first');
   // Every placed photo carries real alt text.
-  for (const base of ['steps-family-learning', 'diaspora-online-lesson']) {
+  for (const base of ['concept-beyond-classroom', 'diaspora-online-lesson']) {
     assert.ok(appJsx.includes(`base="${base}"`), `${base} missing from App.jsx`);
   }
   assert.ok(grid.includes('base="concierge-high-five"'), 'concierge photo missing from the grid');
