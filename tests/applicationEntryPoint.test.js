@@ -128,6 +128,17 @@ test('the entry banner is persistent, ungated by verified status, and honest abo
   assert.equal(vettingBlock.includes('onClick={onCompleteApplication}'), false, 'no duplicate entry inside the vetting banner');
 });
 
+test('the banner tells a relisted teacher the truth: live, labelled incomplete (7 Dec 2026)', () => {
+  // Added 7 Dec 2026: the relist override publicly lists the
+  // re-registration cohort while they complete, so the banner branches
+  // on the record's relist flag — a listed teacher is never told their
+  // profile "is not public yet". The not-public wording above remains
+  // for teachers the gate genuinely keeps out.
+  const dash = readSrc('src/components/TeacherDashboard.jsx');
+  assert.match(dash, /teacherProfile\.relisted === true/);
+  assert.match(dash, /Your profile is live in the directory while you finish — it shows as Application Incomplete, with no grade, until your application is complete\./);
+});
+
 test('the retired documents-gaps util is deleted', () => {
   assert.equal(fs.existsSync(path.join(ROOT, 'src/utils/applicationCompleteness.js')), false);
 });

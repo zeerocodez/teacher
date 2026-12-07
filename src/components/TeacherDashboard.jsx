@@ -1288,12 +1288,18 @@ export default function TeacherDashboard({
           complete. Until then the profile is not public: the featuring
           gate lists only application-complete teachers, and this banner
           says so plainly instead of leaving the teacher to wonder why
-          no parent can find them. */}
+          no parent can find them. EXCEPTION (7 Dec 2026): the relisted
+          re-registration cohort IS publicly listed while they complete
+          (shown as Application Incomplete), so for a record carrying
+          the relist flag the banner says that instead — it must never
+          tell a listed teacher they are invisible. */}
       {teacherProfile && onCompleteApplication && applicationProgress && !applicationProgress.complete && (
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3 justify-between rounded-2xl border border-brand-clay/40 bg-brand-clay/10 px-4 py-3 shadow-sm">
           <p className="font-sans text-xs text-brand-charcoal leading-relaxed">
             <strong className="font-heading">Your application is incomplete — {applicationProgress.completedCount} of {applicationProgress.totalCount} steps done.</strong>{' '}
-            Your profile is not public yet: parents can only find and book you once your application is complete.
+            {teacherProfile.relisted === true
+              ? <>Your profile is live in the directory while you finish — it shows as Application Incomplete, with no grade, until your application is complete. Completing it earns Grade B.</>
+              : <>Your profile is not public yet: parents can only find and book you once your application is complete.</>}
             {applicationGaps.length > 0 && <> Still to do: {applicationGaps.join(' · ')}.</>}
           </p>
           <button

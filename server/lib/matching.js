@@ -28,6 +28,7 @@
 //   curriculum/stage fit 10 · location (area) 10 · availability 5
 
 import { getTeacherGrade } from '../../src/utils/teacherGrade.js';
+import { isPubliclyListable } from './relistCohort.js';
 
 const norm = (v) => String(v ?? '').toLowerCase().trim();
 
@@ -243,7 +244,12 @@ export function matchTutorsForRequest(request, teachers, { limit = 5 } = {}) {
     if (taughtList.length > 0) reasons.push(`Teaches ${taughtList.slice(0, 3).join(', ')}`);
     else if (matchedSubjects.length > 0) reasons.push(`Curriculum fit for ${matchedSubjects.map(r => r.subject).slice(0, 2).join(', ')}`);
     reasons.push(gradeInfo.label);
-    if (provisional) reasons.push('Application incomplete — not featured publicly, review before assigning');
+    // The featuring claim must track the real gate (7 Dec 2026): a
+    // relisted cohort teacher IS featured publicly while incomplete,
+    // so only a teacher the gate actually keeps out gets that wording.
+    if (provisional) reasons.push(isPubliclyListable(teacher)
+      ? 'Application incomplete — listed publicly as Application Incomplete, review before assigning'
+      : 'Application incomplete — not featured publicly, review before assigning');
     if (needsHome) {
       if (teacherAreaMatch(teacher, areaNorm)) reasons.push(`Based near ${req.locationArea}, ${req.locationCity}`);
       else if (teacherServesCity(teacher, cityNorm)) reasons.push(`Serves ${req.locationCity} home lessons`);

@@ -2344,9 +2344,9 @@ export default function App() {
                 <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Listed only after a full application</h3>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Approved tutors, honestly labelled</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  No tutor appears in the directory automatically. Every tutor completes the full EduVistar application — the staged questions, a written interview answer and a short intro video on YouTube — and is approved before the profile goes live. Grade B means that application is complete; Grade A means the tutor has also completed the EduVistar Academy.
+                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video on YouTube — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
                 </p>
               </div>
             </Reveal>
