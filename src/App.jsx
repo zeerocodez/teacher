@@ -35,6 +35,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import HomeReviews from './components/HomeReviews';
 import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
+import BrandLogo from './components/BrandLogo';
 import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from './utils/homeLevels';
 import { getTeacherAvatar } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
@@ -96,7 +97,8 @@ function LoadingFallback() {
     <div className="flex items-center justify-center p-12 w-full min-h-[200px]">
       <div className="relative w-10 h-10 flex items-center justify-center">
         <div className="absolute inset-0 border-2 border-dashed border-brand-clay rounded-full animate-spin" />
-        <span className="font-mono text-[9px] uppercase tracking-wider text-brand-moss font-bold">EB</span>
+        {/* Brand emblem in place of the old "EB" monogram (7 Dec 2026). */}
+        <BrandLogo iconOnly className="h-6 w-6" />
       </div>
     </div>
   );
@@ -108,7 +110,9 @@ function ModalLoadingFallback() {
       <div className="bg-white border border-brand-moss/10 rounded-3xl p-8 flex flex-col items-center justify-center shadow-2xl">
         <div className="relative w-12 h-12 flex items-center justify-center mb-3">
           <div className="absolute inset-0 border-2 border-dashed border-brand-clay rounded-full animate-[spin_3s_linear_infinite]" />
-          <span className="font-mono text-xs uppercase tracking-wider text-brand-moss font-bold">EB</span>
+          {/* Brand emblem in place of the old "EB" monogram (logo
+              restored everywhere it belongs, 7 Dec 2026). */}
+          <BrandLogo iconOnly className="h-8 w-8" />
         </div>
         <span className="font-sans text-[10px] text-brand-moss font-bold uppercase tracking-wider">Loading secure panel...</span>
       </div>
@@ -1427,9 +1431,12 @@ export default function App() {
 
 
       {/* Header Navbar — concept visual match (7 Dec 2026): white
-          bar, bold dark-green "Eduvistar" text wordmark, centred
-          concept nav (Find Tutors · Beyond Classroom · For Parents ·
-          For Teachers · Admin) and a dark-green Sign In pill. The
+          bar, centred concept nav (Find Tutors · Beyond Classroom ·
+          For Parents · For Teachers · Admin) and a dark-green Sign
+          In pill. The concept's bold dark-green "Eduvistar" text
+          wordmark was replaced the same day by the real EduVistar
+          logo (BrandLogo lockup) on Emmanuel's instruction ("use our
+          eduvistar logo") — see the wordmark mount below. The
           4 Dec mobile acceptance guarantees are unchanged: the
           hamburger and — for logged-in users — the avatar account
           button are ALWAYS rendered below lg (never hidden), with
@@ -1449,7 +1456,23 @@ export default function App() {
               }}
               className="cursor-pointer select-none shrink-0 max-[359px]:scale-[0.85] max-[359px]:origin-left max-[359px]:-mr-6"
             >
-              <span className="font-heading font-extrabold tracking-tight text-concept-green text-[1.7rem] sm:text-[1.9rem] leading-none select-none">Eduvistar</span>
+              {/* The real EduVistar logo (BrandLogo lockup: emblem +
+                  EDUVISTA / AFRICA) restored in place of the concept
+                  text wordmark (Emmanuel, 7 Dec 2026: "use our
+                  eduvistar logo"). Two mounts, the same pattern as
+                  the header's selector pairs: the full lockup from lg
+                  up; below lg the compact lockup (same emblem and
+                  stacked text, smaller) — the full lockup plus the
+                  sign-in/account cluster and the hamburger provably
+                  overflows small phones. Both mounts link home via
+                  this wrapper's onClick, exactly as the wordmark
+                  did. */}
+              <span className="hidden lg:block">
+                <BrandLogo className="h-11" />
+              </span>
+              <span className="block lg:hidden">
+                <BrandLogo compact className="h-9" />
+              </span>
             </div>
 
             {/* Desktop public nav links — concept header (visual
@@ -2954,7 +2977,10 @@ export default function App() {
       <footer className={`bg-concept-deep text-white pt-24 pb-12 rounded-t-[4rem] border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
           <div className="space-y-4">
-            <span className="font-heading font-extrabold tracking-tight text-white text-3xl leading-none select-none block">Eduvistar</span>
+            {/* Real logo, light variant on the dark footer (7 Dec
+                2026) — replaces the concept text wordmark, matching
+                the header restoration. */}
+            <BrandLogo light className="h-11" />
             <p className="font-sans text-xs text-brand-cream/60 leading-relaxed">
               Tutors you can check. Money that stays protected until the lesson happens. Your tutor can leave a written lesson report after the lesson.
             </p>
