@@ -390,15 +390,15 @@ export default function BookingModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-concept-ink/60 backdrop-blur-sm" onClick={onClose} />
 
       {/* Modal Card */}
-      <div className="relative bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] w-full max-w-lg p-6 sm:p-8 shadow-2xl z-10 overflow-hidden max-h-[92vh] overflow-y-auto">
+      <div className="relative bg-white border border-black/10 rounded-[2.5rem] w-full max-w-lg p-6 sm:p-8 shadow-2xl z-10 overflow-hidden max-h-[92vh] overflow-y-auto">
         
         {/* Close Button */}
         <button 
           onClick={onClose}
-          className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20"
+          className="absolute top-6 right-6 p-2 rounded-full hover:bg-concept-green/10 text-concept-ink transition-colors z-20"
         >
           <X className="w-5 h-5" />
         </button>
@@ -411,27 +411,27 @@ export default function BookingModal({
             </div>
 
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">
                 ESCROW SECURED & CONFIRMED
               </span>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss">Lesson Successfully Booked!</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-sm mx-auto">
-                Your lesson with <b className="text-brand-moss">{teacher.name}</b> has been booked and funds locked in escrow protection.
+              <h3 className="font-heading font-bold text-2xl text-concept-ink">Lesson Successfully Booked!</h3>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1 max-w-sm mx-auto">
+                Your lesson with <b className="text-concept-ink">{teacher.name}</b> has been booked and funds locked in escrow protection.
               </p>
             </div>
 
             {/* Session Summary Card */}
-            <div className="bg-white border border-brand-moss/10 rounded-2xl p-5 text-left space-y-3 shadow-sm font-sans text-xs">
-              <div className="flex items-center gap-3 pb-3 border-b border-brand-moss/5">
+            <div className="bg-white border border-black/10 rounded-2xl p-5 text-left space-y-3 shadow-sm font-sans text-xs">
+              <div className="flex items-center gap-3 pb-3 border-b border-black/5">
                 <img
                   src={getTeacherAvatar(teacher.avatar, teacher.name)}
                   alt={teacher.name}
-                  className="w-11 h-11 rounded-full object-cover border border-brand-moss/10"
+                  className="w-11 h-11 rounded-full object-cover border border-black/10"
                   onError={handleAvatarError(teacher.name)}
                 />
                 <div>
-                  <h4 className="font-heading font-bold text-sm text-brand-moss">{teacher.name}</h4>
-                  <span className="text-[11px] text-brand-charcoal/60 block">
+                  <h4 className="font-heading font-bold text-sm text-concept-ink">{teacher.name}</h4>
+                  <span className="text-[11px] text-concept-ink/60 block">
                     {confirmedBooking.subject} · {confirmedBooking.curriculum}
                   </span>
                 </div>
@@ -439,21 +439,21 @@ export default function BookingModal({
 
               {/* Booked Slots Details */}
               <div className="space-y-2">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 block font-bold">
                   Scheduled Time Slots (Automatically Converted to {timezoneAbbr})
                 </span>
                 {confirmedBooking.slotsData.map((slot, idx) => {
                   const timeInfo = convertZoneTime(slot.time, slot.dateString, teacherTimezone, userTimezone);
                   return (
-                    <div key={idx} className="bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-3 flex justify-between items-center">
+                    <div key={idx} className="bg-concept-mist/30 border border-black/10 rounded-xl p-3 flex justify-between items-center">
                       <div>
-                        <span className="font-bold text-brand-moss block">{slot.day}</span>
-                        <span className="font-mono text-[10px] text-brand-clay">
+                        <span className="font-bold text-concept-ink block">{slot.day}</span>
+                        <span className="font-mono text-[10px] text-concept-green">
                           {timeInfo.localTime} ({timezoneAbbr})
                         </span>
                       </div>
                       {!timeInfo.isSourceZone && (
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 bg-white px-2 py-1 rounded">
+                        <span className="font-mono text-[9px] text-concept-ink/50 bg-white px-2 py-1 rounded">
                           Tutor: {timeInfo.sourceTime} {timeInfo.sourceAbbr}
                         </span>
                       )}
@@ -465,7 +465,7 @@ export default function BookingModal({
 
             {/* 2-WAY CALENDAR SYNC ACTIONS */}
             <div className="space-y-3 pt-2">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/60 block font-bold">
+              <span className="font-mono text-[9px] uppercase tracking-widest text-concept-ink/60 block font-bold">
                 1-CLICK CALENDAR SYNCHRONIZATION
               </span>
               
@@ -481,7 +481,7 @@ export default function BookingModal({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="py-3 px-4 rounded-xl bg-white hover:bg-brand-moss/5 border border-brand-moss/20 text-brand-moss font-sans font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="py-3 px-4 rounded-full bg-white hover:bg-concept-green/5 border border-black/20 text-concept-ink font-sans font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   <Calendar className="w-4 h-4 text-blue-600" />
                   <span>Google Calendar</span>
@@ -497,9 +497,9 @@ export default function BookingModal({
                     timeWatString: confirmedBooking.slotsData[0]?.time,
                     fromTz: teacherTimezone
                   })}
-                  className="py-3 px-4 rounded-xl bg-white hover:bg-brand-moss/5 border border-brand-moss/20 text-brand-moss font-sans font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="py-3 px-4 rounded-full bg-white hover:bg-concept-green/5 border border-black/20 text-concept-ink font-sans font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
-                  <Download className="w-4 h-4 text-brand-clay" />
+                  <Download className="w-4 h-4 text-concept-green" />
                   <span>Apple / Outlook (.ics)</span>
                 </button>
               </div>
@@ -508,7 +508,7 @@ export default function BookingModal({
             {/* Done button */}
             <button
               onClick={onClose}
-              className="w-full py-3.5 bg-brand-moss hover:bg-brand-moss/90 text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider shadow-md transition-all mt-4"
+              className="w-full py-3.5 bg-concept-deep hover:bg-concept-green text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider shadow-md transition-all mt-4"
             >
               Done & Return to Dashboard
             </button>
@@ -518,22 +518,22 @@ export default function BookingModal({
           <>
             {/* Header */}
             <div className="mb-5">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Secure Check-out</span>
-              <h3 className="font-heading font-bold text-2xl text-brand-moss">Book Tutoring with {teacher.name}</h3>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Secure Check-out</span>
+              <h3 className="font-heading font-bold text-2xl text-concept-ink">Book Tutoring with {teacher.name}</h3>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">
                 Choose a monthly retainer package, a single test class, or a weekly term series. All fees held safely in escrow.
               </p>
             </div>
 
             {/* Booking Plan Model Switcher (Monthly Retainer vs Single Lesson vs Term Series) */}
-            <div className="mb-5 p-1.5 bg-brand-moss/5 border border-brand-moss/10 rounded-2xl grid grid-cols-3 gap-1.5 select-none font-sans">
+            <div className="mb-5 p-1.5 bg-concept-green/5 border border-black/10 rounded-2xl grid grid-cols-3 gap-1.5 select-none font-sans">
               <button
                 type="button"
                 onClick={() => setBookingType('package')}
-                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-2.5 px-2 rounded-full font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   bookingType === 'package'
-                    ? 'bg-brand-moss text-white shadow-sm'
-                    : 'text-brand-moss hover:bg-brand-moss/5'
+                    ? 'bg-concept-deep text-white shadow-sm'
+                    : 'text-concept-ink hover:bg-concept-green/5'
                 }`}
               >
                 <span>📦 Monthly Retainers</span>
@@ -541,10 +541,10 @@ export default function BookingModal({
               <button
                 type="button"
                 onClick={() => setBookingType('single')}
-                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-2.5 px-2 rounded-full font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   bookingType === 'single'
-                    ? 'bg-brand-moss text-white shadow-sm'
-                    : 'text-brand-moss hover:bg-brand-moss/5'
+                    ? 'bg-concept-deep text-white shadow-sm'
+                    : 'text-concept-ink hover:bg-concept-green/5'
                 }`}
               >
                 <span>🗓️ Single Lesson</span>
@@ -559,10 +559,10 @@ export default function BookingModal({
                   setIsSiblingBundle(false);
                   setSelectedSlots(prev => prev.slice(0, 1));
                 }}
-                className={`min-h-[44px] py-2.5 px-2 rounded-xl font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-2.5 px-2 rounded-full font-heading font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   bookingType === 'series'
-                    ? 'bg-brand-moss text-white shadow-sm'
-                    : 'text-brand-moss hover:bg-brand-moss/5'
+                    ? 'bg-concept-deep text-white shadow-sm'
+                    : 'text-concept-ink hover:bg-concept-green/5'
                 }`}
               >
                 <span>🔁 Term Series</span>
@@ -572,7 +572,7 @@ export default function BookingModal({
             {/* Monthly Retainer Packages Cards */}
             {bookingType === 'package' && (
               <div className="mb-5 space-y-2 font-sans">
-                <span className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss block">
+                <span className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink block">
                   Select Your Monthly Tuition Package
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -592,15 +592,15 @@ export default function BookingModal({
                         onClick={() => setSelectedPackage(pkg.id)}
                         className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer text-center relative ${
                           isSelected
-                            ? 'border-brand-clay bg-brand-clay/5 shadow-xs ring-1 ring-brand-clay/30'
-                            : 'border-brand-moss/10 bg-white hover:border-brand-moss/30'
+                            ? 'border-concept-green bg-concept-green/5 shadow-xs ring-1 ring-concept-green/30'
+                            : 'border-black/10 bg-white hover:border-black/30'
                         }`}
                       >
-                        <span className="font-heading font-bold text-xs text-brand-moss block">{pkg.label}</span>
-                        <span className="font-mono text-[10px] text-brand-clay font-bold block mt-0.5">{pkg.freq}</span>
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 block mb-1.5">{pkg.sessions} classes/mo</span>
-                        <div className="pt-1.5 border-t border-brand-moss/5">
-                          <span className="font-heading font-extrabold text-xs text-brand-moss block">{formattedPkgCost}</span>
+                        <span className="font-heading font-bold text-xs text-concept-ink block">{pkg.label}</span>
+                        <span className="font-mono text-[10px] text-concept-green font-bold block mt-0.5">{pkg.freq}</span>
+                        <span className="font-mono text-[9px] text-concept-ink/50 block mb-1.5">{pkg.sessions} classes/mo</span>
+                        <div className="pt-1.5 border-t border-black/5">
+                          <span className="font-heading font-extrabold text-xs text-concept-ink block">{formattedPkgCost}</span>
                           <span className="font-mono text-[8px] text-emerald-700 block font-bold">{pkg.badge}</span>
                         </div>
                       </div>
@@ -611,9 +611,9 @@ export default function BookingModal({
             )}
 
             {/* Lesson Info */}
-            <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 mb-5 flex justify-between items-center">
+            <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 mb-5 flex justify-between items-center">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-brand-moss/10">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-concept-green/10">
                   <img 
                     src={getTeacherAvatar(teacher.avatar, teacher.name)} 
                     alt={teacher.name || 'Tutor'} 
@@ -622,19 +622,19 @@ export default function BookingModal({
                   />
                 </div>
                 <div>
-                  <span className="font-heading font-bold text-sm text-brand-moss">
+                  <span className="font-heading font-bold text-sm text-concept-ink">
                     {bookingType === 'package' ? `${packageSessionsCount} Classes · ${selectedPackage.toUpperCase()} Monthly Retainer` : bookingType === 'series' ? `${seriesLessons} Weekly Lessons · Term Series` : `${selectedSubject || '1-on-1'} Single Session`}
                   </span>
-                  <span className="font-sans text-xs text-brand-charcoal/60 block">
+                  <span className="font-sans text-xs text-concept-ink/60 block">
                     {bookingType === 'package' ? 'Full Monthly Escrow Protection' : bookingType === 'series' ? `Same time every week · 60 minutes each · ${teacherTzAbbr}` : `60 minutes · ${selectedCurriculum || 'WAEC/Cambridge'}`}
                   </span>
                 </div>
               </div>
               <div className="text-right">
-                <span className="font-heading font-bold text-base text-brand-moss block">{formattedTotalRate}</span>
+                <span className="font-heading font-bold text-base text-concept-ink block">{formattedTotalRate}</span>
                 <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-700 block font-bold">Paid through escrow</span>
                 {intlUsdRate !== null && (
-                  <span className="font-sans text-[10px] text-brand-charcoal/60 block mt-1">
+                  <span className="font-sans text-[10px] text-concept-ink/60 block mt-1">
                     International rate {formatUsdMinor(intlUsdRate)}/hr · charged in ₦
                   </span>
                 )}
@@ -653,7 +653,7 @@ export default function BookingModal({
                   type="checkbox"
                   checked={isSiblingBundle}
                   onChange={(e) => setIsSiblingBundle(e.target.checked)}
-                  className="rounded text-brand-clay focus:ring-brand-clay w-4 h-4 border-amber-300"
+                  className="rounded text-concept-green focus:ring-concept-green w-4 h-4 border-amber-300"
                 />
                 <div>
                   <span className="font-heading font-bold text-xs text-amber-900 block flex items-center gap-1.5">
@@ -674,17 +674,17 @@ export default function BookingModal({
             )}
 
             {/* Custom Lesson & Class Type selectors */}
-            <div className="mb-5 bg-white border border-brand-moss/10 rounded-2xl p-4 space-y-3 shadow-sm">
-              <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block">
+            <div className="mb-5 bg-white border border-black/10 rounded-2xl p-4 space-y-3 shadow-sm">
+              <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block">
                 🏷️ Select Lesson & Class Type
               </span>
               <div className="grid grid-cols-2 gap-4 font-sans">
                 <div>
-                  <label className="font-sans font-bold text-[9px] uppercase tracking-wider text-brand-charcoal/60 block mb-1">Subject / Lesson</label>
+                  <label className="font-sans font-bold text-[9px] uppercase tracking-wider text-concept-ink/60 block mb-1">Subject / Lesson</label>
                   <select
                     value={selectedSubject}
                     onChange={(e) => setSelectedSubject(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    className="w-full bg-concept-mist/30 border border-black/10 rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
                   >
                     {teacher.subjects && teacher.subjects.map(sub => (
                       <option key={sub} value={sub}>{sub}</option>
@@ -695,11 +695,11 @@ export default function BookingModal({
                   </select>
                 </div>
                 <div>
-                  <label className="font-sans font-bold text-[9px] uppercase tracking-wider text-brand-charcoal/60 block mb-1">Class Type / Curriculum</label>
+                  <label className="font-sans font-bold text-[9px] uppercase tracking-wider text-concept-ink/60 block mb-1">Class Type / Curriculum</label>
                   <select
                     value={selectedCurriculum}
                     onChange={(e) => setSelectedCurriculum(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    className="w-full bg-concept-mist/30 border border-black/10 rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
                   >
                     {teacher.curricula && teacher.curricula.map(curr => (
                       <option key={curr} value={curr}>{curr}</option>
@@ -714,24 +714,24 @@ export default function BookingModal({
 
             {/* Select Slots with Automatic Timezone Localization */}
             <div className="mb-6">
-              <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2 flex items-center justify-between">
+              <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-brand-clay" /> 
+                  <Calendar className="w-3.5 h-3.5 text-concept-green" /> 
                   {bookingType === 'package' ? '1. Select First Class Date & Start Slot' : bookingType === 'series' ? '1. Select the First Lesson — the Series Repeats Weekly' : '1. Select Availability Slot'}
                 </span>
-                <span className="font-mono text-[9px] bg-brand-moss/10 px-2 py-0.5 rounded-full text-brand-moss font-bold">
+                <span className="font-mono text-[9px] bg-concept-green/10 px-2 py-0.5 rounded-full text-concept-ink font-bold">
                   🌍 {timezoneAbbr}
                 </span>
               </span>
 
               {/* Timezone conversion info ribbon */}
-              <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-1.5 mb-2.5 flex items-center justify-between text-[10px] font-mono text-brand-charcoal/70">
+              <div className="bg-concept-mist/40 border border-black/10 rounded-xl px-3 py-1.5 mb-2.5 flex items-center justify-between text-[10px] font-mono text-concept-ink/70">
                 <span>Your Time: <b>{userTimezone} ({timezoneAbbr})</b></span>
-                <span className="text-brand-charcoal/50 text-[9px]">Tutor: {teacherTimezone.replace(/_/g, ' ')} ({teacherTzAbbr})</span>
+                <span className="text-concept-ink/50 text-[9px]">Tutor: {teacherTimezone.replace(/_/g, ' ')} ({teacherTzAbbr})</span>
               </div>
 
               {slots.length === 0 && (
-                <p className="font-sans text-xs text-brand-charcoal/70 bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-3 py-3 mb-2">
+                <p className="font-sans text-xs text-concept-ink/70 bg-concept-mist/40 border border-black/10 rounded-xl px-3 py-3 mb-2">
                   This tutor has no available slots in the next 14 days. You can close this window and use “Request a Tutor” and we’ll match you with another tutor.
                 </p>
               )}
@@ -763,8 +763,8 @@ export default function BookingModal({
                         booked
                           ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed opacity-50'
                           : isSelected
-                            ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal ring-2 ring-brand-clay/30'
-                            : 'border-brand-moss/10 bg-white hover:border-brand-moss/40 text-brand-charcoal/80'
+                            ? 'border-concept-green bg-concept-green/5 text-concept-ink ring-2 ring-concept-green/30'
+                            : 'border-black/10 bg-white hover:border-black/40 text-concept-ink/80'
                       }`}
                     >
                       <span className="text-xs font-bold block flex justify-between items-center font-heading">
@@ -773,11 +773,11 @@ export default function BookingModal({
                       </span>
                       
                       {/* Local Time + Tutor's own-zone time */}
-                      <span className="text-[10px] text-brand-charcoal/80 mt-1 block flex items-center gap-1 font-mono">
-                        <Clock className="w-3 h-3 text-brand-clay shrink-0" />
-                        <b className="text-brand-moss">{timeInfo.localTime}</b>
+                      <span className="text-[10px] text-concept-ink/80 mt-1 block flex items-center gap-1 font-mono">
+                        <Clock className="w-3 h-3 text-concept-green shrink-0" />
+                        <b className="text-concept-ink">{timeInfo.localTime}</b>
                         {!timeInfo.isSourceZone && (
-                          <span className="text-brand-charcoal/50 text-[8px]">({timeInfo.sourceTime} {timeInfo.sourceAbbr})</span>
+                          <span className="text-concept-ink/50 text-[8px]">({timeInfo.sourceTime} {timeInfo.sourceAbbr})</span>
                         )}
                       </span>
                     </button>
@@ -790,14 +790,14 @@ export default function BookingModal({
                 the full occurrence preview, so the parent sees every
                 date (and the exact total) before any escrow is locked. */}
             {bookingType === 'series' && (
-              <div className="mb-6 bg-white border border-brand-moss/10 rounded-2xl p-4 shadow-sm font-sans">
-                <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3">
+              <div className="mb-6 bg-white border border-black/10 rounded-2xl p-4 shadow-sm font-sans">
+                <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-3">
                   🔁 Your Weekly Series
                 </span>
                 <div className="flex items-center justify-between gap-3 mb-3">
-                  <span className="text-xs text-brand-charcoal/70">
+                  <span className="text-xs text-concept-ink/70">
                     Number of weekly lessons<br />
-                    <span className="text-[10px] text-brand-charcoal/50">A school term runs about 10–14 weeks (min 4, max 16).</span>
+                    <span className="text-[10px] text-concept-ink/50">A school term runs about 10–14 weeks (min 4, max 16).</span>
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
@@ -805,15 +805,15 @@ export default function BookingModal({
                       aria-label="Fewer lessons"
                       disabled={seriesLessons <= 4}
                       onClick={() => setSeriesLessons(n => Math.max(4, n - 1))}
-                      className="w-11 h-11 rounded-full border border-brand-moss/20 text-brand-moss font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                      className="w-11 h-11 rounded-full border border-black/20 text-concept-ink font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
                     >−</button>
-                    <span className="font-heading font-extrabold text-lg text-brand-moss w-8 text-center">{seriesLessons}</span>
+                    <span className="font-heading font-extrabold text-lg text-concept-ink w-8 text-center">{seriesLessons}</span>
                     <button
                       type="button"
                       aria-label="More lessons"
                       disabled={seriesLessons >= 16}
                       onClick={() => setSeriesLessons(n => Math.min(16, n + 1))}
-                      className="w-11 h-11 rounded-full border border-brand-moss/20 text-brand-moss font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                      className="w-11 h-11 rounded-full border border-black/20 text-concept-ink font-bold text-lg flex items-center justify-center disabled:opacity-30 cursor-pointer"
                     >+</button>
                   </div>
                 </div>
@@ -823,20 +823,20 @@ export default function BookingModal({
                       {seriesPreviewSlots.map((s, idx) => {
                         const timeInfo = convertZoneTime(s.time, s.dateString, teacherTimezone, userTimezone);
                         return (
-                          <div key={s.dateString} className="flex items-center justify-between bg-brand-cream/40 border border-brand-moss/10 rounded-lg px-3 py-2">
-                            <span className="font-mono text-[10px] font-bold text-brand-clay">Lesson {idx + 1}</span>
-                            <span className="text-[11px] font-bold text-brand-moss">{s.day}</span>
-                            <span className="font-mono text-[10px] text-brand-charcoal/70">{timeInfo.localTime} ({timezoneAbbr})</span>
+                          <div key={s.dateString} className="flex items-center justify-between bg-concept-mist/40 border border-black/10 rounded-lg px-3 py-2">
+                            <span className="font-mono text-[10px] font-bold text-concept-green">Lesson {idx + 1}</span>
+                            <span className="text-[11px] font-bold text-concept-ink">{s.day}</span>
+                            <span className="font-mono text-[10px] text-concept-ink/70">{timeInfo.localTime} ({timezoneAbbr})</span>
                           </div>
                         );
                       })}
                     </div>
-                    <p className="text-[10px] text-brand-charcoal/60 mt-2.5 leading-relaxed">
+                    <p className="text-[10px] text-concept-ink/60 mt-2.5 leading-relaxed">
                       Every lesson is booked individually and held in its own escrow — if the tutor declines one week, only that lesson is refunded. The full series total is secured from your wallet up front.
                     </p>
                   </>
                 ) : (
-                  <p className="text-[11px] text-brand-charcoal/60">Select the first lesson above and every weekly date will be listed here.</p>
+                  <p className="text-[11px] text-concept-ink/60">Select the first lesson above and every weekly date will be listed here.</p>
                 )}
               </div>
             )}
@@ -854,20 +854,20 @@ export default function BookingModal({
                 transfer appear here only as ways to TOP UP the wallet,
                 never as booking payment methods. */}
             <div className="mb-6">
-              <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-3 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-brand-clay" /> 2. Pay From Your Wallet
+              <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-3 flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5 text-concept-green" /> 2. Pay From Your Wallet
               </span>
               <div className="space-y-2">
                 {bookingType === 'series' && (
-                  <p className="text-[11px] text-brand-charcoal/70 bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2.5 leading-relaxed">
+                  <p className="text-[11px] text-concept-ink/70 bg-concept-green/5 border border-black/10 rounded-xl px-3 py-2.5 leading-relaxed">
                     Term series are paid from your EduVista wallet: the full series total is held in escrow up front, and each lesson is released to the tutor only after it takes place.
                   </p>
                 )}
                 {/* The wallet — the one booking payment method */}
-                <div className="w-full py-3 px-4 rounded-xl border border-brand-moss bg-brand-moss/5 ring-1 ring-brand-moss text-left font-sans flex items-center justify-between">
+                <div className="w-full py-3 px-4 rounded-xl border border-concept-deep bg-concept-green/5 ring-1 ring-concept-green text-left font-sans flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold block text-brand-charcoal">EduVista Balance Wallet</span>
-                    <span className="text-[10px] text-brand-charcoal/60 mt-0.5 block">
+                    <span className="text-xs font-bold block text-concept-ink">EduVista Balance Wallet</span>
+                    <span className="text-[10px] text-concept-ink/60 mt-0.5 block">
                       Available: {safeFormatCurrency(safeConvertMinor(walletBalance, activeCurrency), activeCurrency)}
                     </span>
                   </div>
@@ -886,22 +886,22 @@ export default function BookingModal({
                       }
                     </p>
                     <div className="space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">
                         Top Up by Bank Transfer — Official EduVista Account
                       </span>
-                      <div className="bg-white border border-brand-moss/10 p-2.5 rounded-lg space-y-1 font-mono text-[10px]">
+                      <div className="bg-white border border-black/10 p-2.5 rounded-lg space-y-1 font-mono text-[10px]">
                         <div className="flex justify-between items-center">
-                          <span className="text-brand-charcoal/50">BANK NAME:</span>
-                          <span className="font-bold text-brand-moss">Flutterwave MFB</span>
+                          <span className="text-concept-ink/50">BANK NAME:</span>
+                          <span className="font-bold text-concept-ink">Flutterwave MFB</span>
                         </div>
                         <div className="flex justify-between items-center">
-                          <span className="text-brand-charcoal/50">ACCOUNT NAME:</span>
-                          <span className="font-bold text-brand-moss">Morichcare Educational Services</span>
+                          <span className="text-concept-ink/50">ACCOUNT NAME:</span>
+                          <span className="font-bold text-concept-ink">Morichcare Educational Services</span>
                         </div>
-                        <div className="flex justify-between items-center pt-1 border-t border-brand-moss/5">
-                          <span className="text-brand-charcoal/50">ACCOUNT NUMBER:</span>
+                        <div className="flex justify-between items-center pt-1 border-t border-black/5">
+                          <span className="text-concept-ink/50">ACCOUNT NUMBER:</span>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-brand-clay text-xs tracking-wider">9811117173</span>
+                            <span className="font-bold text-concept-green text-xs tracking-wider">9811117173</span>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -913,7 +913,7 @@ export default function BookingModal({
                               className={`px-2 py-0.5 text-[8px] rounded font-bold transition-colors ${
                                 copiedAccount
                                   ? 'bg-emerald-600 text-white'
-                                  : 'bg-brand-clay/10 text-brand-clay hover:bg-brand-clay hover:text-white'
+                                  : 'bg-concept-green/10 text-concept-green hover:bg-concept-deep hover:text-white'
                               }`}
                             >
                               {copiedAccount ? 'Copied ✓' : 'Copy'}
@@ -921,10 +921,10 @@ export default function BookingModal({
                           </div>
                         </div>
                       </div>
-                      <p className="text-[10px] text-brand-charcoal/60 italic">
+                      <p className="text-[10px] text-concept-ink/60 italic">
                         Your dashboard wallet also shows your personal transfer account number — transfers to it are added to your balance automatically. Transfers to the account above are added once our team confirms receipt.
                       </p>
-                      <p className="text-[10px] text-brand-charcoal/60">
+                      <p className="text-[10px] text-concept-ink/60">
                         Prefer card? Top up by card from your wallet on your dashboard, then return here — your selected lessons are saved.
                       </p>
                     </div>
@@ -943,8 +943,8 @@ export default function BookingModal({
                 disabled={((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient || isProcessing)}
                 className={`btn-magnetic w-full py-3.5 min-h-[48px] rounded-full font-sans font-bold text-xs uppercase tracking-wider text-white shadow-lg transition-all cursor-pointer ${
                   ((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient)
-                    ? 'bg-brand-moss/40 cursor-not-allowed shadow-none'
-                    : 'bg-brand-clay hover:bg-brand-clay/90 shadow-brand-clay/20'
+                    ? 'bg-concept-green/40 cursor-not-allowed shadow-none'
+                    : 'bg-concept-green hover:bg-concept-deep shadow-concept-green/20'
                 }`}
               >
                 {isProcessing
@@ -959,8 +959,8 @@ export default function BookingModal({
                 }
               </button>
               
-              <div className="flex items-center justify-center gap-1.5 text-[10px] text-brand-charcoal/50">
-                <Shield className="w-3.5 h-3.5 text-brand-moss/40" />
+              <div className="flex items-center justify-center gap-1.5 text-[10px] text-concept-ink/50">
+                <Shield className="w-3.5 h-3.5 text-concept-ink/40" />
                 <span>Escrow lock: funds released automatically post-lesson validation.</span>
               </div>
             </div>

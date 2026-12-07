@@ -42,21 +42,21 @@ function reportDate(iso) {
 export function LessonReportView({ report }) {
   if (!report) return null;
   return (
-    <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 space-y-2 text-xs font-sans shadow-2xs text-left">
-      <span className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss flex items-center gap-1">
-        <BookOpen className="w-3 h-3 text-brand-clay" /> Lesson Report
+    <div className="bg-white border border-black/10 rounded-2xl p-4 space-y-2 text-xs font-sans shadow-2xs text-left">
+      <span className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink flex items-center gap-1">
+        <BookOpen className="w-3 h-3 text-concept-green" /> Lesson Report
       </span>
-      {report.topicsCovered && <p><b className="text-brand-moss">Topics covered:</b> {report.topicsCovered}</p>}
-      {report.strengths && <p><b className="text-brand-moss">Strengths observed:</b> {report.strengths}</p>}
-      {report.areasToImprove && <p><b className="text-brand-moss">Areas to improve:</b> {report.areasToImprove}</p>}
+      {report.topicsCovered && <p><b className="text-concept-ink">Topics covered:</b> {report.topicsCovered}</p>}
+      {report.strengths && <p><b className="text-concept-ink">Strengths observed:</b> {report.strengths}</p>}
+      {report.areasToImprove && <p><b className="text-concept-ink">Areas to improve:</b> {report.areasToImprove}</p>}
       {report.homework && (
         <p className="text-amber-900 bg-amber-50 border border-amber-200/70 rounded-lg p-2 font-medium">
           ✍️ <b>Homework / practice:</b> {report.homework}
         </p>
       )}
-      {report.note && <p className="text-brand-charcoal/85 leading-relaxed"><b className="text-brand-moss">Teacher's note:</b> {report.note}</p>}
+      {report.note && <p className="text-concept-ink/85 leading-relaxed"><b className="text-concept-ink">Teacher's note:</b> {report.note}</p>}
       {report.submittedAt && (
-        <p className="font-mono text-[9px] text-brand-charcoal/45 uppercase tracking-wider">
+        <p className="font-mono text-[9px] text-concept-ink/45 uppercase tracking-wider">
           Written {reportDate(report.submittedAt)}
           {report.updatedAt && report.updatedAt !== report.submittedAt ? ` · Edited ${reportDate(report.updatedAt)}` : ''}
         </p>

@@ -1084,18 +1084,18 @@ export default function ParentDashboard({
   };
 
   return (
-    <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto border-t border-brand-moss/10">
+    <section id="dashboard" className="py-24 px-6 md:px-16 lg:px-24 bg-concept-mist max-w-7xl mx-auto border-t border-black/10">
 
       {/* Role banner: state plainly which dashboard this session is viewing */}
-      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-brand-moss px-4 py-3 shadow-sm">
-        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand-cream">
+      <div className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-concept-deep px-4 py-3 shadow-sm">
+        <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-white">
           Logged in as:
         </span>
-        <span className="rounded-full bg-brand-clay px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+        <span className="rounded-full bg-concept-gold px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-concept-deep">
           Parent
         </span>
         {(currentUser?.displayName || currentUser?.email) && (
-          <span className="font-sans text-[11px] text-brand-cream/80">
+          <span className="font-sans text-[11px] text-white/80">
             {currentUser?.displayName || ''}{currentUser?.displayName && currentUser?.email ? ' · ' : ''}{currentUser?.email || ''}
           </span>
         )}
@@ -1106,11 +1106,11 @@ export default function ParentDashboard({
           this is how a holder who is learning for themselves gets a
           learner profile without inventing a child. */}
       {students.length === 0 && !selfPromptDismissed && (
-        <div className="mb-8 rounded-2xl border border-brand-clay/30 bg-brand-clay/5 px-4 py-4 shadow-sm">
+        <div className="mb-8 rounded-2xl border border-concept-green/30 bg-concept-green/5 px-4 py-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-[220px] flex-1">
-              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-brand-clay">Learning for yourself?</span>
-              <p className="font-sans text-xs leading-relaxed text-brand-charcoal/80">
+              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-concept-green">Learning for yourself?</span>
+              <p className="font-sans text-xs leading-relaxed text-concept-ink/80">
                 You don't need a child profile. Add yourself as the learner and book private lessons or online coaching for yourself — same wallet, same escrow protection, and your tutor can leave a lesson report after each lesson for you to read before sign-off.
               </p>
             </div>
@@ -1118,7 +1118,7 @@ export default function ParentDashboard({
               type="button"
               onClick={dismissSelfPrompt}
               title="Dismiss"
-              className="p-1.5 rounded-lg text-brand-charcoal/40 hover:text-brand-charcoal hover:bg-white/60 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-concept-ink/40 hover:text-concept-ink hover:bg-white/60 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1128,14 +1128,14 @@ export default function ParentDashboard({
               type="button"
               onClick={handleAddSelf}
               disabled={addingSelf}
-              className="py-2 px-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-60"
+              className="py-2 px-4 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-60"
             >
               {addingSelf ? 'Adding…' : 'Add myself as the learner'}
             </button>
             <button
               type="button"
               onClick={openAddChild}
-              className="py-2 px-4 rounded-full border border-brand-moss/25 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
+              className="py-2 px-4 rounded-full border border-black/25 hover:bg-concept-green/5 text-concept-ink font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
             >
               Add a child instead
             </button>
@@ -1154,29 +1154,29 @@ export default function ParentDashboard({
           <button
             type="button"
             onClick={() => setGuidePref('open')}
-            className="font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss underline decoration-brand-clay decoration-2 underline-offset-4 transition-colors hover:text-brand-clay max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mx-2"
+            className="font-heading text-[10px] font-bold uppercase tracking-wider text-concept-ink underline decoration-concept-green decoration-2 underline-offset-4 transition-colors hover:text-concept-green max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:px-2 max-sm:-mx-2"
           >
             Show the steps again
           </button>
         </div>
       ) : (
-        <div className="mb-8 rounded-[2rem] border border-brand-moss/10 bg-white p-6 shadow-sm md:p-8">
+        <div className="mb-8 rounded-[2rem] border border-black/10 bg-white p-6 shadow-sm md:p-8">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-brand-clay">Your next steps</span>
-              <h2 className="font-heading text-xl font-bold text-brand-moss">Getting started is easy — one step at a time</h2>
-              <p className="mt-1 max-w-2xl font-sans text-xs leading-relaxed text-brand-charcoal/70">
+              <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-concept-green">Your next steps</span>
+              <h2 className="font-heading text-xl font-bold text-concept-ink">Getting started is easy — one step at a time</h2>
+              <p className="mt-1 max-w-2xl font-sans text-xs leading-relaxed text-concept-ink/70">
                 Follow these five steps in order. We will point you to the exact button for each one — no guessing.
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <span className="font-sans text-2xs font-bold uppercase tracking-wider text-brand-moss">
+              <span className="font-sans text-2xs font-bold uppercase tracking-wider text-concept-ink">
                 {guideDoneCount} of 5 done
               </span>
               <button
                 type="button"
                 onClick={() => setGuidePref('closed')}
-                className="flex items-center gap-1 rounded-full border border-brand-moss/15 px-3 py-1.5 max-sm:min-h-[44px] font-heading text-[10px] font-bold uppercase tracking-wider text-brand-moss transition-colors hover:border-brand-clay/40 hover:text-brand-clay"
+                className="flex items-center gap-1 rounded-full border border-black/15 px-3 py-1.5 max-sm:min-h-[44px] font-heading text-[10px] font-bold uppercase tracking-wider text-concept-ink transition-colors hover:border-concept-green/40 hover:text-concept-green"
               >
                 Hide steps <ChevronDown className="h-3.5 w-3.5 rotate-180" />
               </button>
@@ -1192,10 +1192,10 @@ export default function ParentDashboard({
                   key={step.n}
                   className={`flex flex-col gap-3 rounded-2xl border p-4 transition-all sm:flex-row sm:items-center sm:gap-4 ${
                     isCurrent
-                      ? 'border-brand-clay/50 bg-brand-clay/5 ring-1 ring-brand-clay/30'
+                      ? 'border-concept-green/50 bg-concept-green/5 ring-1 ring-concept-green/30'
                       : done
                         ? 'border-emerald-600/20 bg-emerald-50/30'
-                        : 'border-brand-moss/10 bg-white'
+                        : 'border-black/10 bg-white'
                   }`}
                 >
                   <span
@@ -1203,17 +1203,17 @@ export default function ParentDashboard({
                       done
                         ? 'bg-emerald-600 text-white'
                         : isCurrent
-                          ? 'bg-brand-clay text-white'
-                          : 'bg-brand-moss/10 text-brand-charcoal/50'
+                          ? 'bg-concept-green text-white'
+                          : 'bg-concept-green/10 text-concept-ink/50'
                     }`}
                   >
                     {done ? <Check className="h-4 w-4" /> : step.n}
                   </span>
                   <div className={`min-w-0 flex-1 ${!done && !isCurrent ? 'opacity-60' : ''}`}>
-                    <p className="flex flex-wrap items-center gap-2 font-heading text-sm font-bold text-brand-moss">
+                    <p className="flex flex-wrap items-center gap-2 font-heading text-sm font-bold text-concept-ink">
                       Step {step.n}: {step.title}
                       {isCurrent && (
-                        <span className="rounded-full bg-brand-clay px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
+                        <span className="rounded-full bg-concept-green px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
                           {guideSignoffDue && step.n === 5 ? 'Action needed' : 'You are here'}
                         </span>
                       )}
@@ -1223,15 +1223,15 @@ export default function ParentDashboard({
                         </span>
                       )}
                     </p>
-                    <p className="mt-0.5 font-sans text-xs leading-relaxed text-brand-charcoal/70">{step.line}</p>
+                    <p className="mt-0.5 font-sans text-xs leading-relaxed text-concept-ink/70">{step.line}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => runGuideStepAction(step)}
                     className={`shrink-0 rounded-full px-4 py-2 font-heading text-[10px] font-bold uppercase tracking-wider transition-colors ${
                       isCurrent
-                        ? 'bg-brand-clay text-white shadow-sm hover:bg-brand-moss'
-                        : 'border border-brand-moss/15 text-brand-moss hover:border-brand-clay/40 hover:text-brand-clay'
+                        ? 'bg-concept-green text-white shadow-sm hover:bg-concept-deep'
+                        : 'border border-black/15 text-concept-ink hover:border-concept-green/40 hover:text-concept-green'
                     }`}
                   >
                     {step.actionLabel}
@@ -1247,13 +1247,13 @@ export default function ParentDashboard({
       <div className="mb-10">
         
         {/* Top Header Row: Welcome, Child Profile Chip & Wallet Chip */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-brand-moss/10">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-black/10">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               {onBack && (
                 <button 
                   onClick={onBack}
-                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 hover:bg-brand-moss/10 px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full border border-brand-moss/10 transition-colors"
+                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-concept-ink bg-concept-green/5 hover:bg-concept-green/10 px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full border border-black/10 transition-colors"
                 >
                   ← Home
                 </button>
@@ -1264,20 +1264,20 @@ export default function ParentDashboard({
                     setActiveTab('progress');
                     window.location.hash = '#dashboard';
                   }}
-                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-brand-clay bg-brand-clay/10 hover:bg-brand-clay hover:text-white px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full transition-all"
+                  className="inline-flex items-center gap-1 font-sans font-bold text-[10px] uppercase tracking-wider text-concept-green bg-concept-green/10 hover:bg-concept-deep hover:text-white px-3.5 py-1.5 max-sm:min-h-[44px] rounded-full transition-all"
                 >
                   ← Academic Overview
                 </button>
               )}
-              <span className="font-mono text-[10px] uppercase tracking-widest text-brand-clay font-bold px-2.5 py-0.5 rounded-full bg-brand-clay/10 border border-brand-clay/20">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-concept-green font-bold px-2.5 py-0.5 rounded-full bg-concept-green/10 border border-concept-green/20">
                 Parent Portal
               </span>
             </div>
 
-            <h1 className="font-heading font-bold text-2xl sm:text-3xl lg:text-4xl text-brand-moss tracking-tight">
+            <h1 className="font-heading font-bold text-2xl sm:text-3xl lg:text-4xl text-concept-ink tracking-tight">
               {currentUser?.displayName ? `Welcome back, ${currentUser.displayName}` : 'Parent Dashboard'}
             </h1>
-            <p className="font-sans text-xs text-brand-charcoal/70 mt-1 max-w-2xl leading-relaxed">
+            <p className="font-sans text-xs text-concept-ink/70 mt-1 max-w-2xl leading-relaxed">
               Track student cognitive insights, book vetted private tutors, and manage escrow-held lesson payments.
             </p>
           </div>
@@ -1285,26 +1285,26 @@ export default function ParentDashboard({
           {/* Contextual Action & Status Chips (Zero Repetition) */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {/* Active Student Selector / Adder */}
-            <div className="bg-white border border-brand-moss/15 rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-brand-moss/10 text-brand-moss flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5 text-brand-clay" />
+            <div className="bg-white border border-black/15 rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-concept-green/10 text-concept-ink flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5 text-concept-green" />
               </div>
               <div>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold block">
                   Active Student
                 </span>
                 {students.length > 1 ? (
                   <select
                     value={selectedChild}
                     onChange={(e) => setSelectedChild(e.target.value)}
-                    className="font-heading font-bold text-xs text-brand-moss bg-transparent border-0 p-0 max-sm:min-h-[44px] cursor-pointer focus:outline-none"
+                    className="font-heading font-bold text-xs text-concept-ink bg-transparent border-0 p-0 max-sm:min-h-[44px] cursor-pointer focus:outline-none"
                   >
                     {students.map(s => (
                       <option key={s.uid || s.id} value={s.uid || s.id}>{s.isSelf ? `${s.name} (You)` : s.name}</option>
                     ))}
                   </select>
                 ) : (
-                  <span className="font-heading font-bold text-xs text-brand-moss">
+                  <span className="font-heading font-bold text-xs text-concept-ink">
                     {activeStudent.name || 'Student Profile'}{activeStudent.isSelf ? ' (You)' : ''}
                   </span>
                 )}
@@ -1313,9 +1313,9 @@ export default function ParentDashboard({
                 type="button"
                 onClick={openAddChild}
                 title="Add Another Child Profile"
-                className="ml-1 p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg bg-brand-moss/5 hover:bg-brand-moss/10 text-brand-moss text-xs font-bold transition-colors cursor-pointer"
+                className="ml-1 p-1.5 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:flex max-sm:items-center max-sm:justify-center rounded-lg bg-concept-green/5 hover:bg-concept-green/10 text-concept-ink text-xs font-bold transition-colors cursor-pointer"
               >
-                <PlusCircle className="w-4 h-4 text-brand-clay" />
+                <PlusCircle className="w-4 h-4 text-concept-green" />
               </button>
             </div>
 
@@ -1324,7 +1324,7 @@ export default function ParentDashboard({
               type="button"
               onClick={() => setActiveTab('billing')}
               className={`bg-white border rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5 transition-all cursor-pointer hover-lift text-left ${
-                activeTab === 'billing' ? 'border-brand-clay ring-2 ring-brand-clay/20' : 'border-brand-moss/15 hover:border-brand-clay/40'
+                activeTab === 'billing' ? 'border-concept-green ring-2 ring-concept-green/20' : 'border-black/15 hover:border-concept-green/40'
               }`}
               title="Click to view billing, bank transfer details & deposit"
             >
@@ -1332,14 +1332,14 @@ export default function ParentDashboard({
                 <Wallet className="w-5 h-5 text-emerald-600" />
               </div>
               <div>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold block">
                   Wallet Balance
                 </span>
                 <span className="font-heading font-bold text-xs text-emerald-700">
                   {formatCurrency(convertMinor(parentWalletBalance, selectedCurrency), selectedCurrency)}
                 </span>
               </div>
-              <span className="font-mono text-[9px] font-bold text-brand-clay uppercase px-2 py-0.5 rounded-md bg-brand-clay/10 ml-1">
+              <span className="font-mono text-[9px] font-bold text-concept-green uppercase px-2 py-0.5 rounded-md bg-concept-green/10 ml-1">
                 Top Up →
               </span>
             </button>
@@ -1402,23 +1402,23 @@ export default function ParentDashboard({
                   }}
                   className={`group relative p-3 sm:p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex flex-col justify-between border ${
                     isActive
-                      ? 'bg-brand-moss text-white border-brand-moss shadow-xl shadow-brand-moss/20 ring-2 ring-brand-clay -translate-y-0.5'
-                      : 'bg-white hover:bg-white text-brand-charcoal border-brand-moss/10 hover:border-brand-clay/40 shadow-xs hover:shadow-md hover:-translate-y-0.5'
+                      ? 'bg-concept-deep text-white border-concept-deep shadow-xl shadow-concept-deep/20 ring-2 ring-concept-gold -translate-y-0.5'
+                      : 'bg-white hover:bg-white text-concept-ink border-black/10 hover:border-concept-green/40 shadow-xs hover:shadow-md hover:-translate-y-0.5'
                   }`}
                 >
                   {/* Top line: Icon and status pill */}
                   <div className="flex items-center justify-between mb-3">
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
                       isActive 
-                        ? 'bg-white/15 text-brand-clay' 
-                        : 'bg-brand-moss/5 text-brand-moss group-hover:text-brand-clay group-hover:bg-brand-clay/10'
+                        ? 'bg-white/15 text-concept-gold' 
+                        : 'bg-concept-green/5 text-concept-ink group-hover:text-concept-green group-hover:bg-concept-green/10'
                     }`}>
                       <Icon className="w-4.5 h-4.5" />
                     </div>
                     <span className={`font-mono text-[9px] uppercase px-2 py-0.5 rounded-full font-bold ${
                       isActive 
-                        ? 'bg-brand-clay text-white' 
-                        : 'bg-brand-moss/5 text-brand-charcoal/60 group-hover:bg-brand-clay/10 group-hover:text-brand-clay'
+                        ? 'bg-concept-gold text-concept-deep' 
+                        : 'bg-concept-green/5 text-concept-ink/60 group-hover:bg-concept-green/10 group-hover:text-concept-green'
                     }`}>
                       {tab.badge}
                     </span>
@@ -1427,12 +1427,12 @@ export default function ParentDashboard({
                   {/* Bottom: Main Title and Subtitle */}
                   <div>
                     <span className={`font-heading font-bold text-sm sm:text-base block tracking-tight ${
-                      isActive ? 'text-white' : 'text-brand-moss group-hover:text-brand-clay'
+                      isActive ? 'text-white' : 'text-concept-ink group-hover:text-concept-green'
                     }`}>
                       {tab.label}
                     </span>
                     <span className={`font-sans text-[11px] block mt-0.5 sm:truncate ${
-                      isActive ? 'text-white/80' : 'text-brand-charcoal/50'
+                      isActive ? 'text-white/80' : 'text-concept-ink/50'
                     }`}>
                       {tab.subtitle}
                     </span>
@@ -1440,7 +1440,7 @@ export default function ParentDashboard({
 
                   {/* Active bottom border highlight */}
                   {isActive && (
-                    <div className="absolute bottom-0 left-4 right-4 h-1 bg-brand-clay rounded-t-full" />
+                    <div className="absolute bottom-0 left-4 right-4 h-1 bg-concept-gold rounded-t-full" />
                   )}
                 </button>
               );
@@ -1460,7 +1460,7 @@ export default function ParentDashboard({
             const nextSession = nextUpcomingSession(parentBookedSessions || []);
             if (!nextSession) return null;
             return (
-              <div className="bg-gradient-to-r from-brand-moss to-brand-moss/90 text-white rounded-[2rem] p-6 md:p-8 shadow-md border border-brand-moss/20 animate-fade-in">
+              <div className="bg-gradient-to-r from-concept-deep to-concept-green/90 text-white rounded-[2rem] p-6 md:p-8 shadow-md border border-black/20 animate-fade-in">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
@@ -1489,7 +1489,7 @@ export default function ParentDashboard({
                         href={nextSession.classLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="btn-magnetic px-5 py-3 min-h-[44px] inline-flex items-center rounded-full bg-emerald-500 hover:bg-emerald-400 text-brand-moss font-heading font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all"
+                        className="btn-magnetic px-5 py-3 min-h-[44px] inline-flex items-center rounded-full bg-white hover:bg-concept-mist text-concept-deep font-heading font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all"
                       >
                         Join Classroom Now →
                       </a>
@@ -1537,59 +1537,59 @@ export default function ParentDashboard({
           />
 
           {/* Booked Sessions & Chat Controls */}
-          <div id="parent-sessions-list" className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">YOUR TUTORING SESSIONS</span>
+          <div id="parent-sessions-list" className="bg-white border border-black/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">YOUR TUTORING SESSIONS</span>
             {studentSessions.length === 0 ? (
               (parentBookedSessions || []).length === 0 ? (
                 // First-booking empty state (Funnel E2): the parent has
                 // never booked anything — a clear card with the escrow
                 // promise and one direct path into the directory.
-                <div className="text-center py-10 px-6 border border-dashed border-brand-moss/25 rounded-3xl bg-brand-cream/30">
-                  <h4 className="font-heading font-bold text-base text-brand-moss mb-2">No booked lessons yet</h4>
-                  <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed max-w-md mx-auto mb-5">
+                <div className="text-center py-10 px-6 border border-dashed border-black/25 rounded-3xl bg-concept-mist/30">
+                  <h4 className="font-heading font-bold text-base text-concept-ink mb-2">No booked lessons yet</h4>
+                  <p className="font-sans text-xs text-concept-ink/70 leading-relaxed max-w-md mx-auto mb-5">
                     Your payment is held safely in escrow and only released to the teacher after the lesson takes place — you never pay a teacher directly.
                   </p>
                   <button
                     type="button"
                     onClick={() => setActiveTab('marketplace')}
-                    className="px-6 py-3 rounded-full bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
+                    className="px-6 py-3 rounded-full bg-concept-green text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
                   >
                     Book Your First Lesson →
                   </button>
                 </div>
               ) : (
-                <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
+                <div className="text-center text-concept-ink/40 text-xs py-8 font-sans">
                   No booked lessons yet. Click on the <b>Find & Book Tutors</b> tab to find and book a vetted teacher.
                 </div>
               )
             ) : (
               <div className="space-y-4">
                 {studentSessions.map((session) => (
-                  <div key={session.id} className="bg-brand-cream/30 border border-brand-moss/5 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover-lift">
+                  <div key={session.id} className="bg-concept-mist/30 border border-black/5 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover-lift">
                     <div className="flex items-center gap-3 min-w-0 w-full">
                       <img 
                         src={getTeacherAvatar(session.avatar, session.teacherName)} 
                         alt={session.teacherName || 'Tutor'} 
-                        className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-brand-moss/10 shrink-0"
+                        className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-black/10 shrink-0"
                         onError={handleAvatarError(session.teacherName)}
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-heading font-bold text-sm text-brand-moss">
+                          <h4 className="font-heading font-bold text-sm text-concept-ink">
                             {session.teacherName}
                           </h4>
-                          <span className="font-mono text-[9px] uppercase bg-brand-moss/5 border border-brand-moss/10 px-2 py-0.5 rounded text-brand-charcoal/70">
+                          <span className="font-mono text-[9px] uppercase bg-concept-green/5 border border-black/10 px-2 py-0.5 rounded text-concept-ink/70">
                             {session.studentName}'s Tutor
                           </span>
                         </div>
-                        <p className="font-sans text-xs text-brand-charcoal/70 mt-0.5">
-                          Slot: <span className="font-bold">{session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})</span> · Value: <span className="font-bold text-brand-moss">{formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}</span>
+                        <p className="font-sans text-xs text-concept-ink/70 mt-0.5">
+                          Slot: <span className="font-bold">{session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})</span> · Value: <span className="font-bold text-concept-ink">{formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)}</span>
                         </p>
                         
                         <div className="flex flex-wrap gap-2 mt-2">
                           <span className={`font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider flex items-center gap-1.5 ${
                             session.status === 'Completed'
-                              ? 'bg-brand-moss/15 border-brand-moss/30 text-brand-moss'
+                              ? 'bg-concept-green/15 border-black/30 text-concept-ink'
                               : session.status === 'Disputed' || session.status === 'No Show'
                               ? 'bg-rose-100 border-rose-300 text-rose-800'
                               : 'bg-emerald-100 border-emerald-300 text-emerald-800'
@@ -1619,14 +1619,14 @@ export default function ParentDashboard({
                             )}
                           </span>
                           
-                          <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-brand-moss/5 border-brand-moss/15 text-brand-charcoal/70 flex items-center gap-1">
+                          <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-concept-green/5 border-black/15 text-concept-ink/70 flex items-center gap-1">
                             ⏰ {session.slot.day} at {session.slot.time} ({sessionZoneAbbr(session)})
                           </span>
 
                           {/* Phase 4: lessons booked as a weekly term series
                               carry their place in the series on the card. */}
                           {session.seriesId && (
-                            <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-brand-clay/10 border-brand-clay/25 text-brand-clay flex items-center gap-1">
+                            <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-concept-green/10 border-concept-green/25 text-concept-green flex items-center gap-1">
                               🔁 Weekly Series · Lesson {session.seriesIndex || '–'} of {session.seriesCount || '–'}
                             </span>
                           )}
@@ -1661,7 +1661,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}
-                              className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                              className="py-1.5 px-3 min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
                               title="Sign off that lesson was delivered and release escrow to educator"
                             >
                               <CheckCircle2 className="w-3 h-3" /> Sign Off & Release Payment
@@ -1685,7 +1685,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleRespondStartConfirmation(session.id, 'Confirm')}
-                                className="py-2 px-3.5 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                                className="py-2 px-3.5 min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                                 title="Confirm the lesson start — this starts the lesson clock"
                               >
                                 <CheckCircle2 className="w-3 h-3" /> {startConfirmationCopy(session).parentConfirm}
@@ -1693,7 +1693,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleRespondStartConfirmation(session.id, 'Decline')}
-                                className="py-2 px-3.5 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                                className="py-2 px-3.5 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                                 title="Tell the tutor you have not seen them yet"
                               >
                                 Tutor Hasn't Arrived
@@ -1725,7 +1725,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleReportTeacherNoShow(session)}
-                                className="py-2 px-3.5 min-h-[44px] bg-rose-700 hover:bg-rose-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs cursor-pointer"
+                                className="py-2 px-3.5 min-h-[44px] bg-rose-700 hover:bg-rose-800 text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs cursor-pointer"
                                 title="Report that your tutor did not arrive — the amount held for this lesson returns to your wallet in full"
                               >
                                 Report Teacher No-Show
@@ -1733,7 +1733,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => setReschedulingSession(session)}
-                                className="py-2 px-3.5 min-h-[44px] border border-brand-moss/30 text-brand-moss hover:bg-brand-moss/5 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                                className="py-2 px-3.5 min-h-[44px] border border-black/30 text-concept-ink hover:bg-concept-green/5 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                                 title="Move this lesson to another of the tutor's published times instead"
                               >
                                 Reschedule
@@ -1756,21 +1756,21 @@ export default function ParentDashboard({
                             on a closed lesson: a no-show was refunded, so
                             there is no arrival left to verify. */}
                         {session.status !== 'Completed' && session.status !== 'No Show' && (
-                          <div className="mt-3 p-3 bg-brand-cream/80 border border-brand-moss/15 rounded-xl flex items-center justify-between gap-3">
+                          <div className="mt-3 p-3 bg-concept-mist/80 border border-black/15 rounded-xl flex items-center justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
-                                <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider">Lesson Arrival Handshake PIN</span>
+                                <span className="font-heading font-bold text-xs text-concept-ink uppercase tracking-wider">Lesson Arrival Handshake PIN</span>
                               </div>
-                              <span className="text-[10px] text-brand-charcoal/70 block mt-0.5">
+                              <span className="text-[10px] text-concept-ink/70 block mt-0.5">
                                 {session.arrivalPin ? `Your tutor can ask you to confirm their arrival with one tap — or provide this 4-digit code to ${session.teacherName} instead.` : 'No arrival PIN has been issued for this lesson yet — please contact EduVistar support before the lesson.'}
                               </span>
                             </div>
-                            <div className="bg-white border-2 border-brand-clay px-3 py-1.5 rounded-xl text-center shadow-xs shrink-0">
-                              <span className="font-mono font-extrabold text-base text-brand-clay tracking-widest block">
+                            <div className="bg-white border-2 border-concept-green px-3 py-1.5 rounded-xl text-center shadow-xs shrink-0">
+                              <span className="font-mono font-extrabold text-base text-concept-green tracking-widest block">
                                 {session.arrivalPin || '— — — —'}
                               </span>
-                              <span className="block text-[8px] font-mono text-brand-charcoal/50 uppercase">
+                              <span className="block text-[8px] font-mono text-concept-ink/50 uppercase">
                                 {session.handshakeVerified ? '✓ Clocked In' : 'Pending'}
                               </span>
                             </div>
@@ -1782,29 +1782,29 @@ export default function ParentDashboard({
                             href={session.recordingUrl} 
                             target="_blank" 
                             rel="noreferrer"
-                            className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold flex items-center gap-1 mt-2.5 hover:underline"
+                            className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold flex items-center gap-1 mt-2.5 hover:underline"
                           >
                             🎥 Access Lesson Recording
                           </a>
                         )}
 
                         {session.lessonNotes && (
-                          <div className="bg-white border border-brand-moss/10 rounded-xl p-3 mt-3 space-y-1.5 text-xs font-sans shadow-2xs">
+                          <div className="bg-white border border-black/10 rounded-xl p-3 mt-3 space-y-1.5 text-xs font-sans shadow-2xs">
                             <div className="flex items-center justify-between">
-                              <span className="font-heading font-bold text-brand-moss">
+                              <span className="font-heading font-bold text-concept-ink">
                                 📝 Lesson Topic: {session.lessonNotes.topic}
                               </span>
-                              <span className="font-mono text-[10px] text-brand-clay font-bold">
+                              <span className="font-mono text-[10px] text-concept-green font-bold">
                                 Grasp: {session.lessonNotes.graspScore} / 5 ★
                               </span>
                             </div>
                             {session.lessonNotes.homework && (
-                              <p className="text-[11px] text-brand-charcoal/80">
+                              <p className="text-[11px] text-concept-ink/80">
                                 <strong>Homework:</strong> {session.lessonNotes.homework} {session.lessonNotes.homeworkDue ? `(Due: ${session.lessonNotes.homeworkDue})` : ''}
                               </p>
                             )}
                             {session.lessonNotes.parentNotes && (
-                              <p className="text-[11px] text-brand-charcoal/70 italic bg-brand-cream/40 p-2 rounded-lg">
+                              <p className="text-[11px] text-concept-ink/70 italic bg-concept-mist/40 p-2 rounded-lg">
                                 "{session.lessonNotes.parentNotes}"
                               </p>
                             )}
@@ -1820,10 +1820,10 @@ export default function ParentDashboard({
                           : session.status === 'Pending Confirmation' || session.status === 'Reschedule_Pending'
                           ? 'bg-amber-50 border-amber-200 text-amber-800 animate-pulse'
                           : session.status === 'Completed'
-                          ? 'bg-brand-moss/10 border-brand-moss/20 text-brand-moss'
+                          ? 'bg-concept-green/10 border-black/20 text-concept-ink'
                           : session.status === 'Disputed' || session.status === 'Rejected' || session.status === 'No Show'
                           ? 'bg-rose-50 border-rose-200 text-rose-800'
-                          : 'bg-brand-moss/5 border-brand-moss/15 text-brand-moss'
+                          : 'bg-concept-green/5 border-black/15 text-concept-ink'
                       }`}>
                         {session.status === 'Reschedule_Pending' ? 'Reschedule Pending' : session.status}
                       </span>
@@ -1836,7 +1836,7 @@ export default function ParentDashboard({
                                 setSelectedClockSession(session);
                                 setIsClockLogOpen(true);
                               }}
-                              className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 hover:bg-brand-moss/10 px-3.5 py-1.5 min-h-[44px] rounded-full transition-colors flex items-center gap-1"
+                              className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink bg-concept-green/5 border border-black/10 hover:bg-concept-green/10 px-3.5 py-1.5 min-h-[44px] rounded-full transition-colors flex items-center gap-1"
                             >
                               <Clipboard className="w-3.5 h-3.5" /> Clock Log
                             </button>
@@ -1853,7 +1853,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('communication_book')}
-                                className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-clay bg-brand-clay/10 border border-brand-clay/20 hover:bg-brand-clay hover:text-white px-3.5 py-1.5 min-h-[44px] rounded-full transition-all flex items-center gap-1 cursor-pointer"
+                                className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-green bg-concept-green/10 border border-concept-green/20 hover:bg-concept-deep hover:text-white px-3.5 py-1.5 min-h-[44px] rounded-full transition-all flex items-center gap-1 cursor-pointer"
                                 title="View tutor's class review and homework note"
                               >
                                 <BookOpen className="w-3 h-3" /> 📖 Class Note
@@ -1871,7 +1871,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => openReviewForSession(session)}
-                                className="font-heading font-bold text-2xs uppercase tracking-wider text-white bg-brand-clay hover:bg-brand-moss px-3.5 py-2 min-h-[44px] rounded-full transition-colors flex items-center gap-1 cursor-pointer"
+                                className="font-heading font-bold text-2xs uppercase tracking-wider text-white bg-concept-green hover:bg-concept-deep px-3.5 py-2 min-h-[44px] rounded-full transition-colors flex items-center gap-1 cursor-pointer"
                                 title="Rate this lesson — your review appears on the tutor's public profile"
                               >
                                 <Star className="w-3 h-3" /> Leave a Review
@@ -1883,7 +1883,7 @@ export default function ParentDashboard({
                         <button
                           type="button"
                           onClick={() => setLessonHomeSessionId(session.id)}
-                          className="py-2 px-3.5 min-h-[44px] bg-brand-clay hover:bg-brand-moss text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                          className="py-2 px-3.5 min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                           title="Open this lesson's home — link, arrival PIN, clock, sign-off and report in one place"
                         >
                           🏠 Lesson Home
@@ -1896,14 +1896,14 @@ export default function ParentDashboard({
                                 href={session.classLink}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="py-1.5 px-3 min-h-[44px] flex items-center justify-center bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
+                                className="py-1.5 px-3 min-h-[44px] flex items-center justify-center bg-concept-deep hover:bg-concept-green text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
                               >
                                 Join Session
                               </a>
                             ) : (
                               <button
                                 disabled
-                                className="py-1.5 px-3 min-h-[44px] bg-brand-charcoal/10 text-brand-charcoal/40 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center cursor-not-allowed"
+                                className="py-1.5 px-3 min-h-[44px] bg-concept-ink/10 text-concept-ink/40 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center cursor-not-allowed"
                                 title="Your tutor adds the lesson link — you'll be able to join from here once it's set. Nothing is needed from you."
                               >
                                 Waiting for {session.teacherName}'s class link
@@ -1911,7 +1911,7 @@ export default function ParentDashboard({
                             )}
                             <button
                               onClick={() => handleAddToGoogleCalendar(session)}
-                              className="py-1.5 px-3 min-h-[44px] border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
+                              className="py-1.5 px-3 min-h-[44px] border border-black/10 hover:bg-concept-green/5 rounded-xl font-heading text-concept-ink font-bold text-[10px] uppercase tracking-wider text-center transition-colors"
                               title="Add session to your Google Calendar"
                             >
                               Add to Calendar
@@ -1919,7 +1919,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => setReschedulingSession(session)}
-                              className="py-1.5 px-3 min-h-[44px] border border-brand-moss/20 hover:border-brand-clay text-brand-moss hover:text-brand-clay rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] border border-black/20 hover:border-concept-green text-concept-ink hover:text-concept-green rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                               title="Request to reschedule this class session"
                             >
                               Reschedule
@@ -1933,7 +1933,7 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleReportNoShow(session)}
-                              className="py-1.5 px-3 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors cursor-pointer"
                               title="Report that your tutor did not arrive — the full amount held for this lesson returns to your wallet"
                             >
                               Report Teacher No-Show
@@ -1942,14 +1942,14 @@ export default function ParentDashboard({
                             <button
                               type="button"
                               onClick={() => handleDepartureSignoff(session)}
-                              className="py-1.5 px-3 min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                              className="py-1.5 px-3 min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider text-center transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                               title={`Sign off to release the payment held in escrow to ${session.teacherName} and complete this lesson`}
                             >
                               <CheckCircle2 className="w-3 h-3" /> Sign Off & Release Payment
                             </button>
                             <button
                               onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : onOpenChat(session)}
-                              className="btn-magnetic w-11 h-11 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center text-brand-moss hover:bg-brand-clay hover:text-white transition-colors cursor-pointer"
+                              className="btn-magnetic w-11 h-11 rounded-full bg-concept-green/5 border border-black/10 flex items-center justify-center text-concept-ink hover:bg-concept-deep hover:text-white transition-colors cursor-pointer"
                               title="View Teacher Profile"
                             >
                               <UserCheck className="w-4 h-4" />
@@ -1961,7 +1961,7 @@ export default function ParentDashboard({
                             the class link, and nothing is needed from the
                             parent (persona review §9, row 2). */}
                         {!hasUsableClassLink(session) && (
-                          <p className="text-[11px] text-brand-charcoal/55 mt-2">
+                          <p className="text-[11px] text-concept-ink/55 mt-2">
                             Your tutor adds the lesson link. You'll be able to join from here once it's set — nothing is needed from you.
                           </p>
                         )}
@@ -1993,7 +1993,7 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleCancelReschedule(session.id)}
-                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
                               >
                                 Cancel Request
                               </button>
@@ -2003,14 +2003,14 @@ export default function ParentDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleRespondReschedule(session.id, 'Accept')}
-                                className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+                                className="px-3 py-1.5 bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer shadow-xs"
                               >
                                 Accept New Time
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRespondReschedule(session.id, 'Decline')}
-                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                                className="px-3 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
                               >
                                 Decline
                               </button>
@@ -2030,16 +2030,16 @@ export default function ParentDashboard({
 
                       {/* Communication Book Summary Snippet */}
                       {session.communicationBook && (
-                        <div className="mt-3 p-3 bg-brand-moss/5 border border-brand-moss/10 rounded-xl space-y-1 text-left w-full animate-fade-in">
-                          <span className="font-heading font-bold text-2xs uppercase tracking-wider text-brand-moss flex items-center gap-1">
-                            <BookOpen className="w-3 h-3 text-brand-clay" /> Communication Book Note
+                        <div className="mt-3 p-3 bg-concept-green/5 border border-black/10 rounded-xl space-y-1 text-left w-full animate-fade-in">
+                          <span className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-ink flex items-center gap-1">
+                            <BookOpen className="w-3 h-3 text-concept-green" /> Communication Book Note
                           </span>
                           {isPlaceholderCbEntry(session.communicationBook) ? (
-                            <p className="text-2xs text-brand-charcoal/60 italic leading-snug">
+                            <p className="text-2xs text-concept-ink/60 italic leading-snug">
                               ⏳ Lesson report pending — the teacher hasn't written this note yet. This entry was created automatically when the session was marked complete.
                             </p>
                           ) : (
-                            <p className="text-2xs text-brand-charcoal/80 italic leading-snug">
+                            <p className="text-2xs text-concept-ink/80 italic leading-snug">
                               "{session.communicationBook.classSummary}"
                             </p>
                           )}
@@ -2059,46 +2059,46 @@ export default function ParentDashboard({
 
           {/* Section 1: Hero Summary Strip */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
+            <div className="bg-white border border-black/10 rounded-[1.5rem] p-5 shadow-sm">
               <span className="font-heading font-extrabold text-2xl text-emerald-600 block">{attendanceRate}%</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Attendance this month</span>
+              <span className="font-sans text-2xs text-concept-ink/60 block mt-1">Attendance this month</span>
               <span className="font-mono text-[9px] text-emerald-600 font-bold block mt-2">
                 {totalBooked > 0 ? `${totalAttended} of ${totalBooked} completed` : '0 classes attended'}
               </span>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-moss block">
+            <div className="bg-white border border-black/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-concept-ink block">
                 {studentGrades.length + studentPending.length > 0 
                   ? `${Math.round((studentGrades.length / (studentGrades.length + studentPending.length)) * 100)}%` 
                   : '0%'}
               </span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Assignments submitted</span>
-              <span className="font-mono text-[9px] text-brand-moss font-bold block mt-2">
+              <span className="font-sans text-2xs text-concept-ink/60 block mt-1">Assignments submitted</span>
+              <span className="font-mono text-[9px] text-concept-ink font-bold block mt-2">
                 {studentGrades.length + studentPending.length > 0 
                   ? `${studentGrades.length} of ${studentGrades.length + studentPending.length} submitted` 
                   : '0 assignments'}
               </span>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-clay block">{avgGrade}%</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Avg. assessment score</span>
-              <span className="font-mono text-[9px] text-brand-clay font-bold block mt-2">
+            <div className="bg-white border border-black/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-concept-green block">{avgGrade}%</span>
+              <span className="font-sans text-2xs text-concept-ink/60 block mt-1">Avg. assessment score</span>
+              <span className="font-mono text-[9px] text-concept-green font-bold block mt-2">
                 {studentGrades.length > 0 ? `From ${studentGrades.length} graded test(s)` : 'No assessments graded'}
               </span>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm">
-              <span className="font-heading font-extrabold text-2xl text-brand-moss block">{studentSessions.length}</span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Sessions this month</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
+            <div className="bg-white border border-black/10 rounded-[1.5rem] p-5 shadow-sm">
+              <span className="font-heading font-extrabold text-2xl text-concept-ink block">{studentSessions.length}</span>
+              <span className="font-sans text-2xs text-concept-ink/60 block mt-1">Sessions this month</span>
+              <span className="font-mono text-[9px] text-concept-ink/40 block mt-2">
                 {studentSessions.filter(s => s.status !== 'Completed').length} upcoming scheduled
               </span>
             </div>
-            <div className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 shadow-sm col-span-2 md:col-span-1">
+            <div className="bg-white border border-black/10 rounded-[1.5rem] p-5 shadow-sm col-span-2 md:col-span-1">
               <span className="font-heading font-extrabold text-2xl text-emerald-600 block">
                 {formatCurrency(convertMinor(totalPaid || 0, selectedCurrency), selectedCurrency)}
               </span>
-              <span className="font-sans text-2xs text-brand-charcoal/60 block mt-1">Spent this month</span>
-              <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-2">
+              <span className="font-sans text-2xs text-concept-ink/60 block mt-1">Spent this month</span>
+              <span className="font-mono text-[9px] text-concept-ink/40 block mt-2">
                 {studentSessions.filter(s => s.status === 'Completed').length} completed session(s)
               </span>
             </div>
@@ -2108,16 +2108,16 @@ export default function ParentDashboard({
               progress OVER TIME — and the document a family can hand to
               a new teacher or school. */}
           {activeStudent && (activeStudent.uid || activeStudent.id) && (
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white border border-black/10 rounded-[2rem] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-concept-green/10 text-concept-green flex items-center justify-center shrink-0">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-heading font-bold text-brand-moss">
+                  <h3 className="font-heading font-bold text-concept-ink">
                     {activeStudent.name || 'Learner'}&rsquo;s Progress Passport
                   </h3>
-                  <p className="font-sans text-xs text-brand-charcoal/60 leading-relaxed mt-0.5">
+                  <p className="font-sans text-xs text-concept-ink/60 leading-relaxed mt-0.5">
                     Every lesson, topic, grasp score and teacher report in one place — and a document
                     you can download and hand to a new teacher or school.
                   </p>
@@ -2126,7 +2126,7 @@ export default function ParentDashboard({
               <button
                 type="button"
                 onClick={() => setPassportStudent(activeStudent)}
-                className="min-h-[48px] px-6 inline-flex items-center justify-center rounded-full bg-brand-moss hover:bg-brand-clay text-white font-heading font-extrabold text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
+                className="min-h-[48px] px-6 inline-flex items-center justify-center rounded-full bg-concept-deep hover:bg-concept-green text-white font-heading font-extrabold text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
               >
                 View Passport
               </button>
@@ -2137,40 +2137,40 @@ export default function ParentDashboard({
           <div className="flex flex-col lg:flex-row justify-between items-stretch gap-6">
             
             {/* Child Selector & Overview */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 lg:w-1/3 flex flex-col justify-between shadow-sm">
+            <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 lg:w-1/3 flex flex-col justify-between shadow-sm">
               <div>
                 <div className="flex justify-between items-center mb-3">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">SELECT STUDENT</span>
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">SELECT STUDENT</span>
                   <button
                     onClick={openAddChild}
-                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold hover:underline max-sm:min-h-[44px] max-sm:px-2 max-sm:-my-3 max-sm:-mr-2"
+                    className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold hover:underline max-sm:min-h-[44px] max-sm:px-2 max-sm:-my-3 max-sm:-mr-2"
                   >
                     <PlusCircle className="w-3.5 h-3.5" /> Add Child Profile
                   </button>
                 </div>
 
                 {isAddChildOpen && (
-                  <div ref={addChildFormRef} className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
-                    <h4 className="font-heading font-bold text-xs text-brand-moss">Create Child Profile</h4>
+                  <div ref={addChildFormRef} className="bg-concept-mist/40 border border-black/10 rounded-2xl p-4 mb-4 space-y-4 font-sans text-xs">
+                    <h4 className="font-heading font-bold text-xs text-concept-ink">Create Child Profile</h4>
                     <div className="space-y-3">
                       <div>
-                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Child's Name</label>
+                        <label className="block text-[10px] uppercase font-mono text-concept-ink/60 mb-1">Child's Name</label>
                         <input
                           type="text"
                           placeholder="e.g. Timi"
                           value={newChildName}
                           onChange={(e) => setNewChildName(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                          className="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] uppercase font-mono text-brand-charcoal/60 mb-1">Subjects (comma separated)</label>
+                        <label className="block text-[10px] uppercase font-mono text-concept-ink/60 mb-1">Subjects (comma separated)</label>
                         <input
                           type="text"
                           placeholder="e.g. Mathematics, English"
                           value={newChildSubjects}
                           onChange={(e) => setNewChildSubjects(e.target.value)}
-                          className="w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                          className="w-full bg-white border border-black/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
                         />
                       </div>
                     </div>
@@ -2184,14 +2184,14 @@ export default function ParentDashboard({
                           setNewChildSubjects('');
                           setAddChildError('');
                         }}
-                        className="py-1 px-3 border border-brand-moss/10 hover:bg-brand-moss/5 rounded-xl font-heading text-brand-charcoal font-bold text-[9px] uppercase tracking-wider"
+                        className="py-1 px-3 border border-black/10 hover:bg-concept-green/5 rounded-xl font-heading text-concept-ink font-bold text-[9px] uppercase tracking-wider"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={handleAddChildSubmit}
-                        className="py-1 px-3 bg-brand-moss text-white hover:bg-brand-clay rounded-xl font-heading font-bold text-[9px] uppercase tracking-wider"
+                        className="py-1 px-3 bg-concept-deep text-white hover:bg-concept-deep rounded-xl font-heading font-bold text-[9px] uppercase tracking-wider"
                       >
                         Create
                       </button>
@@ -2211,8 +2211,8 @@ export default function ParentDashboard({
                         onClick={() => setSelectedChild(sId)}
                         className={`flex-1 min-w-[120px] py-3 px-4 max-sm:min-h-[44px] rounded-xl border text-center font-heading font-bold text-xs transition-all duration-300 ${
                           isSelected
-                            ? 'border-brand-moss bg-brand-moss/5 text-brand-moss shadow-xs'
-                            : 'border-brand-moss/10 hover:border-brand-moss/20 text-brand-charcoal'
+                            ? 'border-concept-deep bg-concept-green/5 text-concept-ink shadow-xs'
+                            : 'border-black/10 hover:border-black/20 text-concept-ink'
                         }`}
                       >
                         {student.isSelf ? `🙋 ${sName} (You)` : `${sName.toLowerCase().includes('zara') || sName.toLowerCase().includes('yinka') ? '👧' : '👦'} ${sName}`}
@@ -2220,13 +2220,13 @@ export default function ParentDashboard({
                     );
                   })}
                   {students.length === 0 && (
-                    <div className="w-full text-center py-5 px-4 bg-brand-cream/30 border border-dashed border-brand-moss/20 rounded-2xl space-y-2">
-                      <p className="font-heading font-bold text-xs text-brand-moss">No student profiles registered yet</p>
-                      <p className="text-[11px] text-brand-charcoal/60">Add your child's profile to track their homework scores, pedagogical lesson notes, and cognitive insights.</p>
+                    <div className="w-full text-center py-5 px-4 bg-concept-mist/30 border border-dashed border-black/20 rounded-2xl space-y-2">
+                      <p className="font-heading font-bold text-xs text-concept-ink">No student profiles registered yet</p>
+                      <p className="text-[11px] text-concept-ink/60">Add your child's profile to track their homework scores, pedagogical lesson notes, and cognitive insights.</p>
                       <button
                         type="button"
                         onClick={openAddChild}
-                        className="btn-magnetic mt-1 py-1.5 px-3.5 rounded-lg bg-brand-moss hover:bg-brand-clay text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
+                        className="btn-magnetic mt-1 py-1.5 px-3.5 rounded-full bg-concept-deep hover:bg-concept-green text-white font-heading font-bold text-2xs uppercase tracking-wider transition-colors cursor-pointer"
                       >
                         + Add First Child Profile
                       </button>
@@ -2243,14 +2243,14 @@ export default function ParentDashboard({
                     </span>
                   </div>
                 ) : (
-                  <div className="mb-6 bg-brand-cream/40 border border-brand-moss/10 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs text-brand-charcoal/70">
+                  <div className="mb-6 bg-concept-mist/40 border border-black/10 rounded-2xl p-3 flex items-center justify-between gap-2 text-xs text-concept-ink/70">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-brand-clay shrink-0" />
+                      <Sparkles className="w-4 h-4 text-concept-green shrink-0" />
                       <span className="font-sans text-[10px]">Add a 2nd child profile to unlock the <b>10% Family Sibling Discount</b>.</span>
                     </div>
                     <button
                       onClick={openAddChild}
-                      className="font-mono text-[9px] uppercase font-bold text-brand-clay hover:underline shrink-0"
+                      className="font-mono text-[9px] uppercase font-bold text-concept-green hover:underline shrink-0"
                     >
                       + Add Sibling
                     </button>
@@ -2261,46 +2261,46 @@ export default function ParentDashboard({
               {/* Attendance and Score Bars */}
               <div className="space-y-4 font-sans text-xs">
                 <div>
-                  <div className="flex justify-between font-bold text-brand-moss mb-1">
+                  <div className="flex justify-between font-bold text-concept-ink mb-1">
                     <span>Attendance Rate</span>
                     <span>{attendanceRate}%</span>
                   </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
+                  <div className="w-full bg-concept-green/5 rounded-full h-2">
                     <div 
-                      className="bg-brand-moss h-2 rounded-full transition-all duration-1000" 
+                      className="bg-concept-deep h-2 rounded-full transition-all duration-1000" 
                       style={{ width: `${attendanceRate}%` }} 
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex justify-between font-bold text-brand-moss mb-1">
+                  <div className="flex justify-between font-bold text-concept-ink mb-1">
                     <span>Average Assessment Score</span>
                     <span>{avgGrade}/100</span>
                   </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2">
+                  <div className="w-full bg-concept-green/5 rounded-full h-2">
                     <div 
-                      className="bg-brand-clay h-2 rounded-full transition-all duration-1000" 
+                      className="bg-concept-green h-2 rounded-full transition-all duration-1000" 
                       style={{ width: `${avgGrade}%` }} 
                     />
                   </div>
                 </div>
 
                 {/* Gamified XP Progress Bar */}
-                <div className="border-t border-brand-moss/5 pt-4 mt-2">
-                  <div className="flex justify-between items-center mb-1 text-2xs uppercase font-mono tracking-wider text-brand-charcoal/50">
-                    <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-brand-clay" /> Level {studentLevel}</span>
+                <div className="border-t border-black/5 pt-4 mt-2">
+                  <div className="flex justify-between items-center mb-1 text-2xs uppercase font-mono tracking-wider text-concept-ink/50">
+                    <span className="flex items-center gap-1"><Trophy className="w-3 h-3 text-concept-green" /> Level {studentLevel}</span>
                     <span>{activeStudent.xp} XP</span>
                   </div>
-                  <div className="w-full bg-brand-moss/5 rounded-full h-2.5">
+                  <div className="w-full bg-concept-green/5 rounded-full h-2.5">
                     <div 
-                      className="bg-brand-clay h-2.5 rounded-full transition-all duration-500" 
+                      className="bg-concept-green h-2.5 rounded-full transition-all duration-500" 
                       style={{ width: `${levelProgress}%` }} 
                     />
                   </div>
                   <div className="flex flex-wrap gap-1 mt-3">
                     {(activeStudent.badges || []).map((badge, idx) => (
-                      <span key={idx} className="font-mono text-[8px] bg-brand-moss/5 border border-brand-moss/10 px-2 py-0.5 rounded-full text-brand-moss font-bold">
+                      <span key={idx} className="font-mono text-[8px] bg-concept-green/5 border border-black/10 px-2 py-0.5 rounded-full text-concept-ink font-bold">
                         🏆 {badge}
                       </span>
                     ))}
@@ -2310,34 +2310,34 @@ export default function ParentDashboard({
             </div>
 
             {/* AI Weekly Student Insight (Gemini Powered) */}
-            <div className="bg-brand-moss border border-brand-moss rounded-[2.5rem] p-6 lg:w-2/3 flex flex-col justify-between text-brand-cream relative shadow-md">
-              <div className="absolute top-6 right-6 flex items-center gap-1 bg-brand-cream/15 border border-brand-cream/20 px-3 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 text-brand-clay" /> Powered by Gemini 1.5 Flash
+            <div className="bg-concept-deep border border-concept-deep rounded-[2.5rem] p-6 lg:w-2/3 flex flex-col justify-between text-white relative shadow-md">
+              <div className="absolute top-6 right-6 flex items-center gap-1 bg-concept-mist/15 border border-white/20 px-3 py-1 rounded-full font-mono text-[9px] uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-concept-gold" /> Powered by Gemini 1.5 Flash
               </div>
 
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-cream/50 block mb-2">AI COGNITIVE MONITOR</span>
+                <span className="font-mono text-2xs uppercase tracking-widest text-white/50 block mb-2">AI COGNITIVE MONITOR</span>
                 <h3 className="font-heading font-bold text-xl text-white mb-4">Learning Insight Summary</h3>
                 
                 {aiLoading ? (
                   <div className="animate-pulse space-y-2 py-4">
-                    <div className="h-4 bg-brand-cream/20 rounded w-3/4"></div>
-                    <div className="h-4 bg-brand-cream/20 rounded w-5/6"></div>
-                    <div className="h-4 bg-brand-cream/20 rounded w-2/3"></div>
+                    <div className="h-4 bg-concept-mist/20 rounded w-3/4"></div>
+                    <div className="h-4 bg-concept-mist/20 rounded w-5/6"></div>
+                    <div className="h-4 bg-concept-mist/20 rounded w-2/3"></div>
                   </div>
                 ) : (
                   <>
-                    <p className="font-sans text-brand-cream/80 text-sm leading-relaxed max-w-xl italic">
+                    <p className="font-sans text-white/80 text-sm leading-relaxed max-w-xl italic">
                       "{aiInsight}"
                     </p>
                     <div className="flex gap-2 flex-wrap mt-4">
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                      <span className="bg-concept-mist/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
                         🤖 AI-Generated
                       </span>
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                      <span className="bg-concept-mist/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
                         🔄 Generated on demand — refreshes each time you open this dashboard
                       </span>
-                      <span className="bg-brand-cream/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
+                      <span className="bg-concept-mist/10 text-white font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-md border border-white/10">
                         🎯 Specific to your child
                       </span>
                     </div>
@@ -2345,10 +2345,10 @@ export default function ParentDashboard({
                 )}
               </div>
 
-              <div className="h-px bg-brand-cream/15 my-4" />
-              <div className="flex justify-between items-center text-[10px] text-brand-cream/50">
+              <div className="h-px bg-concept-mist/15 my-4" />
+              <div className="flex justify-between items-center text-[10px] text-white/50">
                 <span>SYNCHRONIZED COGNITIVE PROFILE</span>
-                <span className="text-brand-clay font-bold">COMPREHENSION LEVEL HIGH</span>
+                <span className="text-concept-gold font-bold">COMPREHENSION LEVEL HIGH</span>
               </div>
             </div>
 
@@ -2394,32 +2394,32 @@ export default function ParentDashboard({
           {/* Assessment & Score Trends grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Assessment Grade Log */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">ASSESSMENT GRADE BOOK</span>
+            <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">ASSESSMENT GRADE BOOK</span>
               
               <div className="space-y-4">
                 {studentGrades.length === 0 ? (
-                  <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
+                  <div className="text-center text-concept-ink/40 text-xs py-8 font-sans">
                     No graded exercises for {activeStudent.name} yet.
                   </div>
                 ) : (
                   studentGrades.map((grade, index) => (
-                    <div key={index} className="bg-brand-cream/20 border border-brand-moss/5 rounded-2xl p-4 flex justify-between items-start gap-4">
+                    <div key={index} className="bg-concept-mist/20 border border-black/5 rounded-2xl p-4 flex justify-between items-start gap-4">
                       <div className="space-y-1">
-                        <span className="font-heading font-bold text-sm text-brand-moss">{grade.title}</span>
+                        <span className="font-heading font-bold text-sm text-concept-ink">{grade.title}</span>
                         {grade.grade?.feedback && (
-                          <p className="font-sans text-xs text-brand-charcoal/70 italic leading-relaxed">
+                          <p className="font-sans text-xs text-concept-ink/70 italic leading-relaxed">
                             "Feedback: {grade.grade.feedback}"
                           </p>
                         )}
-                        <span className="font-mono text-[9px] text-brand-charcoal/40 block uppercase">
+                        <span className="font-mono text-[9px] text-concept-ink/40 block uppercase">
                           {grade.grade?.date || '3 days ago'} · Graded by {grade.teacherName || 'your tutor'}
                         </span>
                       </div>
 
                       <div className="text-right">
-                        <span className="font-heading font-extrabold text-base text-brand-moss block">{grade.grade?.score || grade.score}</span>
-                        <span className="font-mono text-[8px] text-brand-charcoal/40 block uppercase">/100</span>
+                        <span className="font-heading font-extrabold text-base text-concept-ink block">{grade.grade?.score || grade.score}</span>
+                        <span className="font-mono text-[8px] text-concept-ink/40 block uppercase">/100</span>
                       </div>
                     </div>
                   ))
@@ -2428,14 +2428,14 @@ export default function ParentDashboard({
             </div>
 
             {/* Score trends graphs */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between">
+            <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">SCORE TREND ANALYTICS</span>
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">SCORE TREND ANALYTICS</span>
                 
                 {/* SVG Graph bars */}
-                <div className="h-44 w-full flex items-end justify-between px-6 border-b border-brand-moss/15 pb-2 mt-4">
+                <div className="h-44 w-full flex items-end justify-between px-6 border-b border-black/15 pb-2 mt-4">
                   {studentGrades.length === 0 ? (
-                    <div className="text-center w-full text-brand-charcoal/30 font-sans text-xs py-8">
+                    <div className="text-center w-full text-concept-ink/30 font-sans text-xs py-8">
                       Insufficient grades plotted.
                     </div>
                   ) : (
@@ -2444,13 +2444,13 @@ export default function ParentDashboard({
                       const height = `${score * 0.8}%`; // scale to container height
                       return (
                         <div key={idx} className="flex flex-col items-center gap-2 w-12">
-                          <div className="bg-brand-moss/20 w-8 h-28 rounded-t-md relative flex items-end">
+                          <div className="bg-concept-green/20 w-8 h-28 rounded-t-md relative flex items-end">
                             <div 
-                              className={`w-full rounded-t-md shadow-md ${idx === studentGrades.length - 1 ? 'bg-brand-clay animate-pulse' : 'bg-brand-moss/70'}`} 
+                              className={`w-full rounded-t-md shadow-md ${idx === studentGrades.length - 1 ? 'bg-concept-green animate-pulse' : 'bg-concept-green/70'}`} 
                               style={{ height }}
                             />
                           </div>
-                          <span className="font-mono text-[9px] text-brand-charcoal/60">
+                          <span className="font-mono text-[9px] text-concept-ink/60">
                             {g.title.length > 12 ? `${g.title.substring(0, 10)}...` : g.title} ({score})
                           </span>
                         </div>
@@ -2460,34 +2460,34 @@ export default function ParentDashboard({
                 </div>
               </div>
 
-              <div className="pt-6 font-sans text-2xs text-brand-charcoal/60 leading-relaxed flex items-center gap-2">
-                <Activity className="w-4 h-4 text-brand-clay" />
+              <div className="pt-6 font-sans text-2xs text-concept-ink/60 leading-relaxed flex items-center gap-2">
+                <Activity className="w-4 h-4 text-concept-green" />
                 <span>Weekly progress trends synchronize directly from submitted teacher assignments.</span>
               </div>
             </div>
           </div>
 
           {/* Section: Teacher Session Notes */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">TEACHER SESSION NOTES</span>
-            <h3 className="font-heading font-bold text-lg text-brand-moss mb-4 flex items-center gap-2">
-              <Clipboard className="w-5 h-5 text-brand-clay" /> Shared Lesson Feedback Logs
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">TEACHER SESSION NOTES</span>
+            <h3 className="font-heading font-bold text-lg text-concept-ink mb-4 flex items-center gap-2">
+              <Clipboard className="w-5 h-5 text-concept-green" /> Shared Lesson Feedback Logs
             </h3>
 
             {studentSessions.filter(s => s.status === 'Completed').length === 0 ? (
-              <span className="font-sans text-xs text-brand-charcoal/40 block text-center py-6">No completed session logs found.</span>
+              <span className="font-sans text-xs text-concept-ink/40 block text-center py-6">No completed session logs found.</span>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {studentSessions.filter(s => s.status === 'Completed').map((session) => (
-                  <div key={session.id} className="border border-brand-moss/10 rounded-2xl p-4 bg-brand-cream/5 flex flex-col justify-between hover-lift">
+                  <div key={session.id} className="border border-black/10 rounded-2xl p-4 bg-concept-mist/5 flex flex-col justify-between hover-lift">
                     <div className="space-y-2">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-heading font-bold text-sm text-brand-moss">{session.subject}</h4>
-                          <span className="font-mono text-[9px] text-brand-charcoal/50">Tutor: {session.teacherName} · {session.slot.day}</span>
+                          <h4 className="font-heading font-bold text-sm text-concept-ink">{session.subject}</h4>
+                          <span className="font-mono text-[9px] text-concept-ink/50">Tutor: {session.teacherName} · {session.slot.day}</span>
                         </div>
                       </div>
-                      <div className="font-sans text-xs text-brand-charcoal/80 space-y-1 bg-white border border-brand-moss/5 rounded-xl p-3 leading-relaxed">
+                      <div className="font-sans text-xs text-concept-ink/80 space-y-1 bg-white border border-black/5 rounded-xl p-3 leading-relaxed">
                         <div><b>Topics Covered:</b> {session.pedagogyNotes?.topics || session.topics || 'Lesson curriculum coverage & key concepts.'}</div>
                         <div><b>Key Strengths:</b> {session.pedagogyNotes?.strengths || session.strengths || 'Active student engagement and strong comprehension.'}</div>
                         <div><b>Focus Areas:</b> {session.pedagogyNotes?.focus || session.focusAreas || 'Independent problem solving and guided practice.'}</div>
@@ -2498,7 +2498,7 @@ export default function ParentDashboard({
                     <button
                       type="button"
                       onClick={() => onTeacherSelect ? onTeacherSelect(session.teacherId) : (onOpenChat && onOpenChat(session))}
-                      className="mt-4 py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-2xs uppercase tracking-wider flex items-center justify-center gap-1.5 self-start cursor-pointer transition-colors"
+                      className="mt-4 py-2 px-4 bg-concept-deep hover:bg-concept-green text-white rounded-full font-heading font-bold text-2xs uppercase tracking-wider flex items-center justify-center gap-1.5 self-start cursor-pointer transition-colors"
                     >
                       <UserCheck className="w-3.5 h-3.5" /> View Profile
                     </button>
@@ -2509,27 +2509,27 @@ export default function ParentDashboard({
           </div>
 
           {/* Pending assignments submit box */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">PENDING ASSIGNMENTS</span>
-            <h3 className="font-heading font-bold text-lg text-brand-moss mb-4 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-brand-clay" /> School Homework Tracker
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">PENDING ASSIGNMENTS</span>
+            <h3 className="font-heading font-bold text-lg text-concept-ink mb-4 flex items-center gap-2">
+              <FileText className="w-5 h-5 text-concept-green" /> School Homework Tracker
             </h3>
 
             {studentPending.length === 0 ? (
-              <span className="font-sans text-xs text-brand-charcoal/40 block text-center py-6">All assignments turned in.</span>
+              <span className="font-sans text-xs text-concept-ink/40 block text-center py-6">All assignments turned in.</span>
             ) : (
               <div className="space-y-4">
                 {studentPending.map((a) => (
-                  <div key={a.id} className="border border-brand-moss/10 rounded-2xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-brand-cream/5">
+                  <div key={a.id} className="border border-black/10 rounded-2xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-concept-mist/5">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-heading font-bold text-sm text-brand-moss">{a.title}</h4>
+                        <h4 className="font-heading font-bold text-sm text-concept-ink">{a.title}</h4>
                         <span className="font-mono text-[8px] bg-amber-50 text-amber-800 border border-amber-200 uppercase px-2 py-0.5 rounded animate-pulse">{a.status}</span>
                       </div>
-                      <p className="font-sans text-xs text-brand-charcoal/70">
+                      <p className="font-sans text-xs text-concept-ink/70">
                         Subject: <b>{a.subject}</b> · Due: <b>{a.dueDate || 'Soon'}</b>
                       </p>
-                      <p className="font-sans text-[11px] text-brand-charcoal/80 bg-white border border-brand-moss/5 rounded-xl p-3 mt-2">
+                      <p className="font-sans text-[11px] text-concept-ink/80 bg-white border border-black/5 rounded-xl p-3 mt-2">
                         {a.description}
                       </p>
                     </div>
@@ -2541,11 +2541,11 @@ export default function ParentDashboard({
                         placeholder="Type submission response link..." 
                         value={submissionText[a.id] || ''}
                         onChange={(e) => setSubmissionText(prev => ({ ...prev, [a.id]: e.target.value }))}
-                        className="flex-1 min-w-0 max-sm:min-h-[44px] bg-white border border-brand-moss/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
+                        className="flex-1 min-w-0 max-sm:min-h-[44px] bg-white border border-black/10 rounded-xl px-3 py-2 text-xs focus:outline-none"
                       />
                       <button
                         type="submit"
-                        className="btn-magnetic shrink-0 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-brand-moss hover:bg-brand-clay text-white px-4 py-2 rounded-xl font-heading font-bold text-xs uppercase tracking-wider"
+                        className="btn-magnetic shrink-0 max-sm:min-h-[44px] max-sm:inline-flex max-sm:items-center bg-concept-deep hover:bg-concept-green text-white px-4 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider"
                       >
                         Submit
                       </button>
@@ -2569,35 +2569,35 @@ export default function ParentDashboard({
         <div className="space-y-8 animate-fade-up">
           
           {/* Header Banner */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold px-2.5 py-0.5 rounded-full bg-brand-clay/10 border border-brand-clay/20">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold px-2.5 py-0.5 rounded-full bg-concept-green/10 border border-concept-green/20">
                     MORICHCARE REGISTRATION RC 2819279 · DAILY REPORTING
                   </span>
                 </div>
-                <h2 className="font-heading font-bold text-2xl sm:text-3xl text-brand-moss tracking-tight flex items-center gap-2.5">
-                  <BookOpen className="w-7 h-7 text-brand-clay shrink-0" />
+                <h2 className="font-heading font-bold text-2xl sm:text-3xl text-concept-ink tracking-tight flex items-center gap-2.5">
+                  <BookOpen className="w-7 h-7 text-concept-green shrink-0" />
                   <span>Student Communication Book & Homework Diary</span>
                 </h2>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1.5 max-w-2xl leading-relaxed">
+                <p className="font-sans text-xs text-concept-ink/70 mt-1.5 max-w-2xl leading-relaxed">
                   After every completed lesson, your tutor logs how the class went, your child's engagement, and specific extra homework assigned. All notes are saved to this permanent diary and dispatched to your WhatsApp.
                 </p>
               </div>
 
               {/* Student Filter Pills (if more than 1 student) */}
               {students.length > 1 && (
-                <div className="flex items-center gap-2 bg-brand-cream/30 p-1.5 rounded-2xl border border-brand-moss/10 self-start md:self-center">
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold px-2">Child:</span>
+                <div className="flex items-center gap-2 bg-concept-mist/30 p-1.5 rounded-2xl border border-black/10 self-start md:self-center">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold px-2">Child:</span>
                   {students.map(s => (
                     <button
                       key={s.uid || s.id}
                       onClick={() => setSelectedChild(s.uid || s.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-heading font-bold transition-all cursor-pointer ${
                         selectedChild === (s.uid || s.id)
-                          ? 'bg-brand-moss text-white shadow-xs'
-                          : 'text-brand-moss hover:bg-brand-moss/10'
+                          ? 'bg-concept-deep text-white shadow-xs'
+                          : 'text-concept-ink hover:bg-concept-green/10'
                       }`}
                     >
                       {s.name}
@@ -2608,12 +2608,12 @@ export default function ParentDashboard({
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-brand-moss/10 font-sans">
-              <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-black/10 font-sans">
+              <div className="bg-concept-mist/20 p-3.5 rounded-2xl border border-black/5">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold block">
                   Class Notes Logged
                 </span>
-                <span className="font-heading font-extrabold text-xl text-brand-moss mt-0.5 block">
+                <span className="font-heading font-extrabold text-xl text-concept-ink mt-0.5 block">
                   {(communicationBookEntries || []).length || (parentBookedSessions || []).filter(s => s && s.communicationBook).length} Notes
                 </span>
               </div>
@@ -2625,11 +2625,11 @@ export default function ParentDashboard({
                   {((communicationBookEntries || []).filter(e => e && e.homework).length) || ((parentBookedSessions || []).filter(s => s && s.communicationBook?.homework).length)} Tasks
                 </span>
               </div>
-              <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block">
+              <div className="bg-concept-mist/20 p-3.5 rounded-2xl border border-black/5">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold block">
                   Active Student
                 </span>
-                <span className="font-heading font-bold text-sm text-brand-moss mt-0.5 block truncate">
+                <span className="font-heading font-bold text-sm text-concept-ink mt-0.5 block truncate">
                   {activeStudent?.name || 'All Students'}
                 </span>
               </div>
@@ -2673,20 +2673,20 @@ export default function ParentDashboard({
 
               if (allEntries.length === 0) {
                 return (
-                  <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-12 text-center shadow-sm font-sans space-y-4">
-                    <div className="w-16 h-16 rounded-full bg-brand-moss/10 text-brand-moss flex items-center justify-center mx-auto">
-                      <BookOpen className="w-8 h-8 text-brand-clay" />
+                  <div className="bg-white border border-black/10 rounded-[2.5rem] p-12 text-center shadow-sm font-sans space-y-4">
+                    <div className="w-16 h-16 rounded-full bg-concept-green/10 text-concept-ink flex items-center justify-center mx-auto">
+                      <BookOpen className="w-8 h-8 text-concept-green" />
                     </div>
                     <div className="max-w-md mx-auto">
-                      <h3 className="font-heading font-bold text-lg text-brand-moss">No Communication Book Entries Yet</h3>
-                      <p className="text-xs text-brand-charcoal/70 mt-1 leading-relaxed">
+                      <h3 className="font-heading font-bold text-lg text-concept-ink">No Communication Book Entries Yet</h3>
+                      <p className="text-xs text-concept-ink/70 mt-1 leading-relaxed">
                         As your booked lessons conclude, your tutor will submit what was taught, student comprehension observations, and specific extra homework for {activeStudent.name || 'your child'}.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab('marketplace')}
-                      className="py-2.5 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                      className="py-2.5 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
                       Browse & Book Tutors
                     </button>
@@ -2707,29 +2707,29 @@ export default function ParentDashboard({
                 );
 
                 return (
-                  <div key={entry.id || idx} className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 shadow-sm hover-lift transition-all space-y-4 font-sans">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-brand-moss/5">
+                  <div key={entry.id || idx} className="bg-white border border-black/10 rounded-[2rem] p-6 shadow-sm hover-lift transition-all space-y-4 font-sans">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-brand-moss/10 text-brand-moss flex items-center justify-center font-heading font-bold text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-2xl bg-concept-green/10 text-concept-ink flex items-center justify-center font-heading font-bold text-sm shrink-0">
                           {entry.teacherName ? entry.teacherName.charAt(0) : 'E'}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-heading font-bold text-sm text-brand-moss">{entry.teacherName || 'Your Tutor'}</span>
+                            <span className="font-heading font-bold text-sm text-concept-ink">{entry.teacherName || 'Your Tutor'}</span>
                           </div>
-                          <span className="font-mono text-2xs text-brand-charcoal/50 block mt-0.5 uppercase">
-                            {entry.slot?.day || 'Scheduled'} {entry.slot?.time ? `· ${entry.slot.time}` : ''} · Student: <strong className="text-brand-moss">{entry.studentName}</strong>
+                          <span className="font-mono text-2xs text-concept-ink/50 block mt-0.5 uppercase">
+                            {entry.slot?.day || 'Scheduled'} {entry.slot?.time ? `· ${entry.slot.time}` : ''} · Student: <strong className="text-concept-ink">{entry.studentName}</strong>
                           </span>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
                         {entry.studentEngagement && !entryIsPlaceholder && (
-                          <span className="py-1 px-3 rounded-full text-[11px] font-bold bg-brand-moss/5 text-brand-moss border border-brand-moss/15">
+                          <span className="py-1 px-3 rounded-full text-[11px] font-bold bg-concept-green/5 text-concept-ink border border-black/15">
                             {entry.studentEngagement}
                           </span>
                         )}
-                        <span className="py-1 px-3 rounded-full text-[11px] font-bold bg-brand-clay/10 text-brand-clay">
+                        <span className="py-1 px-3 rounded-full text-[11px] font-bold bg-concept-green/10 text-concept-green">
                           {entry.subject || 'Tutoring'}
                         </span>
                       </div>
@@ -2737,16 +2737,16 @@ export default function ParentDashboard({
 
                     {/* How the Class Went */}
                     <div className="space-y-1">
-                      <span className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-brand-clay" />
+                      <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-concept-green" />
                         How the Class Went (Teacher's Lesson Summary):
                       </span>
                       {entryIsPlaceholder ? (
-                        <div className="p-3.5 bg-brand-moss/5 border border-dashed border-brand-moss/25 rounded-2xl text-xs text-brand-charcoal/70 leading-relaxed">
+                        <div className="p-3.5 bg-concept-green/5 border border-dashed border-black/25 rounded-2xl text-xs text-concept-ink/70 leading-relaxed">
                           ⏳ <b>Report pending.</b> This entry was created automatically when the lesson was marked complete — {entry.teacherName || 'the teacher'} hasn't written the lesson report yet. It will appear here as soon as they do.
                         </div>
                       ) : (
-                        <div className="p-3.5 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl text-xs text-brand-charcoal leading-relaxed italic">
+                        <div className="p-3.5 bg-concept-mist/30 border border-black/10 rounded-2xl text-xs text-concept-ink leading-relaxed italic">
                           "{entry.classSummary || 'Completed.'}"
                         </div>
                       )}
@@ -2755,8 +2755,8 @@ export default function ParentDashboard({
                     {/* Topics Covered */}
                     {entry.topicsCovered && (
                       <div className="flex items-center gap-2 text-2xs">
-                        <span className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/60">Topics Covered:</span>
-                        <span className="font-mono font-semibold text-brand-moss bg-brand-moss/5 border border-brand-moss/10 px-2.5 py-1 rounded-lg">
+                        <span className="font-heading font-bold uppercase tracking-wider text-concept-ink/60">Topics Covered:</span>
+                        <span className="font-mono font-semibold text-concept-ink bg-concept-green/5 border border-black/10 px-2.5 py-1 rounded-lg">
                           {entry.topicsCovered}
                         </span>
                       </div>
@@ -2777,15 +2777,15 @@ export default function ParentDashboard({
 
                     {/* Next Class Focus */}
                     {entry.nextFocus && (
-                      <div className="p-3 bg-brand-moss/5 border border-brand-moss/10 rounded-xl text-2xs text-brand-charcoal flex items-center gap-2">
-                        <span className="font-heading font-bold uppercase tracking-wider text-brand-moss">🎯 Next Class Focus:</span>
+                      <div className="p-3 bg-concept-green/5 border border-black/10 rounded-xl text-2xs text-concept-ink flex items-center gap-2">
+                        <span className="font-heading font-bold uppercase tracking-wider text-concept-ink">🎯 Next Class Focus:</span>
                         <span>{entry.nextFocus}</span>
                       </div>
                     )}
 
                     {/* Card Actions */}
                     <div className="pt-2 flex items-center justify-between gap-3 text-2xs">
-                      <span className="font-mono text-brand-charcoal/40 text-[10px]">
+                      <span className="font-mono text-concept-ink/40 text-[10px]">
                         {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Verified Session'}
                       </span>
                       <a
@@ -2816,16 +2816,16 @@ export default function ParentDashboard({
               A declined request stays listed as Declined, with the
               invitation to submit a new request — it never just vanishes. */}
           {myTutorRequests.length > 0 && (
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
+            <div className="bg-white border border-black/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
               <div className="flex items-center justify-between mb-1">
-                <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-2">
-                  <Clipboard className="w-5 h-5 text-brand-clay" /> My Tutor Requests
+                <h3 className="font-heading font-bold text-lg text-concept-ink flex items-center gap-2">
+                  <Clipboard className="w-5 h-5 text-concept-green" /> My Tutor Requests
                 </h3>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/45 font-bold">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/45 font-bold">
                   Concierge matching
                 </span>
               </div>
-              <p className="font-sans text-xs text-brand-charcoal/60 mb-4">
+              <p className="font-sans text-xs text-concept-ink/60 mb-4">
                 Requests you sent our concierge team, and where each one stands.
               </p>
               <div className="space-y-2.5">
@@ -2840,12 +2840,12 @@ export default function ParentDashboard({
                         ? { label: 'Matching — tutors found', cls: 'bg-blue-50 text-blue-800 border-blue-300' }
                         : { label: 'Received', cls: 'bg-amber-50 text-amber-800 border-amber-300' };
                   return (
-                    <div key={r.id} className="flex flex-wrap items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
+                    <div key={r.id} className="flex flex-wrap items-center gap-3 bg-concept-mist/30 border border-black/10 rounded-2xl p-3.5">
                       <div className="min-w-0 flex-1">
-                        <span className="font-heading font-bold text-sm text-brand-moss block truncate">
+                        <span className="font-heading font-bold text-sm text-concept-ink block truncate">
                           {(r.subjects || []).join(', ') || 'Tutoring'} · {levelLabel(r.studentClass)}
                         </span>
-                        <span className="font-sans text-[11px] text-brand-charcoal/60 block">
+                        <span className="font-sans text-[11px] text-concept-ink/60 block">
                           {r.lessonMode}{r.locationCity ? ` · ${r.locationCity}` : ''}
                           {r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
                         </span>
@@ -2855,12 +2855,12 @@ export default function ParentDashboard({
                           </span>
                         )}
                         {!r.assignedTeacherId && (r.matchCount || 0) > 0 && r.status !== 'Declined' && (
-                          <span className="font-sans text-[11px] text-brand-charcoal/55 block mt-0.5">
+                          <span className="font-sans text-[11px] text-concept-ink/55 block mt-0.5">
                             {r.matchCount} tutor{r.matchCount === 1 ? '' : 's'} matched your criteria — an advisor is reviewing them now.
                           </span>
                         )}
                         {r.status === 'Declined' && (
-                          <span className="font-sans text-[11px] text-brand-charcoal/60 block mt-0.5">
+                          <span className="font-sans text-[11px] text-concept-ink/60 block mt-0.5">
                             We were unable to take on this request at this time. You are welcome to submit a new request with adjusted details — we will be glad to look again.
                           </span>
                         )}
@@ -2878,23 +2878,23 @@ export default function ParentDashboard({
           {/* Your Tutors — from this parent's own lesson history, with
               one-tap rebooking through the normal booking flow */}
           {yourTutors.length > 0 && (
-            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
+            <div className="bg-white border border-black/10 rounded-[2rem] p-5 sm:p-6 shadow-sm">
               <div className="flex items-center justify-between mb-1">
-                <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-brand-clay" /> Your Tutors
+                <h3 className="font-heading font-bold text-lg text-concept-ink flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-concept-green" /> Your Tutors
                 </h3>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/45 font-bold">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/45 font-bold">
                   From your lesson history
                 </span>
               </div>
-              <p className="font-sans text-xs text-brand-charcoal/60 mb-4">
+              <p className="font-sans text-xs text-concept-ink/60 mb-4">
                 Tutors who have already taught your children — rebook a familiar face in one tap.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {yourTutors.map(tutorEntry => {
                   const record = (teachers || []).find(t => t && ((t.uid || t.id) === tutorEntry.teacherId || t.id === tutorEntry.teacherId));
                   return (
-                    <div key={tutorEntry.teacherId || tutorEntry.teacherName} className="flex items-center gap-3 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl p-3.5">
+                    <div key={tutorEntry.teacherId || tutorEntry.teacherName} className="flex items-center gap-3 bg-concept-mist/30 border border-black/10 rounded-2xl p-3.5">
                       <img
                         src={getTeacherAvatar(record?.avatar, tutorEntry.teacherName)}
                         alt={tutorEntry.teacherName}
@@ -2902,11 +2902,11 @@ export default function ParentDashboard({
                         onError={handleAvatarError(tutorEntry.teacherName)}
                       />
                       <div className="min-w-0 flex-1">
-                        <span className="font-heading font-bold text-sm text-brand-moss block truncate">{tutorEntry.teacherName}</span>
-                        <span className="font-sans text-[11px] text-brand-charcoal/60 block truncate">
+                        <span className="font-heading font-bold text-sm text-concept-ink block truncate">{tutorEntry.teacherName}</span>
+                        <span className="font-sans text-[11px] text-concept-ink/60 block truncate">
                           {tutorEntry.subjects.length > 0 ? tutorEntry.subjects.join(' · ') : 'Lessons'}
                         </span>
-                        <span className="font-mono text-[9px] text-brand-charcoal/45 block mt-0.5">
+                        <span className="font-mono text-[9px] text-concept-ink/45 block mt-0.5">
                           {tutorEntry.sessionCount} session{tutorEntry.sessionCount === 1 ? '' : 's'}
                           {tutorEntry.lastSessionLabel ? ` · Last: ${tutorEntry.lastSessionLabel}` : ''}
                         </span>
@@ -2914,7 +2914,7 @@ export default function ParentDashboard({
                       <button
                         type="button"
                         onClick={() => handleRebookTutor(tutorEntry)}
-                        className="shrink-0 py-2 px-3.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                        className="shrink-0 py-2 px-3.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer"
                       >
                         Rebook
                       </button>
@@ -2926,15 +2926,15 @@ export default function ParentDashboard({
           )}
 
           {/* Sub-view switcher: Directory Search & Filters vs Rotating Leaderboard */}
-          <div className="flex items-center justify-between bg-white border border-brand-moss/10 rounded-2xl p-2.5 shadow-xs">
+          <div className="flex items-center justify-between bg-white border border-black/10 rounded-2xl p-2.5 shadow-xs">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setTutorBrowseView('directory')}
                 className={`px-4 py-2 rounded-xl text-xs font-heading font-bold uppercase tracking-wider transition-all cursor-pointer ${
                   tutorBrowseView === 'directory'
-                    ? 'bg-brand-moss text-white shadow-xs'
-                    : 'text-brand-charcoal/60 hover:text-brand-moss hover:bg-brand-moss/5'
+                    ? 'bg-concept-deep text-white shadow-xs'
+                    : 'text-concept-ink/60 hover:text-concept-ink hover:bg-concept-green/5'
                 }`}
               >
                 Tutor Directory (Search & Filter)
@@ -2944,14 +2944,14 @@ export default function ParentDashboard({
                 onClick={() => setTutorBrowseView('leaderboard')}
                 className={`px-4 py-2 rounded-xl text-xs font-heading font-bold uppercase tracking-wider transition-all cursor-pointer ${
                   tutorBrowseView === 'leaderboard'
-                    ? 'bg-brand-moss text-white shadow-xs'
-                    : 'text-brand-charcoal/60 hover:text-brand-moss hover:bg-brand-moss/5'
+                    ? 'bg-concept-deep text-white shadow-xs'
+                    : 'text-concept-ink/60 hover:text-concept-ink hover:bg-concept-green/5'
                 }`}
               >
                 Featured Leaderboard
               </button>
             </div>
-            <span className="font-mono text-2xs text-brand-charcoal/50 hidden sm:inline pr-2">
+            <span className="font-mono text-2xs text-concept-ink/50 hidden sm:inline pr-2">
               {tutorBrowseView === 'directory' ? 'Live Database Querying Active' : '60s Rotating Showcase'}
             </span>
           </div>
@@ -2996,29 +2996,29 @@ export default function ParentDashboard({
             {/* Wallet & Escrow Stats */}
             <div className="lg:col-span-4 space-y-6">
               {/* Available Wallet Balance */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between h-40 hover-lift">
+              <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between h-40 hover-lift">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">AVAILABLE WALLET FUNDS</span>
-                  <span className="font-heading font-bold text-3xl text-brand-moss block">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-2">AVAILABLE WALLET FUNDS</span>
+                  <span className="font-heading font-bold text-3xl text-concept-ink block">
                     {formatCurrency(convertMinor(parentWalletBalance, selectedCurrency), selectedCurrency)}
                   </span>
-                  <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-1">Funds available to secure private tutorials</span>
+                  <span className="font-sans text-[10px] text-concept-ink/50 block mt-1">Funds available to secure private tutorials</span>
                 </div>
-                <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-full px-3 py-1 w-fit">
+                <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-concept-ink bg-concept-green/5 border border-black/10 rounded-full px-3 py-1 w-fit">
                   <Wallet className="w-3.5 h-3.5" /> Wallet Active
                 </div>
               </div>
 
               {/* Secured Escrow Balance */}
-              <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between h-40 hover-lift">
+              <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between h-40 hover-lift">
                 <div>
-                  <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">SECURED IN LIVE ESCROW</span>
-                  <span className="font-heading font-bold text-3xl text-brand-moss block">
+                  <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-2">SECURED IN LIVE ESCROW</span>
+                  <span className="font-heading font-bold text-3xl text-concept-ink block">
                     {formatCurrency(convertMinor(parentEscrowBalance, selectedCurrency), selectedCurrency)}
                   </span>
-                  <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-1">Locked in escrow until lesson completion approval</span>
+                  <span className="font-sans text-[10px] text-concept-ink/50 block mt-1">Locked in escrow until lesson completion approval</span>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-brand-clay bg-brand-moss/5 border border-brand-moss/10 rounded-full px-4 py-1.5 w-fit">
+                <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-concept-green bg-concept-green/5 border border-black/10 rounded-full px-4 py-1.5 w-fit">
                   <ShieldCheck className="w-4 h-4" /> Secure Escrow Engine Active
                 </div>
               </div>
@@ -3049,12 +3049,12 @@ export default function ParentDashboard({
                   );
                 }
                 return (
-                  <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm hover-lift">
-                    <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">LESSON RUNWAY</span>
-                    <span className="font-heading font-bold text-3xl text-brand-moss block">
+                  <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm hover-lift">
+                    <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-2">LESSON RUNWAY</span>
+                    <span className="font-heading font-bold text-3xl text-concept-ink block">
                       ~{runway.lessonsCovered} more lesson{runway.lessonsCovered === 1 ? '' : 's'}
                     </span>
-                    <span className="font-sans text-[10px] text-brand-charcoal/50 block mt-1">
+                    <span className="font-sans text-[10px] text-concept-ink/50 block mt-1">
                       {runway.uniform
                         ? `Your balance covers about ${runway.lessonsCovered} more lesson${runway.lessonsCovered === 1 ? '' : 's'} at your booked price of ${priceLabel} each`
                         : `Based on your highest booked lesson price, ${priceLabel} — at lower-priced tutors it stretches further`}
@@ -3065,11 +3065,11 @@ export default function ParentDashboard({
             </div>
 
             {/* Wallet Top-up Interactive Form */}
-            <div className="lg:col-span-8 bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
+            <div className="lg:col-span-8 bg-white border border-black/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm space-y-6">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">DEPOSIT SYSTEM</span>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mt-0.5">Top-up Wallet Balance</h3>
-                <p className="font-sans text-xs text-brand-charcoal/70 mt-1">
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">DEPOSIT SYSTEM</span>
+                <h3 className="font-heading font-bold text-xl text-concept-ink mt-0.5">Top-up Wallet Balance</h3>
+                <p className="font-sans text-xs text-concept-ink/70 mt-1">
                   Securely add funds to yourAvailable Wallet Balance. Deposited amounts are protected in escrow and immediately available to book certified private tutors.
                 </p>
               </div>
@@ -3084,7 +3084,7 @@ export default function ParentDashboard({
                 
                 {/* Choose Base Currency */}
                 <div>
-                  <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1.5">Select Deposit Currency</label>
+                  <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1.5">Select Deposit Currency</label>
                   <select
                     value={topupCurrency}
                     onChange={(e) => {
@@ -3092,7 +3092,7 @@ export default function ParentDashboard({
                       setTopupCurrency(newCur);
                       setTopupAmount(newCur === 'NGN' ? '10000' : '50');
                     }}
-                    className="w-full bg-white border border-brand-moss/10 rounded-xl p-2.5 max-sm:min-h-[44px] text-xs focus:outline-none text-brand-charcoal font-bold"
+                    className="w-full bg-white border border-black/10 rounded-xl p-2.5 max-sm:min-h-[44px] text-xs focus:outline-none text-concept-ink font-bold"
                   >
                     <option value="NGN">Nigerian Naira (NGN ₦)</option>
                     <option value="USD">US Dollar (USD $)</option>
@@ -3104,7 +3104,7 @@ export default function ParentDashboard({
 
                 {/* Preset Amounts Grid */}
                 <div>
-                  <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-3">Select Top-up Preset ({topupCurrency})</label>
+                  <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-3">Select Top-up Preset ({topupCurrency})</label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {(() => {
                       const presetsByCurrency = {
@@ -3122,8 +3122,8 @@ export default function ParentDashboard({
                           onClick={() => setTopupAmount(p.value)}
                           className={`py-3 max-sm:min-h-[44px] rounded-xl border font-heading font-bold text-xs uppercase tracking-wider transition-all duration-300 ${
                             topupAmount === p.value
-                              ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal shadow-sm'
-                              : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                              ? 'border-concept-green bg-concept-green/5 text-concept-ink shadow-sm'
+                              : 'border-black/10 bg-white hover:border-black/45'
                           }`}
                         >
                           {p.label}
@@ -3136,9 +3136,9 @@ export default function ParentDashboard({
                 {/* Custom Amount Input */}
                 {topupAmount === 'custom' && (
                   <div className="animate-fade-in">
-                    <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-1.5">Enter Custom Deposit Amount ({topupCurrency})</label>
+                    <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1.5">Enter Custom Deposit Amount ({topupCurrency})</label>
                     <div className="relative flex items-center">
-                      <span className="absolute left-4 font-bold text-brand-moss">
+                      <span className="absolute left-4 font-bold text-concept-ink">
                         {topupCurrency === 'NGN' ? '₦' : topupCurrency === 'USD' ? '$' : topupCurrency === 'GBP' ? '£' : topupCurrency === 'EUR' ? '€' : topupCurrency === 'GHS' ? 'GH₵' : topupCurrency}
                       </span>
                       <input
@@ -3147,7 +3147,7 @@ export default function ParentDashboard({
                         placeholder={`e.g. ${topupCurrency === 'NGN' ? '15000' : '100'}`}
                         value={customAmount}
                         onChange={(e) => setCustomAmount(e.target.value)}
-                        className="w-full bg-white border border-brand-moss/10 rounded-xl pl-8 pr-4 py-3 focus:outline-none focus:border-brand-clay text-sm font-bold"
+                        className="w-full bg-white border border-black/10 rounded-xl pl-8 pr-4 py-3 focus:outline-none focus:border-concept-green text-sm font-bold"
                       />
                     </div>
                   </div>
@@ -3155,7 +3155,7 @@ export default function ParentDashboard({
 
                 {/* Simulated Payment Methods */}
                 <div>
-                  <label className="font-heading font-bold uppercase tracking-wider text-brand-charcoal/50 text-[9px] block mb-3">Select Checkout Gateway</label>
+                  <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-3">Select Checkout Gateway</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[
                       { id: 'paystack', label: 'Paystack Checkout', icon: '💳' },
@@ -3167,8 +3167,8 @@ export default function ParentDashboard({
                         onClick={() => setTopupMethod(method.id)}
                         className={`py-3 max-sm:min-h-[44px] rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 ${
                           topupMethod === method.id
-                            ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal shadow-sm'
-                            : 'border-brand-moss/10 bg-white hover:border-brand-moss/45'
+                            ? 'border-concept-green bg-concept-green/5 text-concept-ink shadow-sm'
+                            : 'border-black/10 bg-white hover:border-black/45'
                         }`}
                       >
                         <span>{method.icon}</span> {method.label}
@@ -3185,44 +3185,44 @@ export default function ParentDashboard({
                     account could not be provisioned. */}
                 {topupMethod === 'bank' && (
                   virtualAccount?.provisioned ? (
-                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Your Personal Transfer Account</span>
-                      <p className="text-brand-charcoal/70 leading-relaxed">
+                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Your Personal Transfer Account</span>
+                      <p className="text-concept-ink/70 leading-relaxed">
                         Transfer any amount from any Nigerian bank to this account — it belongs to you alone, and your wallet is credited <strong>automatically</strong> as soon as the transfer lands. No receipts to send, no waiting for confirmation.
                       </p>
-                      <div className="bg-white border border-brand-moss/10 rounded-xl p-3 space-y-1.5">
+                      <div className="bg-white border border-black/10 rounded-xl p-3 space-y-1.5">
                         <div className="flex justify-between gap-3">
-                          <span className="text-brand-charcoal/50">Bank</span>
-                          <strong className="text-brand-charcoal">{virtualAccount.bankName}</strong>
+                          <span className="text-concept-ink/50">Bank</span>
+                          <strong className="text-concept-ink">{virtualAccount.bankName}</strong>
                         </div>
                         <div className="flex justify-between items-center gap-3">
-                          <span className="text-brand-charcoal/50">Account Number</span>
+                          <span className="text-concept-ink/50">Account Number</span>
                           <span className="flex items-center gap-2">
-                            <strong className="font-mono text-sm tracking-widest text-brand-charcoal">{virtualAccount.accountNumber}</strong>
+                            <strong className="font-mono text-sm tracking-widest text-concept-ink">{virtualAccount.accountNumber}</strong>
                             <button
                               type="button"
                               onClick={copyAccountNumber}
-                              className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-clay border border-brand-clay/30 rounded-lg px-2 py-1 hover:bg-brand-clay/5"
+                              className="font-mono text-[9px] uppercase tracking-wider font-bold text-concept-green border border-concept-green/30 rounded-lg px-2 py-1 hover:bg-concept-deep/5"
                             >
                               {vaCopied ? 'Copied ✓' : 'Copy'}
                             </button>
                           </span>
                         </div>
                         <div className="flex justify-between gap-3">
-                          <span className="text-brand-charcoal/50">Account Name</span>
-                          <strong className="text-brand-charcoal">{virtualAccount.accountName}</strong>
+                          <span className="text-concept-ink/50">Account Name</span>
+                          <strong className="text-concept-ink">{virtualAccount.accountName}</strong>
                         </div>
                       </div>
                     </div>
                   ) : virtualAccount === null ? (
-                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
-                      <p className="text-brand-charcoal/70 leading-relaxed">Setting up your personal transfer account…</p>
+                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Direct Bank Transfer</span>
+                      <p className="text-concept-ink/70 leading-relaxed">Setting up your personal transfer account…</p>
                     </div>
                   ) : (
-                    <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-brand-clay font-bold block">🏦 Direct Bank Transfer</span>
-                      <p className="text-brand-charcoal/70 leading-relaxed">
+                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Direct Bank Transfer</span>
+                      <p className="text-concept-ink/70 leading-relaxed">
                         For verified transfer details in <strong className="uppercase">{topupCurrency}</strong>, please contact EduVistar support on WhatsApp or by email and quote your parent ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong>. We will send the correct account for your currency and credit your wallet as soon as your transfer is confirmed — transfers are never auto-credited without confirmation, for your protection.
                       </p>
                     </div>
@@ -3233,12 +3233,12 @@ export default function ParentDashboard({
                 <button
                   type="submit"
                   disabled={topupLoading}
-                  className="btn-magnetic w-full py-4 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/20 flex items-center justify-center gap-2"
+                  className="btn-magnetic w-full py-4 rounded-full bg-concept-green hover:bg-concept-deep text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/20 flex items-center justify-center gap-2"
                 >
                   {topupLoading ? 'Processing…' : 'Top Up Wallet'}
                 </button>
                 {topupMethod === 'paystack' && (
-                  <p className="text-[11px] text-brand-charcoal/55 text-center leading-relaxed">
+                  <p className="text-[11px] text-concept-ink/55 text-center leading-relaxed">
                     You'll pay on Paystack's secure page. Your wallet is credited with the amount Paystack verifies.
                   </p>
                 )}
@@ -3250,22 +3250,22 @@ export default function ParentDashboard({
           {/* Spend Tracker Metric and Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Spend Tracker Card */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between">
+            <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm flex flex-col justify-between">
               <div>
-                <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">SPEND TRACKER METRICS</span>
+                <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">SPEND TRACKER METRICS</span>
                 
-                <div className="bg-brand-cream/20 border border-brand-moss/5 p-5 rounded-2xl mb-6">
-                  <span className="font-sans text-[10px] text-brand-charcoal/50 uppercase block">Total Spent (All Sessions)</span>
-                  <span className="font-heading font-bold text-2xl text-brand-moss">
+                <div className="bg-concept-mist/20 border border-black/5 p-5 rounded-2xl mb-6">
+                  <span className="font-sans text-[10px] text-concept-ink/50 uppercase block">Total Spent (All Sessions)</span>
+                  <span className="font-heading font-bold text-2xl text-concept-ink">
                     {formatCurrency(convertMinor(totalPaid || 0, selectedCurrency), selectedCurrency)}
                   </span>
                 </div>
 
                 {/* Spend Breakdown by Subject */}
                 <div className="space-y-4 mb-6">
-                  <h5 className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/60 font-bold">Breakdown by Subject</h5>
+                  <h5 className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/60 font-bold">Breakdown by Subject</h5>
                   {Object.entries(spendBySubject).length === 0 ? (
-                    <div className="py-4 text-center font-sans text-brand-charcoal/40 text-xs italic">
+                    <div className="py-4 text-center font-sans text-concept-ink/40 text-xs italic">
                       No lesson expenditure recorded yet.
                     </div>
                   ) : (
@@ -3277,9 +3277,9 @@ export default function ParentDashboard({
                             <span>{sub}</span>
                             <span className="font-bold">{formatCurrency(convertMinor(amount, selectedCurrency), selectedCurrency)} ({pct}%)</span>
                           </div>
-                          <div className="w-full bg-brand-cream h-2 rounded-full">
+                          <div className="w-full bg-concept-mist h-2 rounded-full">
                             <div 
-                              className={`h-2 rounded-full ${index % 2 === 0 ? 'bg-brand-moss' : 'bg-brand-clay'}`} 
+                              className={`h-2 rounded-full ${index % 2 === 0 ? 'bg-concept-deep' : 'bg-concept-green'}`} 
                               style={{ width: `${pct}%` }} 
                             />
                           </div>
@@ -3291,47 +3291,47 @@ export default function ParentDashboard({
 
                 {/* Spend Breakdown by Teacher */}
                 <div className="space-y-3">
-                  <h5 className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/60 font-bold">Spend by Teacher</h5>
+                  <h5 className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/60 font-bold">Spend by Teacher</h5>
                   {Object.entries(spendByTeacher).length === 0 ? (
-                    <p className="text-[11px] font-sans text-brand-charcoal/40 italic py-1 text-center">No tutor transactions yet.</p>
+                    <p className="text-[11px] font-sans text-concept-ink/40 italic py-1 text-center">No tutor transactions yet.</p>
                   ) : (
                     Object.entries(spendByTeacher).map(([teacherName, amount], index) => (
-                      <div key={index} className="flex justify-between items-center text-xs font-sans border-b border-brand-moss/5 pb-2">
-                        <span className="text-brand-charcoal/70">{teacherName}</span>
-                        <span className="font-bold text-brand-moss">{formatCurrency(convertMinor(amount, selectedCurrency), selectedCurrency)}</span>
+                      <div key={index} className="flex justify-between items-center text-xs font-sans border-b border-black/5 pb-2">
+                        <span className="text-concept-ink/70">{teacherName}</span>
+                        <span className="font-bold text-concept-ink">{formatCurrency(convertMinor(amount, selectedCurrency), selectedCurrency)}</span>
                       </div>
                     ))
                   )}
                 </div>
               </div>
 
-              <div className="pt-6 font-sans text-2xs text-brand-charcoal/60 leading-relaxed flex items-center gap-2 border-t border-brand-moss/5 mt-6">
-                <Activity className="w-4 h-4 text-brand-clay animate-pulse" />
+              <div className="pt-6 font-sans text-2xs text-concept-ink/60 leading-relaxed flex items-center gap-2 border-t border-black/5 mt-6">
+                <Activity className="w-4 h-4 text-concept-green animate-pulse" />
                 <span>Spend updates are computed from finalized wallet escrow transfers.</span>
               </div>
             </div>
 
             {/* Transaction Ledger Log */}
-            <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block">ACCOUNT LEDGER</span>
-              <h3 className="font-heading font-bold text-lg text-brand-moss flex items-center gap-1.5"><History className="w-5 h-5 text-brand-clay" /> Transaction Audit History</h3>
+            <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm space-y-4">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block">ACCOUNT LEDGER</span>
+              <h3 className="font-heading font-bold text-lg text-concept-ink flex items-center gap-1.5"><History className="w-5 h-5 text-concept-green" /> Transaction Audit History</h3>
               
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                 {parentTransactions.length === 0 ? (
-                  <span className="text-brand-charcoal/40 text-xs font-sans block text-center py-8">No billing records found.</span>
+                  <span className="text-concept-ink/40 text-xs font-sans block text-center py-8">No billing records found.</span>
                 ) : (
                   [...parentTransactions].reverse().map((t, idx) => {
                     const tType = String(t.type || t.paymentProcessor || 'transaction');
                     const tDate = String(t.date || t.createdAt || '');
                     const isTopup = tType.toLowerCase().includes('topup') || tType.toLowerCase().includes('deposit');
                     return (
-                      <div key={idx} className="border-b border-brand-moss/5 pb-2 text-[10px] flex justify-between items-start gap-4">
+                      <div key={idx} className="border-b border-black/5 pb-2 text-[10px] flex justify-between items-start gap-4">
                         <div>
-                          <span className="font-bold block text-brand-moss">{tType.replace('_', ' ').toUpperCase()}</span>
-                          <span className="text-brand-charcoal/50 block font-mono">Date: {tDate.substring(0, 10)}</span>
+                          <span className="font-bold block text-concept-ink">{tType.replace('_', ' ').toUpperCase()}</span>
+                          <span className="text-concept-ink/50 block font-mono">Date: {tDate.substring(0, 10)}</span>
                         </div>
                         <div className="text-right">
-                          <span className={`font-bold block ${isTopup ? 'text-emerald-600' : 'text-brand-clay'}`}>
+                          <span className={`font-bold block ${isTopup ? 'text-emerald-600' : 'text-concept-green'}`}>
                             {isTopup ? '+' : '-'}{formatCurrency(convertMinor(t.amount, selectedCurrency), selectedCurrency)}
                           </span>
                         </div>
@@ -3351,15 +3351,15 @@ export default function ParentDashboard({
         <div className="space-y-8 animate-fade-up">
           
           {/* Dispute Center alert status tracker */}
-          <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 shadow-sm">
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-4">DISPUTE RESOLUTION CENTER</span>
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-4 flex items-center gap-2">
-              <AlertOctagon className="w-5 h-5 text-brand-clay" /> Active Dispute Status Tracking
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 shadow-sm">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-4">DISPUTE RESOLUTION CENTER</span>
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-4 flex items-center gap-2">
+              <AlertOctagon className="w-5 h-5 text-concept-green" /> Active Dispute Status Tracking
             </h3>
 
             <div className="space-y-3">
               {(!dashboardData?.disputes || dashboardData.disputes.length === 0) ? (
-                <div className="text-center text-brand-charcoal/40 text-xs py-8 font-sans">
+                <div className="text-center text-concept-ink/40 text-xs py-8 font-sans">
                   No active disputes filed.
                 </div>
               ) : (
@@ -3367,19 +3367,19 @@ export default function ParentDashboard({
                   const session = (dashboardData?.sessions || parentBookedSessions || []).find(s => s.id === d.sessionId);
                   const teacherName = session ? session.teacherName : "Tutor";
                   return (
-                    <div key={d.id} className="border border-brand-moss/10 rounded-2xl p-4 flex justify-between items-center bg-brand-cream/10">
+                    <div key={d.id} className="border border-black/10 rounded-2xl p-4 flex justify-between items-center bg-concept-mist/10">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="font-heading font-bold text-sm text-brand-moss">{d.reason}</h4>
-                          <span className="font-mono text-[9px] bg-brand-clay/10 text-brand-clay border border-brand-clay/20 px-2 py-0.5 rounded font-bold">{d.ticketRef || d.id}</span>
+                          <h4 className="font-heading font-bold text-sm text-concept-ink">{d.reason}</h4>
+                          <span className="font-mono text-[9px] bg-concept-green/10 text-concept-green border border-concept-green/20 px-2 py-0.5 rounded font-bold">{d.ticketRef || d.id}</span>
                         </div>
-                        <p className="font-sans text-xs text-brand-charcoal/80 mt-1">{d.description || d.details}</p>
+                        <p className="font-sans text-xs text-concept-ink/80 mt-1">{d.description || d.details}</p>
                         {d.parentUpdate && (
-                          <div className="mt-2 p-2.5 bg-brand-moss/5 border border-brand-moss/10 rounded-xl text-[11px] text-brand-moss">
+                          <div className="mt-2 p-2.5 bg-concept-green/5 border border-black/10 rounded-xl text-[11px] text-concept-ink">
                             <b>Latest Update:</b> {d.parentUpdate}
                           </div>
                         )}
-                        <span className="font-mono text-[9px] text-brand-charcoal/50 block mt-1.5 uppercase">
+                        <span className="font-mono text-[9px] text-concept-ink/50 block mt-1.5 uppercase">
                           Filed: {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : 'Recent'} · Tutor: {d.teacherName || teacherName}
                         </span>
                       </div>
@@ -3394,14 +3394,14 @@ export default function ParentDashboard({
           </div>
 
           {/* Help Information guidelines */}
-          <div className="bg-brand-moss text-brand-cream border border-brand-cream/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
-            <h4 className="font-heading font-bold text-base text-white flex items-center gap-1.5 mb-2"><Info className="w-5 h-5 text-brand-clay" /> Dispute & Resolution Guidelines</h4>
-            <p className="font-sans text-xs text-brand-cream/80 leading-relaxed space-y-2">
+          <div className="bg-concept-deep text-white border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+            <h4 className="font-heading font-bold text-base text-white flex items-center gap-1.5 mb-2"><Info className="w-5 h-5 text-concept-green" /> Dispute & Resolution Guidelines</h4>
+            <p className="font-sans text-xs text-white/80 leading-relaxed space-y-2">
               If a tutor is a no-show, experiences continuous connectivity failures, or files incorrect hours, you can register a dispute within 48 hours of lesson completion. Escrow funds are immediately frozen pending manual administrator reviews.
             </p>
-            <p className="font-sans text-xs text-brand-cream/80 leading-relaxed mt-3 pt-3 border-t border-white/10 flex items-center gap-2">
+            <p className="font-sans text-xs text-white/80 leading-relaxed mt-3 pt-3 border-t border-white/10 flex items-center gap-2">
               <span>For immediate priority support, WhatsApp our help desk directly at:</span>
-              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-brand-clay hover:underline font-bold font-mono">+234 813 645 1607</a>
+              <a href="https://wa.me/2348136451607" target="_blank" rel="noopener noreferrer" className="text-concept-green hover:underline font-bold font-mono">+234 813 645 1607</a>
             </p>
           </div>
 
@@ -3411,21 +3411,21 @@ export default function ParentDashboard({
       {/* DISPUTE FILING MODAL */}
       {isDisputeOpen && disputeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/40 backdrop-blur-xs" onClick={() => setIsDisputeOpen(false)} />
+          <div className="absolute inset-0 bg-concept-ink/40 backdrop-blur-xs" onClick={() => setIsDisputeOpen(false)} />
           
-          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Register Lesson Dispute</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70 mb-6">
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Register Lesson Dispute</h3>
+            <p className="font-sans text-xs text-concept-ink/70 mb-6">
               You are raising a claim for the lesson with <span className="font-bold">{disputeSession.teacherName}</span> on {disputeSession.slot.day}. This locks escrow release actions immediately.
             </p>
 
             <form onSubmit={handleFileDispute} className="space-y-4 font-sans text-xs">
               <div>
-                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5">Reason Category</label>
+                <label className="block font-mono text-2xs uppercase tracking-wider text-concept-ink/50 mb-1.5">Reason Category</label>
                 <select
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl p-3 focus:outline-none focus:border-brand-clay"
+                  className="w-full bg-white border border-black/10 rounded-xl p-3 focus:outline-none focus:border-concept-green"
                 >
                   <option value="Incorrect billing time">Incorrect billing time</option>
                   <option value="Tutor did not show up">Tutor did not show up</option>
@@ -3436,14 +3436,14 @@ export default function ParentDashboard({
               </div>
 
               <div>
-                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5">Provide Specific Details</label>
+                <label className="block font-mono text-2xs uppercase tracking-wider text-concept-ink/50 mb-1.5">Provide Specific Details</label>
                 <textarea
                   required
                   rows={4}
                   placeholder="Describe the discrepancy or problem..."
                   value={disputeDetails}
                   onChange={(e) => setDisputeDetails(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl p-3 focus:outline-none focus:border-brand-clay resize-none"
+                  className="w-full bg-white border border-black/10 rounded-xl p-3 focus:outline-none focus:border-concept-green resize-none"
                 />
               </div>
 
@@ -3451,13 +3451,13 @@ export default function ParentDashboard({
                 <button
                   type="button"
                   onClick={() => setIsDisputeOpen(false)}
-                  className="flex-1 border border-brand-moss/10 hover:border-brand-moss hover:bg-white rounded-xl py-3 font-heading font-bold text-brand-charcoal"
+                  className="flex-1 border border-black/10 hover:border-concept-deep hover:bg-white rounded-full py-3 font-heading font-bold text-concept-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-rose-700 hover:bg-rose-800 text-white rounded-xl py-3 font-heading font-bold uppercase tracking-wider"
+                  className="flex-1 bg-rose-700 hover:bg-rose-800 text-white rounded-full py-3 font-heading font-bold uppercase tracking-wider"
                 >
                   File Dispute Claim
                 </button>
@@ -3469,29 +3469,29 @@ export default function ParentDashboard({
       )}
       {isReviewOpen && reviewSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/40 backdrop-blur-xs" onClick={() => setIsReviewOpen(false)} />
-          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
+          <div className="absolute inset-0 bg-concept-ink/40 backdrop-blur-xs" onClick={() => setIsReviewOpen(false)} />
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
             <button 
               onClick={() => setIsReviewOpen(false)} 
-              className="absolute top-6 right-6 text-brand-charcoal/60 hover:text-brand-charcoal font-bold text-base"
+              className="absolute top-6 right-6 text-concept-ink/60 hover:text-concept-ink font-bold text-base"
             >
               ✕
             </button>
-            <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Lesson Complete — One Last Step</span>
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">How was the lesson?</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70 mb-4">
+            <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Lesson Complete — One Last Step</span>
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">How was the lesson?</h3>
+            <p className="font-sans text-xs text-concept-ink/70 mb-4">
               Rate your completed session with <span className="font-bold">{reviewSession.teacherName}</span>. Your review appears on their public profile and helps other parents choose. You can skip this and review later from the lesson card.
             </p>
 
             {reviewStatus && (
-              <div className="mb-4 text-xs font-mono font-bold text-brand-clay text-center bg-white p-2.5 rounded-xl border border-brand-moss/10">
+              <div className="mb-4 text-xs font-mono font-bold text-concept-green text-center bg-white p-2.5 rounded-xl border border-black/10">
                 {reviewStatus}
               </div>
             )}
 
             <form onSubmit={handleSubmitReview} className="space-y-4 font-sans text-xs">
               <div>
-                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5 text-center">Rating (1 to 5 Stars)</label>
+                <label className="block font-mono text-2xs uppercase tracking-wider text-concept-ink/50 mb-1.5 text-center">Rating (1 to 5 Stars)</label>
                 <div className="flex gap-2 justify-center py-2">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -3508,13 +3508,13 @@ export default function ParentDashboard({
               </div>
 
               <div>
-                <label className="block font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 mb-1.5">Written Feedback / Review (optional)</label>
+                <label className="block font-mono text-2xs uppercase tracking-wider text-concept-ink/50 mb-1.5">Written Feedback / Review (optional)</label>
                 <textarea
                   rows={4}
                   placeholder="Share details about lesson punctuality, engagement, and subject clarity..."
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/10 rounded-xl p-3 focus:outline-none focus:border-brand-clay resize-none"
+                  className="w-full bg-white border border-black/10 rounded-xl p-3 focus:outline-none focus:border-concept-green resize-none"
                 />
               </div>
 
@@ -3522,14 +3522,14 @@ export default function ParentDashboard({
                 <button
                   type="button"
                   onClick={() => setIsReviewOpen(false)}
-                  className="flex-1 min-h-[44px] border border-brand-moss/10 hover:border-brand-moss hover:bg-white rounded-xl py-3 font-heading font-bold text-brand-charcoal"
+                  className="flex-1 min-h-[44px] border border-black/10 hover:border-concept-deep hover:bg-white rounded-full py-3 font-heading font-bold text-concept-ink"
                 >
                   Skip for Now
                 </button>
                 <button
                   type="submit"
                   disabled={!reviewRating || reviewRating < 1}
-                  className="flex-1 min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl py-3 font-heading font-bold uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex-1 min-h-[44px] bg-concept-deep hover:bg-concept-green text-white rounded-full py-3 font-heading font-bold uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Submit Review
                 </button>
@@ -3573,32 +3573,32 @@ export default function ParentDashboard({
       {/* SESSION CLOCK LOG MODAL */}
       {isClockLogOpen && selectedClockSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/40 backdrop-blur-xs" onClick={() => setIsClockLogOpen(false)} />
+          <div className="absolute inset-0 bg-concept-ink/40 backdrop-blur-xs" onClick={() => setIsClockLogOpen(false)} />
           
-          <div className="bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
+          <div className="bg-white border border-black/10 rounded-[2.5rem] p-8 w-full max-w-md relative z-10 shadow-2xl animate-fade-up">
             <button 
               onClick={() => setIsClockLogOpen(false)} 
-              className="absolute top-6 right-6 text-brand-charcoal/60 hover:text-brand-charcoal font-bold text-base"
+              className="absolute top-6 right-6 text-concept-ink/60 hover:text-concept-ink font-bold text-base"
             >
               ✕
             </button>
-            <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Lesson Clock Log</h3>
-            <p className="font-sans text-xs text-brand-charcoal/70 mb-4">
+            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Lesson Clock Log</h3>
+            <p className="font-sans text-xs text-concept-ink/70 mb-4">
               Billed vs Scheduled time breakdown for your session with <span className="font-bold">{selectedClockSession.teacherName}</span>.
             </p>
 
-            <div className="bg-white border border-brand-moss/10 rounded-2xl p-4 mb-4 font-mono text-[11px] space-y-2">
-              <div className="flex justify-between border-b border-brand-moss/5 pb-2">
+            <div className="bg-white border border-black/10 rounded-2xl p-4 mb-4 font-mono text-[11px] space-y-2">
+              <div className="flex justify-between border-b border-black/5 pb-2">
                 <span>Scheduled Time:</span>
                 <span className="font-bold">60 minutes</span>
               </div>
-              <div className="flex justify-between border-b border-brand-moss/5 pb-2">
+              <div className="flex justify-between border-b border-black/5 pb-2">
                 <span>Billed Time:</span>
-                <span className="font-bold text-brand-moss">60 minutes</span>
+                <span className="font-bold text-concept-ink">60 minutes</span>
               </div>
               <div className="pt-2">
-                <span className="text-[9px] uppercase font-bold text-brand-clay block mb-1">Tamper-Proof Events Timeline (Server-side)</span>
-                <div className="space-y-1.5 text-[9px] text-brand-charcoal/80">
+                <span className="text-[9px] uppercase font-bold text-concept-green block mb-1">Tamper-Proof Events Timeline (Server-side)</span>
+                <div className="space-y-1.5 text-[9px] text-concept-ink/80">
                   <div className="flex justify-between">
                     <span>🟢 Video Channel Connected</span>
                     <span>4:00 PM</span>
@@ -3621,7 +3621,7 @@ export default function ParentDashboard({
 
             <button
               onClick={() => alert('Evidence Log PDF downloaded successfully. File hash: sha256-4b2a8d...')}
-              className="btn-magnetic w-full py-3 bg-brand-moss hover:bg-brand-clay text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
+              className="btn-magnetic w-full py-3 bg-concept-deep hover:bg-concept-green text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
             >
               <Download className="w-4 h-4" /> Download Evidence PDF
             </button>
@@ -3649,33 +3649,33 @@ export default function ParentDashboard({
         const pickedSlot = pickedDaySlots.find(s => s.time === rescheduleTime) || null;
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
-          <div className="absolute inset-0 bg-brand-charcoal/60 backdrop-blur-xs" onClick={closeRescheduleModal} />
-          <div className="relative bg-brand-cream border border-brand-moss/10 rounded-[2.5rem] w-full max-w-md p-4 sm:p-8 shadow-2xl z-10 font-sans text-xs animate-fade-up max-h-[92vh] overflow-y-auto">
+          <div className="absolute inset-0 bg-concept-ink/60 backdrop-blur-xs" onClick={closeRescheduleModal} />
+          <div className="relative bg-white border border-black/10 rounded-[2.5rem] w-full max-w-md p-4 sm:p-8 shadow-2xl z-10 font-sans text-xs animate-fade-up max-h-[92vh] overflow-y-auto">
             <button
               type="button"
               onClick={closeRescheduleModal}
-              className="absolute top-6 right-6 p-2 rounded-full hover:bg-brand-moss/10 text-brand-charcoal transition-colors z-20 cursor-pointer"
+              className="absolute top-6 right-6 p-2 rounded-full hover:bg-concept-green/10 text-concept-ink transition-colors z-20 cursor-pointer"
             >
               ✕
             </button>
 
             <div className="mb-6">
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">
                 SESSION RESCHEDULING PROTOCOL
               </span>
-              <h3 className="font-heading font-extrabold text-xl text-brand-moss">
+              <h3 className="font-heading font-extrabold text-xl text-concept-ink">
                 Reschedule Session with {reschedulingSession.teacherName}
               </h3>
-              <p className="text-[11px] text-brand-charcoal/65 mt-1">
+              <p className="text-[11px] text-concept-ink/65 mt-1">
                 Current Time: {reschedulingSession.slot?.day} at {reschedulingSession.slot?.time}
               </p>
             </div>
 
             <form onSubmit={handleSubmitReschedule} className="space-y-4">
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Day / Date</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-2">Proposed Day / Date</label>
                 {rescheduleSlotsLoading ? (
-                  <p className="text-[11px] text-brand-charcoal/60 bg-white border border-brand-moss/15 rounded-xl px-4 py-3">
+                  <p className="text-[11px] text-concept-ink/60 bg-white border border-black/15 rounded-xl px-4 py-3">
                     Loading {reschedulingSession.teacherName}'s availability…
                   </p>
                 ) : rescheduleSlots.length === 0 ? (
@@ -3683,18 +3683,18 @@ export default function ParentDashboard({
                     {reschedulingSession.teacherName} hasn't published any availability for the next two weeks, so there is no time to pick here yet. Message the tutor to agree a time, or check back once they publish their hours.
                   </p>
                 ) : (
-                  <div className="bg-white border border-brand-moss/15 rounded-2xl p-3">
+                  <div className="bg-white border border-black/15 rounded-2xl p-3">
                     <div className="flex items-center justify-between mb-2">
                       <button
                         type="button"
                         aria-label="Previous month"
                         disabled={!canPrevMonth}
                         onClick={() => setRescheduleMonth(m => shiftMonth(m.year, m.month, -1))}
-                        className="w-11 h-11 flex items-center justify-center rounded-full border border-brand-moss/15 text-brand-moss enabled:hover:bg-brand-moss/5 disabled:opacity-30 transition-colors cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center rounded-full border border-black/15 text-concept-ink enabled:hover:bg-concept-green/5 disabled:opacity-30 transition-colors cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
-                      <span className="font-heading font-bold text-sm text-brand-moss">
+                      <span className="font-heading font-bold text-sm text-concept-ink">
                         {rescheduleMonth ? monthTitle(rescheduleMonth.year, rescheduleMonth.month) : ''}
                       </span>
                       <button
@@ -3702,12 +3702,12 @@ export default function ParentDashboard({
                         aria-label="Next month"
                         disabled={!canNextMonth}
                         onClick={() => setRescheduleMonth(m => shiftMonth(m.year, m.month, 1))}
-                        className="w-11 h-11 flex items-center justify-center rounded-full border border-brand-moss/15 text-brand-moss enabled:hover:bg-brand-moss/5 disabled:opacity-30 transition-colors cursor-pointer"
+                        className="w-11 h-11 flex items-center justify-center rounded-full border border-black/15 text-concept-ink enabled:hover:bg-concept-green/5 disabled:opacity-30 transition-colors cursor-pointer"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="grid grid-cols-7 gap-1 text-center font-heading font-bold text-[10px] uppercase tracking-wider text-brand-charcoal/45 mb-1">
+                    <div className="grid grid-cols-7 gap-1 text-center font-heading font-bold text-[10px] uppercase tracking-wider text-concept-ink/45 mb-1">
                       {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <span key={d} className="py-1">{d}</span>)}
                     </div>
                     <div className="grid grid-cols-7 gap-1">
@@ -3722,17 +3722,17 @@ export default function ParentDashboard({
                             !cell.inMonth
                               ? 'invisible'
                               : !cell.selectable
-                                ? 'text-brand-charcoal/25 cursor-not-allowed'
+                                ? 'text-concept-ink/25 cursor-not-allowed'
                                 : rescheduleDate === cell.dateString
-                                  ? 'bg-brand-clay text-white shadow-sm cursor-pointer'
-                                  : `bg-brand-cream hover:bg-brand-clay/10 text-brand-charcoal cursor-pointer ${cell.isToday ? 'ring-1 ring-brand-clay' : ''}`
+                                  ? 'bg-concept-green text-white shadow-sm cursor-pointer'
+                                  : `bg-concept-mist hover:bg-concept-deep/10 text-concept-ink cursor-pointer ${cell.isToday ? 'ring-1 ring-concept-green' : ''}`
                           }`}
                         >
                           {cell.dayOfMonth}
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10px] text-brand-charcoal/55 mt-2 leading-relaxed">
+                    <p className="text-[10px] text-concept-ink/55 mt-2 leading-relaxed">
                       Only days {reschedulingSession.teacherName} teaches can be picked — the times below come from their published availability.
                     </p>
                   </div>
@@ -3740,9 +3740,9 @@ export default function ParentDashboard({
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Proposed Time</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-2">Proposed Time</label>
                 {!rescheduleDate ? (
-                  <p className="text-[11px] text-brand-charcoal/60 bg-white border border-brand-moss/15 rounded-xl px-4 py-3">
+                  <p className="text-[11px] text-concept-ink/60 bg-white border border-black/15 rounded-xl px-4 py-3">
                     Pick a day above first — the tutor's times for that day will appear here.
                   </p>
                 ) : (
@@ -3754,8 +3754,8 @@ export default function ParentDashboard({
                         onClick={() => setRescheduleTime(slot.time)}
                         className={`min-h-[44px] px-4 rounded-full border font-heading font-bold text-xs flex items-center transition-colors cursor-pointer ${
                           rescheduleTime === slot.time
-                            ? 'bg-brand-moss text-white border-brand-moss shadow-sm'
-                            : 'bg-white border-brand-moss/20 text-brand-charcoal hover:border-brand-clay'
+                            ? 'bg-concept-deep text-white border-concept-deep shadow-sm'
+                            : 'bg-white border-black/20 text-concept-ink hover:border-concept-green'
                         }`}
                       >
                         {slot.time}
@@ -3764,21 +3764,21 @@ export default function ParentDashboard({
                   </div>
                 )}
                 {pickedSlot && (
-                  <p className="text-[11px] text-brand-moss font-semibold mt-2">
+                  <p className="text-[11px] text-concept-ink font-semibold mt-2">
                     New time: {pickedSlot.day} at {pickedSlot.time} ({sessionZoneAbbr(reschedulingSession)})
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2">Reason for Adjustment</label>
+                <label className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-2">Reason for Adjustment</label>
                 <textarea
                   rows="3"
                   required
                   placeholder="e.g. Family schedule clash, student school activity..."
                   value={rescheduleReason}
                   onChange={(e) => setRescheduleReason(e.target.value)}
-                  className="w-full bg-white border border-brand-moss/15 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-xs resize-none"
+                  className="w-full bg-white border border-black/15 rounded-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-xs resize-none"
                 />
               </div>
 
@@ -3786,14 +3786,14 @@ export default function ParentDashboard({
                 <button
                   type="button"
                   onClick={closeRescheduleModal}
-                  className="flex-1 py-3 border border-brand-moss/20 hover:bg-brand-moss/5 text-brand-moss rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                  className="flex-1 py-3 border border-black/20 hover:bg-concept-green/5 text-concept-ink rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReschedule || !pickedSlot}
-                  className="flex-1 py-3 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md disabled:opacity-50"
+                  className="flex-1 py-3 bg-concept-green hover:bg-concept-deep text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md disabled:opacity-50"
                 >
                   {isSubmittingReschedule ? 'Sending...' : 'Send Request'}
                 </button>
