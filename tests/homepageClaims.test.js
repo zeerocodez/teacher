@@ -597,3 +597,28 @@ test('homepage: indicative FX equivalents derive only from real rates (3 Dec 202
   const directory = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(directory.includes('{fxEquivalent && ('), 'TeacherCard must render the equivalent conditionally');
 });
+
+test('homepage redesign (7 Dec 2026): reference-concept sections carry only real terms', () => {
+  // Emmanuel commissioned a homepage modelled on the reference
+  // concept at eduvistar.ai.studio ("lets redo our home page with
+  // this design") — with the standing rule that only provable
+  // claims survive the transfer. The reference's fabrications must
+  // never reach the rendered page: sample/demo educators, invented
+  // parent testimonials, an earnings share larger than the real
+  // 85/15, non-Paystack payment rails, and unstaffed camp packages.
+  assert.ok(appJsx.includes('December holiday bookings are open'), 'holiday banner missing');
+  assert.ok(appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust trio missing');
+  assert.ok(appJsx.includes('Four steps. No surprises.'), 'four-step journey missing');
+  assert.ok(appJsx.includes('85% of every fee is yours'), 'teacher pitch must state the real 85% share');
+  assert.ok(appJsx.includes('commission is 15%'), 'teacher pitch must state the real 15% commission');
+  for (const fabrication of [
+    'Sample Demo Educator',
+    'Parent Voices',
+    'Cowbellpedia',
+    '90% earnings',
+    'Extraordinary Tutors',
+    'Digital Communication Book',
+  ]) {
+    assert.ok(!appJsx.includes(fabrication), `reference fabrication carried over: "${fabrication}"`);
+  }
+});

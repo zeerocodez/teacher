@@ -99,6 +99,14 @@ test('dedup: Escrow Promise card is gone; escrow lives in How It Works — trust
   // never released if the lesson never happens), so the strip was
   // removed and this pin flips: the escrow mechanism's single
   // explanatory home on the homepage is the steps.
+  // — ADDENDUM 7 Dec 2026 (reference-concept homepage redesign):
+  // a trust trio returned at Emmanuel's commission, but written to
+  // the division of labour the prune demanded — the steps carry
+  // the parent's actions in one line each; the trust card carries
+  // the protection detail (24-hour backstop, no-lesson refund) and
+  // nothing else repeats it. The assertions below are unchanged:
+  // the old strip's exact strings stay banned, and the steps still
+  // carry "Pay into escrow" / "held in escrow".
   assert.ok(!appJsx.includes('Escrow Protection for Lessons'), 'removed trust-strip escrow restatement is back');
   assert.ok(appJsx.includes('Pay into escrow'), 'How It Works escrow step missing');
   assert.ok(appJsx.includes('held in escrow'), 'escrow mechanism wording missing from the steps');

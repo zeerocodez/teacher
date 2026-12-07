@@ -11,6 +11,14 @@ import { Star } from 'lucide-react';
  * a default. When the platform has no written reviews yet, this
  * section renders NOTHING: no placeholders, no invented names, no
  * borrowed testimonials.
+ *
+ * — UPDATED 7 Dec 2026 (reference-concept homepage redesign): the
+ * section now needs at least TWO real written reviews before it
+ * renders at all. A single review is one family's anecdote, not a
+ * testimonials section; the reference concept's wall of invented
+ * "parent voices" is exactly what this component exists to refuse.
+ * The lone review still shows on its teacher's own profile, where
+ * it belongs — it simply doesn't headline the homepage yet.
  */
 export default function HomeReviews() {
   const [reviews, setReviews] = useState([]);
@@ -48,7 +56,7 @@ export default function HomeReviews() {
     return () => { cancelled = true; };
   }, []);
 
-  if (reviews.length === 0) return null;
+  if (reviews.length < 2) return null;
 
   return (
     <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">

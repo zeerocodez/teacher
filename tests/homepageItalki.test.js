@@ -87,7 +87,7 @@ test('italki header: slim public nav — Find a Tutor / How It Works / Become a 
   assert.ok(!appJsx.includes('isTutorMenuOpen'), 'removed Tutors dropdown state is back');
 });
 
-test('italki homepage: structure order — hero, grid, how it works, reviews, banner, FAQ', () => {
+test('italki homepage: structure order — holiday banner, hero, grid, trust, how it works, reviews, banner, FAQ, teacher pitch, final CTA', () => {
   // UPDATED 4 Dec 2026 (homepage prune): the Browse by Subject
   // section that anchored "subjects" in this chain was removed at
   // Emmanuel's direction — the subject list rendered there a third
@@ -97,16 +97,30 @@ test('italki homepage: structure order — hero, grid, how it works, reviews, ba
   // in homepageDedup. The trust strip that sat between the steps
   // and the subjects section went in the same prune (it restated
   // the steps nearly word for word).
+  // — RE-PINNED 7 Dec 2026 (homepage redesign, Emmanuel: "lets redo
+  // our home page with this design", modelling the reference
+  // concept at eduvistar.ai.studio): the page now opens with the
+  // December holiday banner, the trust trio returns between the
+  // grid and the steps (with deliberately non-overlapping copy —
+  // steps = the parent's actions, trust = the protections; the
+  // old verbatim-restatement strings stay banned in homepageDedup),
+  // How It Works carries four steps, and the page closes with the
+  // teacher pitch and a final parent CTA. The diaspora banner and
+  // the FAQ keep their settled positions between reviews and pitch.
+  const holiday = appJsx.indexOf('December holiday bookings are open');
   const hero = appJsx.indexOf("t('heroStrapline')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
+  const trust = appJsx.indexOf('WHY FAMILIES TRUST EDUVISTAR');
   const how = appJsx.indexOf('id="how-it-works"');
   const rev = appJsx.indexOf('<HomeReviews');
   const banner = appJsx.indexOf('Learning From Abroad');
   const faq = appJsx.indexOf('Questions, answered plainly');
-  for (const [name, idx] of Object.entries({ hero, grid: gridIdx, how, reviews: rev, banner, faq })) {
+  const pitch = appJsx.indexOf('FOR TEACHERS');
+  const cta = appJsx.indexOf('Give your child the learning experience they deserve');
+  for (const [name, idx] of Object.entries({ holiday, hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
-  assert.ok(hero < gridIdx && gridIdx < how && how < rev && rev < banner && banner < faq,
+  assert.ok(holiday < hero && hero < gridIdx && gridIdx < trust && trust < how && how < rev && rev < banner && banner < faq && faq < pitch && pitch < cta,
     'homepage sections out of order');
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });
@@ -171,7 +185,13 @@ test('italki grid: live data only, shared card, subject · level · price select
 });
 
 test('italki reviews: real reviews only — nothing renders when there are none', () => {
-  assert.ok(reviews.includes('if (reviews.length === 0) return null'), 'reviews section must render nothing when empty');
+  // RE-PINNED 7 Dec 2026 (reference-concept homepage redesign): the
+  // render threshold rose from "at least one" to "at least two" real
+  // written reviews — one review is an anecdote, not a testimonials
+  // section. The guarantee this pin protects is unchanged and
+  // stronger: no real reviews, no section — and now, one real
+  // review is still no section.
+  assert.ok(reviews.includes('if (reviews.length < 2) return null'), 'reviews section must render nothing until at least two real reviews exist');
   assert.ok(reviews.includes("typeof r?.comment === 'string'"), 'a review must carry real written text to render');
   assert.ok(reviews.includes("fetch('/api/teachers')"), 'reviews must come from the live teacher records');
   // No invented reviewer names or quotes anywhere in the component.
