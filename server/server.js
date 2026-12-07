@@ -40,6 +40,7 @@ import { maybeRunClassLinkNudgeSweep, PLACEHOLDER_CLASS_LINK } from './lib/class
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
 import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
+import { computeAdminReconciliation, createReconcilePaystackClient, RECONCILE_COLLECTIONS } from './lib/adminReconcile.js';
 import { computeAdminPulse } from './lib/adminPulse.js';
 import { teacherNoShowEligibility, computeNoShowSummary, NO_SHOW_STATUS, NO_SHOW_STRIKE_LIMIT } from './lib/noShow.js';
 import { resolveStudentLevelSnapshot } from './lib/studentLevel.js';
@@ -3722,6 +3723,28 @@ app.get('/api/admin/money', authenticateToken, requireRole(['Admin']), async (re
   } catch (err) {
     console.error("Error fetching admin money view:", err);
     res.status(500).json({ error: "Failed to compile the money view." });
+  }
+});
+
+// GET Single Reconciliation Point (Admin) — Emmanuel, 7 Dec 2026:
+// "Let's have a single point to reconcile accounts." READ-ONLY: this
+// endpoint never moves money and never writes a record. It lines the
+// platform's money records up against live Paystack data (transfer
+// balance, transfers list, settlements) and reports discrepancy-first
+// — see server/lib/adminReconcile.js for the checks and the honesty
+// contract (unreadable sources come back null / 'unverified', never
+// fabricated zeros or passes). Same freshness discipline as the money
+// view: every collection read is force-refreshed first.
+app.get('/api/admin/reconcile', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const blind = await forceRefreshMoneyCollections(RECONCILE_COLLECTIONS);
+    const blindSet = new Set(blind);
+    const paystack = createReconcilePaystackClient(process.env);
+    const report = await computeAdminReconciliation({ db, paystack, env: process.env, blindSet });
+    res.json(report);
+  } catch (err) {
+    console.error("Error compiling admin reconciliation:", err);
+    res.status(500).json({ error: "Failed to compile the reconciliation." });
   }
 });
 

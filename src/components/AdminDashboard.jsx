@@ -56,6 +56,7 @@ import { levelLabel } from '../utils/gradeLevels';
 import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
+import ReconciliationPanel from './ReconciliationPanel';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildWhatsAppLink } from '../utils/whatsappLink';
@@ -229,7 +230,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     if (ADMIN_DESTINATIONS.includes(saved)) return saved;
     return LEGACY_TAB_DESTINATIONS[saved] || 'overview';
   }); // 'overview' | 'money' | 'people' | 'requests' | 'tools'
-  const [moneyTab, setMoneyTab] = useState('finance'); // 'finance' | 'disputes'
+  const [moneyTab, setMoneyTab] = useState('finance'); // 'finance' | 'disputes' | 'reconcile'
   const [peopleTab, setPeopleTab] = useState('teachers'); // 'teachers' | 'parents' | 'teacher-waitlist'
   const [teacherStatusFilter, setTeacherStatusFilter] = useState('pending'); // 'pending' | 'revision' | 'id_exceptions' | 'approved' | 'all'
   const [toolsTab, setToolsTab] = useState('email'); // 'maintenance' | 'email' | 'b2b'
@@ -2299,7 +2300,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         <div className="flex flex-wrap gap-2 mb-8">
           {[
             { id: 'finance', label: 'Finance' },
-            { id: 'disputes', label: `Disputes${openDisputes.length ? ` (${openDisputes.length} open)` : ''}` }
+            { id: 'disputes', label: `Disputes${openDisputes.length ? ` (${openDisputes.length} open)` : ''}` },
+            { id: 'reconcile', label: 'Reconciliation' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -2574,6 +2576,16 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               <span className="font-mono text-[9px] text-brand-charcoal/40 block mt-1">Admin wallet — full detail under Money</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* RECONCILIATION (GET /api/admin/reconcile): the single point
+          where platform money records are lined up against live
+          Paystack data, discrepancy-first. Read-only panel — see
+          ReconciliationPanel.jsx / server/lib/adminReconcile.js. */}
+      {activeSubSection === 'money' && moneyTab === 'reconcile' && (
+        <div className="animate-fade-up">
+          <ReconciliationPanel />
         </div>
       )}
 
