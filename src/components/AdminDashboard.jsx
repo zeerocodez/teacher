@@ -1167,13 +1167,36 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         setCommissionRelease({ status: 'error', message: data.error || 'Commission release is not configured on the server yet.' });
         return;
       }
+      // Evidence line (7 Dec 2026, stuck-sweep fix): the release
+      // response carries what Paystack actually said — its transfer
+      // status and its verbatim message — so the admin sees the
+      // evidence behind the state, never a bare "in flight" with
+      // nothing behind it (the ₦31.50 sweep looped on exactly that).
+      const evidenceDetail = [
+        data.paystackStatus ? `Paystack status: ${data.paystackStatus}` : null,
+        data.initiateError ? `Paystack said: ${data.initiateError}` : null,
+        !data.initiateError && data.paystackEvidence?.byReference?.message ? `Paystack said: ${data.paystackEvidence.byReference.message}` : null,
+        !data.initiateError && !data.paystackEvidence?.byReference?.message && data.paystackEvidence?.byList?.message ? `Transfers list: ${data.paystackEvidence.byList.message}` : null,
+        data.verifyReason ? `Check: ${data.verifyReason}` : null,
+      ].filter(Boolean).join(' · ');
+      const withEvidence = (msg) => (evidenceDetail ? `${msg} (${evidenceDetail})` : msg);
       if (data.reason === 'nothing_to_sweep') {
-        setCommissionRelease({ status: 'done', message: 'Nothing to release — there is no unreleased settled commission right now.' });
+        // If this press first reconciled an earlier sweep to a
+        // Paystack-confirmed success, say so — that money moved on the
+        // earlier transfer, not on a new one.
+        const reconciledSweep = (data.reconciled || []).find((r) => r.outcome === 'success');
+        setCommissionRelease({ status: 'done', message: reconciledSweep
+          ? 'Released — Paystack confirms the earlier commission transfer succeeded, and there is no further unreleased commission right now.'
+          : 'Nothing to release — there is no unreleased settled commission right now.' });
+      } else if (data.reason === 'stuck_sweep_unresolved') {
+        setCommissionRelease({ status: 'error', message: withEvidence(data.stuckClassification === 'nonfinal'
+          ? `A previous commission transfer (reference ${data.stuckSweepId}) is still in flight at Paystack, so nothing new was swept. It is marked swept only when Paystack confirms it — run Release again later and it will reconcile first.`
+          : `A previous commission sweep (reference ${data.stuckSweepId}) could not be verified against Paystack, so nothing was changed and nothing new was swept. Run Release again later and it will reconcile first.`) });
       } else if (data.status === 'pending' || data.status === 'initiated') {
         // The sweep ran but Paystack has not confirmed the transfer —
         // nothing is marked swept until it does (7 Dec 2026: never
         // announce an unconfirmed transfer as released).
-        setCommissionRelease({ status: 'done', message: 'The commission transfer is in flight at Paystack. Commission is marked swept only when Paystack confirms it — run Release again later and it will reconcile before sweeping anything new.' });
+        setCommissionRelease({ status: 'done', message: withEvidence('The commission transfer is in flight at Paystack. Commission is marked swept only when Paystack confirms it — run Release again later and it will reconcile before sweeping anything new.') });
       } else if (data.status === 'failed') {
         setCommissionRelease({ status: 'error', message: data.error || 'The commission transfer failed at Paystack. Nothing was marked swept.' });
       } else if (data.success) {

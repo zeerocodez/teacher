@@ -7,6 +7,16 @@
 // pin the money-grade contract: batching correctness, exactly-once,
 // failed transfers leaving records unswept, stuck-run reconciliation by
 // reference, unconfigured = clean skip, and the production test-key guard.
+//
+// 7 Dec 2026 (stuck-sweep fix): reconciliation and post-initiation
+// confirmation now run through the hardened two-lookup verification
+// (verify-by-reference with evidence preserved + transfers-list search).
+// The double below therefore speaks the hardened client surface
+// (fetchTransferRaw / listTransfersPage); verifyQueue entries are
+// translated into raw verify results ({found:true,status} → outcome
+// 'found'; {found:false} → Paystack's explicit not-found shape), and
+// rawQueue entries are returned verbatim for the evidence-shaped cases.
+// The behavioural expectations of the original tests are unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,6 +26,8 @@ const {
   readCommissionSweepConfig,
   paystackKeyLooksTest,
   collectUnsweptCommission,
+  createCommissionSweepPaystackClient,
+  verifySweepTransfer,
   COMMISSION_SWEEPS_COLLECTION,
 } = await import('../server/lib/commissionSweep.js');
 
@@ -38,10 +50,15 @@ const fakeDb = (collections) => ({
   },
 });
 
-// Programmable Paystack double. verifyQueue is consumed one response per
-// fetchTransferByReference call; when empty, transfers verify as success.
-const makePaystack = ({ verifyQueue = [], initiateError = null } = {}) => {
-  const calls = { resolve: 0, createRecipient: 0, transfers: [], verifies: [] };
+// Programmable Paystack double, speaking the hardened client surface.
+// verifyQueue is consumed one entry per fetchTransferRaw call and
+// translated as described in the file header; rawQueue entries are
+// returned verbatim (for evidence-shaped responses); when both are
+// empty, transfers verify as found + success. listTransfers is the
+// transfers-list world (single page). verifyError models Paystack
+// being unreachable: the raw verify throws and the list errors.
+const makePaystack = ({ verifyQueue = [], rawQueue = [], initiateError = null, verifyError = null, listTransfers = [] } = {}) => {
+  const calls = { resolve: 0, createRecipient: 0, transfers: [], verifies: [], listCalls: [] };
   const client = {
     simulated: false,
     resolveAccount: async () => { calls.resolve += 1; return { accountName: 'Zeerocodes Automation Ltd' }; },
@@ -52,9 +69,47 @@ const makePaystack = ({ verifyQueue = [], initiateError = null } = {}) => {
       return { status: 'success', reference: args.reference };
     },
     fetchTransferByReference: async (reference) => {
+      // Legacy contract — retained on the client surface; the sweep
+      // itself no longer calls it (see verifySweepTransfer).
       calls.verifies.push(reference);
       if (verifyQueue.length > 0) return verifyQueue.shift();
       return { found: true, status: 'success', reference };
+    },
+    fetchTransferRaw: async (reference) => {
+      calls.verifies.push(reference);
+      if (verifyError) throw verifyError;
+      if (rawQueue.length > 0) return rawQueue.shift();
+      if (verifyQueue.length > 0) {
+        const entry = verifyQueue.shift();
+        if (entry && entry.found) {
+          return {
+            outcome: 'found', httpStatus: 200, paystackStatus: true, message: 'Transfer retrieved',
+            transferStatus: entry.status, reference: entry.reference || reference,
+          };
+        }
+        return {
+          outcome: 'not_found', httpStatus: 404, paystackStatus: false, message: 'Transfer not found',
+          transferStatus: null, reference,
+        };
+      }
+      return {
+        outcome: 'found', httpStatus: 200, paystackStatus: true, message: 'Transfer retrieved',
+        transferStatus: 'success', reference,
+      };
+    },
+    listTransfersPage: async ({ page = 1 } = {}) => {
+      calls.listCalls.push(page);
+      if (verifyError) {
+        return {
+          outcome: 'error', httpStatus: 500, paystackStatus: false, message: verifyError.message,
+          transfers: [], meta: { page, pageCount: page, total: 0 },
+        };
+      }
+      return {
+        outcome: 'ok', httpStatus: 200, paystackStatus: true, message: 'Transfers retrieved',
+        transfers: page === 1 ? listTransfers : [],
+        meta: { page, pageCount: 1, total: listTransfers.length },
+      };
     },
   };
   return { client, calls };
@@ -305,7 +360,15 @@ test('initiate outcome unknown: sweep left non-final; next run reconciles (not f
   const collections = { transactions: [releaseTx({ id: 'tx1', commission: 4000 })], commission_sweeps: [] };
   const db = fakeDb(collections);
 
-  const flaky = makePaystack({ initiateError: new Error('network timeout') });
+  // Dated note (7 Dec 2026, stuck-sweep fix): the hardened sweep now
+  // verifies a THROWN initiation before deciding its state, so this
+  // double also models verification being unreachable during the same
+  // outage (verifyError) — the outcome is then genuinely 'unproven'
+  // and the original expectation holds: the sweep is left non-final
+  // for reconciliation, NOT marked failed. A thrown initiation whose
+  // transfer is provably absent now settles as a failure instead —
+  // pinned by the 'initiation refused' test below.
+  const flaky = makePaystack({ initiateError: new Error('network timeout'), verifyError: new Error('network timeout') });
   const first = await runCommissionSweep({ db, paystack: flaky.client, env: CONFIGURED_ENV });
   assert.equal(first.status, 'initiated');
   assert.equal(sweepsOf(collections)[0].status, 'initiated', 'left non-final for reconciliation, NOT marked failed');
@@ -344,4 +407,246 @@ test('transfer still pending after initiation: sweep stays non-final and records
   assert.equal(result.status, 'pending');
   assert.equal(sweepsOf(collections)[0].status, 'pending');
   assert.equal(collections.transactions[0].commissionSweepId, undefined, 'not swept until Paystack confirms success');
+});
+
+// ── Hardened verification (7 Dec 2026, stuck-sweep fix) ────────────────────
+// The live incident: a ₦31.50 release looped on a byte-identical
+// "in flight" answer while no transfer existed at Paystack — the
+// initiation had been refused (below Paystack's NGN 50 minimum transfer
+// amount), the refusal was swallowed, and reconciliation's only lookup
+// collapsed Paystack's error body into a false "not found". These tests
+// pin the hardened behaviour against that exact evidence shape: the
+// single verify answering HTTP 400 "Transfer ID/code specified is
+// invalid" for a merchant reference (the response this account's
+// fetch-by-reference produces), with the transfers LIST as the decisive
+// lookup.
+
+const RAW_400_INVALID_REFERENCE = (reference) => ({
+  outcome: 'error', httpStatus: 400, paystackStatus: false,
+  message: 'Transfer ID/code specified is invalid', transferStatus: null, reference,
+});
+
+const stuckSweepFixture = (overrides = {}) => ({
+  id: 'cmsweep_20261207_0badc0ffee00',
+  reference: 'cmsweep_20261207_0badc0ffee00',
+  status: 'initiated',
+  transactionIds: ['tx_old'],
+  totalMinor: 3150,
+  bankCode: '058',
+  accountNumber: '0123456789',
+  recipientCode: 'RCP_sweep_test',
+  createdAt: new Date().toISOString(),
+  ...overrides,
+});
+
+test('hardened (a): stuck sweep definitively absent — the 7 Dec incident shape — is cleared and re-swept in the SAME run, evidence carried', async () => {
+  const stuck = stuckSweepFixture();
+  const collections = {
+    transactions: [releaseTx({ id: 'tx_old', commission: 3150 })],
+    commission_sweeps: [stuck],
+  };
+  const db = fakeDb(collections);
+  // Reconcile leg: single verify → the ambiguous 400 (NOT an explicit
+  // not-found); list → clean and empty, scanned to its end. Absence is
+  // definitive on the list's evidence, so the stale sweep clears.
+  const { client, calls } = makePaystack({ rawQueue: [RAW_400_INVALID_REFERENCE(stuck.id)], listTransfers: [] });
+
+  const result = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+
+  assert.equal(result.status, 'success', 'the same run proceeds to a fresh sweep');
+  assert.equal(result.totalMinor, 3150);
+  assert.equal(calls.transfers.length, 1, 'exactly one fresh transfer attempted');
+  const cleared = sweepsOf(collections).find((s) => s.id === stuck.id);
+  assert.equal(cleared.status, 'failed');
+  assert.equal(cleared.failureReason, 'transfer_not_found_at_paystack');
+  assert.equal(result.reconciled.length, 1);
+  assert.equal(result.reconciled[0].outcome, 'not_found');
+  assert.equal(result.reconciled[0].paystackEvidence.byReference.httpStatus, 400, 'evidence: the 400 is preserved, not collapsed');
+  assert.equal(result.reconciled[0].paystackEvidence.byReference.message, 'Transfer ID/code specified is invalid');
+  assert.equal(result.reconciled[0].paystackEvidence.byList.exhausted, true);
+  assert.equal(collections.transactions[0].commissionSweepId, result.sweepId, 'the freed commission is swept by the fresh sweep');
+});
+
+test('hardened (b): stuck sweep found NON-FINAL via the list — aborts with the TRUE Paystack status, no new transfer', async () => {
+  const stuck = stuckSweepFixture({ status: 'pending' });
+  const collections = {
+    transactions: [releaseTx({ id: 'tx_old', commission: 3150 }), releaseTx({ id: 'tx_new', commission: 600 })],
+    commission_sweeps: [stuck],
+  };
+  const db = fakeDb(collections);
+  const { client, calls } = makePaystack({
+    rawQueue: [RAW_400_INVALID_REFERENCE(stuck.id)],
+    listTransfers: [{
+      reference: stuck.id, amount: 3150, status: 'otp',
+      createdAt: new Date().toISOString(),
+      recipient: { details: { account_number: '0123456789' } },
+    }],
+  });
+
+  const result = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+
+  assert.equal(result.ran, false);
+  assert.equal(result.reason, 'stuck_sweep_unresolved');
+  assert.equal(result.stuckClassification, 'nonfinal');
+  assert.equal(result.paystackStatus, 'otp', 'the TRUE Paystack status is reported, not a bare "in flight"');
+  assert.equal(result.paystackEvidence.byList.matchedBy, 'reference');
+  assert.equal(calls.transfers.length, 0, 'no second transfer while one is in flight');
+  assert.equal(sweepsOf(collections).length, 1, 'no new sweep record');
+  assert.equal(sweepsOf(collections)[0].status, 'pending', 'the stuck sweep is left exactly as it was');
+  assert.equal(collections.transactions[1].commissionSweepId, undefined);
+});
+
+test('hardened (c): stuck sweep found SUCCESSFUL via the list — finalised by its original sweep, no new transfer', async () => {
+  const stuck = stuckSweepFixture({ status: 'pending' });
+  const collections = {
+    transactions: [releaseTx({ id: 'tx_old', commission: 3150 })],
+    commission_sweeps: [stuck],
+  };
+  const db = fakeDb(collections);
+  const { client, calls } = makePaystack({
+    rawQueue: [RAW_400_INVALID_REFERENCE(stuck.id)],
+    listTransfers: [{
+      reference: stuck.id, amount: 3150, status: 'success',
+      createdAt: new Date().toISOString(),
+      recipient: { details: { account_number: '0123456789' } },
+    }],
+  });
+
+  const result = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+
+  assert.equal(result.reason, 'nothing_to_sweep', 'the reconciled money leaves nothing further to sweep');
+  assert.equal(result.reconciled[0].outcome, 'success');
+  assert.equal(result.reconciled[0].matchedBy, 'reference');
+  assert.equal(sweepsOf(collections)[0].status, 'success');
+  assert.equal(collections.transactions[0].commissionSweepId, stuck.id, 'stamped by the ORIGINAL sweep');
+  assert.equal(calls.transfers.length, 0, 'no new transfer for money already at the bank');
+});
+
+test('hardened (d): Paystack unreadable — zero state change, evidence surfaced', async () => {
+  const stuck = stuckSweepFixture({ status: 'pending' });
+  const collections = {
+    transactions: [releaseTx({ id: 'tx_old', commission: 3150 }), releaseTx({ id: 'tx_new', commission: 600 })],
+    commission_sweeps: [stuck],
+  };
+  const db = fakeDb(collections);
+  const before = JSON.parse(JSON.stringify(stuck));
+  const { client, calls } = makePaystack({ verifyError: new Error('Paystack 500: internal error') });
+
+  const result = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+
+  assert.equal(result.ran, false);
+  assert.equal(result.reason, 'stuck_sweep_unresolved');
+  assert.equal(result.stuckClassification, 'unproven');
+  assert.match(result.paystackEvidence.byList.message, /500/, 'the response surfaces what Paystack said');
+  assert.deepEqual(sweepsOf(collections)[0], before, 'the stuck sweep record is byte-identical — nothing was written');
+  assert.equal(sweepsOf(collections).length, 1, 'no new sweep record');
+  assert.equal(calls.transfers.length, 0, 'no transfer attempted');
+  assert.equal(collections.transactions[0].commissionSweepId, undefined);
+  assert.equal(collections.transactions[1].commissionSweepId, undefined);
+});
+
+test('hardened (e): double-press after a reconcile-success moves the money exactly once across both presses', async () => {
+  const stuck = stuckSweepFixture({ transactionIds: ['tx_old'], totalMinor: 1200 });
+  const collections = {
+    transactions: [releaseTx({ id: 'tx_old', commission: 1200 }), releaseTx({ id: 'tx_new', commission: 600 })],
+    commission_sweeps: [stuck],
+  };
+  const db = fakeDb(collections);
+  const { client, calls } = makePaystack({
+    rawQueue: [RAW_400_INVALID_REFERENCE(stuck.id)],
+    listTransfers: [{
+      reference: stuck.id, amount: 1200, status: 'success',
+      createdAt: new Date().toISOString(),
+      recipient: { details: { account_number: '0123456789' } },
+    }],
+  });
+
+  const first = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+  assert.equal(first.status, 'success', 'the fresh commission sweeps after the reconcile');
+  assert.equal(first.totalMinor, 600, 'only the NEW commission rides the new transfer');
+  assert.equal(collections.transactions[0].commissionSweepId, stuck.id, 'old money settled by its original sweep');
+  assert.equal(collections.transactions[1].commissionSweepId, first.sweepId);
+  assert.equal(calls.transfers.length, 1, 'exactly one new transfer across the press');
+
+  const second = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+  assert.equal(second.reason, 'nothing_to_sweep');
+  assert.equal(calls.transfers.length, 1, 'the second press transfers nothing — exactly once in total');
+  assert.equal(sweepsOf(collections).length, 2, 'no further sweep records');
+});
+
+test('hardened (f): initiation refused and provably never booked — sweep failed with Paystack’s own message (the ₦31.50 shape)', async () => {
+  const collections = { transactions: [releaseTx({ id: 'tx1', commission: 3150 })], commission_sweeps: [] };
+  const db = fakeDb(collections);
+  const refusal = 'Transfer amount is below the minimum transfer amount';
+  const { client, calls } = makePaystack({
+    initiateError: new Error(refusal),
+    verifyQueue: [{ found: false, status: null }],
+    listTransfers: [],
+  });
+
+  const result = await runCommissionSweep({ db, paystack: client, env: CONFIGURED_ENV });
+
+  assert.equal(result.status, 'failed', 'a proven refusal is an honest failure, not "in flight"');
+  assert.equal(result.reason, 'initiate_refused_no_transfer');
+  assert.equal(result.error, refusal, 'the response carries Paystack’s own words');
+  const sweep = sweepsOf(collections)[0];
+  assert.equal(sweep.status, 'failed');
+  assert.match(sweep.failureReason, /initiate_refused/);
+  assert.match(sweep.failureReason, /below the minimum/);
+  assert.equal(collections.transactions[0].commissionSweepId, undefined, 'records stay unswept for a later retry');
+  assert.equal(calls.transfers.length, 1, 'the refused attempt is the only transfer call');
+});
+
+test('hardened (g): the real client preserves Paystack evidence — a 400 is an error, never a not-found', async () => {
+  const env = { PAYSTACK_SECRET_KEY: 'sk_live_evidence', NODE_ENV: 'test' };
+  const fetchReturning = (handler) => async (url) => {
+    const { status, body } = handler(String(url));
+    return { ok: status >= 200 && status < 300, status, json: async () => body };
+  };
+
+  const invalidRef = createCommissionSweepPaystackClient(env, fetchReturning(() => ({
+    status: 400, body: { status: false, message: 'Transfer ID/code specified is invalid' },
+  })));
+  const rawInvalid = await invalidRef.fetchTransferRaw('cmsweep_20261207_x');
+  assert.equal(rawInvalid.outcome, 'error', 'the 400 shape that fooled the old code is now an error, not a not-found');
+  assert.equal(rawInvalid.httpStatus, 400);
+  assert.equal(rawInvalid.message, 'Transfer ID/code specified is invalid');
+
+  const missing = createCommissionSweepPaystackClient(env, fetchReturning(() => ({
+    status: 404, body: { status: false, message: 'Transfer not found' },
+  })));
+  const rawMissing = await missing.fetchTransferRaw('cmsweep_20261207_x');
+  assert.equal(rawMissing.outcome, 'not_found', 'only the explicit not-found shape counts as not-found');
+
+  const found = createCommissionSweepPaystackClient(env, fetchReturning(() => ({
+    status: 200, body: { status: true, message: 'Transfer retrieved', data: { status: 'otp', reference: 'cmsweep_20261207_x' } },
+  })));
+  const rawFound = await found.fetchTransferRaw('cmsweep_20261207_x');
+  assert.equal(rawFound.outcome, 'found');
+  assert.equal(rawFound.transferStatus, 'otp');
+
+  const listOk = createCommissionSweepPaystackClient(env, fetchReturning(() => ({
+    status: 200, body: { status: true, message: 'Transfers retrieved', data: [{ reference: 'a' }], meta: { page: 1, pageCount: 1, total: 1 } },
+  })));
+  const page = await listOk.listTransfersPage({ page: 1 });
+  assert.equal(page.outcome, 'ok');
+  assert.equal(page.transfers.length, 1);
+
+  const listDown = createCommissionSweepPaystackClient(env, fetchReturning(() => ({
+    status: 500, body: { status: false, message: 'Internal server error' },
+  })));
+  const pageDown = await listDown.listTransfersPage({ page: 1 });
+  assert.equal(pageDown.outcome, 'error', 'a failed list call is an error, never an empty list dressed as absence');
+  assert.equal(pageDown.transfers.length, 0);
+});
+
+test('hardened (h): verifySweepTransfer never treats the legacy contract’s not-found as proof of absence', async () => {
+  const sweep = stuckSweepFixture();
+  const legacyMissing = { fetchTransferByReference: async () => ({ found: false, status: null }) };
+  const unproven = await verifySweepTransfer(legacyMissing, sweep);
+  assert.equal(unproven.classification, 'unproven', 'legacy found:false collapses every status:false body — it cannot prove absence');
+
+  const legacyFound = { fetchTransferByReference: async () => ({ found: true, status: 'success', reference: sweep.id }) };
+  const proven = await verifySweepTransfer(legacyFound, sweep);
+  assert.equal(proven.classification, 'success', 'the legacy contract can still prove presence');
 });

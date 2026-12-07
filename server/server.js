@@ -3755,6 +3755,10 @@ app.post('/api/admin/commission/release', authenticateToken, requireRole(['Admin
     // it. The old mapping (success = the run merely ran) let the Money
     // view announce "Released" for a transfer Paystack had not
     // confirmed — the same unverified-success shape as the payout bug.
+    // The spread result also carries the sweep's verification evidence
+    // (paystackStatus / paystackEvidence / initiateError — see
+    // commissionSweep.js), so the dashboard shows what Paystack
+    // actually said instead of a bare "in flight".
     res.json({ success: result.status === 'success', ...result });
   } catch (err) {
     console.error("Commission release failed:", err);
