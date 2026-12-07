@@ -181,7 +181,14 @@ test('BookingModal exposes no pay-by-card route and carries the fund-first walle
   assert.ok(!modal.includes("onBook(totalRateMinor, slotsData, 'card'"), 'bookings are never submitted as card');
   // Wallet-only framing + the fund-first path (top up, selections kept).
   assert.ok(modal.includes('Pay From Your Wallet'), 'wallet-only payment section');
-  assert.ok(modal.includes('Top Up by Bank Transfer'), 'fund-first transfer route shown');
+  // Re-pinned 7 Dec 2026: the fund-first panel's direct-transfer top-up
+  // block (the commission account 9811117173 displayed to parents as a
+  // top-up destination) was removed on Emmanuel's direct instruction
+  // ("Yes. Remove that block", 7 Dec 2026 17:12 WAT). The agreed model
+  // is dashboard-only top-up: Paystack checkout into the wallet, lessons
+  // paid from balance. The block must not come back.
+  assert.ok(!modal.includes('Top Up by Bank Transfer'), 'direct-transfer top-up block removed (Emmanuel, 7 Dec 2026)');
+  assert.ok(!modal.includes('9811117173'), 'commission account number is never displayed to parents');
   assert.ok(modal.includes('your selected lessons are saved'), 'fund-first copy promises selections are kept');
   assert.ok(modal.includes("onBook(totalRateMinor, [firstSlot], 'wallet'"), 'series still books from the wallet');
 });

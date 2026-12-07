@@ -7,7 +7,6 @@ import {
   ChevronRight, 
   Activity, 
   Calendar, 
-  Download, 
   RefreshCw, 
   Star, 
   MessageSquare, 
@@ -1374,14 +1373,14 @@ export default function ParentDashboard({
               {
                 id: 'communication_book',
                 label: 'Communication Book',
-                subtitle: 'Daily Notes & Homework',
+                subtitle: 'Lesson Notes & Homework',
                 icon: BookOpen,
-                badge: 'Every Class'
+                badge: 'Lesson Reports'
               },
               {
                 id: 'disputes',
                 label: 'Disputes & Support',
-                subtitle: '24/7 Resolution',
+                subtitle: 'Dispute Resolution',
                 icon: ShieldCheck,
                 badge: 'Raise & Track'
               }
@@ -2348,48 +2347,11 @@ export default function ParentDashboard({
               <div className="h-px bg-concept-mist/15 my-4" />
               <div className="flex justify-between items-center text-[10px] text-white/50">
                 <span>SYNCHRONIZED COGNITIVE PROFILE</span>
-                <span className="text-concept-gold font-bold">COMPREHENSION LEVEL HIGH</span>
               </div>
             </div>
 
           </div>
 
-          {/* Safeguarding & 1st Lesson Good Match Trust Shield Banner */}
-          <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50 border border-emerald-200/90 rounded-[2rem] p-6 shadow-sm">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="bg-emerald-600 text-white font-mono text-[9px] uppercase tracking-wider px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> 4-Tier Trust Shield Verified
-                  </span>
-                  <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-800 font-bold">
-                    Safe Home & Online Tutoring
-                  </span>
-                </div>
-                <h4 className="font-heading font-bold text-lg text-emerald-950">
-                  1st Lesson Good Match Guarantee & Safeguarding Policy
-                </h4>
-                <p className="font-sans text-xs text-emerald-900/80 max-w-2xl leading-relaxed">
-                  Every educator on EduVista has passed government NIN verification, university degree audit, in-person residential clearance, and pedagogy audition.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-2xs font-sans">
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ 1st Lesson Rematch</span>
-                  <span>100% free switch or full refund</span>
-                </div>
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ Adult Guardian Rule</span>
-                  <span>Adult present for home classes</span>
-                </div>
-                <div className="bg-white border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900 shadow-2xs">
-                  <span className="font-bold block">✓ Outage Make-Up</span>
-                  <span>Protected vs power & ISP cuts</span>
-                </div>
-              </div>
-            </div>
-          </div>
 
           {/* Assessment & Score Trends grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -2574,7 +2536,7 @@ export default function ParentDashboard({
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold px-2.5 py-0.5 rounded-full bg-concept-green/10 border border-concept-green/20">
-                    MORICHCARE REGISTRATION RC 2819279 · DAILY REPORTING
+                    MORICHCARE REGISTRATION RC 2819279 · LESSON REPORTS
                   </span>
                 </div>
                 <h2 className="font-heading font-bold text-2xl sm:text-3xl text-concept-ink tracking-tight flex items-center gap-2.5">
@@ -2582,7 +2544,7 @@ export default function ParentDashboard({
                   <span>Student Communication Book & Homework Diary</span>
                 </h2>
                 <p className="font-sans text-xs text-concept-ink/70 mt-1.5 max-w-2xl leading-relaxed">
-                  After every completed lesson, your tutor logs how the class went, your child's engagement, and specific extra homework assigned. All notes are saved to this permanent diary and dispatched to your WhatsApp.
+                  After a lesson ends, your tutor can log how the class went, your child's engagement, and any extra homework assigned. Reports your tutor writes are saved here in this diary and in your lesson history.
                 </p>
               </div>
 
@@ -2635,10 +2597,10 @@ export default function ParentDashboard({
               </div>
               <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-200/50">
                 <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-800/70 font-bold block">
-                  WhatsApp Delivery
+                  Lesson Reports
                 </span>
                 <span className="font-heading font-bold text-xs text-emerald-700 mt-1 block flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Instant Dispatch Active
+                  <BookOpen className="w-3.5 h-3.5" /> Written by your tutor
                 </span>
               </div>
             </div>
@@ -3596,35 +3558,8 @@ export default function ParentDashboard({
                 <span>Billed Time:</span>
                 <span className="font-bold text-concept-ink">60 minutes</span>
               </div>
-              <div className="pt-2">
-                <span className="text-[9px] uppercase font-bold text-concept-green block mb-1">Tamper-Proof Events Timeline (Server-side)</span>
-                <div className="space-y-1.5 text-[9px] text-concept-ink/80">
-                  <div className="flex justify-between">
-                    <span>🟢 Video Channel Connected</span>
-                    <span>4:00 PM</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>⏸️ Stream Paused (Teacher refresh)</span>
-                    <span>4:32 PM</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>▶️ Stream Resumed</span>
-                    <span>4:34 PM</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>🔴 Video Channel Closed</span>
-                    <span>5:02 PM</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
-            <button
-              onClick={() => alert('Evidence Log PDF downloaded successfully. File hash: sha256-4b2a8d...')}
-              className="btn-magnetic w-full py-3 bg-concept-deep hover:bg-concept-green text-white rounded-full font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
-            >
-              <Download className="w-4 h-4" /> Download Evidence PDF
-            </button>
           </div>
         </div>
       )}

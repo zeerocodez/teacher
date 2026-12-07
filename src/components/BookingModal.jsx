@@ -59,12 +59,13 @@ export default function BookingModal({
 
   // Wallet-only booking (Emmanuel, 3 Dec 2026): there is no payment
   // method choice in this modal — every booking is paid from the
-  // parent's EduVista wallet. Card and bank transfer are wallet
-  // TOP-UP routes (dashboard wallet / the transfer details in the
-  // fund-first panel below), never booking payment methods. The old
+  // parent's EduVista wallet. Card is a wallet TOP-UP route (the
+  // dashboard wallet), never a booking payment method. The old
   // card form + OTP screens and the bank-transfer booking option were
-  // removed with the policy.
-  const [copiedAccount, setCopiedAccount] = useState(false);
+  // removed with the policy. The fund-first panel's direct-transfer
+  // top-up block (the commission account displayed to parents) was
+  // removed 7 Dec 2026 on Emmanuel's instruction — top-up is
+  // dashboard-only now.
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
@@ -886,44 +887,6 @@ export default function BookingModal({
                       }
                     </p>
                     <div className="space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">
-                        Top Up by Bank Transfer — Official EduVista Account
-                      </span>
-                      <div className="bg-white border border-black/10 p-2.5 rounded-lg space-y-1 font-mono text-[10px]">
-                        <div className="flex justify-between items-center">
-                          <span className="text-concept-ink/50">BANK NAME:</span>
-                          <span className="font-bold text-concept-ink">Flutterwave MFB</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-concept-ink/50">ACCOUNT NAME:</span>
-                          <span className="font-bold text-concept-ink">Morichcare Educational Services</span>
-                        </div>
-                        <div className="flex justify-between items-center pt-1 border-t border-black/5">
-                          <span className="text-concept-ink/50">ACCOUNT NUMBER:</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-concept-green text-xs tracking-wider">9811117173</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigator.clipboard?.writeText('9811117173');
-                                setCopiedAccount(true);
-                                setTimeout(() => setCopiedAccount(false), 2500);
-                              }}
-                              className={`px-2 py-0.5 text-[8px] rounded font-bold transition-colors ${
-                                copiedAccount
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-concept-green/10 text-concept-green hover:bg-concept-deep hover:text-white'
-                              }`}
-                            >
-                              {copiedAccount ? 'Copied ✓' : 'Copy'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-concept-ink/60 italic">
-                        Your dashboard wallet also shows your personal transfer account number — transfers to it are added to your balance automatically. Transfers to the account above are added once our team confirms receipt.
-                      </p>
                       <p className="text-[10px] text-concept-ink/60">
                         Prefer card? Top up by card from your wallet on your dashboard, then return here — your selected lessons are saved.
                       </p>
