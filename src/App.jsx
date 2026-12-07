@@ -26,7 +26,8 @@ import {
   Play,
   Search,
   Menu,
-  LogOut
+  LogOut,
+  BookOpen
 } from 'lucide-react';
 
 import { translations } from './locales/i18n';
@@ -36,7 +37,7 @@ import BrandLogo from './components/BrandLogo';
 import HomeReviews from './components/HomeReviews';
 import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
-import { HOME_LEVELS } from './utils/homeLevels';
+import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from './utils/homeLevels';
 import { getTeacherAvatar } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
 import { isInternationalCountry } from './utils/dualPricing';
@@ -1032,14 +1033,19 @@ export default function App() {
     }, 90);
   };
 
-  // Hero search (italki pattern): subject + level, handed to the
-  // homepage tutor grid as a one-shot seed, then scroll to the grid.
+  // Hero search (italki pattern): subject + level + the child's
+  // grade level, handed to the homepage tutor grid as a one-shot
+  // seed, then scroll to the grid. (Grade Level added 7 Dec 2026 in
+  // the reference-concept homepage redesign — the grid has filtered
+  // server-side by class since 4 Dec; the hero now seeds it too.
+  // Every field in the bar is a real filter, never decoration.)
   const [heroSubject, setHeroSubject] = useState('All');
   const [heroLevel, setHeroLevel] = useState('All');
+  const [heroClass, setHeroClass] = useState('All');
   const [homeGridSeed, setHomeGridSeed] = useState(null);
   const handleHeroSearch = (e) => {
     if (e) e.preventDefault();
-    setHomeGridSeed({ subject: heroSubject, level: heroLevel, at: Date.now() });
+    setHomeGridSeed({ subject: heroSubject, level: heroLevel, class: heroClass, at: Date.now() });
     scrollToHomeSection('marketplace');
   };
   const handleTutorProfileSelect = (username) => {
@@ -2134,6 +2140,33 @@ export default function App() {
           </div>
         )}
         <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' ? 'hidden' : ''}>
+          {/* December holiday banner (homepage redesign, 7 Dec 2026,
+              modelled on the reference concept's top strip): one line,
+              one true offer — holiday bookings are open. The reference
+              advertised invented "skills camp" packages with invented
+              prices; this banner promotes only what is real (booking
+              the live tutors below for the holiday weeks) and routes
+              into the grid. Seasonal copy: retire it when the January
+              term starts. */}
+          <div className="bg-brand-moss text-brand-cream px-6 py-3.5">
+            <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center">
+              <p className="font-sans text-xs sm:text-sm leading-relaxed flex items-center justify-center gap-2">
+                <Calendar className="w-4 h-4 text-brand-clay-light shrink-0" />
+                <span>
+                  <strong className="font-heading font-bold">December holiday bookings are open.</strong>{' '}
+                  Schools break up this month — line up your child&apos;s holiday tutor now.
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('marketplace')}
+                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-brand-clay-light underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
+              >
+                Find a tutor
+              </button>
+            </div>
+          </div>
+
           {/* Hero (italki-pattern redesign, Emmanuel 4 Dec 2026): one
           headline, one subline, one search bar. Premium polish (same
           day): one framed, licensed photo under the search — a real
@@ -2202,6 +2235,19 @@ export default function App() {
                 ))}
               </select>
             </label>
+            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-brand-moss/10">
+              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Grade Level</span>
+              <select
+                value={heroClass}
+                onChange={(e) => setHeroClass(e.target.value)}
+                className="bg-transparent font-sans font-semibold text-sm text-brand-moss outline-none cursor-pointer py-1 w-full"
+                aria-label="Grade Level"
+              >
+                {GRADE_LEVEL_OPTIONS.map(o => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </label>
             <button
               type="submit"
               className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-brand-clay/25"
@@ -2267,18 +2313,81 @@ export default function App() {
         </Suspense>
       </div>
 
-      {/* How It Works — exactly three steps */}
-      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10 scroll-mt-24">
+      {/* Why families trust EduVistar (homepage redesign, 7 Dec 2026,
+          modelled on the reference concept's trust trio): three
+          assurances, each one provable on the platform today —
+          (1) listing is earned through the full application and an
+          approval, never automatic, and the two grades are stated
+          exactly as the directory states them; (2) escrow is the
+          real Paystack-funded hold-and-release mechanism, with the
+          24-hour backstop and the no-lesson refund; (3) reviews
+          exist only where a completed, paid lesson produced one.
+          The reference's versions of these cards claimed Academy
+          completion for every tutor, a "Communication Book" report
+          product and Flutterwave/M-Pesa payments — none of that is
+          carried over. Division of labour with the steps below
+          (Emmanuel's no-repetitions rule): the steps say what the
+          parent DOES; these cards say why it is safe — the escrow
+          detail (24h backstop, no-lesson refund) lives here only. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-brand-moss/10">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+              Checked tutors. Protected payments. Honest reviews.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Reveal className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Listed only after a full application</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  No tutor appears in the directory automatically. Every tutor completes the full EduVistar application — the staged questions, a written interview answer and a short intro video on YouTube — and is approved before the profile goes live. Grade B means that application is complete; Grade A means the tutor has also completed the EduVistar Academy.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={120} className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Your money is held in escrow</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  You pay by card or bank transfer through Paystack. When you book, that lesson&apos;s fee is held in escrow — it is released to the tutor only when you confirm the lesson happened, or automatically 24 hours later. If the lesson doesn&apos;t happen, the fee returns to your wallet.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={240} className="h-full">
+              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center mb-5">
+                  <Star className="w-6 h-6" />
+                </div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Reviews come from real lessons</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  A review can only be written after a completed, paid lesson — nobody can buy one, and we don&apos;t write them ourselves. A tutor with no reviews yet says &ldquo;No reviews yet&rdquo; on their profile, plainly.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works — exactly four steps */}
+      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-brand-cream border-b border-brand-moss/10 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">HOW EDUVISTAR WORKS</span>
             <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
-              Three steps. No surprises.
+              Four steps. No surprises.
             </h2>
           </div>
 
           {/* Supporting photo (licensed, CREDITS.md): learning at
-              home — the home end of the three steps below. */}
+              home — the home end of the steps below. */}
           <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-brand-moss/10 ring-1 ring-brand-moss/10 aspect-[16/10] sm:aspect-[21/9] mb-12">
             <HomePhoto
               base="steps-family-learning"
@@ -2290,31 +2399,40 @@ export default function App() {
             />
           </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <Reveal className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
                 <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
                 <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pick a tutor</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Browse the tutors above by subject, level and price. Every profile shows the tutor's grade and the vetting checklist behind it, so you can check before you book.
+                  Browse the tutors above by subject, level and price. Every profile shows the tutor&apos;s grade, subjects and intro video, so you can check who will teach your child before you book.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={120} className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
                 <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
                 <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Pay into escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  Top up your wallet by card or bank transfer and book the lesson. That lesson's fee is held in escrow — it is not handed to the tutor upfront, and it is never released for a lesson that doesn't happen.
+                  Top up your wallet by card or bank transfer and book the lesson. That lesson&apos;s fee is held in escrow — it is not handed to the tutor upfront.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={240} className="h-full">
-              <div className="h-full bg-brand-cream/40 border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
                 <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
-                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn — then the money moves</h3>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Learn live</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  The lesson happens live online — or at your home, where a tutor offers home lessons — and your tutor writes up what was covered afterwards. Sign off in your dashboard and the payment is released — or it releases automatically 24 hours later.
+                  The lesson happens live online — or at your home, where a tutor offers home lessons. Afterwards, your tutor writes up what was covered.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={360} className="h-full">
+              <div className="h-full bg-white border border-brand-moss/10 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-brand-cream flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
+                <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">Confirm the lesson</h3>
+                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                  Sign off the lesson in your dashboard and the payment is released to the tutor. Then leave a review, so the next parent books with real information.
                 </p>
               </div>
             </Reveal>
@@ -2449,6 +2567,101 @@ export default function App() {
         </div>
       </section>
 
+      {/* For Teachers — the reference concept's teacher pitch,
+          rebuilt with the platform's real terms (homepage redesign,
+          7 Dec 2026): teachers set their own rates, 85% of every
+          lesson fee is the teacher's (the platform's commission is
+          15% — the figure two real December lessons settled at, and
+          the rate in platform_config), listing is the completed
+          application (Grade B), the Academy is the road to Grade A.
+          The reference promised teachers a bigger share than the
+          real 85/15 split — not carried over.
+          The CTA opens the same teacher signup flow as the header's
+          "Become a Tutor". */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-brand-cream border-b border-brand-moss/10">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">FOR TEACHERS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+              Teach on EduVistar
+            </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 text-sm sm:text-base leading-relaxed">
+              Set your own hourly rate, and teach live online, in your students&apos; homes, or both. Parents pay into escrow before the lesson — so a lesson that happens is a lesson you are paid for.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
+              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">85% of every fee is yours</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                EduVistar&apos;s commission is 15%. The rate on your profile is the rate parents see — no hidden deductions after the lesson.
+              </p>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
+              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Listed when your application is complete</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                The staged questions, a written interview answer and a short intro video — complete them and you are listed as a Grade B tutor. Finish the EduVistar Academy to reach Grade A.
+              </p>
+            </div>
+            <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-7 shadow-sm">
+              <CheckCircle2 className="w-6 h-6 text-brand-clay mb-4" />
+              <h3 className="font-heading font-bold text-lg text-brand-moss mb-2">Paid into your wallet, then your bank</h3>
+              <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
+                Earnings land in your EduVistar wallet when the parent confirms the lesson, ready to withdraw to your bank account.
+              </p>
+            </div>
+          </div>
+
+          <div className="text-center mt-10">
+            <button
+              type="button"
+              onClick={handleOpenTeacherSignup}
+              className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-brand-moss text-white hover:bg-brand-moss/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-moss/20"
+            >
+              <span>Start your application</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Final CTA (homepage redesign, 7 Dec 2026): the reference
+          concept closes on one parent-facing invitation. The
+          headline is the reference's own closing line — a sentiment,
+          not a claim; everything actionable under it (browse real
+          tutors, watch their videos, escrow on booking) is a live
+          platform fact stated once, here at the end. */}
+      <section className="bg-brand-moss text-brand-cream px-6 md:px-16 lg:px-24 py-16 sm:py-20">
+        <div className="max-w-3xl mx-auto text-center">
+          <span className="font-mono text-xs uppercase tracking-widest text-brand-clay-light font-bold block mb-3">START TODAY</span>
+          <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight text-white">
+            Give your child the learning experience they deserve.
+          </h2>
+          <p className="font-sans text-brand-cream/75 mt-5 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
+            Browse real tutors, watch their intro videos, and book a first lesson knowing the fee stays in escrow until the lesson happens.
+          </p>
+          <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => scrollToHomeSection('marketplace')}
+              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-brand-clay text-white hover:bg-brand-clay/90 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-brand-clay/25"
+            >
+              <Search className="w-4 h-4" />
+              <span>Find a tutor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openRequestTutor()}
+              className="btn-magnetic min-h-[52px] w-full sm:w-auto font-sans font-bold text-xs uppercase tracking-wider bg-transparent border border-brand-cream/40 text-brand-cream hover:bg-white/10 px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Request a Tutor</span>
+            </button>
+          </div>
+        </div>
+      </section>
 
         </div>
       </div>

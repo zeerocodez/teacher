@@ -199,14 +199,17 @@ export default function HomeTutorGrid({
   }, [loadPage]);
 
   // Hero search / browse-chip seed: each seed identity applies exactly
-  // once — the visitor lands on the grid with their subject and level
-  // already filtering it.
+  // once — the visitor lands on the grid with their subject, level and
+  // grade level already filtering it. (Grade level joined the seed in
+  // the 7 Dec 2026 homepage redesign, when the hero bar gained the
+  // field; the class filter itself has run server-side since 4 Dec.)
   const lastSeedAtRef = useRef(null);
   useEffect(() => {
     if (!searchSeed || searchSeed.at === lastSeedAtRef.current) return;
     lastSeedAtRef.current = searchSeed.at;
     setSubjectFilter(typeof searchSeed.subject === 'string' && searchSeed.subject ? searchSeed.subject : 'All');
     setLevelFilter(typeof searchSeed.level === 'string' && searchSeed.level ? searchSeed.level : 'All');
+    setClassFilter(typeof searchSeed.class === 'string' && searchSeed.class ? searchSeed.class : 'All');
   }, [searchSeed]);
 
   const hasMore = tutors.length < total;
@@ -218,7 +221,7 @@ export default function HomeTutorGrid({
         <div className="text-center max-w-2xl mx-auto mb-10">
           <span className="font-mono text-xs uppercase tracking-widest text-brand-clay font-bold block mb-3">FIND A TUTOR</span>
           <h2 className="font-heading font-bold text-3xl sm:text-4xl text-brand-moss tracking-tight">
-            Meet your tutors
+            Featured tutors
           </h2>
           <p className="font-sans text-sm text-brand-charcoal/70 mt-3 leading-relaxed">
             Rates are set by the tutors themselves and shown upfront.
