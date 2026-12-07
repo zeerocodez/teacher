@@ -374,7 +374,7 @@ export default function HomeTutorGrid({
               // wrapper, not on the shared TeacherCard, so the full
               // directory's cards keep their exact behaviour. CSS
               // gates the motion to hover-capable desktops.
-              <div key={tutor.id || tutor.uid} className="tutor-card-lift">
+              <div key={tutor.id || tutor.uid} className="tutor-card-lift h-full">
                 <TeacherCard
                   tutor={tutor}
                   fxEquivalent={selectedCurrency === 'NGN' ? (fx ? formatIndicativeEquivalent(tutor.rate, fx.perNgn) : tutor.fxEquivalent) : null}

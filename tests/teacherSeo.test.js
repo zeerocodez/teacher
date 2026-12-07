@@ -130,22 +130,26 @@ test('teacherSeo: the server meta builder uses the same shared helper', () => {
 
 test('mobile: directory card actions cannot squeeze and the price block can shrink', () => {
   const src = readRepo('src/components/TutorDirectory.jsx');
-  // Updated by the card-overflow fix (3 Dec 2026): the two-up grid
-  // pinned here before still clipped the labels — it forced each
-  // button to half the card at every width (~102px at the ~260px lg
-  // card for a ~145px label, zero slack even at ~347px), and the
-  // header row crushed teacher names beside the rate block. The
-  // footer is now a wrapping flex row whose buttons hold a
-  // label-width floor (they stack full-width instead of squeezing),
-  // and the header row wraps so the rate drops below the name rather
-  // than crushing it (pinned in productionPolish.test.js). Same
-  // intent — the actions and the name stay readable on narrow
-  // cards — stronger structure.
-  assert.ok(src.includes('flex flex-wrap gap-2'), 'card actions sit in a wrapping row so they stack instead of squeezing');
-  assert.ok(src.includes('min-w-[8.75rem]'), 'each action button holds a floor width wide enough for its full label');
+  // History: the card-overflow fix (3 Dec 2026) replaced the two-up
+  // grid (which clipped labels at ~260px card widths) with a wrapping
+  // footer row and a wrapping header row. The concept-match redesign
+  // (7 Dec 2026) superseded that structure — see the RE-PINNED note
+  // at the assertions. Same intent throughout: the actions and the
+  // name stay readable on narrow cards.
+  // RE-PINNED 7 Dec 2026 (teacher-card concept match, Emmanuel): the
+  // card was redesigned to the AI Studio concept. The squeeze risks
+  // this test guards are now excluded structurally: the rate no
+  // longer sits beside the name at all (the name owns its row; the
+  // rate moved to the pinned footer), and in the footer the price
+  // block is the shrinkable side (min-w-0 + overflow hidden) while
+  // Book Lesson is a shrink-0 nowrap pill — neither can crush the
+  // other at narrow widths.
+  assert.ok(src.includes('min-h-[44px] py-2.5 px-5 rounded-full bg-concept-green'), 'Book Lesson is the 44px concept pill');
+  assert.ok(src.includes('whitespace-nowrap shrink-0 cursor-pointer'), 'Book Lesson cannot be squeezed');
+  assert.ok(src.includes('<div className="min-w-0 overflow-hidden">'), 'the price block can shrink beside the pinned CTA');
   assert.ok(!src.includes('grid grid-cols-2 gap-2'), 'the forced two-up grid that clipped the labels must be gone');
   assert.ok(!src.includes('leading-none whitespace-nowrap'), 'the rate must not be nowrap');
-  assert.ok(src.includes('text-right min-w-0 pl-2'), 'the rate block must be allowed to shrink');
+  assert.ok(!src.includes('text-right min-w-0 pl-2'), 'the header rate block that crushed names is gone — the rate lives in the footer');
   assert.ok(!src.includes('text-right shrink-0 pl-2'), 'the old shrink-0 rate block must be gone');
 });
 

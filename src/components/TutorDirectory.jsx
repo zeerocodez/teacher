@@ -21,12 +21,13 @@ import {
   Sparkles,
   GraduationCap
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, getInitials } from '../utils/avatar';
 import ScrollSliderRow from './ScrollSliderRow';
 import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
+import { getTeacherQualificationLine } from '../utils/teacherQualification';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { EXAM_BODIES } from '../utils/teacherApplication';
 import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
@@ -1474,6 +1475,18 @@ export default function TutorDirectory({
 // full public record and a slim showcase/directory record render
 // identically. (Defined after the directory itself: the card markup
 // lives with the directory that owns the design.)
+//
+// CONCEPT MATCH + UNIFORM GEOMETRY (Emmanuel, 7 Dec 2026): the card now
+// wears the AI Studio concept's design — large portrait photo with the
+// intro-video pill overlaid, green location line, star rating, big name,
+// muted qualification line, dot-separated subjects, grey bio line — and
+// every card in a grid row is the SAME height: the photo aspect is
+// fixed, each text block owns a fixed number of lines (name 2,
+// qualification 1, subjects 2, bio 2, empty content leaves the slot
+// reserved), optional elements (intro pill, online dot) overlay the
+// photo, and the price + actions footer is pinned to the card's foot
+// with mt-auto. Content is the teacher's real record throughout —
+// nothing is invented to fill a slot.
 export function TeacherCard({
   tutor,
   fxEquivalent = null,
@@ -1503,245 +1516,233 @@ export function TeacherCard({
   // Live FX: the "≈ ₦X · charged in ₦" line under a USD headline rate
   // converts at the server's resolved rate when it has landed.
   const fx = useFxRates();
-  const exp = getTutorExperience(tutor);
   const tutorId = tutor.username || tutor.uid || tutor.id;
+
+  // Concept-card content, all from the teacher's real record:
+  const hasVideo = hasPlayableIntroVideo(tutor);
+  const hasRealPhoto = isRealTeacherAvatar(tutor.avatar);
+  const locationLine = (typeof tutor.location === 'string' && tutor.location.trim())
+    ? tutor.location.trim()
+    : (Array.isArray(tutor.cities) ? tutor.cities.filter(Boolean).join(', ') : '');
+  const qualificationLine = getTeacherQualificationLine(tutor);
+  const subjectList = Array.isArray(tutor.subjects) ? tutor.subjects.filter(Boolean) : [];
+  // Honest rating: a numeric rating renders ONLY when real reviews
+  // back it — an unrated teacher shows "No reviews yet", never a
+  // default 5.0.
+  const hasReviews = (tutor.reviewsCount || 0) > 0 && tutor.rating != null;
+  // Trust Shield: derived from the record's own trustShield facts —
+  // the checks that apply to this teacher (home-lesson clearance only
+  // applies to teachers who offer home lessons), counted as met. The
+  // same facts the profile page and the Trust Shield modal render.
+  const shield = tutor.trustShield || {};
+  const offersHome = Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home');
+  const shieldChecks = [
+    shield.identityVerified,
+    shield.credentialsVerified,
+    shield.interviewPassed,
+    ...(offersHome ? [shield.homeLessonCleared] : [])
+  ];
+  const shieldMet = shieldChecks.filter((v) => v === true).length;
   const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
   const intlUsdRate = viewerInternational ? teacherRateUsdMinor(tutor) : null;
   const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate, fx?.usdPerNgn) : null;
 
   return (
-    <div
-      className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-[2rem] p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group overflow-hidden"
-    >
-      <div>
-        {/* Top Header: Avatar, Name, Trust Badge & Hourly Rate.
-            The row WRAPS (3 Dec 2026 card-overflow fix): the name
-            block holds a floor width, so when a card is too narrow
-            for name + rate side by side — above all when the
-            showcase's indicative-FX line widens the rate block — the
-            rate drops to its own line instead of crushing the name
-            to a letter and an ellipsis. */}
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-4 min-w-0">
-          <div className="flex items-center gap-3 min-w-[11rem] flex-1">
-            <div className="relative shrink-0">
-              <img
-                src={getTeacherAvatar(tutor.avatar, tutor.name)}
-                alt={tutor.name || 'Tutor'}
-                loading="lazy"
-                className="w-14 h-14 rounded-full object-cover border-2 border-brand-cream/80 shadow-xs group-hover:scale-105 transition-transform"
-                onError={handleAvatarError(tutor.name)}
-              />
-              {tutor.online !== false && (
-                <span 
-                  className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-xs" 
-                  title="Online & Available" 
-                />
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h4
-                  onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                  className="font-heading font-bold text-base text-brand-moss group-hover:text-brand-clay transition-colors line-clamp-2 leading-snug cursor-pointer min-w-0"
-                  title={tutor.name}
-                >
-                  {tutor.name}
-                </h4>
-                {tutor.verified && (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Identity Verified & Vetted" />
-                )}
-              </div>
-              <p className="font-mono text-2xs text-brand-charcoal/50 truncate block" title={`@${tutor.username}`}>
-                @{tutor.username || (tutor.name ? tutor.name.toLowerCase().replace(/\s+/g, '') : 'tutor')}
-              </p>
-            </div>
-          </div>
-
-          {/* Hourly Rate Display — the block may shrink and the
-              rate may wrap: a nowrap rate in a shrink-0 block
-              overflowed narrow cards and clipped at the edge.
-              ml-auto keeps it right-aligned when the header wrap
-              drops it to its own line (see header note above). */}
-          <div className="text-right min-w-0 pl-2 ml-auto">
-            {intlUsdRate !== null ? (
-              <>
-                <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
-                  {formatUsdMinor(intlUsdRate)}
-                </span>
-                <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour · international rate</span>
-                {/* The honesty line: the USD rate is the teacher's real
-                    price for international parents, and the charge still
-                    lands in ₦ — the exact ₦ it converts to is shown,
-                    never hidden behind the dollar figure. */}
-                {intlChargedNgn !== null && (
-                  <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
-                    ≈ ₦{(intlChargedNgn / 100).toLocaleString('en-US')} · charged in ₦
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="font-heading font-extrabold text-lg sm:text-xl text-brand-moss block leading-none break-words">
-                  {safeFormatCurrency(convertedRate, selectedCurrency)}
-                </span>
-                <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase block mt-1">/ hour</span>
-                {/* Indicative £/$ equivalent (homepage showcase only,
-                    passed in by TutorShowcase): derived from the teacher's
-                    real rate on record — when no real rate exists the
-                    prop is null and nothing renders here. Display aid
-                    only; the charge is always in ₦. */}
-                {fxEquivalent && (
-                  <span className="font-sans text-[10px] text-brand-charcoal/55 block mt-1 leading-snug">
-                    {fxEquivalent}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Clean Metadata Line (Anti-Pill Discipline) */}
-        <div className="flex items-center gap-2 text-xs text-brand-charcoal/60 mb-2 font-sans">
-          {/* Honest rating (Phase 3): a numeric rating renders ONLY when
-              real reviews back it. An unrated teacher shows "New Educator ·
-              No reviews yet" — never a default 5.0. */}
-          {(tutor.reviewsCount || 0) > 0 && tutor.rating != null ? (
-            <>
-              <span className="flex items-center gap-1 text-amber-700 font-bold">
-                <Star className="w-3.5 h-3.5 fill-current" />
-                {Number(tutor.rating).toFixed(1)}
-              </span>
-              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-              <span>{tutor.reviewsCount} review{tutor.reviewsCount === 1 ? '' : 's'}</span>
-            </>
-          ) : (
-            <>
-              <span className="font-medium text-brand-moss">New Educator</span>
-              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-              <span>No reviews yet</span>
-            </>
-          )}
-          {(tutor.completedSessionsCount || 0) > 0 && (
-            <>
-              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-              <span>{tutor.completedSessionsCount} lesson{tutor.completedSessionsCount === 1 ? '' : 's'} taught</span>
-            </>
-          )}
-          {exp && (
-            <>
-              <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-              <span className="font-medium text-brand-moss">{exp.label}</span>
-            </>
-          )}
-        </div>
-
-        {/* Delivery Mode & Trust Shield Badges */}
-        <div className="flex items-center gap-1.5 flex-wrap mb-3 font-sans">
-          <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-moss/5 text-brand-moss font-bold border border-brand-moss/10 flex items-center gap-1">
-            {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? '🏡 Home' : ''}
-            {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') && (tutor.lessonModes?.includes('online') || tutor.online !== false) ? ' + ' : ''}
-            {(tutor.lessonModes?.includes('online') || tutor.online !== false || !Array.isArray(tutor.lessonModes) || !tutor.lessonModes.includes('home')) ? '💻 Online' : ''}
-            {tutor.location ? ` · ${tutor.location.split(',')[0]}` : ''}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => onTrustClick && onTrustClick(tutor)}
-            className="font-mono text-[9px] uppercase tracking-wider px-2 py-1.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
-            title="Click to view security audit"
-          >
-            <ShieldCheck className="w-3 h-3 text-emerald-600" />
-            <span>{Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? 'Trust Shield 4/4' : 'Trust Shield 3/3'}</span>
-          </button>
-        </div>
-
-        {/* Biography Snippet */}
-        {tutor.bio && (
-          <p className="font-sans text-xs text-brand-charcoal/75 leading-relaxed line-clamp-2 mb-4">
-            {tutor.bio}
-          </p>
-        )}
-
-        {/* Specialized Subjects List */}
-        <div className="mb-4">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/40 font-bold block mb-1.5">
-            SPECIALIZATIONS
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {(tutor.subjects && tutor.subjects.length > 0 ? tutor.subjects : ['Private Tutoring']).slice(0, 3).map((sub, i) => (
-              <span 
-                key={i} 
-                className="font-sans text-[11px] font-medium px-2 py-0.5 rounded-lg bg-brand-cream/60 border border-brand-moss/10 text-brand-moss"
-              >
-                {sub}
-              </span>
-            ))}
-            {(tutor.subjects || []).length > 3 && (
-              <span className="font-mono text-[10px] text-brand-charcoal/40 self-center">
-                +{tutor.subjects.length - 3} more
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Curricula Line */}
-        <div className="text-2xs font-sans text-brand-charcoal/60 mb-5 flex items-center gap-1.5">
-          <Award className="w-3.5 h-3.5 text-brand-clay shrink-0" />
-          <span className="truncate">
-            Curriculum: {Array.isArray(tutor.curricula) ? tutor.curricula.slice(0, 2).join(', ') : 'WAEC, Cambridge'}
-          </span>
-        </div>
-      </div>
-
-      {/* Teacher Grade — prominent, with the WHY one tap away */}
-      <div className="mb-3">
-        <TeacherGradeBadge teacher={tutor} />
-      </div>
-
-      {/* Card Actions Footer — Book Lesson and View Profile share
-          a wrapping flex row (3 Dec 2026 card-overflow fix): each
-          button holds a floor width wide enough for its full
-          label, so the pair sits two-up only where the card can
-          actually fit both labels, and stacks full-width below
-          that. The previous two-up grid forced each button to
-          half the card at EVERY width — at the ~260px lg card
-          (and with zero slack even at ~347px) the nowrap labels
-          clipped ("BOOK LESSO…") or spilled past the button edge.
-          The intro-video action keeps its own full-width row. */}
-      <div className="pt-4 border-t border-brand-moss/5">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onBookClick && onBookClick(tutor)}
-            className="btn-magnetic flex-1 min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all text-center cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-          >
-            <Calendar className="w-3.5 h-3.5 shrink-0" /> Book Lesson
-          </button>
-
-          <button
-            type="button"
+    <article className="group relative flex h-full flex-col rounded-3xl border border-stone-200/70 bg-white shadow-[0_1px_2px_rgba(17,23,20,0.05)] transition-shadow duration-300 hover:shadow-[0_18px_44px_-18px_rgba(6,63,46,0.35)]">
+      {/* ── Photo: fixed 6:5 aspect on every card. The intro-video
+          pill and the online dot OVERLAY the photo, so their absence
+          never shifts the layout. No real photo → the initials panel
+          (never a stock face, never the stored coverImage). ── */}
+      <div className="relative aspect-[6/5] shrink-0 overflow-hidden rounded-t-3xl bg-concept-mist">
+        {hasRealPhoto ? (
+          <img
+            src={getTeacherAvatar(tutor.avatar, tutor.name)}
+            alt={tutor.name || 'Tutor'}
+            loading="lazy"
             onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-            className="flex-1 min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center"
-            title="View Full Public Profile"
+            className="absolute inset-0 h-full w-full cursor-pointer object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            onError={handleAvatarError(tutor.name)}
+          />
+        ) : (
+          <div
+            role="img"
+            aria-label={tutor.name || 'Tutor'}
+            onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-gradient-to-br from-concept-green to-concept-deep"
           >
-            View Profile
-          </button>
-        </div>
-
-        {hasPlayableIntroVideo(tutor) && (
+            <span className="font-heading text-7xl font-extrabold tracking-wide text-white/90">{getInitials(tutor.name)}</span>
+          </div>
+        )}
+        {tutor.online !== false && (
+          <span
+            className="absolute right-3 top-3 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white"
+            title="Online & Available"
+          />
+        )}
+        {hasVideo && (
           <button
             type="button"
             onClick={() => onWatchVideo ? onWatchVideo(tutor) : onTeacherSelect && onTeacherSelect(tutorId)}
-            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay hover:text-brand-clay text-brand-moss font-heading font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+            className="absolute bottom-3 left-3 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-stone-800 shadow-md transition-colors hover:bg-white"
             title="View teacher's intro video"
             aria-label="View teacher's intro video"
           >
-            <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-            <span>View teacher's intro video</span>
+            <Play className="h-3.5 w-3.5 shrink-0 fill-orange-600 text-orange-600" />
+            <span>Intro Video</span>
           </button>
         )}
       </div>
-    </div>
+
+      {/* ── Body: fixed-slot structure. Every block owns its height —
+          name 2 lines, qualification 1, subjects 2, bio 2 — and
+          missing content leaves the slot reserved, so a row of cards
+          lines up exactly. ── */}
+      <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
+        {/* Location (green, the teacher's real location) + rating.
+            The row is two lines tall whether or not reviews exist. */}
+        <div className="flex min-h-[2.5rem] items-start justify-between gap-3">
+          <p
+            className="min-w-0 flex-1 truncate pt-[3px] text-[13px] font-medium leading-5 text-concept-green"
+            title={locationLine || undefined}
+          >
+            {locationLine || ' '}
+          </p>
+          <div className="shrink-0 text-right">
+            {hasReviews ? (
+              <>
+                <span className="flex items-center justify-end gap-1 text-[15px] font-bold leading-5 text-stone-800">
+                  <Star className="h-4 w-4 fill-concept-gold text-concept-gold" />
+                  {Number(tutor.rating).toFixed(1)}
+                </span>
+                <span className="block text-[11px] leading-5 text-stone-400">
+                  {tutor.reviewsCount} review{tutor.reviewsCount === 1 ? '' : 's'}
+                </span>
+              </>
+            ) : (
+              <span className="block pt-[3px] text-[11px] leading-5 text-stone-400">No reviews yet</span>
+            )}
+          </div>
+        </div>
+
+        {/* Name — clamped at two lines, slot always two lines tall. */}
+        <div className="flex items-start gap-1.5">
+          <h4
+            onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+            className="line-clamp-2 min-h-[3.375rem] min-w-0 flex-1 cursor-pointer font-heading text-xl font-extrabold leading-[1.35] text-concept-ink transition-colors hover:text-concept-green"
+            title={tutor.name}
+          >
+            {tutor.name}
+          </h4>
+          {tutor.verified && (
+            <CheckCircle2 className="mt-[7px] h-4 w-4 shrink-0 text-concept-green" title="Identity Verified & Vetted" />
+          )}
+        </div>
+
+        {/* Grade — derived from the record, never assigned: Grade B
+            shows as Grade B; a relisted teacher whose application is
+            incomplete shows "Application Incomplete" with no grade.
+            The WHY checklist overlays the card (TeacherGradeBadge
+            `overlay`) so opening it never stretches the row. */}
+        <div className="relative mt-1.5 min-h-[1.75rem]">
+          <TeacherGradeBadge teacher={tutor} overlay />
+        </div>
+
+        {/* Qualification — one fixed line, the record's own words. */}
+        <p
+          className="mt-2.5 h-5 truncate text-[13px] leading-5 text-stone-500"
+          title={qualificationLine || undefined}
+        >
+          {qualificationLine || ' '}
+        </p>
+
+        {/* Subjects — bold, dot-separated, exactly two lines. */}
+        <p className="line-clamp-2 mt-2 min-h-[3rem] text-[15px] font-semibold leading-6 text-concept-ink">
+          {subjectList.join(' · ')}
+        </p>
+
+        {/* Bio — the teacher's own words, exactly two lines. */}
+        <p className="line-clamp-2 mt-1.5 min-h-[3rem] text-sm leading-6 text-stone-500">
+          {tutor.bio || ''}
+        </p>
+
+        {/* Card Actions Footer — pinned to the card's foot (mt-auto):
+            the real rate and Book Lesson sit at the same height on
+            every card in the row, with View Profile and the derived
+            Trust Shield count beneath. The price block reserves its
+            third line (FX equivalent / charged-in-₦ honesty line) so
+            its height never varies either. */}
+        <div className="mt-auto pt-4">
+          <div className="flex items-center justify-between gap-3 border-t border-stone-100 pt-4">
+            <div className="min-w-0 overflow-hidden">
+              {intlUsdRate !== null ? (
+                <>
+                  <span className="block whitespace-nowrap font-heading text-xl font-extrabold leading-6 text-concept-ink">
+                    {formatUsdMinor(intlUsdRate)}
+                  </span>
+                  <span className="block text-[9px] font-semibold uppercase leading-4 tracking-wider text-stone-400">
+                    / hour · international rate
+                  </span>
+                  {/* The honesty line: the USD rate is the teacher's
+                      real price for international parents, and the
+                      charge still lands in ₦ — the exact ₦ it converts
+                      to is shown, never hidden behind the dollar. */}
+                  <span className="block h-4 text-[10px] leading-4 text-stone-400">
+                    {intlChargedNgn !== null ? `≈ ₦${(intlChargedNgn / 100).toLocaleString('en-US')} · charged in ₦` : ''}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="block whitespace-nowrap font-heading text-xl font-extrabold leading-6 text-concept-ink">
+                    {safeFormatCurrency(convertedRate, selectedCurrency)}
+                  </span>
+                  <span className="block text-[9px] font-semibold uppercase leading-4 tracking-wider text-stone-400">
+                    / hour
+                  </span>
+                  {/* Indicative £/$ equivalent (homepage showcase only):
+                      derived from the teacher's real rate on record —
+                      when no real rate exists the prop is null and the
+                      reserved line renders empty. Display aid only;
+                      the charge is always in ₦. */}
+                  <span className="block h-4 text-[10px] leading-4 text-stone-400">
+                    {fxEquivalent && (<>{fxEquivalent}</>)}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onBookClick && onBookClick(tutor)}
+              className="min-h-[44px] py-2.5 px-5 rounded-full bg-concept-green font-heading text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-colors hover:bg-concept-deep whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Book Lesson
+            </button>
+          </div>
+
+          <div className="mt-1 flex min-h-[44px] items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
+              className="min-h-[44px] py-2.5 px-4 rounded-full border border-stone-200 font-heading text-xs font-bold uppercase tracking-wider text-concept-green transition-colors hover:border-concept-green whitespace-nowrap cursor-pointer"
+              title="View Full Public Profile"
+            >
+              View Profile
+            </button>
+
+            {onTrustClick && (
+              <button
+                type="button"
+                onClick={() => onTrustClick(tutor)}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-[11px] font-semibold text-stone-500 transition-colors hover:text-concept-green"
+                title="Click to view security audit"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-concept-green" />
+                <span>Trust Shield {shieldMet}/{shieldChecks.length}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
   );
 }

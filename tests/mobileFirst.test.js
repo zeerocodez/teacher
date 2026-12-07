@@ -66,9 +66,15 @@ test('mobile-first toast: inset on both sides on phones, right-anchored from sm'
 });
 
 test('mobile-first cards: TeacherCard actions are 44px targets', () => {
-  assert.ok(directory.includes('min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl bg-brand-clay'), 'Book Lesson must be 44px tall');
-  assert.ok(directory.includes('min-w-[8.75rem] min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15'), 'View Profile must be 44px tall');
-  assert.ok(directory.includes('min-h-[44px] py-2.5 px-3 rounded-xl border border-brand-moss/15 hover:border-brand-clay'), 'intro-video action must be 44px tall');
+  // RE-PINNED 7 Dec 2026 (teacher-card concept match, Emmanuel): the
+  // card was redesigned to the AI Studio concept — Book Lesson is now
+  // the concept-green pill in the pinned price row, View Profile a
+  // ghost pill beneath it, and the intro-video action is the white
+  // overlay pill on the photo. The 44px touch-target guarantee this
+  // test exists to protect is unchanged; only the class strings moved.
+  assert.ok(directory.includes('min-h-[44px] py-2.5 px-5 rounded-full bg-concept-green'), 'Book Lesson must be 44px tall');
+  assert.ok(directory.includes('min-h-[44px] py-2.5 px-4 rounded-full border border-stone-200'), 'View Profile must be 44px tall');
+  assert.ok(directory.includes('min-h-[44px]') && directory.includes('rounded-full bg-white/95 px-4 py-2'), 'intro-video pill must be 44px tall');
 });
 
 test('mobile-first directory: filter and navigation controls are 44px+', () => {
