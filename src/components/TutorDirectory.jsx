@@ -627,15 +627,23 @@ export default function TutorDirectory({
   const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExamBody !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0;
 
   return (
-    <section id="directory" className={`${isNested ? 'pt-4 pb-16' : 'py-20'} px-4 sm:px-8 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto scroll-mt-24`}>
-      
+    <section id="directory" className={`${isNested ? '' : 'bg-white'} scroll-mt-24`}>
+    {/* Phase 2 reskin (7 Dec 2026): the standalone directory wears the
+        Phase 1 concept language — a full-bleed white canvas with the
+        content in a max-w-7xl container at the homepage's section
+        rhythm (py-16 sm:py-20), concept-green actives, ink headings,
+        mist filter surfaces. Nested use (parent dashboard) keeps its
+        original geometry and simply inherits the host background.
+        Behaviour — filters, search, sort, pagination — is unchanged. */}
+    <div className={`${isNested ? 'pt-4 pb-16' : 'py-16 sm:py-20'} px-4 sm:px-8 md:px-16 lg:px-24 max-w-7xl mx-auto`}>
+
       {/* Directory Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-brand-moss/10">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-black/10">
         <div>
-          <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-2">
+          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">
             DATABASE REGISTRY
           </span>
-          <h2 className="font-heading font-extrabold text-3xl sm:text-4xl text-brand-moss tracking-tight">
+          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
             Tutor Directory — Grades in the Open
           </h2>
           <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
@@ -645,14 +653,14 @@ export default function TutorDirectory({
 
         {/* View Toggle & Count Pill */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="hidden sm:flex items-center bg-white border border-brand-moss/10 rounded-xl p-1 shadow-xs">
+          <div className="hidden sm:flex items-center bg-white border border-black/10 rounded-full p-1 shadow-sm">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-lg text-xs transition-colors cursor-pointer ${
+              className={`p-2 rounded-full text-xs transition-colors cursor-pointer ${
                 viewMode === 'grid' 
-                  ? 'bg-brand-moss text-white shadow-xs' 
-                  : 'text-brand-charcoal/60 hover:text-brand-moss hover:bg-brand-moss/5'
+                  ? 'bg-concept-green text-white shadow-sm' 
+                  : 'text-brand-charcoal/60 hover:text-concept-green hover:bg-concept-mist'
               }`}
               title="Grid view"
               aria-label="Grid view"
@@ -662,10 +670,10 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`p-2 rounded-lg text-xs transition-colors cursor-pointer ${
+              className={`p-2 rounded-full text-xs transition-colors cursor-pointer ${
                 viewMode === 'list' 
-                  ? 'bg-brand-moss text-white shadow-xs' 
-                  : 'text-brand-charcoal/60 hover:text-brand-moss hover:bg-brand-moss/5'
+                  ? 'bg-concept-green text-white shadow-sm' 
+                  : 'text-brand-charcoal/60 hover:text-concept-green hover:bg-concept-mist'
               }`}
               title="List view"
               aria-label="List view"
@@ -678,10 +686,10 @@ export default function TutorDirectory({
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="flex items-center justify-center gap-1.5 min-h-[44px] max-sm:min-w-[44px] px-3 py-2 bg-white border border-brand-moss/10 rounded-xl text-xs font-mono font-medium text-brand-moss hover:border-brand-clay/50 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 min-h-[44px] max-sm:min-w-[44px] px-3 py-2 bg-white border border-black/15 rounded-full text-xs font-sans font-bold text-brand-charcoal hover:border-black/30 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
             title="Refresh database records"
           >
-            <RotateCcw className={`w-3.5 h-3.5 text-brand-clay ${loading ? 'animate-spin' : ''}`} />
+            <RotateCcw className={`w-3.5 h-3.5 text-concept-green ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
@@ -702,10 +710,10 @@ export default function TutorDirectory({
       )}
 
       {/* Control Strip: Search Bar, Filters & Sort */}
-      <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-5 sm:p-6 mb-8 shadow-sm space-y-5">
+      <div className="bg-white border border-black/5 rounded-[2rem] p-5 sm:p-6 mb-8 shadow-sm space-y-5">
         
         {/* Primary Delivery Mode Switcher (Home vs Online) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-brand-cream/50 border border-brand-moss/10 rounded-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-concept-mist border border-black/5 rounded-2xl">
           <ScrollSliderRow rowClassName="grid grid-cols-1 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto scrollbar-none">
             <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/60 font-bold mr-1 hidden sm:inline">
               Mode:
@@ -721,8 +729,8 @@ export default function TutorDirectory({
                 onClick={() => setSelectedMode(mode.id)}
                 className={`min-h-[44px] flex items-center justify-center sm:justify-start py-2 px-2.5 sm:px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-normal text-center sm:whitespace-nowrap sm:text-left transition-all cursor-pointer ${
                   selectedMode === mode.id
-                    ? 'bg-brand-moss text-white shadow-xs'
-                    : 'bg-white text-brand-moss hover:bg-brand-moss/5 border border-brand-moss/10'
+                    ? 'bg-concept-green text-white shadow-sm'
+                    : 'bg-white text-brand-charcoal hover:bg-concept-green/10 border border-black/10'
                 }`}
               >
                 {mode.label}
@@ -735,7 +743,7 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={() => onRequestTutor()}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2 px-3.5 bg-brand-clay hover:bg-brand-clay/90 text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shadow-xs transition-all cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2 px-3.5 bg-concept-green hover:bg-concept-deep text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5" /> Request a Tutor Match
             </button>
@@ -747,13 +755,13 @@ export default function TutorDirectory({
           
           {/* Main Search Input */}
           <div className="relative flex-1">
-            <Search className="w-4.5 h-4.5 text-brand-moss/40 absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-4.5 h-4.5 text-concept-green/70 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by tutor name, subject (e.g. Mathematics, WAEC), or keyword..."
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl pl-11 pr-12 py-3 text-xs sm:text-sm text-brand-charcoal placeholder:text-brand-charcoal/40 focus:outline-none focus:border-brand-clay transition-colors"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl pl-11 pr-12 py-3 text-xs sm:text-sm text-brand-charcoal placeholder:text-brand-charcoal/40 focus:outline-none focus:border-concept-green transition-colors"
             />
             {searchQuery && (
               <button
@@ -773,7 +781,7 @@ export default function TutorDirectory({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="min-h-[48px] bg-brand-cream/40 border border-brand-moss/15 rounded-xl px-3 py-3 text-xs font-sans text-brand-moss focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-3 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="recommended">Recommended & Verified</option>
               <option value="rate_asc">Rate: Low to High</option>
@@ -787,7 +795,7 @@ export default function TutorDirectory({
               type="button"
               onClick={() => setShowFiltersMobile(!showFiltersMobile)}
               className={`sm:hidden min-w-[48px] min-h-[48px] p-3 rounded-xl border flex items-center justify-center transition-colors ${
-                isFiltered || showFiltersMobile ? 'bg-brand-clay text-white border-brand-clay' : 'bg-brand-cream/40 border-brand-moss/15 text-brand-moss'
+                isFiltered || showFiltersMobile ? 'bg-concept-green text-white border-concept-green' : 'bg-concept-mist/70 border-black/10 text-brand-charcoal'
               }`}
               aria-label="Toggle filters"
             >
@@ -812,8 +820,8 @@ export default function TutorDirectory({
               onClick={() => setSelectedStage(pill.id)}
               className={`min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
                 selectedStage === pill.id
-                  ? 'bg-brand-moss text-white shadow-xs'
-                  : 'bg-brand-cream/80 hover:bg-brand-cream text-brand-moss/80 border border-brand-moss/10'
+                  ? 'bg-concept-green text-white shadow-sm'
+                  : 'bg-concept-mist hover:bg-concept-green/10 text-brand-charcoal/80 border border-black/5'
               }`}
             >
               {pill.label}
@@ -822,17 +830,17 @@ export default function TutorDirectory({
         </ScrollSliderRow>
 
         {/* Filter Controls Row (Responsive Grid: 4 Pillars) */}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-brand-moss/5 ${showFiltersMobile ? 'block' : 'hidden sm:grid'}`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-black/5 ${showFiltersMobile ? 'block' : 'hidden sm:grid'}`}>
           
           {/* 1. Filter by Subject */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-brand-clay" /> Subject Track
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-concept-green" /> Subject Track
             </label>
             <select
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">All Specialized Subjects</option>
               {subjectOptionGroups.map(group => (
@@ -854,13 +862,13 @@ export default function TutorDirectory({
               This is where exam prep (WAEC, JAMB, IGCSE…) is filtered —
               never as a subject. */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <GraduationCap className="w-3.5 h-3.5 text-brand-clay" /> Exam Preparation
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5 text-concept-green" /> Exam Preparation
             </label>
             <select
               value={selectedExamBody}
               onChange={(e) => setSelectedExamBody(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">All Exam Bodies</option>
               {EXAM_BODIES.map(body => (
@@ -871,13 +879,13 @@ export default function TutorDirectory({
 
           {/* 2. Filter by Experience Level */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5 text-brand-clay" /> Experience Tier
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 text-concept-green" /> Experience Tier
             </label>
             <select
               value={selectedExperience}
               onChange={(e) => setSelectedExperience(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">All Experience Levels</option>
               <option value="senior">Master / Senior (5+ Years / Grade A)</option>
@@ -888,13 +896,13 @@ export default function TutorDirectory({
 
           {/* 2b. Filter by Teacher Grade (shared grade module) */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5 text-brand-clay" /> Teacher Grade
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-concept-green" /> Teacher Grade
             </label>
             <select
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">All Grades</option>
               {GRADE_EXPLAINER.map(e => (
@@ -907,13 +915,13 @@ export default function TutorDirectory({
 
           {/* 3. Filter by Hourly Rate Tier */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-brand-clay" /> Hourly Rate Budget
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-concept-green" /> Hourly Rate Budget
             </label>
             <select
               value={effectiveRateTier}
               onChange={(e) => setRateFilterTier(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">Any Hourly Rate</option>
               {viewerInternational ? (
@@ -935,13 +943,13 @@ export default function TutorDirectory({
 
           {/* 4. Filter by City & Neighborhood Hub */}
           <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-brand-clay" /> Location Hub
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-concept-green" /> Location Hub
             </label>
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
-              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
               <option value="All">All Locations & Hubs</option>
               <option value="Lagos_Island">Lagos: Island (Lekki / Ikoyi / Ajah)</option>
@@ -957,10 +965,10 @@ export default function TutorDirectory({
             each tutor's own published weekly schedule — the grid they
             set in onboarding and their dashboard. A tutor who has not
             published times for a facet never appears under it. */}
-        <div className={`pt-2 border-t border-brand-moss/5 ${showFiltersMobile ? 'block' : 'hidden sm:block'}`}>
+        <div className={`pt-2 border-t border-black/5 ${showFiltersMobile ? 'block' : 'hidden sm:block'}`}>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5 shrink-0">
-              <Calendar className="w-3.5 h-3.5 text-brand-clay" /> Availability
+            <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5 shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-concept-green" /> Availability
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {AVAILABILITY_FACETS.map(facet => {
@@ -973,8 +981,8 @@ export default function TutorDirectory({
                     aria-pressed={active}
                     className={`min-h-[44px] py-2 px-4 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
                       active
-                        ? 'bg-brand-moss text-white shadow-xs'
-                        : 'bg-brand-cream/50 text-brand-moss hover:bg-brand-moss/5 border border-brand-moss/10'
+                        ? 'bg-concept-green text-white shadow-sm'
+                        : 'bg-concept-mist text-brand-charcoal hover:bg-concept-green/10 border border-black/5'
                     }`}
                   >
                     {facet.id === 'evenings' ? '🌙' : '📅'} {facet.label} <span className="normal-case font-sans font-medium opacity-80">({facet.detail})</span>
@@ -990,11 +998,11 @@ export default function TutorDirectory({
 
         {/* Custom Rate Slider Drawer when "custom" is picked */}
         {effectiveRateTier === 'custom' && (
-          <div className="p-4 bg-brand-cream/30 border border-brand-moss/10 rounded-2xl animate-fade-in flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-4 bg-concept-mist border border-black/5 rounded-2xl animate-fade-in flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="w-full sm:w-2/3 space-y-1">
               <div className="flex justify-between text-xs font-sans">
                 <span className="text-brand-charcoal/70">Max Budget Limit:</span>
-                <span className="font-heading font-extrabold text-brand-moss">
+                <span className="font-heading font-extrabold text-concept-ink">
                   {safeFormatCurrency(safeConvertMinor(maxHourlyRate * 100, selectedCurrency))} / hour
                 </span>
               </div>
@@ -1005,7 +1013,7 @@ export default function TutorDirectory({
                 step="500"
                 value={maxHourlyRate}
                 onChange={(e) => setMaxHourlyRate(parseInt(e.target.value, 10))}
-                className="w-full accent-brand-clay cursor-pointer"
+                className="w-full accent-concept-green cursor-pointer"
               />
               <div className="flex justify-between text-[10px] font-mono text-brand-charcoal/40">
                 <span>₦2,000/hr</span>
@@ -1020,13 +1028,13 @@ export default function TutorDirectory({
         )}
 
         {/* Active Filter Chips Bar & Results Count */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-brand-moss/5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-black/5 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-sans text-xs text-brand-charcoal/60">
               {serverPaginated ? (
-                <>Showing <b className="text-brand-moss font-bold">{filteredAndSortedTutors.length}</b> of <b className="text-brand-moss font-bold">{directoryTotal}</b> available {directoryTotal === 1 ? 'tutor' : 'tutors'}</>
+                <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> of <b className="text-concept-ink font-bold">{directoryTotal}</b> available {directoryTotal === 1 ? 'tutor' : 'tutors'}</>
               ) : (
-                <>Showing <b className="text-brand-moss font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}</>
+                <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}</>
               )}
             </span>
 
@@ -1034,45 +1042,45 @@ export default function TutorDirectory({
               <>
                 <span className="text-brand-charcoal/30">·</span>
                 {selectedMode !== 'all' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
                     Mode: {selectedMode === 'home' ? 'Home Tutoring' : 'Online Classes'}
-                    <button type="button" onClick={() => setSelectedMode('all')} className="hover:text-brand-clay cursor-pointer">×</button>
+                    <button type="button" onClick={() => setSelectedMode('all')} className="hover:text-concept-green cursor-pointer">×</button>
                   </span>
                 )}
                 {selectedCity !== 'All' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
                     Hub: {selectedCity.replace('_', ' ')}
-                    <button type="button" onClick={() => setSelectedCity('All')} className="hover:text-brand-clay cursor-pointer">×</button>
+                    <button type="button" onClick={() => setSelectedCity('All')} className="hover:text-concept-green cursor-pointer">×</button>
                   </span>
                 )}
                 {selectedStage !== 'All' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
                     Stage: {selectedStage.replace('_', ' & ')}
-                    <button type="button" onClick={() => setSelectedStage('All')} className="hover:text-brand-clay cursor-pointer">×</button>
+                    <button type="button" onClick={() => setSelectedStage('All')} className="hover:text-concept-green cursor-pointer">×</button>
                   </span>
                 )}
                 {selectedSubject !== 'All' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
                     Subject: {selectedSubject}
-                    <button type="button" onClick={() => setSelectedSubject('All')} className="hover:text-brand-clay cursor-pointer">×</button>
+                    <button type="button" onClick={() => setSelectedSubject('All')} className="hover:text-concept-green cursor-pointer">×</button>
                   </span>
                 )}
                 {selectedExperience !== 'All' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
                     Exp: {selectedExperience}
-                    <button type="button" onClick={() => setSelectedExperience('All')} className="hover:text-brand-clay">×</button>
+                    <button type="button" onClick={() => setSelectedExperience('All')} className="hover:text-concept-green">×</button>
                   </span>
                 )}
                 {effectiveRateTier !== 'All' && (
-                  <span className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
                     Rate: {effectiveRateTier.replace('_', ' ')}
-                    <button type="button" onClick={() => setRateFilterTier('All')} className="hover:text-brand-clay">×</button>
+                    <button type="button" onClick={() => setRateFilterTier('All')} className="hover:text-concept-green">×</button>
                   </span>
                 )}
                 {selectedAvailability.map(facetId => (
-                  <span key={facetId} className="bg-brand-moss/10 text-brand-moss text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                  <span key={facetId} className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
                     Available: {facetId === 'evenings' ? 'Evenings' : 'Weekends'}
-                    <button type="button" onClick={() => toggleAvailabilityFacet(facetId)} className="hover:text-brand-clay">×</button>
+                    <button type="button" onClick={() => toggleAvailabilityFacet(facetId)} className="hover:text-concept-green">×</button>
                   </span>
                 ))}
               </>
@@ -1083,7 +1091,7 @@ export default function TutorDirectory({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-xs text-brand-clay hover:underline font-bold flex items-center gap-1 cursor-pointer min-h-[44px] px-2 -my-2"
+              className="text-xs text-concept-green hover:underline font-bold flex items-center gap-1 cursor-pointer min-h-[44px] px-2 -my-2"
             >
               <RotateCcw className="w-3 h-3" /> Reset Filters
             </button>
@@ -1096,29 +1104,29 @@ export default function TutorDirectory({
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
           {[1, 2, 3, 4, 5, 6].map(n => (
-            <div key={n} className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 space-y-4">
+            <div key={n} className="bg-white border border-black/5 rounded-[2rem] p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 bg-brand-moss/10 rounded-full" />
+                <div className="w-14 h-14 bg-concept-mist rounded-full" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 bg-brand-moss/10 rounded w-2/3" />
-                  <div className="h-3 bg-brand-moss/10 rounded w-1/3" />
+                  <div className="h-4 bg-concept-mist rounded w-2/3" />
+                  <div className="h-3 bg-concept-mist rounded w-1/3" />
                 </div>
               </div>
-              <div className="h-3 bg-brand-moss/10 rounded w-full" />
-              <div className="h-3 bg-brand-moss/10 rounded w-4/5" />
-              <div className="h-10 bg-brand-moss/10 rounded-xl w-full mt-4" />
+              <div className="h-3 bg-concept-mist rounded w-full" />
+              <div className="h-3 bg-concept-mist rounded w-4/5" />
+              <div className="h-10 bg-concept-mist rounded-xl w-full mt-4" />
             </div>
           ))}
         </div>
       ) : filteredAndSortedTutors.length === 0 ? (
         /* Empty State */
-        <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-10 md:p-14 text-center max-w-xl mx-auto shadow-sm">
-          <div className="w-16 h-16 rounded-3xl bg-brand-clay/10 text-brand-clay flex items-center justify-center mx-auto mb-4">
+        <div className="bg-white border border-black/5 rounded-[2.5rem] p-10 md:p-14 text-center max-w-xl mx-auto shadow-sm">
+          <div className="w-16 h-16 rounded-3xl bg-concept-green/10 text-concept-green flex items-center justify-center mx-auto mb-4">
             <Search className="w-8 h-8" />
           </div>
           {selectedSubject !== 'All' && selectedSubject !== 'Others' ? (
             <>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No {selectedSubject} Tutors Match Yet</h3>
+              <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">No {selectedSubject} Tutors Match Yet</h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
                 No tutors currently match your filters for {selectedSubject}. Tell us exactly what you need — we will match you as soon as a suitable tutor is available, and requests like yours tell us who to recruit next.
               </p>
@@ -1134,7 +1142,7 @@ export default function TutorDirectory({
                       if (level) onRequestTutor({ subjects: [selectedSubject], level });
                       else onRequestTutor(selectedSubject);
                     }}
-                    className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer"
                   >
                     Request a {selectedSubject} Tutor
                   </button>
@@ -1142,7 +1150,7 @@ export default function TutorDirectory({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-black/15 text-brand-charcoal hover:bg-concept-mist font-sans font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Reset All Filters
                 </button>
@@ -1150,7 +1158,7 @@ export default function TutorDirectory({
             </>
           ) : selectedStage !== 'All' && requestLevelForStage(selectedStage) && onRequestTutor ? (
             <>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No {selectedStage === 'WAEC_JAMB' ? 'WAEC & JAMB' : selectedStage.replace('_', ' ')} Tutors Match Yet</h3>
+              <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">No {selectedStage === 'WAEC_JAMB' ? 'WAEC & JAMB' : selectedStage.replace('_', ' ')} Tutors Match Yet</h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
                 No tutors currently match your filters in this category. Tell us exactly what you need — we will match you as soon as a suitable tutor is available, and requests like yours tell us who to recruit next.
               </p>
@@ -1161,14 +1169,14 @@ export default function TutorDirectory({
                     subjects: [],
                     level: seedRequestLevelRef.current || requestLevelForStage(selectedStage),
                   })}
-                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer"
                 >
                   Request a Tutor
                 </button>
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-brand-moss/15 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-white border border-black/15 text-brand-charcoal hover:bg-concept-mist font-sans font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Reset All Filters
                 </button>
@@ -1176,14 +1184,14 @@ export default function TutorDirectory({
             </>
           ) : (
             <>
-              <h3 className="font-heading font-bold text-xl text-brand-moss mb-2">No Matching Tutors Found</h3>
+              <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">No Matching Tutors Found</h3>
               <p className="font-sans text-xs text-brand-charcoal/70 mb-6 leading-relaxed">
                 We couldn't find any tutors matching your selected subject, experience level, or budget parameters. Try clearing your filters or broadening your search terms.
               </p>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                className="btn-magnetic min-h-[48px] py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer"
               >
                 Reset All Filters
               </button>
@@ -1219,7 +1227,7 @@ export default function TutorDirectory({
             return (
               <div
                 key={tutor.id || tutor.uid}
-                className="bg-white border border-brand-moss/10 hover:border-brand-clay/40 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col md:flex-row md:items-center justify-between gap-5 group"
+                className="bg-white border border-black/5 hover:border-concept-green/40 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col md:flex-row md:items-center justify-between gap-5 group"
               >
                 <div className="flex items-start sm:items-center gap-4 flex-1 min-w-0">
                   <div className="relative shrink-0">
@@ -1227,7 +1235,7 @@ export default function TutorDirectory({
                       src={getTeacherAvatar(tutor.avatar, tutor.name)}
                       alt={tutor.name || 'Tutor'}
                       loading="lazy"
-                      className="w-16 h-16 rounded-full object-cover border-2 border-brand-cream/80 group-hover:scale-105 transition-transform"
+                      className="w-16 h-16 rounded-full object-cover border-2 border-concept-mist group-hover:scale-105 transition-transform"
                       onError={handleAvatarError(tutor.name)}
                     />
                     {tutor.online !== false && (
@@ -1239,7 +1247,7 @@ export default function TutorDirectory({
                     <div className="flex items-center gap-2 mb-1">
                       <h4 
                         onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                        className="font-heading font-bold text-lg text-brand-moss group-hover:text-brand-clay transition-colors truncate cursor-pointer"
+                        className="font-heading font-bold text-lg text-concept-ink group-hover:text-concept-green transition-colors truncate cursor-pointer"
                       >
                         {tutor.name}
                       </h4>
@@ -1267,7 +1275,7 @@ export default function TutorDirectory({
                         </>
                       ) : (
                         <>
-                          <span className="font-medium text-brand-moss">New Educator</span>
+                          <span className="font-medium text-concept-green">New Educator</span>
                           <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
                           <span>No reviews yet</span>
                         </>
@@ -1281,7 +1289,7 @@ export default function TutorDirectory({
                       {exp && (
                         <>
                           <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
-                          <span className="font-medium text-brand-moss">{exp.label}</span>
+                          <span className="font-medium text-brand-charcoal">{exp.label}</span>
                         </>
                       )}
                       <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
@@ -1290,7 +1298,7 @@ export default function TutorDirectory({
 
                     {/* Delivery & Trust Shield Strip */}
                     <div className="flex items-center gap-1.5 flex-wrap mb-2 font-sans">
-                      <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-moss/5 text-brand-moss font-bold border border-brand-moss/10 flex items-center gap-1">
+                      <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-concept-mist text-brand-charcoal font-bold border border-black/5 flex items-center gap-1">
                         {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? '🏡 Home' : ''}
                         {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') && (tutor.lessonModes?.includes('online') || tutor.online !== false) ? ' + ' : ''}
                         {(tutor.lessonModes?.includes('online') || tutor.online !== false || !Array.isArray(tutor.lessonModes) || !tutor.lessonModes.includes('home')) ? '💻 Online' : ''}
@@ -1318,7 +1326,7 @@ export default function TutorDirectory({
                       {(tutor.subjects && tutor.subjects.length > 0 ? tutor.subjects : ['Private Tutoring']).map((sub, i) => (
                         <span 
                           key={i} 
-                          className="font-sans text-[10px] font-medium px-2 py-0.5 rounded-md bg-brand-cream/60 border border-brand-moss/10 text-brand-moss"
+                          className="font-sans text-[10px] font-medium px-2 py-0.5 rounded-md bg-concept-mist border border-black/5 text-brand-charcoal"
                         >
                           {sub}
                         </span>
@@ -1328,14 +1336,14 @@ export default function TutorDirectory({
                 </div>
 
                 {/* Right Column: Rate & CTAs */}
-                <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3 shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-brand-moss/5">
+                <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3 shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-black/5">
                   <div className="text-left md:text-right">
                     {(() => {
                       const listIntlUsd = viewerInternational ? teacherRateUsdMinor(tutor) : null;
                       const listIntlNgn = listIntlUsd !== null ? usdMinorToNgnMinor(listIntlUsd, fx?.usdPerNgn) : null;
                       return listIntlUsd !== null ? (
                         <>
-                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
+                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-concept-ink block leading-none">
                             {formatUsdMinor(listIntlUsd)}
                           </span>
                           <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase">/ hour · international rate</span>
@@ -1347,7 +1355,7 @@ export default function TutorDirectory({
                         </>
                       ) : (
                         <>
-                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-brand-moss block leading-none">
+                          <span className="font-heading font-extrabold text-xl sm:text-2xl text-concept-ink block leading-none">
                             {safeFormatCurrency(convertedRate, selectedCurrency)}
                           </span>
                           <span className="font-mono text-[9px] text-brand-charcoal/50 uppercase">/ hour</span>
@@ -1360,14 +1368,14 @@ export default function TutorDirectory({
                     <button
                       type="button"
                       onClick={() => onBookClick && onBookClick(tutor)}
-                      className="btn-magnetic min-h-[44px] py-2 px-4 rounded-xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+                      className="btn-magnetic min-h-[44px] py-2 px-5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer flex items-center gap-1.5"
                     >
                       <Calendar className="w-3.5 h-3.5" /> Book
                     </button>
                     <button
                       type="button"
                       onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-                      className="min-h-[44px] inline-flex items-center justify-center py-2 px-3.5 rounded-xl border border-brand-moss/15 hover:border-brand-moss/40 hover:bg-brand-moss/5 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center justify-center py-2 px-4 rounded-full border border-black/15 hover:border-concept-green/50 hover:bg-concept-mist text-brand-charcoal font-sans font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                     >
                       View Profile
                     </button>
@@ -1388,7 +1396,7 @@ export default function TutorDirectory({
             type="button"
             disabled={directoryPage <= 1 || loading}
             onClick={() => goToDirectoryPage(directoryPage - 1)}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-black/10 text-xs font-sans font-bold text-brand-charcoal hover:border-concept-green/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             ← Prev
           </button>
@@ -1404,8 +1412,8 @@ export default function TutorDirectory({
                 aria-current={p === directoryPage ? 'page' : undefined}
                 className={`min-w-[44px] min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-heading font-bold transition-colors cursor-pointer disabled:opacity-40 ${
                   p === directoryPage
-                    ? 'bg-brand-moss text-white shadow-xs'
-                    : 'bg-white border border-brand-moss/10 text-brand-moss hover:border-brand-clay/50'
+                    ? 'bg-concept-green text-white shadow-sm'
+                    : 'bg-white border border-black/10 text-brand-charcoal hover:border-concept-green/50'
                 }`}
               >
                 {p}
@@ -1416,7 +1424,7 @@ export default function TutorDirectory({
             type="button"
             disabled={directoryPage >= directoryTotalPages || loading}
             onClick={() => goToDirectoryPage(directoryPage + 1)}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-brand-moss/10 text-xs font-heading font-bold text-brand-moss hover:border-brand-clay/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-black/10 text-xs font-sans font-bold text-brand-charcoal hover:border-concept-green/50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Next →
           </button>
@@ -1424,16 +1432,16 @@ export default function TutorDirectory({
       )}
 
       {/* Escrow Trust Assurance Footer Banner */}
-      <div className="mt-14 bg-brand-moss text-brand-cream rounded-[2.5rem] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-md">
+      <div className="mt-14 bg-concept-deep text-white rounded-[2.5rem] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-md">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center shrink-0 text-brand-clay">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center shrink-0 text-concept-gold">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
             <h4 className="font-heading font-bold text-base text-white">
               Escrow on every lesson
             </h4>
-            <p className="font-sans text-xs text-brand-cream/80 mt-0.5 max-w-xl leading-relaxed">
+            <p className="font-sans text-xs text-white/80 mt-0.5 max-w-xl leading-relaxed">
               Lesson funds are held in escrow until the lesson completes. If a lesson doesn't happen, the fee is not released to the tutor.
             </p>
           </div>
@@ -1464,6 +1472,7 @@ export default function TutorDirectory({
         />
       )}
 
+    </div>
     </section>
   );
 }

@@ -290,9 +290,9 @@ export default function TeacherPublicProfile({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-brand-cream flex items-center justify-center font-mono text-xs">
+      <div className="min-h-screen bg-white flex items-center justify-center font-mono text-xs">
         <div className="text-center space-y-2">
-          <div className="w-8 h-8 rounded-full border-2 border-brand-clay border-t-transparent animate-spin mx-auto" />
+          <div className="w-8 h-8 rounded-full border-2 border-concept-green border-t-transparent animate-spin mx-auto" />
           <span>Synchronizing Tutor SEO Profile Registry...</span>
         </div>
       </div>
@@ -301,11 +301,11 @@ export default function TeacherPublicProfile({
 
   if (error || !teacher) {
     return (
-      <div className="min-h-screen bg-brand-cream flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-full bg-brand-moss/10 text-brand-moss flex items-center justify-center mb-4">
-          <BookOpen className="w-8 h-8 text-brand-clay" />
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-full bg-concept-green/10 text-concept-green flex items-center justify-center mb-4">
+          <BookOpen className="w-8 h-8 text-concept-green" />
         </div>
-        <h2 className="font-heading font-bold text-2xl text-brand-moss mb-2">Tutor Profile Not Found</h2>
+        <h2 className="font-heading font-bold text-2xl text-concept-ink mb-2">Tutor Profile Not Found</h2>
         <p className="font-sans text-xs text-brand-charcoal/70 max-w-sm mb-6 leading-relaxed">
           {error || 'This educator profile is unverified or the address may have moved. Browse our directory of vetted online and in-person teachers.'}
         </p>
@@ -313,7 +313,7 @@ export default function TeacherPublicProfile({
           <button 
             type="button"
             onClick={onBack} 
-            className="min-h-[44px] py-2.5 px-6 rounded-full bg-brand-moss text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-moss/90 transition-all shadow-md cursor-pointer"
+            className="min-h-[44px] py-2.5 px-6 rounded-full bg-white border border-black/15 text-brand-charcoal font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-concept-mist transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" /> Return to Homepage
           </button>
@@ -326,7 +326,7 @@ export default function TeacherPublicProfile({
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
               }, 120);
             }}
-            className="min-h-[44px] py-2.5 px-6 rounded-full bg-brand-clay text-white font-heading font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-brand-clay/90 transition-all shadow-md cursor-pointer"
+            className="min-h-[44px] py-2.5 px-6 rounded-full bg-concept-green text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-concept-deep transition-all shadow-md shadow-concept-green/25 cursor-pointer"
           >
             <Sparkles className="w-4 h-4" /> Browse All Tutors
           </button>
@@ -382,7 +382,7 @@ export default function TeacherPublicProfile({
 
   // Render the Booking and Classes component block
   const renderBookingAndClasses = () => (
-    <div id="booking-calendar-card" className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-lg space-y-6">
+    <div id="booking-calendar-card" className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-lg space-y-6">
       {/* Dropdown Header */}
       <button 
         type="button"
@@ -390,11 +390,11 @@ export default function TeacherPublicProfile({
         className="w-full flex items-center justify-between text-left group"
       >
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-concept-green/10 text-concept-green flex items-center justify-center shrink-0">
             <Calendar className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors">
+            <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors">
               Booking and classes
             </h3>
             <span className="font-sans text-xs text-brand-charcoal/50 block">
@@ -402,20 +402,20 @@ export default function TeacherPublicProfile({
             </span>
           </div>
         </div>
-        <div className="p-2 rounded-full hover:bg-brand-moss/5 text-brand-moss/70 transition-transform">
+        <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
           {openSections.booking ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
         </div>
       </button>
 
       {/* Collapsible Content */}
       {openSections.booking && (
-        <div className="space-y-6 pt-2 animate-fade-in border-t border-brand-moss/5">
+        <div className="space-y-6 pt-2 animate-fade-in border-t border-black/5">
           {/* Rate Header Card */}
-          <div className="bg-brand-cream/40 p-4 rounded-2xl border border-brand-moss/10 flex items-center justify-between">
+          <div className="bg-concept-mist p-4 rounded-2xl border border-black/5 flex items-center justify-between">
             <div>
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/60 font-bold block mb-1">{intlUsdRate !== null ? 'INTERNATIONAL HOURLY RATE' : 'STANDARD HOURLY RATE'}</span>
               <div className="flex items-baseline gap-1">
-                <span className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-moss">
+                <span className="font-heading text-2xl sm:text-3xl font-extrabold text-concept-ink">
                   {intlUsdRate !== null
                     ? formatUsdMinor(intlUsdRate)
                     : Number(teacher?.rate) > 0
@@ -441,10 +441,10 @@ export default function TeacherPublicProfile({
 
           {/* Quick info row */}
           <div className="space-y-2 font-sans text-xs">
-            <div className="flex justify-between text-brand-charcoal/70 py-1 border-b border-brand-moss/5">
+            <div className="flex justify-between text-brand-charcoal/70 py-1 border-b border-black/5">
               <span>Spoken Languages:</span>
               <span className="font-bold flex items-center gap-1">
-                <Languages className="w-3.5 h-3.5 text-brand-clay" /> 
+                <Languages className="w-3.5 h-3.5 text-concept-green" /> 
                 {Array.isArray(teacher.languages) ? teacher.languages.join(', ') : (teacher.languages || 'English')}
               </span>
             </div>
@@ -459,25 +459,25 @@ export default function TeacherPublicProfile({
           {/* Interactive Availability Calendar */}
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <h4 className="font-heading font-bold text-brand-moss text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-brand-clay" /> Select Date & Slot
+              <h4 className="font-heading font-bold text-concept-ink text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-concept-green" /> Select Date & Slot
               </h4>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-concept-mist text-concept-deep cursor-pointer"
                   aria-label="Previous Month"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="font-mono text-[10px] font-bold text-brand-moss min-w-[90px] text-center">
+                <span className="font-mono text-[10px] font-bold text-concept-ink min-w-[90px] text-center">
                   {calendarMonth.toLocaleDateString('default', { month: 'short', year: 'numeric' })}
                 </span>
                 <button
                   type="button"
                   onClick={() => setCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-brand-moss/5 text-brand-moss cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] max-sm:min-w-[44px] max-sm:min-h-[44px] flex items-center justify-center p-1 rounded-full hover:bg-concept-mist text-concept-deep cursor-pointer"
                   aria-label="Next Month"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -486,7 +486,7 @@ export default function TeacherPublicProfile({
             </div>
 
             {/* Calendar Grid */}
-            <div className="border border-brand-moss/10 rounded-2xl p-3 bg-brand-cream/15">
+            <div className="border border-black/5 rounded-2xl p-3 bg-concept-mist/60">
               {/* Day Labels */}
               <div className="grid grid-cols-7 gap-1 text-center font-mono text-[9px] text-brand-charcoal/40 font-bold mb-2">
                 {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, idx) => (
@@ -528,7 +528,7 @@ export default function TeacherPublicProfile({
                         }}
                         className={`h-10 w-full rounded-full text-[11px] font-mono flex items-center justify-center transition-all ${
                           isSelected
-                            ? 'bg-brand-moss text-white font-bold shadow-sm'
+                            ? 'bg-concept-green text-white font-bold shadow-sm'
                             : available
                             ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-bold'
                             : 'text-brand-charcoal/20 cursor-not-allowed'
@@ -545,8 +545,8 @@ export default function TeacherPublicProfile({
 
             {/* Slots Panel */}
             {selectedDate && (
-              <div className="bg-brand-cream/35 border border-brand-moss/10 p-3.5 rounded-2xl animate-fade-up space-y-2">
-                <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-moss block">
+              <div className="bg-concept-mist border border-black/5 p-3.5 rounded-2xl animate-fade-up space-y-2">
+                <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-concept-deep block">
                   Available Slots ({selectedDate.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric' })}):
                 </span>
                 {getSlotsForDate(selectedDate).length === 0 ? (
@@ -567,8 +567,8 @@ export default function TeacherPublicProfile({
                             booked
                               ? 'border-gray-200 bg-gray-150 text-gray-400 cursor-not-allowed opacity-50 line-through'
                               : activeSelected
-                              ? 'bg-brand-clay border-brand-clay text-white font-bold shadow-xs'
-                              : 'border-brand-moss/15 bg-white hover:border-brand-clay hover:text-brand-clay text-brand-charcoal'
+                              ? 'bg-concept-green border-concept-green text-white font-bold shadow-sm'
+                              : 'border-black/15 bg-white hover:border-concept-green hover:text-concept-green text-brand-charcoal'
                           }`}
                         >
                           {time} {booked && "(Booked)"}
@@ -582,14 +582,14 @@ export default function TeacherPublicProfile({
 
             {/* Selected Sessions Summary Basket */}
             {selectedSlots.length > 0 && (
-              <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-4 space-y-2 font-sans text-xs">
-                <span className="font-heading font-bold text-brand-moss uppercase text-[10px] tracking-wider block">
+              <div className="bg-concept-green/5 border border-concept-green/10 rounded-2xl p-4 space-y-2 font-sans text-xs">
+                <span className="font-heading font-bold text-concept-deep uppercase text-[10px] tracking-wider block">
                   Selected Sessions ({selectedSlots.length}):
                 </span>
                 <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
                   {selectedSlots.map((s, idx) => (
-                    <div key={idx} className="flex justify-between items-center bg-white border border-brand-moss/10 rounded-xl px-3 py-2 shadow-xs">
-                      <span>{s.day} at <strong className="text-brand-moss">{s.time}</strong></span>
+                    <div key={idx} className="flex justify-between items-center bg-white border border-black/5 rounded-xl px-3 py-2 shadow-xs">
+                      <span>{s.day} at <strong className="text-concept-ink">{s.time}</strong></span>
                       <button 
                         type="button"
                         onClick={() => setSelectedSlots(prev => prev.filter((_, i) => i !== idx))} 
@@ -623,7 +623,7 @@ export default function TeacherPublicProfile({
                   onBookClick(teacher, null, [{ day: dayName, time: available[0], dateString }]);
                 }
               }}
-              className="btn-magnetic w-full py-4 font-heading font-bold text-xs uppercase tracking-wider rounded-2xl shadow-lg flex items-center justify-center gap-2 bg-brand-clay hover:bg-brand-clay/95 text-white shadow-brand-clay/20 transition-all cursor-pointer"
+              className="btn-magnetic w-full py-4 font-sans font-bold text-xs uppercase tracking-wider rounded-full shadow-lg flex items-center justify-center gap-2 bg-concept-green hover:bg-concept-deep text-white shadow-concept-green/25 transition-all cursor-pointer"
             >
               <CheckCircle2 className="w-4.5 h-4.5" /> 
               {selectedSlots.length > 0 
@@ -652,7 +652,7 @@ export default function TeacherPublicProfile({
   );
 
   return (
-    <article className="bg-brand-cream min-h-screen pb-24 text-brand-charcoal">
+    <article className="bg-concept-mist min-h-screen pb-24 text-brand-charcoal">
       
       {/* Cover Image Banner */}
       <div className="h-44 sm:h-64 md:h-80 w-full relative overflow-hidden">
@@ -664,14 +664,14 @@ export default function TeacherPublicProfile({
         ) : (
           // Neutral branded placeholder — never a stock photo presented as
           // the teacher's own classroom.
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-moss via-brand-moss/85 to-brand-clay/70" />
+          <div className="absolute inset-0 bg-gradient-to-br from-concept-deep via-concept-green to-concept-green/80" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-cream via-brand-moss/40 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-concept-mist via-concept-deep/40 to-black/30" />
         
         {/* Back navigation button */}
         <button 
           onClick={onBack} 
-          className="absolute top-4 sm:top-6 left-4 sm:left-12 min-h-[44px] py-2 px-4 sm:py-2.5 sm:px-5 bg-white/95 hover:bg-white backdrop-blur-md text-brand-moss font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-brand-moss/10 shadow-md transition-all z-20"
+          className="absolute top-4 sm:top-6 left-4 sm:left-12 min-h-[44px] py-2 px-4 sm:py-2.5 sm:px-5 bg-white/95 hover:bg-white backdrop-blur-md text-concept-deep font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-black/10 shadow-md transition-all z-20"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>
@@ -680,7 +680,7 @@ export default function TeacherPublicProfile({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 -mt-14 sm:-mt-20 md:-mt-24 relative z-10 space-y-6">
         
         {/* Main header block card with prominent, reactive mobile picture */}
-        <div className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-5 w-full md:w-auto">
             {/* Tutor Picture */}
             <div className="relative shrink-0">
@@ -696,12 +696,12 @@ export default function TeacherPublicProfile({
             {/* Tutor Details */}
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
-                <h1 className="font-heading font-bold text-xl sm:text-3xl text-brand-moss leading-tight tracking-tight">
+                <h1 className="font-heading font-bold text-xl sm:text-3xl text-concept-ink leading-tight tracking-tight">
                   {teacher.name}
                 </h1>
-                <Award className="w-5 h-5 text-brand-clay" title={trust.label} />
+                <Award className="w-5 h-5 text-concept-gold" title={trust.label} />
               </div>
-              <p className="font-drama italic text-sm text-brand-clay font-medium">
+              <p className="font-sans text-sm text-concept-green font-medium">
                 Professional Instructor in {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 ? teacher.subjects.join(' · ') : (teacher.subjects || 'Private Lessons')}
               </p>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2 font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70">
@@ -712,8 +712,8 @@ export default function TeacherPublicProfile({
                 <span className="text-brand-charcoal/20">|</span>
                 {(reviews.length > 0 || (teacher.reviewsCount || 0) > 0) ? (
                   <div className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-current text-brand-clay" />
-                    <span className="font-bold text-brand-moss">{displayRating != null ? displayRating.toFixed(1) : 'Not yet rated'}</span>
+                    <Star className="w-3.5 h-3.5 fill-current text-concept-gold" />
+                    <span className="font-bold text-concept-ink">{displayRating != null ? displayRating.toFixed(1) : 'Not yet rated'}</span>
                     <span className="text-brand-charcoal/50">({reviews.length || teacher.reviewsCount} reviews)</span>
                   </div>
                 ) : (
@@ -750,9 +750,9 @@ export default function TeacherPublicProfile({
                         setOpenSections(prev => ({ ...prev, video: true }));
                       }
                     }}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-1.5 rounded-full bg-brand-clay/10 hover:bg-brand-clay text-brand-clay hover:text-white font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 shadow-xs cursor-pointer group"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-1.5 rounded-full bg-concept-green/10 hover:bg-concept-green text-concept-green hover:text-white font-sans font-bold text-[10px] uppercase tracking-wider transition-all duration-300 shadow-xs cursor-pointer group"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current text-brand-clay group-hover:text-white transition-colors" />
+                    <Play className="w-3.5 h-3.5 fill-current text-concept-green group-hover:text-white transition-colors" />
                     <span>Watch Short Video Intro</span>
                   </button>
                 </div>
@@ -767,7 +767,7 @@ export default function TeacherPublicProfile({
                 badge === 'badge-provisional'
                   ? 'bg-gray-100 border-gray-300 text-gray-600'
                   : badge === 'badge-bg-checked'
-                  ? 'bg-amber-50 border-brand-clay/30 text-brand-clay'
+                  ? 'bg-amber-50 border-amber-300 text-amber-700'
                   : badge === 'badge-verified'
                   ? 'bg-blue-50 border-blue-200 text-blue-800'
                   : badge === 'badge-ai-cert'
@@ -793,14 +793,14 @@ export default function TeacherPublicProfile({
         />
 
         {/* Mobile View Navigation Dropdown/Pill Switcher */}
-        <div className="flex lg:hidden bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-brand-moss/10 shadow-sm gap-1">
+        <div className="flex lg:hidden bg-white/90 backdrop-blur-md p-1.5 rounded-2xl border border-black/5 shadow-sm gap-1">
           <button
             type="button"
             onClick={() => setMobileTab('about')}
             className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
               mobileTab === 'about'
-                ? 'bg-brand-moss text-white shadow-sm'
-                : 'text-brand-charcoal/70 hover:text-brand-moss'
+                ? 'bg-concept-green text-white shadow-sm'
+                : 'text-brand-charcoal/70 hover:text-concept-green'
             }`}
           >
             <User className="w-4 h-4" /> About
@@ -810,8 +810,8 @@ export default function TeacherPublicProfile({
             onClick={() => setMobileTab('booking')}
             className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
               mobileTab === 'booking'
-                ? 'bg-brand-clay text-white shadow-sm'
-                : 'text-brand-charcoal/70 hover:text-brand-clay'
+                ? 'bg-concept-green text-white shadow-sm'
+                : 'text-brand-charcoal/70 hover:text-concept-green'
             }`}
           >
             <Calendar className="w-4 h-4" /> Booking & Classes
@@ -821,7 +821,7 @@ export default function TeacherPublicProfile({
             onClick={() => setMobileTab('all')}
             className={`min-h-[44px] py-2.5 px-3 rounded-xl font-heading font-bold text-xs uppercase tracking-wider flex items-center justify-center transition-all ${
               mobileTab === 'all'
-                ? 'bg-brand-charcoal text-white shadow-sm'
+                ? 'bg-concept-ink text-white shadow-sm'
                 : 'text-brand-charcoal/50 hover:text-brand-charcoal'
             }`}
           >
@@ -831,12 +831,12 @@ export default function TeacherPublicProfile({
 
         {/* Teacher Grade — why: dedicated panel so parents see the grade AND
             every criterion behind it, plus how grades work in general. */}
-        <section className="mb-8 bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher grade explained">
+        <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher grade explained">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss">Teacher Grade — why {teacher.name} holds it</h3>
+            <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink">Teacher Grade — why {teacher.name} holds it</h3>
             <TeacherGradeBadge teacher={teacher} showWhy={false} size="lg" />
           </div>
-          <p className="mt-2 font-sans text-xs sm:text-sm font-semibold text-brand-moss leading-relaxed">
+          <p className="mt-2 font-sans text-xs sm:text-sm font-semibold text-concept-deep leading-relaxed">
             Other platforms say "verified". EduVistar shows you the checklist.
           </p>
           <p className="mt-1 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
@@ -849,7 +849,7 @@ export default function TeacherPublicProfile({
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Active profiles:</span>
               {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => (
-                <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-brand-clay hover:underline">
+                <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-concept-green hover:underline">
                   {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
                 </a>
               ))}
@@ -866,18 +866,18 @@ export default function TeacherPublicProfile({
             
             {/* Section: Teacher Video Introduction */}
             {hasPlayableIntroVideo(teacher) && (
-              <div id="tutor-video-section" className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
+              <div id="tutor-video-section" className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
                 <button
                   type="button"
                   onClick={() => toggleSection('video')}
                   className="w-full flex items-center justify-between text-left group"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-brand-clay/10 text-brand-clay flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-concept-green/10 text-concept-green flex items-center justify-center shrink-0">
                       <Video className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors flex items-center gap-2">
+                      <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors flex items-center gap-2">
                         <span>Video Introduction</span>
                         <span className="font-mono text-[9px] uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
                           Intro Video
@@ -888,13 +888,13 @@ export default function TeacherPublicProfile({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2 rounded-full hover:bg-brand-moss/5 text-brand-moss/70 transition-transform">
+                  <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
                     {openSections.video ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                   </div>
                 </button>
 
                 {openSections.video && (
-                  <div className="pt-3 border-t border-brand-moss/5 space-y-3 animate-fade-in">
+                  <div className="pt-3 border-t border-black/5 space-y-3 animate-fade-in">
                     <TeacherVideoPlayer videoUrl={teacher.videoUrl} teacherName={teacher.name} />
 
                     <div className="flex items-center justify-between text-[11px] font-sans text-brand-charcoal/60 px-1 pt-1">
@@ -926,7 +926,7 @@ export default function TeacherPublicProfile({
                             onBookClick(teacher, null, [{ day: dayName, time: available[0], dateString }]);
                           }
                         }}
-                        className="btn-magnetic w-full py-3.5 px-6 rounded-2xl bg-brand-clay hover:bg-brand-clay/95 text-white font-heading font-bold text-xs uppercase tracking-wider shadow-lg shadow-brand-clay/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                        className="btn-magnetic w-full py-3.5 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-lg shadow-concept-green/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                       >
                         <Calendar className="w-4 h-4" />
                         <span>Book Classes with {teacher.name}</span>
@@ -942,18 +942,18 @@ export default function TeacherPublicProfile({
                 section is omitted when the teacher has no bio. No fallback
                 copy stands in for the teacher's own words. */}
             {teacher.bio && teacher.bio.trim() && (
-            <div className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
+            <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
               <button
                 type="button"
                 onClick={() => toggleSection('about')}
                 className="w-full flex items-center justify-between text-left group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-brand-moss/10 text-brand-moss flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-concept-green/10 text-concept-green flex items-center justify-center shrink-0">
                     <User className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors">
+                    <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors">
                       About
                     </h3>
                     <span className="font-sans text-xs text-brand-charcoal/50 block">
@@ -961,13 +961,13 @@ export default function TeacherPublicProfile({
                     </span>
                   </div>
                 </div>
-                <div className="p-2 rounded-full hover:bg-brand-moss/5 text-brand-moss/70 transition-transform">
+                <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
                   {openSections.about ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                 </div>
               </button>
 
               {openSections.about && (
-                <div className="pt-3 border-t border-brand-moss/5 space-y-5 animate-fade-in">
+                <div className="pt-3 border-t border-black/5 space-y-5 animate-fade-in">
                   <p className="font-sans text-brand-charcoal/80 text-sm leading-relaxed whitespace-pre-line">
                     {teacher.bio}
                   </p>
@@ -976,11 +976,11 @@ export default function TeacherPublicProfile({
                   {((Array.isArray(teacher.subjects) && teacher.subjects.length > 0) || (Array.isArray(teacher.curricula) && teacher.curricula.length > 0) || declaredGradeLevels(teacher)) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 && (
-                    <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
+                    <div className="bg-concept-mist p-3.5 rounded-2xl border border-black/5">
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Specialized Subjects</span>
                       <div className="flex gap-1.5 flex-wrap">
                         {teacher.subjects.map(subj => (
-                          <span key={subj} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-moss border border-brand-moss/10">
+                          <span key={subj} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-charcoal border border-black/10">
                             {subj}
                           </span>
                         ))}
@@ -988,7 +988,7 @@ export default function TeacherPublicProfile({
                     </div>
                     )}
                     {Array.isArray(teacher.curricula) && teacher.curricula.length > 0 && (
-                    <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
+                    <div className="bg-concept-mist p-3.5 rounded-2xl border border-black/5">
                       {/* "Teaches" badges (3 Dec 2026): exactly the
                           curricula the teacher selected on their profile
                           — canonical labels via utils/curricula.js,
@@ -998,7 +998,7 @@ export default function TeacherPublicProfile({
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Teaches</span>
                       <div className="flex gap-1.5 flex-wrap">
                         {teacher.curricula.map(curr => (
-                          <span key={curr} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-brand-clay border border-brand-clay/10">
+                          <span key={curr} className="bg-white px-2.5 py-1 rounded-lg text-xs font-medium text-concept-green border border-concept-green/20">
                             {curriculumLabel(curr)}
                           </span>
                         ))}
@@ -1006,7 +1006,7 @@ export default function TeacherPublicProfile({
                     </div>
                     )}
                     {declaredGradeLevels(teacher) && (
-                    <div className="bg-brand-cream/20 p-3.5 rounded-2xl border border-brand-moss/5">
+                    <div className="bg-concept-mist p-3.5 rounded-2xl border border-black/5">
                       {/* Classes taught (4 Dec 2026): the teacher's own
                           per-class declaration, rendered readably
                           (ranges collapsed) by utils/homeLevels.js.
@@ -1014,7 +1014,7 @@ export default function TeacherPublicProfile({
                           the profile states what the teacher declared,
                           never a band inferred from their curricula. */}
                       <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-2">Classes Taught</span>
-                      <p className="font-sans text-xs font-medium text-brand-moss">
+                      <p className="font-sans text-xs font-medium text-brand-charcoal">
                         Teaches: {formatGradeLevels(teacher.gradeLevels)}
                       </p>
                     </div>
@@ -1035,7 +1035,7 @@ export default function TeacherPublicProfile({
 
             {/* Dropdown 2: Trophy Cabinet */}
             {teacher.badges && teacher.badges.length > 0 && (
-              <div className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
+              <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
                 <button
                   type="button"
                   onClick={() => toggleSection('trophies')}
@@ -1043,10 +1043,10 @@ export default function TeacherPublicProfile({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-700 flex items-center justify-center shrink-0">
-                      <Award className="w-5 h-5 text-brand-clay" />
+                      <Award className="w-5 h-5 text-concept-gold" />
                     </div>
                     <div>
-                      <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors">
+                      <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors">
                         Trophy Cabinet
                       </h3>
                       <span className="font-sans text-xs text-brand-charcoal/50 block">
@@ -1054,20 +1054,20 @@ export default function TeacherPublicProfile({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2 rounded-full hover:bg-brand-moss/5 text-brand-moss/70 transition-transform">
+                  <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
                     {openSections.trophies ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                   </div>
                 </button>
 
                 {openSections.trophies && (
-                  <div className="pt-3 border-t border-brand-moss/5 flex gap-3 flex-wrap animate-fade-in">
+                  <div className="pt-3 border-t border-black/5 flex gap-3 flex-wrap animate-fade-in">
                     {displayBadges.map(badge => (
-                      <div key={badge} className="flex flex-col items-center justify-center p-4 border border-brand-moss/10 rounded-2xl bg-brand-cream/30 min-w-[110px] flex-1">
+                      <div key={badge} className="flex flex-col items-center justify-center p-4 border border-black/5 rounded-2xl bg-concept-mist min-w-[110px] flex-1">
                         {badge === 'badge-top-rated' && <Star className="w-8 h-8 text-[#92400E] mb-2 fill-current" />}
                         {badge === 'badge-ai-cert' && <Zap className="w-8 h-8 text-emerald-600 mb-2 fill-current" />}
                         {badge === 'badge-verified' && <ShieldCheck className="w-8 h-8 text-blue-600 mb-2" />}
                         {badge === 'badge-provisional' && <Clock className="w-8 h-8 text-gray-400 mb-2" />}
-                        {badge === 'badge-bg-checked' && <ShieldCheck className="w-8 h-8 text-brand-clay mb-2 fill-brand-clay/10 animate-pulse" />}
+                        {badge === 'badge-bg-checked' && <ShieldCheck className="w-8 h-8 text-concept-gold mb-2 animate-pulse" />}
                         <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-charcoal text-center">
                           {String(badge).replace('badge-', '').replace('-', ' ')}
                         </span>
@@ -1079,7 +1079,7 @@ export default function TeacherPublicProfile({
             )}
 
             {/* Dropdown 3: Parent Assessment Reviews */}
-            <div className="bg-white border border-brand-moss/10 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
+            <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
               <button
                 type="button"
                 onClick={() => toggleSection('reviews')}
@@ -1090,7 +1090,7 @@ export default function TeacherPublicProfile({
                     <MessageSquare className="w-5 h-5 text-emerald-700" />
                   </div>
                   <div>
-                    <h3 className="font-heading font-bold text-lg sm:text-xl text-brand-moss group-hover:text-brand-clay transition-colors">
+                    <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors">
                       Parent Assessment Reviews
                     </h3>
                     <span className="font-sans text-xs text-brand-charcoal/50 block">
@@ -1098,13 +1098,13 @@ export default function TeacherPublicProfile({
                     </span>
                   </div>
                 </div>
-                <div className="p-2 rounded-full hover:bg-brand-moss/5 text-brand-moss/70 transition-transform">
+                <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
                   {openSections.reviews ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                 </div>
               </button>
 
               {openSections.reviews && (
-                <div className="pt-3 border-t border-brand-moss/5 space-y-4 animate-fade-in">
+                <div className="pt-3 border-t border-black/5 space-y-4 animate-fade-in">
                   {(!reviews || reviews.length === 0) ? (
                     <div className="py-6 text-center font-sans text-brand-charcoal/50 text-xs">
                       No reviews yet — reviews appear here after a parent rates a completed lesson.
@@ -1112,15 +1112,15 @@ export default function TeacherPublicProfile({
                   ) : (
                     <div className="space-y-4">
                       {reviews.map((rev, index) => (
-                        <div key={rev.id || index} className="bg-brand-cream/15 border border-brand-moss/5 rounded-2xl p-4 sm:p-5 space-y-3">
+                        <div key={rev.id || index} className="bg-concept-mist border border-black/5 rounded-2xl p-4 sm:p-5 space-y-3">
                           <div className="flex justify-between items-start">
                             <div>
-                              <h4 className="font-heading font-bold text-brand-moss text-sm">{rev.parentName || rev.parent || 'Parent'}</h4>
+                              <h4 className="font-heading font-bold text-concept-ink text-sm">{rev.parentName || rev.parent || 'Parent'}</h4>
                               {(() => {
                                 const revScore = Number(rev.overallRating ?? rev.score);
                                 if (!Number.isFinite(revScore) || revScore <= 0) return null;
                                 return (
-                                  <div className="flex gap-0.5 text-brand-clay mt-1">
+                                  <div className="flex gap-0.5 text-concept-gold mt-1">
                                     {Array.from({ length: Math.max(0, Math.min(5, Math.round(revScore))) }).map((_, i) => (
                                       <Star key={i} className="w-3.5 h-3.5 fill-current" />
                                     ))}
@@ -1135,15 +1135,15 @@ export default function TeacherPublicProfile({
 
                           {/* 5 Dimensions */}
                           {rev.dimensions && (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-brand-moss/5">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-black/5">
                               {Object.entries(rev.dimensions).map(([dim, score]) => (
                                 <div key={dim}>
                                   <div className="flex justify-between font-mono text-[8px] text-brand-charcoal/60 uppercase mb-0.5">
                                     <span>{dim}</span>
                                     <span>{score}/5</span>
                                   </div>
-                                  <div className="w-full bg-brand-moss/10 rounded-full h-1.5">
-                                    <div className="bg-brand-clay h-1.5 rounded-full" style={{ width: `${(score / 5) * 100}%` }} />
+                                  <div className="w-full bg-black/5 rounded-full h-1.5">
+                                    <div className="bg-concept-green h-1.5 rounded-full" style={{ width: `${(score / 5) * 100}%` }} />
                                   </div>
                                 </div>
                               ))}
@@ -1151,14 +1151,14 @@ export default function TeacherPublicProfile({
                           )}
                           
                           {(rev.comment || rev.text) && (
-                            <p className="font-sans text-xs text-brand-charcoal/80 leading-relaxed italic bg-white p-3 rounded-xl border border-brand-moss/5 shadow-xs">
+                            <p className="font-sans text-xs text-brand-charcoal/80 leading-relaxed italic bg-white p-3 rounded-xl border border-black/5 shadow-xs">
                               "{rev.comment || rev.text}"
                             </p>
                           )}
 
                           {rev.reply && (
-                            <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-xl p-3 ml-4 mt-2">
-                              <h5 className="font-heading font-bold text-[10px] text-brand-moss uppercase tracking-wider mb-1 flex items-center gap-1">
+                            <div className="bg-concept-green/5 border border-concept-green/10 rounded-xl p-3 ml-4 mt-2">
+                              <h5 className="font-heading font-bold text-[10px] text-concept-deep uppercase tracking-wider mb-1 flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Tutor Reply
                               </h5>
                               <p className="font-sans text-xs text-brand-charcoal/70 leading-relaxed">{rev.reply}</p>
@@ -1184,11 +1184,11 @@ export default function TeacherPublicProfile({
       </div>
 
       {/* Sticky Mobile Booking CTA Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-brand-moss/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-black/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <div className="max-w-md mx-auto flex items-center justify-between gap-3">
           <div>
             <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 block font-bold">{intlUsdRate !== null ? 'International Rate' : 'Standard Rate'}</span>
-            <span className="font-heading font-extrabold text-base text-brand-moss">
+            <span className="font-heading font-extrabold text-base text-concept-ink">
               {intlUsdRate !== null
                 ? formatUsdMinor(intlUsdRate)
                 : Number(teacher?.rate) > 0
@@ -1212,7 +1212,7 @@ export default function TeacherPublicProfile({
                 }
               }, 50);
             }}
-            className="btn-magnetic min-h-[48px] px-5 py-2.5 rounded-full bg-brand-clay hover:bg-brand-clay/90 text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md shadow-brand-clay/20 transition-all cursor-pointer inline-flex items-center"
+            className="btn-magnetic min-h-[48px] px-5 py-2.5 rounded-full bg-concept-green hover:bg-concept-deep text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer inline-flex items-center"
           >
             Book Lesson Now →
           </button>
