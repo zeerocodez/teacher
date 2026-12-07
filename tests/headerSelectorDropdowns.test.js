@@ -107,6 +107,21 @@ test('header dropdowns: LOGOUT and BACK TO PUBLIC SITE stay in the bar; row cann
   // cluster out. The selector dropdowns moved to xl+ (hidden xl:flex)
   // to make room for the wider nav at lg; both stay reachable at
   // every width via the mobile drawer (pinned below).
+  // — RE-PINNED 7 Dec 2026 (currency-selector visibility, later the
+  // same day): Emmanuel ("can the currency selector not be hidden?")
+  // could not find the selector on his phone — the xl+ desktop pair
+  // plus a drawer row whose labels were 9px micro-type at 40%
+  // opacity. The desktop pair stays xl+ (lg deliberately NOT
+  // extended: a static width sum of the signed-in lg bar — five-item
+  // nav, bell, dashboard/logout cluster — plus the two pills
+  // exceeds the ~960px available inside the 1024px bar, the same
+  // overflow the xl+ move fixed). The pair is now ALSO mounted in
+  // the mobile header itself, toggling the same menus/state: in the
+  // bar from 540px to lg, and on a slim always-visible header row
+  // under the bar below 540px (where the bar's fixed content —
+  // wordmark, sign-in pill, hamburger — leaves no room beside it).
+  // The drawer keeps its selects, now with visible full-word labels
+  // (pinned in the two tests below).
   assert.ok(
     appJsx.includes('hidden lg:flex flex-1 items-center justify-center gap-5 xl:gap-9 min-w-0'),
     'desktop nav group must be shrinkable (min-w-0)'
@@ -125,5 +140,82 @@ test('header dropdowns: both selectors stay reachable in the mobile drawer', () 
   assert.ok(drawer.includes('aria-label="Currency"'), 'drawer currency selector missing');
   for (const code of ['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'CAD']) {
     assert.ok(drawer.includes(`'${code}'`), `drawer currency ${code} missing`);
+  }
+});
+
+test('header dropdowns: drawer selectors carry visible full-word labels (7 Dec 2026)', () => {
+  // The drawer selects were labelled only by 9px micro-type ("Lang")
+  // at 40% opacity — effectively invisible. The labels are now full
+  // words at a readable size/strength, rendered as text (not just
+  // aria-labels, which the selects keep).
+  const drawerIdx = appJsx.indexOf('Mobile menu drawer');
+  assert.notEqual(drawerIdx, -1, 'mobile drawer missing');
+  const drawer = appJsx.slice(drawerIdx);
+  assert.ok(drawer.includes('>Language<'), 'drawer language label must be the visible word "Language"');
+  assert.ok(drawer.includes('>Currency<'), 'drawer currency label must be the visible word "Currency"');
+  assert.ok(
+    !drawer.includes('>Lang<'),
+    'the old abbreviated micro-label must not come back'
+  );
+  assert.ok(
+    drawer.includes('text-[11px] font-semibold text-brand-charcoal/70">Language'),
+    'drawer language label must carry the visible label styling'
+  );
+  assert.ok(
+    drawer.includes('text-[11px] font-semibold text-brand-charcoal/70">Currency'),
+    'drawer currency label must carry the visible label styling'
+  );
+});
+
+test('header dropdowns: both selectors are visible in the mobile header itself (7 Dec 2026)', () => {
+  // Emmanuel, 7 Dec 2026: "can the currency selector not be hidden?"
+  // The pair is mounted twice for small screens, toggling the same
+  // menus/state as the desktop pair: in the bar from 540px to lg,
+  // and on a slim always-visible row under the bar below 540px.
+  // (The desktop pair remains the FIRST occurrence of each
+  // aria-label in the file — the two tests above pin it there.)
+  const barIdx = appJsx.indexOf('Mobile selector cluster');
+  assert.notEqual(barIdx, -1, 'mobile bar selector cluster missing');
+  const bar = appJsx.slice(barIdx, appJsx.indexOf('Mobile selector row'));
+  assert.ok(
+    bar.includes('hidden min-[540px]:flex lg:hidden'),
+    'bar cluster must render in-bar from 540px to lg only'
+  );
+
+  const rowIdx = appJsx.indexOf('Mobile selector row');
+  assert.notEqual(rowIdx, -1, 'mobile selector row missing');
+  const row = appJsx.slice(rowIdx, appJsx.indexOf('Mobile menu drawer'));
+  assert.ok(
+    row.includes('min-[540px]:hidden'),
+    'selector row must render only below 540px'
+  );
+
+  for (const [mountName, mount] of [['bar cluster', bar], ['selector row', row]]) {
+    assert.ok(mount.includes('aria-label="Language"'), `${mountName}: language dropdown missing`);
+    assert.ok(mount.includes('aria-label="Preferred Currency"'), `${mountName}: currency dropdown missing`);
+    assert.ok(
+      mount.includes('setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false);'),
+      `${mountName}: language toggle must open its menu and close currency`
+    );
+    assert.ok(
+      mount.includes('setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false);'),
+      `${mountName}: currency toggle must open its menu and close language`
+    );
+    assert.ok(
+      mount.includes('handleCurrencyChange(curr.code); setIsCurrencyMenuOpen(false);'),
+      `${mountName}: currency selection must apply via handleCurrencyChange and close the menu`
+    );
+    assert.ok(
+      mount.includes('setLang(item.code); setIsLangMenuOpen(false);'),
+      `${mountName}: language selection must apply and close the menu`
+    );
+    // Both buttons keep the 44px target (two buttons per mount).
+    assert.ok(
+      (mount.match(/min-h-\[44px\] px-3 rounded-full/g) || []).length >= 2,
+      `${mountName}: both selector buttons must keep 44px targets`
+    );
+    for (const label of ['₦ NGN', '€ EUR']) {
+      assert.ok(mount.includes(`label: '${label}'`), `${mountName}: currency option ${label} missing`);
+    }
   }
 });
