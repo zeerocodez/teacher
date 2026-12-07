@@ -66,6 +66,7 @@ import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortD
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
+import { isRelistedTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
@@ -1907,7 +1908,14 @@ function getPublicTeacherPool() {
     // unfeature-all purge has flipped off. Completing the application
     // clears the flag in the save paths, so re-registration
     // re-features automatically.
-    if (!isRegistrationComplete(t)) return false;
+    // Gate override (Emmanuel, 7 Dec 2026 — "Relist all 22 now"): a
+    // re-registration-cohort teacher carrying the relist flag
+    // (server/lib/relistCohort.js) is listed while they complete their
+    // application. Completeness and grades stay derived — a relisted
+    // teacher with an incomplete application holds NO grade and every
+    // surface says so; the override lifts only this completeness arm,
+    // never approval or the profile basics above.
+    if (!isRegistrationComplete(t) && !isRelistedTeacher(t)) return false;
     if (t.featured === false) return false;
     return true;
   });
@@ -2955,14 +2963,17 @@ app.get('/api/teachers/:uid', (req, res) => {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   // Featuring gate (5 Dec 2026): same rule as by-username — a public
-  // profile resolves only for a featured teacher.
-  if (!isRegistrationComplete(teacher) || teacher.featured === false) {
+  // profile resolves only for a featured teacher. Gate override
+  // (7 Dec 2026): a relisted cohort teacher resolves while they
+  // complete their application — and the payload states the DERIVED
+  // completeness, never a hardcoded true.
+  if ((!isRegistrationComplete(teacher) && !isRelistedTeacher(teacher)) || teacher.featured === false) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const uidProfileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
     applicationStages: uidProfileStages,
-    registrationComplete: true,
+    registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
@@ -4906,13 +4917,16 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
   // featured teacher — application complete and not unfeatured by the
   // re-registration purge. An unfeatured teacher's link answers the
   // same 404 as an unknown one until they complete the application.
-  if (!isRegistrationComplete(teacher) || teacher.featured === false) {
+  // Gate override (7 Dec 2026): a relisted cohort teacher's link
+  // resolves while they complete their application — and the payload
+  // states the DERIVED completeness, never a hardcoded true.
+  if ((!isRegistrationComplete(teacher) && !isRelistedTeacher(teacher)) || teacher.featured === false) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const profileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
     applicationStages: profileStages,
-    registrationComplete: true,
+    registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
@@ -8501,6 +8515,61 @@ app.post('/api/admin/teachers/unfeature-all', authenticateToken, requireRole(['A
   } catch (err) {
     console.error("Unfeature-all error:", err);
     res.status(500).json({ error: "Failed to run the unfeature-all operation." });
+  }
+});
+
+// POST Relist-cohort (Admin only) — the 7 Dec 2026 gate override
+// (Emmanuel: "Relist all 22 now"), the in-production twin of
+// scripts/relist-cohort-teachers.js. Body { apply: true } writes;
+// anything else (including an absent body) is a DRY-RUN: the plan is
+// computed with the shared lib (server/lib/relistCohort.js) and
+// returned for review — each of the 22 cohort teachers with their
+// session counts, wallet figures and per-teacher data gaps (the
+// working checklist for completing their applications by hand) — and
+// nothing is written. Apply re-plans against the live records at call
+// time and flips ONLY `relisted`/`relistedAt`/`featured`/`unfeaturedAt`
+// on each planned record; it is idempotent (a second apply plans zero
+// changes). Application data is never touched: completeness and grades
+// stay derived, so a relisted teacher with an incomplete application
+// holds no grade until they actually complete it. Cohort members whose
+// record fails the approval/profile basics are reported as blocked,
+// never written — re-running after the blocker clears picks them up.
+app.post('/api/admin/teachers/relist-cohort', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const apply = req.body?.apply === true;
+    const teachers = db.find('teachers');
+    const plan = planRelistCohort(teachers, {
+      sessions: db.find('sessions'),
+      wallets: db.find('wallets'),
+    });
+    if (!apply) {
+      return res.json({
+        success: true,
+        apply: false,
+        scanned: teachers.length,
+        cohortSize: plan.cohortSize,
+        changes: plan.changes,
+        alreadyRelisted: plan.alreadyRelisted,
+        alreadyListed: plan.alreadyListed,
+        blocked: plan.blocked,
+        missing: plan.missing,
+      });
+    }
+    const applied = await executeRelistCohort(plan, (id, updates) => db.update('teachers', id, updates));
+    res.json({
+      success: true,
+      apply: true,
+      scanned: teachers.length,
+      cohortSize: plan.cohortSize,
+      updated: applied.length,
+      alreadyRelisted: plan.alreadyRelisted.length,
+      alreadyListed: plan.alreadyListed.length,
+      blocked: plan.blocked,
+      missing: plan.missing,
+    });
+  } catch (err) {
+    console.error("Relist-cohort error:", err);
+    res.status(500).json({ error: "Failed to run the relist-cohort operation." });
   }
 });
 

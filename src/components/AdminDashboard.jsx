@@ -3804,7 +3804,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               ))}
                             </ul>
                             <p className="text-[10px] font-sans text-brand-charcoal/55 mt-2">
-                              Grade is derived, never assigned: complete application = Grade B; + Academy course = Grade A. Only complete, approved applications are featured in the directory.
+                              Grade is derived, never assigned: complete application = Grade B; + Academy course = Grade A. Only complete, approved applications earn a grade; the 22 re-registration-cohort teachers are relisted while they complete (7 Dec 2026) and show as Application Incomplete until they finish.
                             </p>
                           </div>
                         );

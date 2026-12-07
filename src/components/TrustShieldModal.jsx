@@ -27,7 +27,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
       badgeColor: badgeFor(criteria.application),
       desc: criteria.application
         ? "This teacher completed the full EduVistar application — the staged questions, the written interview answer and the intro video — and was approved. That application is the verification: EduVistar does not vet by documents, which can be faked."
-        : "This teacher's application is not complete yet, so they are not featured in the directory."
+        : "This teacher's application is not complete yet, so they are not verified and hold no grade. Their profile shows openly what is still outstanding."
     },
     {
       icon: GraduationCap,

@@ -841,7 +841,7 @@ export default function TeacherPublicProfile({
           </p>
           <p className="mt-1 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
             {getTeacherGrade(teacher).grade === null
-              ? 'This teacher has not completed the EduVistar application yet, so they are not verified and are not featured in the directory. The checklist below shows openly what is still outstanding.'
+              ? 'This teacher has not completed the EduVistar application yet, so they are not verified. The checklist below shows openly what is still outstanding.'
               : 'This grade is worked out from the checklist below — the same criteria, checked the same way, for every teacher on EduVistar.'}
           </p>
           <div className="mt-4"><GradeCriteriaList teacher={teacher} /></div>
