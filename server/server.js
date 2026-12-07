@@ -117,7 +117,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-Z5cFMbbXs9WmnV8Q7+xdAso2gsghFOD/oNTs7bjF31I='"],
+      scriptSrc: ["'self'", "'sha256-Bx074T9Hn2yih1sjhLBq68CMBBTE3+mbB8X0Em6UvVo='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
