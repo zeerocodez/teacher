@@ -92,9 +92,18 @@ function browserEnv() {
 // state (which modal is open, which action is in flight).
 export function useDashboardPolling(refetch, { shouldSkip, intervalMs = 30000 } = {}) {
   const refetchRef = useRef(refetch);
-  refetchRef.current = refetch;
   const skipRef = useRef(shouldSkip);
-  skipRef.current = shouldSkip;
+
+  // Keep both refs at the latest closures. Written in an effect, not
+  // during render (react-hooks/refs, CI-green fix 7 Dec 2026): the
+  // poller reads the refs only on a tick / focus / visibility event —
+  // all after commit, when this effect has already run — so it still
+  // always sees the latest state, exactly as the render-time writes
+  // guaranteed.
+  useEffect(() => {
+    refetchRef.current = refetch;
+    skipRef.current = shouldSkip;
+  });
 
   useEffect(() => {
     const poller = createDashboardPoller({
