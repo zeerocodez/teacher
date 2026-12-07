@@ -69,6 +69,7 @@ import { isRegistrationComplete, getApplicationProgress, applicationStageBoolean
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { isRelistedTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
+import { planPayoutReconcile, executePayoutReconcile } from './lib/payoutReconcile.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
@@ -9429,6 +9430,54 @@ app.post('/api/admin/payouts/recover-unverified', authenticateToken, requireRole
   } catch (err) {
     console.error("Payout recovery error:", err);
     res.status(500).json({ error: "Failed to run the payout recovery operation." });
+  }
+});
+
+// POST Reconcile the payout recovery (Admin only) — the audited
+// repair for the recovery's own mis-settlement of 7 Dec 2026: its
+// single-transfer lookup collapsed a Paystack response into
+// "not found" and refunded manny2's ₦178.50 payout even though the
+// transfer had been OTP-finalised and the teacher's bank credited —
+// the teacher held the money twice (bank + wallet). The in-production
+// twin of scripts/reconcile-recovery-payouts.js. Scope is ONLY the
+// records that recovery stamped 'refunded_transfer_not_found'. Body
+// { apply: true } writes; anything else is a DRY-RUN: every in-scope
+// record comes back with its stored reference's diagnostics (length /
+// charset — settling whether the looked-up reference was
+// byte-complete) and NOTHING is written and Paystack is never called.
+// Apply verifies each transfer with the HARDENED two-lookup check
+// (server/lib/payoutRecovery.js verifyTransferForPayout, evidence
+// preserved) and reverses the erroneous refund exactly once ONLY
+// when Paystack verifies the transfer successful; a definitive
+// not-found leaves the record exactly as the recovery left it, and
+// anything unprovable is skipped untouched. Idempotent: a second
+// apply plans zero candidates.
+app.post('/api/admin/payouts/reconcile-recovery', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'payout recovery reconciliation')) return;
+  try {
+    const blind = await refreshDashboardCollections(['payout_requests', 'wallets', 'teachers', 'users']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The payout recovery reconciliation');
+    }
+    const apply = req.body?.apply === true;
+    const allRequests = db.find('payout_requests');
+    const teachers = db.find('teachers');
+    const users = db.find('users');
+    const nameFor = (teacherId) => {
+      const u = users.find((x) => x.uid === teacherId || x.id === teacherId);
+      const t = teachers.find((x) => x.uid === teacherId || x.id === teacherId);
+      return u?.displayName || t?.name || null;
+    };
+    const candidates = planPayoutReconcile(allRequests, nameFor);
+    if (!apply) {
+      return res.json({ success: true, apply: false, scanned: allRequests.length, candidates });
+    }
+    const paystack = createPayoutPaystackClient(process.env);
+    const results = await executePayoutReconcile({ db, paystack, candidates });
+    res.json({ success: true, apply: true, scanned: allRequests.length, results });
+  } catch (err) {
+    console.error("Payout recovery reconciliation error:", err);
+    res.status(500).json({ error: "Failed to run the payout recovery reconciliation operation." });
   }
 });
 
