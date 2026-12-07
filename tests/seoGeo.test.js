@@ -33,7 +33,11 @@ const { buildTeacherMeta, injectTeacherMeta, isRealHostedPhoto, DEFAULT_OG_IMAGE
 // lessons are "where offered" — and the Nigeria-default framing
 // ("tutors in Nigeria") is gone. Still the single ≤160-char
 // description shared by index.html and teacherSeo.js.
-const SITE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home lessons where offered. Public tutor grades, pay per lesson into escrow, and a report after every lesson.';
+// RE-PINNED 7 Dec 2026 (FAQ JSON-LD fix): the old ending claimed
+// "a report after every lesson" — the Communication Book report is
+// not a live feature, so the description now ends on the escrow
+// fact instead ("released after the lesson").
+const SITE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home lessons where offered. Public tutor grades, pay per lesson into escrow, released after the lesson.';
 
 // A username mashed out of an email address (local part + provider +
 // TLD with the separators stripped) must never be listed for indexing.
