@@ -2719,7 +2719,7 @@ export default function App() {
           <div className="space-y-4">
             <span className="font-heading font-extrabold tracking-tight text-white text-3xl leading-none select-none block">Eduvistar</span>
             <p className="font-sans text-xs text-brand-cream/60 leading-relaxed">
-              Tutors you can check. Money that stays protected until the lesson happens. A written report after every lesson.
+              Tutors you can check. Money that stays protected until the lesson happens. Your tutor can leave a written lesson report after the lesson.
             </p>
             {/* Legal Entity & Registration Badge */}
             <div className="p-3 bg-white/5 border border-white/10 rounded-2xl space-y-1">

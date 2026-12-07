@@ -1111,7 +1111,7 @@ export default function ParentDashboard({
             <div className="min-w-[220px] flex-1">
               <span className="mb-1 block font-mono text-2xs font-bold uppercase tracking-widest text-brand-clay">Learning for yourself?</span>
               <p className="font-sans text-xs leading-relaxed text-brand-charcoal/80">
-                You don't need a child profile. Add yourself as the learner and book private lessons or online coaching for yourself — same wallet, same escrow protection, and a report after every lesson.
+                You don't need a child profile. Add yourself as the learner and book private lessons or online coaching for yourself — same wallet, same escrow protection, and your tutor can leave a lesson report after each lesson for you to read before sign-off.
               </p>
             </div>
             <button

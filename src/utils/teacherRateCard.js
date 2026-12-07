@@ -103,9 +103,13 @@ export function formatRateText(rateNaira) {
 
 // ── "Why parents choose" points ───────────────────────────────────────────
 // Emitted ONLY from signals true on the record, in this priority order,
-// capped at 4. The final platform point is true for every teacher: the
-// Communication Book progress report is a platform feature, not a claim
-// about the individual teacher.
+// capped at 4. The final platform point is true for every teacher:
+// the structured Lesson Report (Communication Book) is a platform
+// feature, not a claim about the individual teacher. (7 Dec 2026,
+// report-claim sweep: the point's wording describes the capability —
+// reports live in the parent's dashboard, readable before sign-off —
+// without promising one after every lesson: the report is written by
+// the teacher and never gates escrow.)
 const EXAM_ORDER = ['WAEC', 'NECO', 'JAMB', 'Common Entrance'];
 
 export function examSpecialisms(curricula) {
@@ -118,7 +122,7 @@ function joinExams(exams) {
   return `${exams.slice(0, -1).join(', ')} & ${exams[exams.length - 1]}`;
 }
 
-export const PLATFORM_WHY_POINT = 'Progress reports after every lesson';
+export const PLATFORM_WHY_POINT = 'Lesson reports in your dashboard';
 
 export function buildWhyPoints(teacher) {
   const t = teacher || {};

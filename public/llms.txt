@@ -1,6 +1,6 @@
 # EduVistar (EduVista Africa)
 
-> EduVistar is a Nigerian tutoring marketplace where parents hire private tutors whose verification is public. Every tutor in the directory carries a published grade — Grade B Verified Teacher, or Grade A Academy Certified — earned by completing the full staged application (the questions, a written interview answer and an intro video); Grade A adds completion of the EduVistar Academy course. Lesson fees are held in escrow and released only when the lesson happens, and parents receive a written Communication Book report after every lesson.
+> EduVistar is a Nigerian tutoring marketplace where parents hire private tutors whose verification is public. Every tutor in the directory carries a published grade — Grade B Verified Teacher, or Grade A Academy Certified — earned by completing the full staged application (the questions, a written interview answer and an intro video); Grade A adds completion of the EduVistar Academy course. Lesson fees are held in escrow and released only when the lesson happens. After the lesson, the tutor can leave a structured lesson report — topics covered, strengths, areas to improve and homework — for the parent to read before signing off and later in their lesson history.
 
 ## What EduVistar is
 
@@ -13,7 +13,7 @@
 1. Browse tutors by subject, exam and price. Every profile shows the tutor's grade and the vetting checklist behind it.
 2. Book a lesson and pay into escrow (wallet top-up via Paystack, card or bank transfer). The fee is NOT handed to the tutor upfront.
 3. The lesson happens at home or online. For home lessons, the tutor taps to say they have arrived and the parent confirms the lesson start with one tap in their dashboard; an arrival PIN shown only on the parent's dashboard is the fallback.
-4. After the lesson, the tutor writes a Communication Book report (what was taught, how the child did, homework set, next steps). The escrowed fee is released when the parent signs off, or automatically 24 hours after the lesson. If a lesson does not happen, the money is never released to the tutor; a reported no-show triggers an automatic full refund to the parent's wallet.
+4. After the lesson, the tutor can leave a structured lesson report (what was taught, strengths, areas to improve, homework set) for the parent to read before signing off and later in their lesson history; the report is written by the tutor and never holds up payment. The escrowed fee is released when the parent signs off, or automatically 24 hours after the lesson. If a lesson does not happen, the money is never released to the tutor; a reported no-show triggers an automatic full refund to the parent's wallet.
 
 ## Tutor grades (public, criteria in the open)
 
