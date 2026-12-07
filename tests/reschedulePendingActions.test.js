@@ -79,7 +79,23 @@ test('teacher card: the pending panel shows the proposal and both actions', () =
 });
 
 test('teacher card: no raw enum and no misleading ✓ on the pending status line', () => {
-  assert.match(teacherDash, /session\.status === 'Reschedule_Pending' \? '⏳ Reschedule pending'/);
+  // Re-pinned 7 Dec 2026 (CI-green fix): this test originally pinned
+  // the inline ternary in TeacherDashboard.jsx. Commit 48e2ead
+  // (Emmanuel, 5 Dec 2026) deliberately factored the status pill into
+  // the shared sessionStatusPillLabel helper (utils/lessonHome) so
+  // the teacher card and LessonTimer render one derivation; the
+  // dashboard now renders {sessionStatusPillLabel(session)}. The
+  // rule itself is unchanged and is pinned where it now lives: the
+  // Reschedule_Pending branch returns '⏳ Reschedule pending' BEFORE
+  // the `✓ ${session.status}` fallback, so a pending lesson never
+  // gets a ✓ and never shows the raw enum.
+  const lessonHome = readSrc('src/utils/lessonHome.js');
+  assert.match(teacherDash, /sessionStatusPillLabel\(session\)/);
+  assert.match(lessonHome, /session\.status === 'Reschedule_Pending'\) return '⏳ Reschedule pending'/);
+  assert.ok(
+    lessonHome.indexOf("'⏳ Reschedule pending'") < lessonHome.indexOf('✓ ${session.status}'),
+    'the pending branch must precede the ✓ fallback so a pending lesson never gets a ✓'
+  );
   assert.doesNotMatch(teacherDash, /✓ \{session\.status\}/);
   assert.doesNotMatch(teacherDash, /RESCHEDULE_PENDING/);
 });

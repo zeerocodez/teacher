@@ -223,13 +223,24 @@ test('overview does NOT render the grade card; it opens with the band, then book
 
 /* ---------------- parent band wiring (source pins) ---------------- */
 
-test('parent landing opens with the bird’s-eye band above the existing sections', () => {
+test('parent landing: next-lesson hero leads, then the bird’s-eye band, sessions and stats in the shipped order', () => {
+  // Re-pinned 7 Dec 2026 (CI-green fix): this test originally asserted
+  // band → Hero Summary Strip → Booked Sessions, the layout of 4 Dec
+  // when the band was added. Commit 48e2ead (Emmanuel, 5 Dec 2026,
+  // "natural ordering on every dashboard") deliberately reordered the
+  // landing — its message states the flow: "hero -> bird's-eye ->
+  // sessions -> stats" — and the Next Upcoming hero card was promoted
+  // to lead the tab ("the soonest booked lesson is the first thing a
+  // parent sees"). The band's protective intent is unchanged: it sits
+  // directly under the hero, above the sessions list and the stats
+  // strip it summarises. The assertions below pin the shipped order.
   const progress = tabSlice(parentDash, 'progress', "{activeTab === 'communication_book' && (");
+  const heroAt = progress.indexOf('Next Upcoming Scheduled Lesson Hero Card');
   const bandAt = progress.indexOf('<BirdsEyeBand');
   const stripAt = progress.indexOf('{/* Section 1: Hero Summary Strip */}');
   const sessionsAt = progress.indexOf('{/* Booked Sessions & Chat Controls */}');
-  assert.ok(bandAt !== -1 && stripAt !== -1 && sessionsAt !== -1);
-  assert.ok(bandAt < stripAt && stripAt < sessionsAt, 'band first; existing sections keep their order below it');
+  assert.ok(heroAt !== -1 && bandAt !== -1 && stripAt !== -1 && sessionsAt !== -1);
+  assert.ok(heroAt < bandAt && bandAt < sessionsAt && sessionsAt < stripAt, 'hero → band → sessions → stats, the order 48e2ead shipped');
   assert.match(progress, /parentBirdsEye\(\{/);
   assert.match(progress, /sessions: parentBookedSessions/);
   assert.match(progress, /walletBalance: parentWalletBalance/);

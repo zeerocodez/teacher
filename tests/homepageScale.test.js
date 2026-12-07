@@ -355,7 +355,18 @@ test('client: homepage renders the showcase; the directory is its own view', () 
 test('client: booking hydrates slim records before the modal sees them', () => {
   const app = readSrc('src/App.jsx');
   assert.ok(app.includes('ensureFullTeacherRecord'), 'booking must hydrate the full record');
-  assert.ok(app.includes('/teachers/${uid}'), 'hydration must use the single-teacher endpoint');
+  // Re-pinned 7 Dec 2026 (CI-green fix): this test originally pinned
+  // the literal '/teachers/${uid}' fetch inside App.jsx. Commit
+  // 98ed661 (Commission 9, 5 Dec 2026) deliberately factored that
+  // fetch into the shared helper src/utils/freshTeacherRecord.js so
+  // the booking modal and the slot pickers share one
+  // always-refetch rule (a stale grid had hidden a teacher's new
+  // slot from a parent's reschedule picker). ensureFullTeacherRecord
+  // now delegates to the helper; the single-teacher endpoint literal
+  // lives there. Both halves of the rule are pinned below.
+  assert.ok(app.includes('fetchFreshTeacherRecord'), 'hydration must delegate to the shared fresh-record helper');
+  const helper = readSrc('src/utils/freshTeacherRecord.js');
+  assert.ok(helper.includes('/teachers/${teacherId}'), 'hydration must use the single-teacher endpoint');
 });
 
 test('client: directory fetches pages and keeps an Others subject option', () => {
