@@ -22,6 +22,13 @@ export const PHOTO_STANDARD = {
   ],
 };
 
+// The application intro-video upload cap (7 Dec 2026): the direct
+// upload alternative stores the file via the shared hosted-upload
+// helper — Cloudinary, or the platform's own /api/upload, which
+// itself refuses files over 20MB — so the form refuses a larger file
+// up front instead of letting the upload fail midway.
+export const INTRO_VIDEO_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
+
 // ── Intro video script ──────────────────────────────────────────────────────
 // WHAT TO SAY in the ~1-minute intro video (the VIDEO_STANDARD checklist
 // above covers how it should look/sound). Shown wherever the video standard

@@ -32,16 +32,24 @@
 //            qualifications · Tutoring profile · Add your subjects
 //   Stage 2  Interview: the written story answer + the intro video,
 //            submitted as a YouTube link pasted into the field we
-//            provide (Emmanuel's brief, verbatim in the spec §2).
+//            provide (Emmanuel's brief, verbatim in the spec §2) —
+//            OR, since Emmanuel's 7 Dec 2026 reversal of the
+//            YouTube-only arm, as a directly uploaded video file,
+//            an equal alternative under the same 2-minute cap.
 //   Stage 3  The Academy course option — NOT a completion stage: it is
 //            what turns a complete Grade B application into Grade A
 //            (see teacherGrade.js). Grade B is fully bookable without it.
 //
-// A legacy uploaded intro video (Cloudinary file in `videoUrl`) stays
-// on the record as media but does NOT satisfy the video stage: the new
-// process requires the YouTube link in `introVideoYoutubeUrl`, from
-// everyone, exactly as Emmanuel directed ("The teacher should send us
-// a video via YouTube. We create a link for them to paste the link.").
+// An intro video uploaded THROUGH the application (stored in
+// `introVideoUploadUrl` with its capture-measured duration in
+// `introVideoUploadDurationSeconds`) satisfies the video stage on
+// equal terms with the YouTube link (Emmanuel, 7 Dec 2026). A LEGACY
+// uploaded video (Cloudinary file in `videoUrl` from the pre-5-Dec
+// flow) still does NOT satisfy it: no duration was ever measured or
+// stored for those files, and an upload whose length cannot be
+// verified against the 2-minute cap must not silently pass — the
+// teacher re-submits it through the application (or links YouTube)
+// and it counts from that verified capture.
 //
 // INPUT CONTRACT: the stage derivation reads the raw record fields.
 // Public/slim records strip private fields (the interview answer text,
@@ -55,7 +63,7 @@
 import { isBioValid, isBioWithinMax } from './bioRule.js';
 import { applicationYearsExperience } from './yearsExperience.js';
 import { hasDeclaredAvailability } from './availability.js';
-import { getPlayableVideoSource, isRealTeacherAvatar } from './avatar.js';
+import { getPlayableVideoSource, isRealTeacherAvatar, validateIntroVideoUrl } from './avatar.js';
 
 // ── YouTube link validation ─────────────────────────────────────────────────
 // The video stage accepts exactly one thing: a real YouTube link the
@@ -86,6 +94,69 @@ export function validateYouTubeIntroUrl(url) {
     return { ok: false, code: 'not-youtube', error: 'That link is not a playable YouTube video link. Upload your intro video to YouTube and paste the video link (youtube.com/watch?v=… or youtu.be/…) here.' };
   }
   return { ok: true };
+}
+
+// ── Direct-upload validation (Emmanuel, 7 Dec 2026) ─────────────────────────
+// The equal alternative to the YouTube link: the teacher uploads the
+// video FILE through the application. Two facts are captured at that
+// moment and stored on the record — the hosted file URL
+// (`introVideoUploadUrl`) and the file's measured duration in seconds
+// (`introVideoUploadDurationSeconds`, probed from the file's own
+// metadata in the teacher's browser before upload). The same
+// 2-minute cap the brief sets for the video applies to uploads
+// identically. A duration that was never measured (absent, NaN, zero)
+// can never satisfy the stage: unverifiable is not a pass.
+export const MAX_INTRO_VIDEO_SECONDS = 120;
+
+// The ONLY shape a stored upload duration may take: a finite number
+// of seconds, > 0 and within the cap. Returns the number or null.
+export function sanitizeIntroVideoUploadDuration(value) {
+  const n = typeof value === 'number' ? value : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN);
+  if (!Number.isFinite(n) || n <= 0 || n > MAX_INTRO_VIDEO_SECONDS) return null;
+  return n;
+}
+
+// The duration half of the upload rule, on its own: the form runs it
+// on the selected file's probed length BEFORE uploading, and the
+// server runs it again on the submitted pair. A length that cannot
+// be read (NaN / Infinity from an unreadable file) fails — unverified
+// is never a pass.
+export function validateIntroVideoDuration(durationSeconds) {
+  if (sanitizeIntroVideoUploadDuration(durationSeconds) !== null) return { ok: true };
+  const measured = typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds > 0;
+  return {
+    ok: false,
+    code: 'duration',
+    error: measured
+      ? `That video is ${Math.round(durationSeconds)} seconds long — the intro video must be within 2 minutes. Trim it and upload again.`
+      : 'We could not verify the length of that video, so it cannot be accepted — the intro video must be within 2 minutes. Try a different file, or paste a YouTube link instead.',
+  };
+}
+
+// Capture-time verdict for a submitted upload, mirroring
+// validateYouTubeIntroUrl: the URL must positively resolve to a
+// playable video FILE (the shared capture test in avatar.js — a
+// YouTube/Vimeo page link is not an upload) and the measured duration
+// must be present and within the cap.
+export function validateIntroVideoUpload(url, durationSeconds) {
+  const value = typeof url === 'string' ? url.trim() : '';
+  if (!value) {
+    return { ok: false, code: 'empty', error: 'Upload your intro video file, or paste a YouTube link instead.' };
+  }
+  const playable = validateIntroVideoUrl(value);
+  if (!playable.ok || playable.kind !== 'file') {
+    return { ok: false, code: 'not-a-file', error: 'That is not a playable uploaded video file. Upload the video file itself (MP4, WebM or MOV), or paste a YouTube link instead.' };
+  }
+  return validateIntroVideoDuration(durationSeconds);
+}
+
+// Does this record carry an application upload that satisfies the
+// video stage? Reads ONLY the dedicated upload fields — a legacy
+// `videoUrl` file is not consulted (no verified duration exists for
+// it; see the header note).
+export function hasValidIntroVideoUpload(teacher) {
+  const t = teacher || {};
+  return validateIntroVideoUpload(t.introVideoUploadUrl, t.introVideoUploadDurationSeconds).ok;
 }
 
 // ── The interview question + video brief (spec §2, verbatim) ────────────────
@@ -240,10 +311,10 @@ function deriveStages(t) {
     },
     {
       key: 'video',
-      label: 'Intro video (YouTube)',
+      label: 'Intro video',
       minutes: 1,
-      met: isYouTubeVideoUrl(t?.introVideoYoutubeUrl),
-      detail: 'Your intro video on YouTube, linked from the application. An uploaded video file does not count — the process asks for the YouTube link.',
+      met: isYouTubeVideoUrl(t?.introVideoYoutubeUrl) || hasValidIntroVideoUpload(t),
+      detail: 'Your intro video, up to 2 minutes — a YouTube link, or the video file uploaded through the application.',
     },
   ];
 }

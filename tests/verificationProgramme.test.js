@@ -7,6 +7,11 @@
 //   - The video stage is satisfied ONLY by a YouTube link in
 //     introVideoYoutubeUrl; a legacy uploaded (Cloudinary) videoUrl
 //     does not count.
+//     [Amended 7 Dec 2026: a direct upload through the application
+//     (introVideoUploadUrl + verified duration) now ALSO satisfies
+//     the stage — see tests/introVideoUpload.test.js. The legacy
+//     videoUrl rule above is unchanged: it carries no verified
+//     duration, so it still does not count.]
 //   - The public pool features ONLY complete + approved teachers who
 //     have not been unfeatured.
 //   - The unfeature operation flips ONLY the featured flag.

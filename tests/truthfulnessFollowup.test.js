@@ -43,13 +43,13 @@ test('sublabel: profile-only gap names the profile stage', () => {
 });
 
 test('sublabel: a single outstanding stage is named, whatever it is', () => {
-  assert.equal(getProvisionalSublabel(miss('Intro video (YouTube)')), 'Application Incomplete — Intro video (YouTube) outstanding');
+  assert.equal(getProvisionalSublabel(miss('Intro video')), 'Application Incomplete — Intro video outstanding');
 });
 
 test('sublabel: two or more unmet stages stay honestly generic with the count', () => {
   // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
   assert.equal(getProvisionalSublabel(miss('Personal information', 'Tutoring profile')), 'Application Incomplete — 2 stages outstanding');
-  assert.equal(getProvisionalSublabel(miss('Personal information', 'Interview answer', 'Intro video (YouTube)')), 'Application Incomplete — 3 stages outstanding');
+  assert.equal(getProvisionalSublabel(miss('Personal information', 'Interview answer', 'Intro video')), 'Application Incomplete — 3 stages outstanding');
   assert.equal(getProvisionalSublabel([]), 'Application Incomplete');
   assert.equal(getProvisionalSublabel(undefined), 'Application Incomplete');
 });

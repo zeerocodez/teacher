@@ -4,7 +4,7 @@ import { ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, GraduationCap } from '
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
-import { checkPhotoDimensions, probeImageDimensions, applyPhotoEdit } from '../utils/mediaStandards';
+import { checkPhotoDimensions, probeImageDimensions, applyPhotoEdit, probeVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
 import PhotoConfirmModal from './PhotoConfirmModal';
 import { SOCIAL_NETWORKS, validateSocialLinks } from '../utils/socialLinks';
 import { MIN_BIO_CHARS, MAX_BIO_CHARS, bioLength, isBioValid, isBioWithinMax, bioErrorMessage, bioTooLongMessage, isPlatformBioBoilerplate, bioBoilerplateMessage } from '../utils/bioRule';
@@ -17,14 +17,16 @@ import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
-import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, getApplicationProgress } from '../utils/teacherApplication';
+import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, validateIntroVideoUpload, validateIntroVideoDuration, getApplicationProgress } from '../utils/teacherApplication';
+import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { isNonNigerianCountry } from '../utils/teacherCountries';
 
 // ── The application (Emmanuel, 5 Dec 2026 — the Tuteria-type process) ───────
 // Seven sections in three stages, mirroring Tuteria's tutor application:
 //   Stage 1 — Personal information · Tutoring location · Your
 //             qualifications · Tutoring profile · Add your subjects
-//   Stage 2 — Interview: the written answer + the YouTube intro video
+//   Stage 2 — Interview: the written answer + the intro video
+//             (YouTube link, or a direct upload — 7 Dec 2026)
 //   Stage 3 — The Academy course option (Grade A) + review & submit
 // There are NO document uploads: documents can be faked, so the
 // questions and the video are the verification. Completion is derived
@@ -36,6 +38,15 @@ const TOTAL_STEPS = 7;
 const STEP_LABELS = ['Personal', 'Location', 'Qualifications', 'Profile', 'Subjects', 'Interview', 'Course'];
 
 const parseList = (text) => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
+
+// "1 min 23 sec" / "45 sec" for the uploaded video's verified length.
+const formatVideoLength = (seconds) => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '';
+  const total = Math.round(seconds);
+  const m = Math.floor(total / 60);
+  const r = total % 60;
+  return m > 0 ? `${m} min ${r} sec` : `${r} sec`;
+};
 
 export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Live FX: the rate-form ₦↔$ hints convert at the server's resolved
@@ -132,9 +143,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const [selectedCurricula, setSelectedCurricula] = useState(() => draftArr(draft?.selectedCurricula, []));
   const [subjectQualifications, setSubjectQualifications] = useState(() => (draft?.subjectQualifications && typeof draft.subjectQualifications === 'object' && !Array.isArray(draft.subjectQualifications) ? draft.subjectQualifications : {}));
 
-  // Section 6: Interview — written answer + YouTube intro video
+  // Section 6: Interview — written answer + intro video (YouTube
+  // link or direct upload; the upload's duration is the value probed
+  // from the file at capture, stored alongside its hosted URL).
   const [interviewAnswer, setInterviewAnswer] = useState(() => draftStr(draft?.interviewAnswer, ''));
   const [introVideoYoutubeUrl, setIntroVideoYoutubeUrl] = useState(() => draftStr(draft?.introVideoYoutubeUrl, ''));
+  const [introVideoUploadUrl, setIntroVideoUploadUrl] = useState(() => draftStr(draft?.introVideoUploadUrl, ''));
+  const [introVideoUploadDurationSeconds, setIntroVideoUploadDurationSeconds] = useState(() => (typeof draft?.introVideoUploadDurationSeconds === 'number' ? draft.introVideoUploadDurationSeconds : null));
   const [videoStandardDeclared, setVideoStandardDeclared] = useState(() => draft?.videoStandardDeclared ?? false);
 
   const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -175,7 +190,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bio, currency, rate, rateUsd, selectedGradeLevels,
       classroomLink, recordingTool, availability,
       selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
-      interviewAnswer, introVideoYoutubeUrl, videoStandardDeclared,
+      interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared,
     });
   }, [step, name, username, location, whatsapp, linkedin, socialLinks, languages, avatar,
       lessonModes, citiesText, neighborhoodsText, timezone,
@@ -183,7 +198,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bio, currency, rate, rateUsd, selectedGradeLevels,
       classroomLink, recordingTool, availability,
       selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
-      interviewAnswer, introVideoYoutubeUrl, videoStandardDeclared]);
+      interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared]);
 
   useEffect(() => {
     return () => {
@@ -254,6 +269,47 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     }
   };
 
+  // The direct intro-video upload (7 Dec 2026): the file's length is
+  // probed from its own metadata and checked against the 2-minute
+  // cap BEFORE anything is uploaded — an unreadable or over-long
+  // file is refused here and never reaches storage. On success the
+  // hosted URL and the measured duration are stored as a pair; the
+  // derivation counts the pair, never the URL alone.
+  const handleIntroVideoFile = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reset = () => { e.target.value = ''; };
+    if (!/^video\//.test(file.type || '') && !/\.(mp4|webm|mov|m4v)$/i.test(file.name || '')) {
+      setError('Please choose a video file (MP4, WebM or MOV) for your intro video.');
+      reset();
+      return;
+    }
+    if (file.size > INTRO_VIDEO_UPLOAD_MAX_BYTES) {
+      setError(`That file is ${Math.round(file.size / (1024 * 1024))}MB — the upload limit is 20MB. Please compress the video, or paste a YouTube link instead.`);
+      reset();
+      return;
+    }
+    const seconds = await probeVideoDuration(file);
+    const verdict = validateIntroVideoDuration(seconds);
+    if (!verdict.ok) {
+      setError(verdict.error);
+      reset();
+      return;
+    }
+    setUploadingState({ type: 'video', progress: 10 });
+    try {
+      const url = await uploadFileHosted(file, { type: 'video', onProgress: (pct) => setUploadingState({ type: 'video', progress: pct }) });
+      setIntroVideoUploadUrl(url); // hosted URL only — never blob:/data:
+      setIntroVideoUploadDurationSeconds(Math.round(seconds * 10) / 10);
+      setError('');
+    } catch (err) {
+      alert(`Video upload failed — nothing was saved. ${err.message}`);
+    } finally {
+      setUploadingState({ type: null, progress: 0 });
+      reset();
+    }
+  };
+
   const API_BASE = '/api';
 
   const getAuthHeaders = (extraHeaders = {}) => {
@@ -304,6 +360,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     if (d.subjectQualifications && typeof d.subjectQualifications === 'object' && !Array.isArray(d.subjectQualifications)) setSubjectQualifications(d.subjectQualifications);
     setInterviewAnswer(draftStr(d.interviewAnswer, interviewAnswer));
     setIntroVideoYoutubeUrl(draftStr(d.introVideoYoutubeUrl, introVideoYoutubeUrl));
+    setIntroVideoUploadUrl(draftStr(d.introVideoUploadUrl, introVideoUploadUrl));
+    if (typeof d.introVideoUploadUrl === 'string' && d.introVideoUploadUrl.trim()) {
+      setIntroVideoUploadDurationSeconds(typeof d.introVideoUploadDurationSeconds === 'number' ? d.introVideoUploadDurationSeconds : null);
+    }
     if (typeof d.videoStandardDeclared === 'boolean') setVideoStandardDeclared(d.videoStandardDeclared);
     if (Number.isInteger(d.step)) setStep(Math.min(Math.max(d.step, 1), TOTAL_STEPS));
   };
@@ -342,6 +402,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setSubjectQualifications(s.subjectQualifications);
     setInterviewAnswer(s.interviewAnswer);
     setIntroVideoYoutubeUrl(s.introVideoYoutubeUrl);
+    setIntroVideoUploadUrl(s.introVideoUploadUrl);
+    setIntroVideoUploadDurationSeconds(s.introVideoUploadDurationSeconds);
     if (s.videoStandardMet) setVideoStandardDeclared(true);
     // The continuity draft (unsaved edits) is newer than the record —
     // it wins wherever it actually carries an edit (see the overlay
@@ -418,10 +480,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     curricula: selectedCurricula,
     interviewAnswer,
     introVideoYoutubeUrl,
+    introVideoUploadUrl,
+    introVideoUploadDurationSeconds,
   });
 
   const youtubeVerdict = introVideoYoutubeUrl.trim() ? validateYouTubeIntroUrl(introVideoYoutubeUrl) : null;
   const youtubeInvalid = Boolean(youtubeVerdict && !youtubeVerdict.ok);
+  // The video stage is satisfied by EITHER source (7 Dec 2026): a
+  // valid YouTube link, or the uploaded file with its verified length.
+  const uploadVerdict = introVideoUploadUrl.trim() ? validateIntroVideoUpload(introVideoUploadUrl, introVideoUploadDurationSeconds) : null;
+  const uploadValid = Boolean(uploadVerdict && uploadVerdict.ok);
+  const videoSatisfied = Boolean(youtubeVerdict && youtubeVerdict.ok) || uploadValid;
   const interviewTooShort = interviewAnswer.trim().length < MIN_INTERVIEW_ANSWER_CHARS;
 
   const handleNext = () => {
@@ -550,9 +619,16 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError(`Please write a fuller answer to the interview question (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) — your story is part of how parents and our team get to know you.`);
         return;
       }
-      const verdict = validateYouTubeIntroUrl(introVideoYoutubeUrl);
-      if (!verdict.ok) {
-        setError(verdict.error);
+      if (!videoSatisfied) {
+        // A typed-but-invalid link gets its own specific guidance;
+        // no video at all gets the either/or instruction.
+        if (introVideoYoutubeUrl.trim()) {
+          setError(validateYouTubeIntroUrl(introVideoYoutubeUrl).error);
+        } else if (introVideoUploadUrl.trim() && uploadVerdict) {
+          setError(uploadVerdict.error);
+        } else {
+          setError('Add your intro video — paste a YouTube link, or upload the video file directly. Either way, it must be within 2 minutes.');
+        }
         return;
       }
       if (!videoStandardDeclared) {
@@ -578,16 +654,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setError('You started entering bank details — verify the account name, or clear the bank fields to continue without a payout account for now.');
       return;
     }
-    // The interview stage gates the submit: the written answer and a
-    // playable YouTube link are required from everyone (5 Dec 2026).
+    // The interview stage gates the submit: the written answer and
+    // an intro video are required from everyone — the video as a
+    // YouTube link or as a direct upload (7 Dec 2026).
     if (interviewTooShort) {
       setError(`Please complete your interview answer (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) before submitting.`);
       setStep(6);
       return;
     }
-    const verdict = validateYouTubeIntroUrl(introVideoYoutubeUrl);
-    if (!verdict.ok) {
-      setError(verdict.error);
+    if (!videoSatisfied) {
+      setError(introVideoYoutubeUrl.trim()
+        ? validateYouTubeIntroUrl(introVideoYoutubeUrl).error
+        : 'Add your intro video — paste a YouTube link, or upload the video file directly — before submitting.');
       setStep(6);
       return;
     }
@@ -651,6 +729,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       examBodies,
       interviewAnswer,
       introVideoYoutubeUrl,
+      introVideoUploadUrl,
+      introVideoUploadDurationSeconds,
       avatar,
       // Only present when the bank form verified an account in this
       // session; the server re-verifies before storing. Absent = keep
@@ -1366,7 +1446,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           </div>
         )}
 
-        {/* Section 6: Interview — written answer + YouTube intro video */}
+        {/* Section 6: Interview — written answer + intro video (link or upload) */}
         {step === 6 && (
           <div className="space-y-6 animate-fade-up">
             <div>
@@ -1399,12 +1479,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className={labelClass}>Intro Video — YouTube Link</label>
+                <label className={labelClass}>Intro Video — YouTube link or upload</label>
                 <div className="mb-3 rounded-xl bg-concept-mist/50 border border-concept-deep/10 px-4 py-3 text-[12px] leading-relaxed text-concept-ink/80">
                   {INTRO_VIDEO_BRIEF}
                 </div>
                 <p className="font-sans text-[11px] text-concept-ink/60 mb-2">
-                  Record your video, upload it to YouTube, then paste the link here.
+                  Record your video, then either upload it to YouTube and paste the link, or upload the video file directly here — whichever is easier. Either way, it must be within 2 minutes.
                 </p>
                 <div className="relative flex items-center">
                   <span className="font-sans font-bold text-[10px] uppercase text-concept-ink/40 bg-concept-mist/30 border border-concept-deep/10 px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
@@ -1422,6 +1502,39 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     {youtubeVerdict.error}
                   </p>
                 )}
+                <div className="flex items-center gap-3 mt-4 mb-3" aria-hidden="true">
+                  <div className="h-px flex-1 bg-concept-deep/10" />
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/45">or upload the file</span>
+                  <div className="h-px flex-1 bg-concept-deep/10" />
+                </div>
+                {uploadValid ? (
+                  <div className="space-y-3">
+                    <p className="text-xs font-sans text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 leading-relaxed">
+                      ✓ Video uploaded — {formatVideoLength(introVideoUploadDurationSeconds)}, within the 2-minute limit. This is the video parents will see on your profile. To use a different file, upload it below and it will replace this one.
+                    </p>
+                    <TeacherVideoPlayer videoUrl={introVideoUploadUrl} teacherName={name || 'You'} />
+                  </div>
+                ) : (
+                  <p className="font-sans text-[11px] text-concept-ink/60">
+                    No video file uploaded yet. Choose your recording below — its length is checked automatically before it uploads.
+                  </p>
+                )}
+                {introVideoUploadUrl.trim() && !uploadValid && uploadVerdict && (
+                  <p role="alert" className="text-xs font-sans text-red-800 bg-red-50 border border-red-200 rounded-xl px-4 py-3 leading-relaxed mt-2">
+                    {uploadVerdict.error}
+                  </p>
+                )}
+                <div className="flex items-center gap-3 mt-3">
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,video/*"
+                    onChange={handleIntroVideoFile}
+                    disabled={uploadingState.type === 'video'}
+                    className="w-full max-w-full max-sm:min-h-[44px] text-xs text-concept-ink/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-concept-green/5 file:text-concept-deep hover:file:bg-concept-green/10"
+                  />
+                  {uploadingState.type === 'video' && <span className="text-xs text-concept-green shrink-0">Uploading... {uploadingState.progress}%</span>}
+                </div>
+                <p className="font-sans text-[10px] text-concept-ink/45 mt-1.5">MP4, WebM or MOV, up to 20MB and 2 minutes. There are no document uploads in this application — the video file is the only upload.</p>
                 <label className="flex items-start gap-2 text-[11px] text-concept-ink/75 cursor-pointer mt-3">
                   <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
                   <span>I confirm my video follows the brief: within 2 minutes, camera on a tripod or stable support (not hand-held), and it introduces me — my name, experience, where I am from, what makes me unique, and how I will create an extraordinary learning experience.</span>

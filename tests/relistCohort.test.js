@@ -173,7 +173,7 @@ test('docs_incomplete email: relisted variant never claims the teacher is unfeat
   const to = `relist_${Date.now().toString(36)}@test.local`;
   const record = sendTransactionalEmail(to, 'Complete your EduVistar teacher application', 'docs_incomplete', {
     displayName: 'Ezekiel Chidinma Ahika',
-    missingItems: ['Interview answer', 'Intro video (YouTube)'],
+    missingItems: ['Interview answer', 'Intro video'],
     relisted: true,
   });
   assert.match(record.body, /listed in the directory while you finish/);

@@ -49,7 +49,7 @@ const LONG_ANSWER = 'When a student joined my class she had decided mathematics 
 // fixture below is missing: '<stage label> — <stage hint>', in
 // application order, as worded by src/utils/teacherApplication.js.
 const STAGE_INTERVIEW = 'Interview answer — Your written answer to the interview question.';
-const STAGE_VIDEO = 'Intro video (YouTube) — Your intro video on YouTube, linked from the application. An uploaded video file does not count — the process asks for the YouTube link.';
+const STAGE_VIDEO = 'Intro video — Your intro video, up to 2 minutes — a YouTube link, or the video file uploaded through the application.';
 
 // A teacher whose staged application is fully complete (every field the
 // application derivation reads). Still pending_approval / verified:false
@@ -118,13 +118,15 @@ test('missing items: blob:/data: placeholders never satisfy the intro-video stag
   // The old pin was blob:/data: document uploads; the placeholder rule
   // now bites on the video stage, whose validator rejects both schemes
   // outright — and a legacy uploaded file in videoUrl does not count
-  // either: the stage requires the YouTube link.
+  // either: since 7 Dec 2026 an upload counts only through the
+  // application's own upload fields, with a verified duration, and a
+  // legacy file carries neither.
   for (const bad of ['blob:https://eduvistar.com/abc', 'data:video/mp4;base64,xx']) {
     const t = { ...completeTeacher, introVideoYoutubeUrl: bad };
     assert.deepEqual(computeMissingDocItems(t), [STAGE_VIDEO], `${bad} must count as no video`);
   }
   const legacy = { ...completeTeacher, introVideoYoutubeUrl: '', videoUrl: 'https://files.example/intro.mp4' };
-  assert.deepEqual(computeMissingDocItems(legacy), [STAGE_VIDEO], 'a legacy uploaded video file must not satisfy the YouTube stage');
+  assert.deepEqual(computeMissingDocItems(legacy), [STAGE_VIDEO], 'a legacy uploaded video file without a verified duration must not satisfy the video stage');
 });
 
 test('missing items: legacy document fields count for nothing in the new model', () => {
@@ -264,7 +266,7 @@ test('template: docs_incomplete lists the teacher\'s own missing items honestly'
   assert.equal(record.status, 'not_sent_no_provider', 'no provider in this test process — the log must say so');
   assert.match(record.body, /Incomplete Teacher/);
   assert.match(record.body, /- Interview answer/);
-  assert.match(record.body, /- Intro video \(YouTube\)/);
+  assert.match(record.body, /- Intro video — Your intro video, up to 2 minutes/);
   assert.match(record.body, /not complete yet/, 'must state the current standing plainly');
   assert.match(record.body, /not featured in the directory/, 'must state the featuring consequence plainly');
   assert.match(record.body, /Grade B/, 'must name what completing the items leads to');

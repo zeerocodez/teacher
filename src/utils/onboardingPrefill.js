@@ -142,6 +142,13 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     examBodies: Array.isArray(t.examBodies) ? [...t.examBodies] : [],
     interviewAnswer: str(t.interviewAnswer),
     introVideoYoutubeUrl: str(t.introVideoYoutubeUrl),
+    // The direct-upload alternative (7 Dec 2026): the hosted file URL
+    // and its capture-measured duration, prefilled like the link so a
+    // teacher who already uploaded is never asked to do it again.
+    introVideoUploadUrl: str(t.introVideoUploadUrl),
+    introVideoUploadDurationSeconds: (typeof t.introVideoUploadDurationSeconds === 'number' && Number.isFinite(t.introVideoUploadDurationSeconds))
+      ? t.introVideoUploadDurationSeconds
+      : null,
     academyCompleted: t.academyCompleted === true,
   };
 }
@@ -232,7 +239,15 @@ export function buildOnboardPayload(form, persisted) {
     examBodies: Array.isArray(f.examBodies) && f.examBodies.length > 0 ? f.examBodies : (Array.isArray(p.examBodies) ? p.examBodies : []),
     interviewAnswer: keepStr(f.interviewAnswer, p.interviewAnswer),
     introVideoYoutubeUrl: keepStr(f.introVideoYoutubeUrl, p.introVideoYoutubeUrl),
-    videoUrl: keepStr(f.introVideoYoutubeUrl, keepStr(f.videoUrl, p.videoUrl)),
+    // The direct-upload alternative (7 Dec 2026): the form's upload
+    // wins; a blank form keeps the persisted upload AND its measured
+    // duration as a pair (the duration is meaningless without its
+    // file, and the file does not count without its duration).
+    introVideoUploadUrl: keepStr(f.introVideoUploadUrl, p.introVideoUploadUrl),
+    introVideoUploadDurationSeconds: str(f.introVideoUploadUrl).trim()
+      ? (typeof f.introVideoUploadDurationSeconds === 'number' ? f.introVideoUploadDurationSeconds : null)
+      : (typeof p.introVideoUploadDurationSeconds === 'number' ? p.introVideoUploadDurationSeconds : null),
+    videoUrl: keepStr(f.introVideoYoutubeUrl, keepStr(f.introVideoUploadUrl, keepStr(f.videoUrl, keepStr(p.introVideoUploadUrl, p.videoUrl)))),
     avatar: keepStr(f.avatar, p.avatar),
     govIdUrl: keepStr(f.govIdUrl, p.govIdUrl),
     degreeUrl: keepStr(f.degreeUrl, p.degreeUrl),

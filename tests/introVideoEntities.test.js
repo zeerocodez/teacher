@@ -287,7 +287,11 @@ test('source pins: every videoUrl write and payload path decodes', () => {
   // videoUrl decoded — the decode still guards every write path.
   assert.ok(src.includes("videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : '')"), 'profile create stores decoded');
   assert.ok(src.includes('videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl)'), 'profile update stores decoded');
-  assert.ok(src.includes('videoUrl: submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : "")'), 'onboard stores decoded');
+  // Amended 7 Dec 2026 (intro-video upload alternative): onboard's
+  // mirror gained a first branch — a NEW application upload wins and
+  // is decoded like every other branch; the decode discipline this
+  // pin guards is unchanged.
+  assert.ok(src.includes('videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : ""))'), 'onboard stores decoded');
   assert.ok(src.includes("videoUrl: decodeVideoUrl(t.videoUrl || '')"), 'admin payload decodes on read');
   assert.ok(src.includes("app.post('/api/admin/video-url-backfill'"), 'the backfill endpoint exists');
 });

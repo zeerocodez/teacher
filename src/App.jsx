@@ -2644,7 +2644,7 @@ export default function App() {
                 </div>
                 <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Approved tutors, honestly labelled</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video on YouTube — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
+                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video (a YouTube link or an uploaded video file) — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
                 </p>
               </div>
             </Reveal>

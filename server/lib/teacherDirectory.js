@@ -395,8 +395,10 @@ export const SLIM_TEACHER_FIELDS = [
   // The 5 Dec 2026 application model: the server-computed stage
   // booleans + completion flag (from buildPublicTeacherRecord) and the
   // YouTube intro link, so a slim record derives the same grade as the
-  // full record (teacherApplication.js input contract).
-  'introVideoYoutubeUrl', 'applicationStages', 'registrationComplete',
+  // full record (teacherApplication.js input contract). The 7 Dec
+  // 2026 direct-upload pair rides along for the same reason: raw
+  // derivation on a slim record must reach the same video verdict.
+  'introVideoYoutubeUrl', 'introVideoUploadUrl', 'introVideoUploadDurationSeconds', 'applicationStages', 'registrationComplete',
   'applicationProgress', 'grade', 'academyCompleted',
 ];
 

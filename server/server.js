@@ -66,7 +66,7 @@ import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
-import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
+import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { isRelistedTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
@@ -121,7 +121,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-Bx074T9Hn2yih1sjhLBq68CMBBTE3+mbB8X0Em6UvVo='"],
+      scriptSrc: ["'self'", "'sha256-A6nW913HVdLUJER7dVIJjy9CQOuZQj4GbzPDNlElV+E='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -3280,7 +3280,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds } = req.body;
   // The application (5 Dec 2026 verification model): the intro video
   // is submitted as a YouTube link. A provided link that is not a
   // playable YouTube URL is refused at capture — never stored — with
@@ -3293,6 +3293,15 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
       return res.status(400).json({ error: verdict.error });
     }
   }
+  // The direct-upload alternative (Emmanuel, 7 Dec 2026): a NEWLY
+  // submitted upload — a hosted file URL that differs from the one on
+  // record — is validated as a pair with its capture-measured
+  // duration (playable video file, length verified within the
+  // 2-minute cap) and refused at capture when either half fails. A
+  // URL identical to the one on record is a re-save of the stored
+  // upload: its stored duration stands and nothing is re-judged. The
+  // stored pair is resolved after the record is loaded, below.
+  const submittedUploadUrl = typeof introVideoUploadUrl === 'string' ? introVideoUploadUrl.trim() : '';
   // Dual pricing: the optional USD international rate (minor units /
   // cents — the payload builder converts from the form's dollars, like
   // `rate`). An explicit unusable value fails the submit honestly.
@@ -3381,6 +3390,23 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
       leaderboardOptIn: true
     });
   }
+
+  // Resolve the stored upload pair (see the capture rule above): a
+  // newly submitted upload is validated as a pair and stored; a
+  // re-submitted identical URL keeps the duration already on record;
+  // an absent field keeps the pair already on record.
+  const storedUploadUrl = typeof teacher.introVideoUploadUrl === 'string' ? teacher.introVideoUploadUrl : '';
+  const uploadIsNew = Boolean(submittedUploadUrl) && submittedUploadUrl !== storedUploadUrl;
+  if (uploadIsNew) {
+    const verdict = validateIntroVideoUpload(submittedUploadUrl, introVideoUploadDurationSeconds);
+    if (!verdict.ok) {
+      return res.status(400).json({ error: verdict.error });
+    }
+  }
+  const resolvedUploadUrl = submittedUploadUrl || storedUploadUrl;
+  const resolvedUploadDuration = uploadIsNew
+    ? sanitizeIntroVideoUploadDuration(introVideoUploadDurationSeconds)
+    : (typeof teacher.introVideoUploadDurationSeconds === 'number' ? teacher.introVideoUploadDurationSeconds : null);
 
   // Handle username selection
   let finalUsername = "";
@@ -3471,10 +3497,14 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? (teacher.interviewAnswer || ""),
     // The YouTube intro link: a submitted valid link replaces; blank
     // keeps the one on record. The playable profile video mirrors the
-    // YouTube link whenever one is on record after this save, so the
-    // public profile plays the application video.
+    // application video after this save, so the public profile plays
+    // it: a NEWLY uploaded file (the teacher's freshest deliberate
+    // act) wins the mirror; otherwise a submitted link does;
+    // otherwise the client's own mirror value stands, as before.
     introVideoYoutubeUrl: submittedYouTubeUrl || (teacher.introVideoYoutubeUrl || ""),
-    videoUrl: submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : ""),
+    introVideoUploadUrl: resolvedUploadUrl,
+    introVideoUploadDurationSeconds: resolvedUploadDuration,
+    videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : "")),
     avatar: avatar || teacher.avatar,
     // Onboarding documents persist (Emmanuel, 4 Dec 2026): a submitted
     // URL replaces the saved document; a blank/absent field KEEPS the

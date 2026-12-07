@@ -31,7 +31,7 @@
 // Gbemisola, Destiny Chidinma, Gabriel Cyril) stay unlisted, and a
 // stray flag on any other record does nothing.
 
-import { getApplicationProgress, isRegistrationComplete, isYouTubeVideoUrl } from '../../src/utils/teacherApplication.js';
+import { getApplicationProgress, isRegistrationComplete, isYouTubeVideoUrl, hasValidIntroVideoUpload } from '../../src/utils/teacherApplication.js';
 import { isRealTeacherAvatar, isPlayableIntroVideoUrl } from '../../src/utils/avatar.js';
 
 export const RELIST_COHORT = [
@@ -119,6 +119,7 @@ export function teacherDataGaps(teacher) {
     missingStages: progress.missing.map(s => ({ key: s.key, label: s.label })),
     hasPhoto: isRealTeacherAvatar(t.avatar || t.photoURL || t.photo),
     hasYouTubeIntro: isYouTubeVideoUrl(t.introVideoYoutubeUrl),
+    hasUploadedIntro: hasValidIntroVideoUpload(t),
     hasPlayableVideo: isPlayableIntroVideoUrl(t.videoUrl),
     hasRate: Number(t.rate) > 0,
     subjectsCount: Array.isArray(t.subjects) ? t.subjects.length : 0,

@@ -73,7 +73,7 @@ test('a VERIFIED teacher with an incomplete application still gets the entry', (
   assert.equal(t.verified, true);
   const progress = getApplicationProgress(t);
   assert.equal(progress.complete, false);
-  assert.deepEqual(progress.missing.map(s => s.label), ['Intro video (YouTube)']);
+  assert.deepEqual(progress.missing.map(s => s.label), ['Intro video']);
   assert.equal(isRegistrationComplete(t), false);
 });
 

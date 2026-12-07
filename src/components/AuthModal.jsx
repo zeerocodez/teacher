@@ -1367,7 +1367,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <p className="text-[11px] text-brand-charcoal/60 bg-concept-mist border border-black/5 rounded-xl px-3 py-2.5">
-                After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then add your intro video by pasting a YouTube link (up to 2 minutes). No document uploads are needed — there is nothing to upload. Nothing you have entered here will be asked again.
+                After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then add your intro video — paste a YouTube link or upload the video file directly (up to 2 minutes). No document uploads are needed — you will never be asked for a CV, ID or degree certificate. Nothing you have entered here will be asked again.
               </p>
             </div>
           )}

@@ -8,7 +8,8 @@
 //
 //   Grade B  — the normal teacher: the full Tuteria-type application
 //              (staged questions + written interview answer + intro
-//              video as a YouTube link) is complete. The application IS
+//              video — a YouTube link or, since 7 Dec 2026, a direct
+//              upload through the application) is complete. The application IS
 //              the verification — there is NO document vetting, because
 //              documents can be faked.
 //   Grade A  — Grade B + completed the EduVistar Academy course. Course
@@ -57,8 +58,9 @@ export function hasAcademyCertification(t) {
 // that the shared player can actually play — a recognised YouTube/
 // Vimeo embed or a direct media file. Kept for the surfaces that render
 // or describe the profile's video media. NOTE: this describes the
-// media on the profile; the APPLICATION's video stage is stricter and
-// reads only the YouTube link (teacherApplication.js).
+// media on the profile; the APPLICATION's video stage reads the
+// YouTube link or the application's own verified upload
+// (teacherApplication.js).
 export function hasPlayableIntroVideo(teacher) {
   return isPlayableIntroVideoUrl(teacher?.videoUrl);
 }
@@ -102,7 +104,7 @@ export function getTeacherGrade(teacher) {
       label: 'Completed the full EduVistar application and video interview',
       met: complete,
       detail: complete
-        ? 'Every application stage is complete — personal information, tutoring location, qualifications, profile, subjects, the written interview answer and the YouTube intro video.'
+        ? 'Every application stage is complete — personal information, tutoring location, qualifications, profile, subjects, the written interview answer and the intro video.'
         : `Application in progress: ${progress.completedCount} of ${progress.totalCount} stages complete. Still outstanding: ${progress.missing.map(s => s.label).join(', ')}.`,
     },
     {
