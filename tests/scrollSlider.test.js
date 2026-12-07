@@ -59,7 +59,11 @@ test('the component is a non-interactive indicator wired to scroll + resize', ()
 
 test('every dashboard nav/tab row renders through ScrollSliderRow', () => {
   const dash = readSrc('src/components/TeacherDashboard.jsx');
-  assert.match(dash, /<ScrollSliderRow[^>]*rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-brand-moss\/5 border border-brand-moss\/10 rounded-full/, 'teacher pill nav (the screenshot)');
+  // Re-pinned 7 Dec 2026 (Phase 4 teacher reskin): the pill nav's wash and
+  // border moved from the old brand tokens (bg-brand-moss/5,
+  // border-brand-moss/10) to the concept tokens (bg-concept-green/5,
+  // border-concept-deep/10). The row's structure and behaviour are unchanged.
+  assert.match(dash, /<ScrollSliderRow[^>]*rowClassName="flex overflow-x-auto md:flex-wrap whitespace-nowrap bg-concept-green\/5 border border-concept-deep\/10 rounded-full/, 'teacher pill nav (the screenshot)');
   const student = readSrc('src/components/StudentPortal.jsx');
   assert.match(student, /<ScrollSliderRow/, 'student tab row');
   const admin = readSrc('src/components/AdminDashboard.jsx');

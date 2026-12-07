@@ -96,25 +96,25 @@ export default function TeacherShareCard({ teacher }) {
   const shareBtn = 'inline-flex items-center gap-1.5 py-2 px-3.5 max-sm:min-h-[44px] rounded-xl text-[11px] font-bold transition-all';
 
   return (
-    <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
-      <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">YOUR PUBLIC PAGE</span>
-      <h3 className="font-heading font-bold text-2xl text-brand-moss mb-1">Share Your Page, Get Booked</h3>
-      <p className="font-sans text-xs text-brand-charcoal/70 mb-5">
+    <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+      <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block mb-2">YOUR PUBLIC PAGE</span>
+      <h3 className="font-heading font-bold text-2xl text-concept-deep mb-1">Share Your Page, Get Booked</h3>
+      <p className="font-sans text-xs text-concept-ink/70 mb-5">
         This is your personal EduVista page. Put it on your WhatsApp status, flyers and social profiles — parents land on your profile and book you directly.
       </p>
 
       <div className="flex flex-col md:flex-row gap-5 md:items-center">
         {/* Mini card preview */}
-        <div className="flex items-center gap-4 bg-brand-moss rounded-3xl p-4 pr-6 shrink-0 md:max-w-sm">
+        <div className="flex items-center gap-4 bg-concept-deep rounded-3xl p-4 pr-6 shrink-0 md:max-w-sm">
           <img
             src={getTeacherAvatar(teacher.avatar, teacher.name)}
             alt={teacher.name}
             onError={handleAvatarError(teacher.name)}
-            className="w-16 h-16 rounded-full object-cover border-2 border-brand-clay shrink-0"
+            className="w-16 h-16 rounded-full object-cover border-2 border-concept-gold shrink-0"
           />
           <div className="min-w-0">
-            <p className="font-heading font-bold text-brand-cream text-sm truncate">{model.name}</p>
-            {model.subjectsText && <p className="font-sans text-[11px] text-brand-clay truncate">{model.subjectsText}</p>}
+            <p className="font-heading font-bold text-concept-mist text-sm truncate">{model.name}</p>
+            {model.subjectsText && <p className="font-sans text-[11px] text-concept-gold truncate">{model.subjectsText}</p>}
             <div className="mt-1.5">
               <TeacherGradeBadge teacher={teacher} showWhy={false} size="sm" />
             </div>
@@ -122,30 +122,30 @@ export default function TeacherShareCard({ teacher }) {
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 bg-brand-cream/40 border border-brand-moss/10 rounded-xl px-4 py-3">
-            <Link2 size={14} className="text-brand-clay shrink-0" />
-            <span className="font-mono text-xs text-brand-charcoal truncate">{model.url}</span>
+          <div className="flex items-center gap-2 bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-4 py-3">
+            <Link2 size={14} className="text-concept-green shrink-0" />
+            <span className="font-mono text-xs text-concept-ink truncate">{model.url}</span>
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
-            <button type="button" onClick={handleCopy} className={`${shareBtn} ${copied ? 'bg-emerald-600 text-white' : 'bg-brand-moss text-white hover:bg-brand-moss/90'}`}>
+            <button type="button" onClick={handleCopy} className={`${shareBtn} ${copied ? 'bg-emerald-600 text-white' : 'bg-concept-green text-white hover:bg-concept-deep/90'}`}>
               {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied!' : 'Copy Link'}
             </button>
             <a href={whatsappShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-[#12805C] text-white hover:opacity-90`}>
               <MessageCircle size={13} /> WhatsApp
             </a>
-            <a href={facebookShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-white border border-brand-moss/15 text-brand-moss hover:bg-brand-cream/50`}>
+            <a href={facebookShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-white border border-concept-deep/15 text-concept-deep hover:bg-concept-mist/50`}>
               <Share2 size={13} /> Facebook
             </a>
-            <a href={xShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-white border border-brand-moss/15 text-brand-moss hover:bg-brand-cream/50`}>
+            <a href={xShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-white border border-concept-deep/15 text-concept-deep hover:bg-concept-mist/50`}>
               <Send size={13} /> X
             </a>
-            <button type="button" onClick={handleDownload} disabled={downloading} className={`${shareBtn} bg-brand-clay text-white hover:opacity-90 disabled:opacity-60`}>
+            <button type="button" onClick={handleDownload} disabled={downloading} className={`${shareBtn} bg-concept-green text-white hover:opacity-90 disabled:opacity-60`}>
               <ImageDown size={13} /> {downloading ? 'Preparing…' : 'Download Card (PNG)'}
             </button>
           </div>
           {downloadError && <p className="font-sans text-[11px] text-red-600 mt-2">{downloadError}</p>}
           {aliases.length > 0 && (
-            <p className="font-sans text-[11px] text-brand-charcoal/50 mt-2">
+            <p className="font-sans text-[11px] text-concept-ink/50 mt-2">
               Your old link{aliases.length > 1 ? 's' : ''} ({aliases.map(a => `eduvistar.com/teacher/${a}`).join(', ')}) still work{aliases.length > 1 ? '' : 's'} and redirect{aliases.length > 1 ? '' : 's'} here.
             </p>
           )}

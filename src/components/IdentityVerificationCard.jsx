@@ -36,9 +36,9 @@ function statusChip(status) {
     case 'failed':
       return { text: 'Did not pass', classes: 'bg-red-50 text-red-800 border-red-200', Icon: XCircle };
     case 'error':
-      return { text: 'Service issue', classes: 'bg-brand-moss/5 text-brand-charcoal/70 border-brand-moss/15', Icon: AlertTriangle };
+      return { text: 'Service issue', classes: 'bg-concept-green/5 text-concept-ink/70 border-concept-deep/15', Icon: AlertTriangle };
     default:
-      return { text: 'Not started', classes: 'bg-brand-moss/5 text-brand-charcoal/60 border-brand-moss/10', Icon: Clock };
+      return { text: 'Not started', classes: 'bg-concept-green/5 text-concept-ink/60 border-concept-deep/10', Icon: Clock };
   }
 }
 
@@ -165,17 +165,17 @@ export default function IdentityVerificationCard() {
   const canRun = consent && !busy;
 
   return (
-    <section id={VERIFICATION_CARD_ID} className="bg-white border border-brand-moss/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="Verify your identity">
+    <section id={VERIFICATION_CARD_ID} className="bg-white border border-concept-deep/10 rounded-[1.5rem] p-5 sm:p-6 shadow-sm" aria-label="Verify your identity">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-heading font-bold text-base text-brand-moss flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-brand-clay" /> Verify Your Identity
+        <h3 className="font-heading font-bold text-base text-concept-deep flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-concept-green" /> Verify Your Identity
         </h3>
         <span className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${OverallChip.classes}`}>
           <OverallChip.Icon className="w-3 h-3" /> {OverallChip.text}
         </span>
       </div>
 
-      <p className="mt-2 font-sans text-xs text-brand-charcoal/70 leading-relaxed">
+      <p className="mt-2 font-sans text-xs text-concept-ink/70 leading-relaxed">
         Verify once, from your phone: we check your National Identification Number (NIN) against the national
         identity database and match a live selfie to the photo on that record, via our verification partner Dojah.
         When it passes, your <strong>Government ID</strong> grade criterion above is met automatically — no document
@@ -211,7 +211,7 @@ export default function IdentityVerificationCard() {
             if (!c) return null;
             const chip = statusChip(c.status);
             return (
-              <li key={key} className="flex items-center justify-between gap-2 font-sans text-xs text-brand-charcoal/80">
+              <li key={key} className="flex items-center justify-between gap-2 font-sans text-xs text-concept-ink/80">
                 <span>{label}</span>
                 <span className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${chip.classes}`}>
                   <chip.Icon className="w-3 h-3" /> {chip.text}
@@ -224,14 +224,14 @@ export default function IdentityVerificationCard() {
 
       {overall !== 'verified' && (
         <div className="mt-4 space-y-4">
-          <label className="flex items-start gap-2.5 bg-brand-cream/60 border border-brand-moss/10 rounded-xl px-3.5 py-3 cursor-pointer">
+          <label className="flex items-start gap-2.5 bg-concept-mist/60 border border-concept-deep/10 rounded-xl px-3.5 py-3 cursor-pointer">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
               className="mt-0.5 accent-emerald-700"
             />
-            <span className="font-sans text-[11px] leading-relaxed text-brand-charcoal/80">
+            <span className="font-sans text-[11px] leading-relaxed text-concept-ink/80">
               I consent to EduVistar (Morichcare Educational Enterprise) verifying my identity under the Nigeria
               Data Protection Act 2023: my NIN will be checked against the NIMC database and my selfie matched
               against that record by Dojah, our verification provider. I understand only the result and its
@@ -240,7 +240,7 @@ export default function IdentityVerificationCard() {
           </label>
 
           <div>
-            <label htmlFor="dojah-nin" className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block mb-1.5">
+            <label htmlFor="dojah-nin" className="font-heading font-bold text-xs text-concept-deep uppercase tracking-wider block mb-1.5">
               National Identification Number (NIN)
             </label>
             <input
@@ -252,7 +252,7 @@ export default function IdentityVerificationCard() {
               value={nin}
               onChange={(e) => setNin(e.target.value.replace(/[^\d]/g, ''))}
               placeholder="11-digit NIN"
-              className="w-full sm:w-72 font-mono text-sm border border-brand-moss/20 rounded-xl px-3.5 py-2.5 max-sm:min-h-[44px] focus:outline-none focus:ring-2 focus:ring-brand-moss/30"
+              className="w-full sm:w-72 font-mono text-sm border border-concept-deep/20 rounded-xl px-3.5 py-2.5 max-sm:min-h-[44px] focus:outline-none focus:ring-2 focus:ring-concept-green/30"
             />
             {verification?.checks?.nin?.status === 'verified' && verification?.verifiedName && (
               <p className="mt-1.5 font-sans text-[11px] text-emerald-700 font-semibold">
@@ -262,29 +262,29 @@ export default function IdentityVerificationCard() {
           </div>
 
           <div>
-            <span className="font-heading font-bold text-xs text-brand-moss uppercase tracking-wider block mb-1.5">
+            <span className="font-heading font-bold text-xs text-concept-deep uppercase tracking-wider block mb-1.5">
               Live selfie
             </span>
             <div className="flex flex-wrap items-center gap-3">
               {selfieDataUrl ? (
-                <img src={selfieDataUrl} alt="Your selfie preview" className="w-16 h-16 rounded-full object-cover border-2 border-brand-clay" />
+                <img src={selfieDataUrl} alt="Your selfie preview" className="w-16 h-16 rounded-full object-cover border-2 border-concept-green" />
               ) : (
-                <span className="w-16 h-16 rounded-full bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center">
-                  <Camera className="w-6 h-6 text-brand-moss/40" />
+                <span className="w-16 h-16 rounded-full bg-concept-green/5 border border-concept-deep/10 flex items-center justify-center">
+                  <Camera className="w-6 h-6 text-concept-deep/40" />
                 </span>
               )}
-              <label className="inline-flex items-center gap-1.5 py-2 px-3.5 max-sm:min-h-[44px] bg-white border border-brand-moss/25 text-brand-moss rounded-xl font-heading font-bold text-[11px] uppercase tracking-wider cursor-pointer hover:bg-brand-moss/5 transition-all">
+              <label className="inline-flex items-center gap-1.5 py-2 px-3.5 max-sm:min-h-[44px] bg-white border border-concept-deep/25 text-concept-deep rounded-xl font-heading font-bold text-[11px] uppercase tracking-wider cursor-pointer hover:bg-concept-green/5 transition-all">
                 <Camera className="w-3.5 h-3.5" /> {selfieDataUrl ? 'Retake selfie' : 'Take / choose selfie'}
                 <input type="file" accept="image/*" capture="user" className="hidden" onChange={onSelfieFile} />
               </label>
-              <span className="font-sans text-[11px] text-brand-charcoal/55 max-w-xs">
+              <span className="font-sans text-[11px] text-concept-ink/55 max-w-xs">
                 Face the camera in good light, no glasses or cap. The photo is sent for the check only and is not kept.
               </span>
             </div>
           </div>
 
           {notice && (
-            <p role="alert" className={`font-sans text-xs font-bold rounded-xl px-3 py-2 border ${notice.kind === 'error' ? 'text-red-800 bg-red-50 border-red-200' : 'text-brand-moss bg-brand-moss/5 border-brand-moss/15'}`}>
+            <p role="alert" className={`font-sans text-xs font-bold rounded-xl px-3 py-2 border ${notice.kind === 'error' ? 'text-red-800 bg-red-50 border-red-200' : 'text-concept-deep bg-concept-green/5 border-concept-deep/15'}`}>
               {notice.text}
             </p>
           )}
@@ -294,7 +294,7 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={!canRun || !ninDigitsOk}
               onClick={runNinCheck}
-              className="py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-brand-moss/30 text-brand-moss rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
+              className="py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-concept-deep/30 text-concept-deep rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-concept-green/5 transition-all"
             >
               {busy === 'nin' ? 'Checking…' : 'Check NIN only'}
             </button>
@@ -302,7 +302,7 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={!canRun || !ninDigitsOk || !selfieDataUrl}
               onClick={runSelfieChecks}
-              className="py-2.5 px-4 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-all shadow-xs"
+              className="py-2.5 px-4 max-sm:min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-all shadow-xs"
             >
               {busy === 'liveness' ? 'Checking liveness…' : busy === 'ninSelfie' ? 'Matching selfie…' : 'Verify selfie & match'}
             </button>
@@ -310,13 +310,13 @@ export default function IdentityVerificationCard() {
               type="button"
               disabled={Boolean(busy)}
               onClick={refreshStatus}
-              className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-brand-moss/15 text-brand-charcoal/70 rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-brand-moss/5 transition-all"
+              className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-white border border-concept-deep/15 text-concept-ink/70 rounded-xl font-heading font-bold text-xs uppercase tracking-wider disabled:opacity-40 hover:bg-concept-green/5 transition-all"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Refresh status
             </button>
           </div>
           {!consent && (
-            <p className="font-sans text-[11px] text-brand-charcoal/50">Tick the consent box to enable the check buttons.</p>
+            <p className="font-sans text-[11px] text-concept-ink/50">Tick the consent box to enable the check buttons.</p>
           )}
         </div>
       )}

@@ -133,8 +133,8 @@ export default function BankAccountForm({
     }
   };
 
-  const inputClass = 'w-full bg-white border border-brand-moss/10 rounded-xl px-3 py-3 min-h-[44px] focus:outline-none focus:border-brand-clay text-sm';
-  const labelClass = 'block text-[10px] text-brand-charcoal/50 uppercase font-bold mb-1 tracking-wider';
+  const inputClass = 'w-full bg-white border border-concept-deep/10 rounded-xl px-3 py-3 min-h-[44px] focus:outline-none focus:border-concept-green text-sm';
+  const labelClass = 'block text-[10px] text-concept-ink/50 uppercase font-bold mb-1 tracking-wider';
 
   return (
     <div className="space-y-3">
@@ -143,10 +143,10 @@ export default function BankAccountForm({
           <div className="flex items-start gap-2.5">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-heading font-bold text-sm text-brand-moss block">
+              <span className="font-heading font-bold text-sm text-concept-deep block">
                 {savedAccount.bankName || 'Bank account'} · {savedAccount.accountNumberMasked}
               </span>
-              <span className="font-sans text-xs text-brand-charcoal/70 block">
+              <span className="font-sans text-xs text-concept-ink/70 block">
                 {savedAccount.accountName} — name verified with the bank. Payouts go to this account.
               </span>
             </div>
@@ -154,7 +154,7 @@ export default function BankAccountForm({
           <button
             type="button"
             onClick={() => { setReplacing(true); setError(''); setNotice(''); }}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-brand-moss/20 bg-white font-heading font-bold text-[11px] uppercase tracking-wider text-brand-moss hover:border-brand-clay transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-concept-deep/20 bg-white font-heading font-bold text-[11px] uppercase tracking-wider text-concept-deep hover:border-concept-green transition-colors shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Replace
           </button>
@@ -162,8 +162,8 @@ export default function BankAccountForm({
       )}
 
       {showForm && (
-        <div className="border border-brand-moss/10 bg-brand-cream/10 p-4 rounded-2xl space-y-3">
-          <span className="font-mono text-[9px] text-brand-clay font-bold tracking-widest uppercase flex items-center gap-1.5">
+        <div className="border border-concept-deep/10 bg-concept-mist/10 p-4 rounded-2xl space-y-3">
+          <span className="font-mono text-[9px] text-concept-green font-bold tracking-widest uppercase flex items-center gap-1.5">
             <Landmark className="w-3.5 h-3.5" /> {savedAccount ? 'New Bank Account' : 'Bank Account for Payouts'}
           </span>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -197,8 +197,8 @@ export default function BankAccountForm({
           {isVerified && (
             <div className="border border-emerald-200 bg-emerald-50/70 rounded-xl px-4 py-3">
               <span className="font-sans text-[10px] uppercase tracking-wider font-bold text-emerald-700 block">Account name at the bank</span>
-              <span className="font-heading font-bold text-sm text-brand-moss block mt-0.5">{resolvedName}</span>
-              <span className="font-sans text-xs text-brand-charcoal/70 block mt-0.5">
+              <span className="font-heading font-bold text-sm text-concept-deep block mt-0.5">{resolvedName}</span>
+              <span className="font-sans text-xs text-concept-ink/70 block mt-0.5">
                 {mode === 'manage'
                   ? 'If this is your name, save the account — payouts will go here.'
                   : 'If this is your name, you are set — the account is saved when you submit your application.'}
@@ -219,7 +219,7 @@ export default function BankAccountForm({
                 type="button"
                 onClick={handleVerify}
                 disabled={verifying || accountNumber.length !== 10}
-                className="min-h-[44px] px-5 rounded-xl bg-brand-moss hover:bg-brand-clay disabled:bg-brand-charcoal/20 text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors"
+                className="min-h-[44px] px-5 rounded-xl bg-concept-green hover:bg-concept-deep disabled:bg-concept-ink/20 text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors"
               >
                 {verifying ? 'Verifying…' : 'Verify Account Name'}
               </button>
@@ -228,7 +228,7 @@ export default function BankAccountForm({
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="min-h-[44px] px-5 rounded-xl bg-brand-moss hover:bg-brand-clay disabled:bg-brand-charcoal/20 text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors"
+                className="min-h-[44px] px-5 rounded-xl bg-concept-green hover:bg-concept-deep disabled:bg-concept-ink/20 text-white font-heading font-bold uppercase text-[11px] tracking-wider transition-colors"
               >
                 {saving ? 'Saving…' : 'Save This Account'}
               </button>
@@ -237,13 +237,13 @@ export default function BankAccountForm({
               <button
                 type="button"
                 onClick={() => { setReplacing(false); setAccountNumber(''); setResolvedName(''); setResolvedFor(null); setError(''); }}
-                className="min-h-[44px] px-5 rounded-xl border border-brand-moss/20 bg-white font-heading font-bold uppercase text-[11px] tracking-wider text-brand-moss transition-colors"
+                className="min-h-[44px] px-5 rounded-xl border border-concept-deep/20 bg-white font-heading font-bold uppercase text-[11px] tracking-wider text-concept-deep transition-colors"
               >
                 Keep Current Account
               </button>
             )}
           </div>
-          <p className="font-sans text-[11px] text-brand-charcoal/55 leading-relaxed">
+          <p className="font-sans text-[11px] text-concept-ink/55 leading-relaxed">
             We confirm the account name with your bank before saving — an account that cannot be verified is never saved, and payouts are only ever sent to the account on file.
           </p>
         </div>

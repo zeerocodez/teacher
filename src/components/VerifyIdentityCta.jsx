@@ -58,14 +58,14 @@ export default function VerifyIdentityCta() {
   }
 
   return (
-    <div className="bg-white border border-brand-moss/15 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="bg-white border border-concept-deep/15 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-brand-moss/5 border border-brand-moss/10 flex items-center justify-center shrink-0 mt-0.5">
-          <ShieldCheck className="w-5 h-5 text-brand-clay" />
+        <div className="w-10 h-10 rounded-xl bg-concept-green/5 border border-concept-deep/10 flex items-center justify-center shrink-0 mt-0.5">
+          <ShieldCheck className="w-5 h-5 text-concept-green" />
         </div>
         <div>
-          <span className="font-heading font-bold text-sm text-brand-moss">Verify Your Identity</span>
-          <p className="font-sans text-xs text-brand-charcoal/70 mt-1 leading-relaxed max-w-2xl">
+          <span className="font-heading font-bold text-sm text-concept-deep">Verify Your Identity</span>
+          <p className="font-sans text-xs text-concept-ink/70 mt-1 leading-relaxed max-w-2xl">
             Confirm your government identity once — a National Identification Number (NIN) check plus a live
             selfie. When it passes, your <strong>Government ID</strong> grade criterion is met automatically, with
             no document upload needed. Your NIN and selfie are used only for the check and are never stored.
@@ -75,7 +75,7 @@ export default function VerifyIdentityCta() {
       <button
         type="button"
         onClick={() => scrollToVerificationCard()}
-        className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
+        className="inline-flex items-center gap-1.5 py-2.5 px-4 max-sm:min-h-[44px] bg-concept-green hover:bg-concept-deep text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider shrink-0 transition-all shadow-xs"
       >
         Verify Your Identity <ChevronRight className="w-3.5 h-3.5" />
       </button>

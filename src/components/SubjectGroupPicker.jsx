@@ -27,7 +27,7 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
       type="button"
       onClick={() => onToggle(s)}
       aria-label={`Remove ${s}`}
-      className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl border border-brand-clay bg-brand-clay/5 text-brand-charcoal font-sans text-xs font-bold transition-all"
+      className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl border border-concept-green bg-concept-gold/5 text-concept-ink font-sans text-xs font-bold transition-all"
     >
       {s}
       <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -40,7 +40,7 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
         const groupSelected = group.subjects.filter((s) => selected.includes(s));
         const open = openGroup === group.id;
         return (
-          <div key={group.id} className="border border-brand-moss/10 rounded-2xl bg-white/60 overflow-hidden">
+          <div key={group.id} className="border border-concept-deep/10 rounded-2xl bg-white/60 overflow-hidden">
             <button
               type="button"
               id={`${idPrefix}-${group.id}-button`}
@@ -49,12 +49,12 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
               onClick={() => setOpenGroup(open ? null : group.id)}
               className="w-full min-h-[44px] flex items-center justify-between gap-3 px-4 py-2.5 text-left"
             >
-              <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/60 font-bold">{group.label}</span>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-concept-ink/60 font-bold">{group.label}</span>
               <span className="inline-flex items-center gap-2 shrink-0">
-                <span className="font-sans text-[11px] text-brand-charcoal/60">
+                <span className="font-sans text-[11px] text-concept-ink/60">
                   {groupSelected.length > 0 ? `${groupSelected.length} selected` : 'None selected'}
                 </span>
-                <ChevronDown className={`w-4 h-4 text-brand-charcoal/50 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <ChevronDown className={`w-4 h-4 text-concept-ink/50 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
               </span>
             </button>
 
@@ -69,18 +69,18 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
                 id={`${idPrefix}-${group.id}-panel`}
                 role="group"
                 aria-labelledby={`${idPrefix}-${group.id}-button`}
-                className="border-t border-brand-moss/10 divide-y divide-brand-moss/5"
+                className="border-t border-concept-deep/10 divide-y divide-concept-deep/5"
               >
                 {group.subjects.map((s) => (
                   <label
                     key={s}
-                    className="flex items-center gap-3 min-h-[44px] px-4 py-2 cursor-pointer font-sans text-xs text-brand-charcoal hover:bg-brand-moss/5"
+                    className="flex items-center gap-3 min-h-[44px] px-4 py-2 cursor-pointer font-sans text-xs text-concept-ink hover:bg-concept-green/5"
                   >
                     <input
                       type="checkbox"
                       checked={selected.includes(s)}
                       onChange={() => onToggle(s)}
-                      className="w-4 h-4 shrink-0 accent-brand-clay"
+                      className="w-4 h-4 shrink-0 accent-concept-gold"
                     />
                     <span className={selected.includes(s) ? 'font-bold' : ''}>{s}</span>
                   </label>
@@ -93,7 +93,7 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
 
       {customSelected.length > 0 && (
         <div>
-          <span className="font-mono text-[10px] uppercase tracking-widest text-brand-charcoal/50 font-bold block mb-2">Other subjects</span>
+          <span className="font-mono text-[10px] uppercase tracking-widest text-concept-ink/50 font-bold block mb-2">Other subjects</span>
           <div className="flex flex-wrap gap-2">
             {customSelected.map(chip)}
           </div>

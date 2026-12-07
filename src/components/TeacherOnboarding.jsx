@@ -690,33 +690,33 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
   const chipClass = (active) => `min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
     active
-      ? 'border-brand-clay bg-brand-clay/5 text-brand-charcoal font-bold'
-      : 'border-brand-moss/10 bg-white text-brand-charcoal/70 hover:border-brand-moss/20'
+      ? 'border-concept-green bg-concept-gold/5 text-concept-ink font-bold'
+      : 'border-concept-deep/10 bg-white text-concept-ink/70 hover:border-concept-deep/20'
   }`;
-  const inputClass = "w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm";
-  const labelClass = "font-heading font-bold text-xs uppercase tracking-wider text-brand-moss block mb-2";
+  const inputClass = "w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm";
+  const labelClass = "font-heading font-bold text-xs uppercase tracking-wider text-concept-deep block mb-2";
 
   return (
-    <section className="relative py-28 px-6 md:px-16 lg:px-24 bg-brand-cream min-h-screen flex items-center justify-center">
+    <section className="relative py-28 px-6 md:px-16 lg:px-24 bg-concept-mist min-h-screen flex items-center justify-center">
       {onBack && (
         <button
           onClick={onBack}
-          className="absolute top-6 left-6 sm:left-12 py-2.5 px-5 bg-white/90 hover:bg-white backdrop-blur-md text-brand-moss font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-brand-moss/10 shadow-md transition-all"
+          className="absolute top-6 left-6 sm:left-12 py-2.5 px-5 bg-white/90 hover:bg-white backdrop-blur-md text-concept-deep font-sans font-bold text-xs uppercase tracking-wider rounded-full flex items-center gap-2 border border-concept-deep/10 shadow-md transition-all"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>
       )}
-      <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] w-full max-w-2xl p-8 md:p-12 shadow-2xl relative overflow-y-auto max-h-[85vh]">
+      <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] w-full max-w-2xl p-8 md:p-12 shadow-2xl relative overflow-y-auto max-h-[85vh]">
 
         {/* Application progress — the Tuteria shape: stages + % complete,
             computed with the server's own derivation. */}
-        <div className="mb-8 border-b border-brand-moss/5 pb-6">
+        <div className="mb-8 border-b border-concept-deep/5 pb-6">
           <div className="flex items-center justify-between gap-3 mb-3">
-            <span className="font-heading font-bold text-sm text-brand-moss">Your application progress</span>
-            <span className="font-mono text-xs font-bold text-brand-clay">{formProgress.percent}% complete</span>
+            <span className="font-heading font-bold text-sm text-concept-deep">Your application progress</span>
+            <span className="font-mono text-xs font-bold text-concept-green">{formProgress.percent}% complete</span>
           </div>
-          <div className="w-full bg-brand-moss/10 rounded-full h-2 overflow-hidden">
-            <div className="bg-brand-clay h-2 rounded-full transition-all duration-500" style={{ width: `${formProgress.percent}%` }} />
+          <div className="w-full bg-concept-green/10 rounded-full h-2 overflow-hidden">
+            <div className="bg-concept-green h-2 rounded-full transition-all duration-500" style={{ width: `${formProgress.percent}%` }} />
           </div>
           <div className="flex justify-between items-start mt-5">
             {STEP_LABELS.map((label, i) => {
@@ -725,17 +725,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 <div key={label} className="flex items-center gap-2">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
                     step === s
-                      ? 'bg-brand-moss text-white shadow-md'
+                      ? 'bg-concept-green text-white shadow-md'
                       : step > s
-                      ? 'bg-brand-clay text-white'
-                      : 'bg-brand-moss/5 border border-brand-moss/10 text-brand-moss/40'
+                      ? 'bg-concept-deep text-white'
+                      : 'bg-concept-green/5 border border-concept-deep/10 text-concept-deep/40'
                   }`}>
                     {s}
                   </div>
-                  <span className={`hidden lg:inline font-mono text-[9px] uppercase tracking-wider ${step === s ? 'text-brand-moss font-bold' : 'text-brand-moss/45'}`}>
+                  <span className={`hidden lg:inline font-mono text-[9px] uppercase tracking-wider ${step === s ? 'text-concept-deep font-bold' : 'text-concept-deep/45'}`}>
                     {label}
                   </span>
-                  {s < TOTAL_STEPS && <div className="hidden lg:block w-4 h-px bg-brand-moss/10" />}
+                  {s < TOTAL_STEPS && <div className="hidden lg:block w-4 h-px bg-concept-green/10" />}
                 </div>
               );
             })}
@@ -749,7 +749,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         )}
 
         {!recordLoaded && !recordLoadError && (
-          <div className="bg-brand-moss/5 border border-brand-moss/10 text-brand-moss text-xs py-3 px-4 rounded-xl mb-6 font-sans">
+          <div className="bg-concept-green/5 border border-concept-deep/10 text-concept-deep text-xs py-3 px-4 rounded-xl mb-6 font-sans">
             Loading the details you saved at sign-up…
           </div>
         )}
@@ -760,7 +760,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <button
               type="button"
               onClick={() => { setRecordLoadError(false); loadPersistedRecord(); }}
-              className="shrink-0 py-1.5 px-4 rounded-full bg-brand-moss text-white font-heading font-bold text-[10px] uppercase tracking-wider"
+              className="shrink-0 py-1.5 px-4 rounded-full bg-concept-green text-white font-heading font-bold text-[10px] uppercase tracking-wider"
             >
               Retry
             </button>
@@ -771,9 +771,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 1 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 1 of 5 · ~2 mins</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Personal information</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Tell us about yourself. This information will be displayed publicly on your teacher profile page.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 1 of 5 · ~2 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Personal information</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Tell us about yourself. This information will be displayed publicly on your teacher profile page.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -792,17 +792,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 <div>
                   <label className={labelClass}>Public Username</label>
                   <div className="relative flex items-center">
-                    <span className="absolute left-4 font-mono text-brand-charcoal/40">@</span>
+                    <span className="absolute left-4 font-mono text-concept-ink/40">@</span>
                     <input
                       type="text"
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                      className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-8 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-mono"
+                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-8 pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-mono"
                       placeholder="adebayo-maths"
                     />
                   </div>
-                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Your profile URL: eduvistar.com/teacher/{username || 'username'}</span>
+                  <span className="text-[10px] text-concept-ink/40 mt-1 block px-1">Your profile URL: eduvistar.com/teacher/{username || 'username'}</span>
                 </div>
               </div>
 
@@ -832,7 +832,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                 </div>
                 <div>
                   <label className={labelClass}>Social / Professional Profiles (optional)</label>
-                  <p className="text-[10px] text-brand-charcoal/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — add any you have; none is required.</p>
+                  <p className="text-[10px] text-concept-ink/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — add any you have; none is required.</p>
                   <div className="space-y-2">
                     <input
                       type="url"
@@ -872,7 +872,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               <div>
                 <label className={labelClass}>Profile Photo — a clear headshot, good light</label>
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full overflow-hidden border border-brand-moss/20 shrink-0">
+                  <div className="w-12 h-12 rounded-full overflow-hidden border border-concept-deep/20 shrink-0">
                     <img
                       src={getTeacherAvatar(avatar, name || currentUser?.displayName)}
                       alt="Avatar Preview"
@@ -886,9 +886,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       accept="image/*"
                       onChange={(e) => handleFileUpload(e, 'image', setAvatar)}
                       disabled={uploadingState.type === 'image'}
-                      className="w-full max-w-full max-sm:min-h-[44px] text-xs text-brand-charcoal/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-moss/5 file:text-brand-moss hover:file:bg-brand-moss/10"
+                      className="w-full max-w-full max-sm:min-h-[44px] text-xs text-concept-ink/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-concept-green/5 file:text-concept-deep hover:file:bg-concept-green/10"
                     />
-                    {uploadingState.type === 'image' && <span className="text-xs text-brand-clay ml-2">Uploading... {uploadingState.progress}%</span>}
+                    {uploadingState.type === 'image' && <span className="text-xs text-concept-green ml-2">Uploading... {uploadingState.progress}%</span>}
                   </div>
                 </div>
               </div>
@@ -900,19 +900,19 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 2 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 2 of 5 · ~1 min</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Tutoring location</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Where you teach from, and how you deliver lessons.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 2 of 5 · ~1 min</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Tutoring location</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Where you teach from, and how you deliver lessons.</p>
             </div>
 
             <div className="space-y-6 font-sans text-xs">
               <div>
                 <label className={labelClass}>Lesson Delivery Modes</label>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                <p className="font-sans text-[11px] text-concept-ink/60 mb-3">
                   Choose how you wish to deliver lessons. If you do not choose in-person home tutoring, you will not be matched for home visits.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-concept-gold/5 border-concept-green' : 'bg-white border-concept-deep/10'}`}>
                     <input
                       type="checkbox"
                       checked={lessonModes.includes('online')}
@@ -923,15 +923,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                           setLessonModes(prev => prev.filter(m => m !== 'online'));
                         }
                       }}
-                      className="mt-0.5 accent-brand-clay"
+                      className="mt-0.5 accent-concept-gold"
                     />
                     <div>
-                      <span className="font-heading font-bold text-xs text-brand-moss block">💻 Online Virtual Classes</span>
-                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Live 1-on-1 video lessons via EduVistar Classroom / Zoom for students globally.</span>
+                      <span className="font-heading font-bold text-xs text-concept-deep block">💻 Online Virtual Classes</span>
+                      <span className="text-[10px] text-concept-ink/65 block mt-0.5">Live 1-on-1 video lessons via EduVistar Classroom / Zoom for students globally.</span>
                     </div>
                   </label>
 
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-brand-clay/5 border-brand-clay' : 'bg-white border-brand-moss/10'}`}>
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-concept-gold/5 border-concept-green' : 'bg-white border-concept-deep/10'}`}>
                     <input
                       type="checkbox"
                       checked={lessonModes.includes('home')}
@@ -942,11 +942,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                           setLessonModes(prev => prev.filter(m => m !== 'home'));
                         }
                       }}
-                      className="mt-0.5 accent-brand-clay"
+                      className="mt-0.5 accent-concept-gold"
                     />
                     <div>
-                      <span className="font-heading font-bold text-xs text-brand-moss block">🏡 In-Person Home Tutoring</span>
-                      <span className="text-[10px] text-brand-charcoal/65 block mt-0.5">Physical visits to student residences in your local city.</span>
+                      <span className="font-heading font-bold text-xs text-concept-deep block">🏡 In-Person Home Tutoring</span>
+                      <span className="text-[10px] text-concept-ink/65 block mt-0.5">Physical visits to student residences in your local city.</span>
                     </div>
                   </label>
                 </div>
@@ -962,7 +962,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     className={inputClass}
                     placeholder="e.g. Lagos, Abuja"
                   />
-                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Separate cities with commas.</span>
+                  <span className="text-[10px] text-concept-ink/40 mt-1 block px-1">Separate cities with commas.</span>
                 </div>
                 <div>
                   <label className={labelClass}>Neighbourhoods (for home lessons)</label>
@@ -973,7 +973,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     className={inputClass}
                     placeholder="e.g. Lekki, Ikoyi, Ikeja"
                   />
-                  <span className="text-[10px] text-brand-charcoal/40 mt-1 block px-1">Separate neighbourhoods with commas.</span>
+                  <span className="text-[10px] text-concept-ink/40 mt-1 block px-1">Separate neighbourhoods with commas.</span>
                 </div>
               </div>
 
@@ -999,9 +999,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 3 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 3 of 5 · ~3 mins</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Your qualifications</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Answer in your own words — we verify teachers by their answers and their video, never by uploaded documents, which can be faked.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 3 of 5 · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Your qualifications</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Answer in your own words — we verify teachers by their answers and their video, never by uploaded documents, which can be faked.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -1018,7 +1018,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   placeholder="e.g. 7"
                   className={inputClass}
                 />
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                <p className="font-sans text-[11px] text-concept-ink/60 mt-2">
                   Your total years of teaching experience. This is required — your application cannot be completed without it.
                 </p>
               </div>
@@ -1060,7 +1060,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     );
                   })}
                 </div>
-                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                <p className="mt-3 font-sans text-[11px] text-concept-ink/55">
                   Pick every exam you prepare students for. In the next sections you will also say, for each subject you teach, how you are qualified to teach it.
                 </p>
               </div>
@@ -1072,9 +1072,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 4 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 4 of 5 · ~2 mins</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Tutoring profile</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Your bio, your rates and when you teach — the profile parents book from.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 4 of 5 · ~2 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Tutoring profile</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Your bio, your rates and when you teach — the profile parents book from.</p>
             </div>
 
             <div className="space-y-6 font-sans text-xs">
@@ -1086,18 +1086,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Describe your qualifications, teaching methodology, and tutoring experiences..."
-                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-28 resize-none text-sm leading-relaxed"
+                  className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-28 resize-none text-sm leading-relaxed"
                 />
                 <div className="flex items-center justify-between mt-1.5">
-                  <span className="font-sans text-[11px] text-brand-charcoal/55">
+                  <span className="font-sans text-[11px] text-concept-ink/55">
                     Parents read this on your public profile. Bios under {MIN_BIO_CHARS} characters are not listed in the marketplace; the maximum is {MAX_BIO_CHARS} characters.
                   </span>
-                  <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) && isBioWithinMax(bio) ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                  <span className={`font-mono text-[11px] font-bold ${isBioValid(bio) && isBioWithinMax(bio) ? 'text-emerald-700' : 'text-concept-green'}`}>
                     {bioLength(bio)} / {MAX_BIO_CHARS}
                   </span>
                 </div>
                 {!isBioWithinMax(bio) && (
-                  <p className="font-sans text-[11px] text-brand-clay mt-1">{bioTooLongMessage(bio)}</p>
+                  <p className="font-sans text-[11px] text-concept-green mt-1">{bioTooLongMessage(bio)}</p>
                 )}
               </div>
 
@@ -1107,7 +1107,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="absolute left-0 bg-transparent text-brand-moss font-heading font-bold pl-3 pr-2 py-3 focus:outline-none border-r border-brand-moss/10"
+                    className="absolute left-0 bg-transparent text-concept-deep font-heading font-bold pl-3 pr-2 py-3 focus:outline-none border-r border-concept-deep/10"
                   >
                     <option value="NGN">₦ NGN</option>
                     <option value="USD">$ USD</option>
@@ -1118,12 +1118,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     required
                     value={rate}
                     onChange={(e) => setRate(e.target.value)}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-bold"
+                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
                   />
-                  <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
+                  <span className="absolute right-4 font-sans text-2xs text-concept-ink/50">/ hour</span>
                 </div>
                 {Number(rate) > 0 && formatNgnRateInUsd(Math.round(Number(rate) * 100), fx?.usdPerNgn) && (
-                  <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2">
+                  <p className="font-sans text-[11px] text-concept-ink/60 mt-2">
                     Your ₦ rate is {formatNgnRateInUsd(Math.round(Number(rate) * 100), fx?.usdPerNgn)} per hour at the platform rate.
                   </p>
                 )}
@@ -1132,7 +1132,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               <div>
                 <label className={labelClass}>International Rate (USD) — Optional</label>
                 <div className="relative flex items-center">
-                  <span className="absolute left-0 text-brand-moss font-heading font-bold pl-3 pr-2 py-3 border-r border-brand-moss/10">$ USD</span>
+                  <span className="absolute left-0 text-concept-deep font-heading font-bold pl-3 pr-2 py-3 border-r border-concept-deep/10">$ USD</span>
                   <input
                     type="number"
                     min="0"
@@ -1140,29 +1140,29 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     value={rateUsd}
                     onChange={(e) => setRateUsd(e.target.value)}
                     placeholder="e.g. 20"
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm font-bold"
+                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
                   />
-                  <span className="absolute right-4 font-sans text-2xs text-brand-charcoal/50">/ hour</span>
+                  <span className="absolute right-4 font-sans text-2xs text-concept-ink/50">/ hour</span>
                 </div>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mt-2 leading-relaxed">
+                <p className="font-sans text-[11px] text-concept-ink/60 mt-2 leading-relaxed">
                   Parents outside Nigeria see and are charged this rate. You are still paid in ₦ — the rate is converted at booking at the platform rate{Number(rateUsd) > 0 && usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100), fx?.usdPerNgn) ? <> (your rate above is ≈ ₦{Math.round(usdMinorToNgnMinor(Math.round(Number(rateUsd) * 100), fx?.usdPerNgn) / 100).toLocaleString('en-US')}/hr)</> : ''}. Leave it blank to charge every parent your ₦ rate.
                 </p>
-                <p className="font-sans text-[11px] text-brand-moss bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3 py-2 mt-2 leading-relaxed">
+                <p className="font-sans text-[11px] text-concept-deep bg-concept-green/5 border border-concept-deep/10 rounded-xl px-3 py-2 mt-2 leading-relaxed">
                   {USD_RATE_BENCHMARK_HINT}
                 </p>
               </div>
 
               <div>
                 <label className={labelClass}>Weekly Booking Hours Calendar</label>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-4">
+                <p className="font-sans text-[11px] text-concept-ink/60 mb-4">
                   Select the times you are available to start a lesson for each day of the week. Every lesson lasts one hour.
                 </p>
-                <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-brand-moss/10 rounded-2xl p-4 bg-brand-cream/10">
+                <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-concept-deep/10 rounded-2xl p-4 bg-concept-mist/10">
                   {daysOfWeek.map(day => {
                     const selectedHours = availability[day] || [];
                     return (
-                      <div key={day} className="border-b border-brand-moss/5 pb-3 last:border-b-0 last:pb-0">
-                        <span className="font-heading font-bold text-xs text-brand-moss block mb-2">{day}</span>
+                      <div key={day} className="border-b border-concept-deep/5 pb-3 last:border-b-0 last:pb-0">
+                        <span className="font-heading font-bold text-xs text-concept-deep block mb-2">{day}</span>
                         <div className="flex flex-wrap gap-1.5">
                           {quickSlots.map(hour => {
                             const isSelected = selectedHours.includes(hour);
@@ -1173,8 +1173,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                                 onClick={() => toggleSlot(day, hour)}
                                 className={`py-1.5 px-3 rounded-lg border text-[10px] font-mono tracking-tight transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
                                   isSelected
-                                    ? 'bg-brand-clay text-white border-brand-clay font-bold shadow-sm'
-                                    : 'bg-white border-brand-moss/10 text-brand-charcoal/70 hover:border-brand-moss/30'
+                                    ? 'bg-concept-green text-white border-concept-green font-bold shadow-sm'
+                                    : 'bg-white border-concept-deep/10 text-concept-ink/70 hover:border-concept-deep/30'
                                 }`}
                               >
                                 {hour}
@@ -1206,7 +1206,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     );
                   })}
                 </div>
-                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                <p className="mt-3 font-sans text-[11px] text-concept-ink/55">
                   Optional — pick the exact classes you teach. Parents searching by a child's class find you by these; leave blank and your stages still apply.
                 </p>
               </div>
@@ -1243,14 +1243,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   their country yet — nothing about the application
                   itself turns on it. */}
               <div>
-                <label className={labelClass}>Payout Bank Account <span className="font-sans normal-case tracking-normal text-brand-charcoal/50">(optional — or add it later from your dashboard)</span></label>
+                <label className={labelClass}>Payout Bank Account <span className="font-sans normal-case tracking-normal text-concept-ink/50">(optional — or add it later from your dashboard)</span></label>
                 {nonNigerianTeacher ? (
-                  <p className="font-sans text-[11px] text-brand-charcoal/70 leading-relaxed bg-brand-moss/5 border border-brand-moss/10 rounded-xl px-3.5 py-3">
+                  <p className="font-sans text-[11px] text-concept-ink/70 leading-relaxed bg-concept-green/5 border border-concept-deep/10 rounded-xl px-3.5 py-3">
                     Payouts to bank accounts outside Nigeria are being set up and are not live yet, so there are no payout details to add for your country today. Teachers in Nigeria are paid to a Nigerian bank account. You can complete your application as normal — payouts for your country begin once they are live.
                   </p>
                 ) : (
                   <>
-                    <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                    <p className="font-sans text-[11px] text-concept-ink/60 mb-3">
                       The bank account your lesson payouts are sent to. We confirm the account name with your bank before saving it.
                     </p>
                     <BankAccountForm
@@ -1270,9 +1270,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 5 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 1 · Section 5 of 5 · ~3 mins</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Add your subjects</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Select the disciplines and academic levels you specialize in instructing — and say how you are qualified for each subject.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 5 of 5 · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Add your subjects</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Select the disciplines and academic levels you specialize in instructing — and say how you are qualified for each subject.</p>
             </div>
 
             <div className="space-y-6 font-sans text-xs">
@@ -1288,7 +1288,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     placeholder="Other subject (e.g. Tech Skills)"
                     value={customSubjectInput}
                     onChange={(e) => setCustomSubjectInput(e.target.value)}
-                    className="flex-1 bg-brand-cream/30 border border-brand-moss/10 rounded-xl px-3 py-2 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay"
+                    className="flex-1 bg-concept-mist/30 border border-concept-deep/10 rounded-xl px-3 py-2 text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                   />
                   <button
                     type="button"
@@ -1301,7 +1301,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                         setCustomSubjectInput('');
                       }
                     }}
-                    className="py-2 px-4 bg-brand-moss hover:bg-brand-clay text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
+                    className="py-2 px-4 bg-concept-green hover:bg-concept-deep text-white rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all"
                   >
                     Add
                   </button>
@@ -1311,13 +1311,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               {selectedSubjects.length > 0 && (
                 <div>
                   <label className={labelClass}>How are you qualified to teach each subject?</label>
-                  <p className="font-sans text-[11px] text-brand-charcoal/60 mb-3">
+                  <p className="font-sans text-[11px] text-concept-ink/60 mb-3">
                     For each subject: a degree, a certification, or your years teaching it. These answers are part of your verification.
                   </p>
                   <div className="space-y-3">
                     {selectedSubjects.map(s => (
                       <div key={s}>
-                        <span className="font-heading font-bold text-[11px] text-brand-moss block mb-1">{s}</span>
+                        <span className="font-heading font-bold text-[11px] text-concept-deep block mb-1">{s}</span>
                         <input
                           type="text"
                           value={subjectQualifications[s] || ''}
@@ -1358,7 +1358,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     </button>
                   ))}
                 </div>
-                <p className="mt-3 font-sans text-[11px] text-brand-charcoal/55">
+                <p className="mt-3 font-sans text-[11px] text-concept-ink/55">
                   Pick every school system you can teach. If yours is not listed, choose "Other".
                 </p>
               </div>
@@ -1370,15 +1370,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 6 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 2 · Interview Process · ~3 mins</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">The interview</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">Well done — you are almost there. Answer one question in writing and submit your intro video to complete your application.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 2 · Interview Process · ~3 mins</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">The interview</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Well done — you are almost there. Answer one question in writing and submit your intro video to complete your application.</p>
             </div>
 
             <div className="space-y-6 font-sans text-xs">
               <div>
                 <label className={labelClass}>Interview Question</label>
-                <p className="font-sans text-sm text-brand-charcoal/85 leading-relaxed bg-brand-cream/50 border border-brand-moss/10 rounded-xl px-4 py-3">
+                <p className="font-sans text-sm text-concept-ink/85 leading-relaxed bg-concept-mist/50 border border-concept-deep/10 rounded-xl px-4 py-3">
                   {INTERVIEW_QUESTION}
                 </p>
                 <textarea
@@ -1386,13 +1386,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   value={interviewAnswer}
                   onChange={(e) => setInterviewAnswer(e.target.value.slice(0, MAX_INTERVIEW_ANSWER_CHARS))}
                   placeholder="Write your answer here — your story, in your own words…"
-                  className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-xl p-4 text-brand-charcoal focus:outline-none focus:border-brand-clay h-36 resize-none text-sm leading-relaxed mt-3"
+                  className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-36 resize-none text-sm leading-relaxed mt-3"
                 />
                 <div className="flex items-center justify-between mt-1.5">
-                  <span className="font-sans text-[11px] text-brand-charcoal/55">
+                  <span className="font-sans text-[11px] text-concept-ink/55">
                     At least {MIN_INTERVIEW_ANSWER_CHARS} characters — a real story, not a sentence.
                   </span>
-                  <span className={`font-mono text-[11px] font-bold ${!interviewTooShort ? 'text-emerald-700' : 'text-brand-clay'}`}>
+                  <span className={`font-mono text-[11px] font-bold ${!interviewTooShort ? 'text-emerald-700' : 'text-concept-green'}`}>
                     {interviewAnswer.trim().length} / {MIN_INTERVIEW_ANSWER_CHARS}+
                   </span>
                 </div>
@@ -1400,21 +1400,21 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
               <div>
                 <label className={labelClass}>Intro Video — YouTube Link</label>
-                <div className="mb-3 rounded-xl bg-brand-cream/50 border border-brand-moss/10 px-4 py-3 text-[12px] leading-relaxed text-brand-charcoal/80">
+                <div className="mb-3 rounded-xl bg-concept-mist/50 border border-concept-deep/10 px-4 py-3 text-[12px] leading-relaxed text-concept-ink/80">
                   {INTRO_VIDEO_BRIEF}
                 </div>
-                <p className="font-sans text-[11px] text-brand-charcoal/60 mb-2">
+                <p className="font-sans text-[11px] text-concept-ink/60 mb-2">
                   Record your video, upload it to YouTube, then paste the link here.
                 </p>
                 <div className="relative flex items-center">
-                  <span className="font-sans font-bold text-[10px] uppercase text-brand-charcoal/40 bg-brand-cream/30 border border-brand-moss/10 px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
+                  <span className="font-sans font-bold text-[10px] uppercase text-concept-ink/40 bg-concept-mist/30 border border-concept-deep/10 px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
                   <input
                     type="url"
                     placeholder="https://www.youtube.com/watch?v=…"
                     value={introVideoYoutubeUrl}
                     onChange={(e) => setIntroVideoYoutubeUrl(e.target.value)}
                     aria-invalid={youtubeInvalid}
-                    className="w-full bg-brand-cream/30 border border-brand-moss/10 rounded-r-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-brand-clay text-sm"
+                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-r-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
                 {youtubeInvalid && (
@@ -1422,7 +1422,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     {youtubeVerdict.error}
                   </p>
                 )}
-                <label className="flex items-start gap-2 text-[11px] text-brand-charcoal/75 cursor-pointer mt-3">
+                <label className="flex items-start gap-2 text-[11px] text-concept-ink/75 cursor-pointer mt-3">
                   <input type="checkbox" checked={videoStandardDeclared} onChange={(e) => setVideoStandardDeclared(e.target.checked)} className="mt-0.5" />
                   <span>I confirm my video follows the brief: within 2 minutes, camera on a tripod or stable support (not hand-held), and it introduces me — my name, experience, where I am from, what makes me unique, and how I will create an extraordinary learning experience.</span>
                 </label>
@@ -1435,9 +1435,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         {step === 7 && (
           <div className="space-y-6 animate-fade-up">
             <div>
-              <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">Stage 3 · The Course Option</span>
-              <h2 className="font-heading font-bold text-2xl text-brand-moss">Review & submit</h2>
-              <p className="font-sans text-xs text-brand-charcoal/70 mt-1">One last look — then your application goes in for approval.</p>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 3 · The Course Option</span>
+              <h2 className="font-heading font-bold text-2xl text-concept-deep">Review & submit</h2>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">One last look — then your application goes in for approval.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -1445,9 +1445,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
                 <div className="flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-amber-600" />
-                  <span className="font-heading font-bold text-sm text-brand-moss">Become a Grade A teacher — the Academy course</span>
+                  <span className="font-heading font-bold text-sm text-concept-deep">Become a Grade A teacher — the Academy course</span>
                 </div>
-                <p className="font-sans text-xs text-brand-charcoal/75 leading-relaxed mt-2">
+                <p className="font-sans text-xs text-concept-ink/75 leading-relaxed mt-2">
                   Submitting this application makes you a <b>Grade B</b> teacher once approved. The only step up is the
                   EduVistar Academy course (₦50,000 certification): complete it and you become <b>Grade A</b> — the
                   highest grade. It is optional, it never blocks your bookings as Grade B, and you can take it any
@@ -1459,20 +1459,20 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               {/* Review summary — the application's own stages, honestly stated. */}
-              <div className="bg-brand-moss/5 border border-brand-moss/10 rounded-2xl p-5 space-y-3 text-brand-moss leading-relaxed">
-                <div className="flex items-center gap-2 border-b border-brand-moss/5 pb-2">
-                  <ShieldCheck className="w-5 h-5 text-brand-clay" />
+              <div className="bg-concept-green/5 border border-concept-deep/10 rounded-2xl p-5 space-y-3 text-concept-deep leading-relaxed">
+                <div className="flex items-center gap-2 border-b border-concept-deep/5 pb-2">
+                  <ShieldCheck className="w-5 h-5 text-concept-green" />
                   <span className="font-heading font-bold text-sm">Application Summary — {formProgress.percent}% complete</span>
                 </div>
                 <ul className="space-y-1.5">
                   {formProgress.stages.map(s => (
                     <li key={s.key} className="flex items-start gap-2 text-xs">
-                      <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-brand-clay font-bold'}>{s.met ? '✓' : '○'}</span>
-                      <span className="text-brand-charcoal/85"><b>{s.label}</b> — {s.met ? 'complete' : 'still outstanding'}</span>
+                      <span aria-hidden="true" className={s.met ? 'text-emerald-600 font-bold' : 'text-concept-green font-bold'}>{s.met ? '✓' : '○'}</span>
+                      <span className="text-concept-ink/85"><b>{s.label}</b> — {s.met ? 'complete' : 'still outstanding'}</span>
                     </li>
                   ))}
                 </ul>
-                <div className="text-[11px] grid grid-cols-2 gap-y-2 gap-x-4 pt-2 border-t border-brand-moss/5">
+                <div className="text-[11px] grid grid-cols-2 gap-y-2 gap-x-4 pt-2 border-t border-concept-deep/5">
                   <div>Tutor Name: <b>{name}</b></div>
                   <div>Hourly rate: <b>₦{rate}/hr</b></div>
                   <div>International rate: <b>{Number(rateUsd) > 0 ? `$${Number(rateUsd).toLocaleString('en-US')}/hr` : 'Not set — ₦ rate applies to everyone'}</b></div>
@@ -1481,20 +1481,20 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               {/* Legal Terms Checkbox */}
-              <div className="flex items-start gap-3 bg-brand-cream/10 border border-brand-moss/10 rounded-2xl p-4 mt-4 font-sans text-xs">
+              <div className="flex items-start gap-3 bg-concept-mist/10 border border-concept-deep/10 rounded-2xl p-4 mt-4 font-sans text-xs">
                 <input
                   type="checkbox"
                   id="agreeToTerms"
                   checked={agreedToTerms}
                   onChange={(e) => setAgreedToTerms(e.target.checked)}
-                  className="mt-0.5 cursor-pointer accent-brand-clay w-4 h-4 shrink-0"
+                  className="mt-0.5 cursor-pointer accent-concept-gold w-4 h-4 shrink-0"
                 />
-                <label htmlFor="agreeToTerms" className="cursor-pointer text-brand-charcoal/80 select-none">
+                <label htmlFor="agreeToTerms" className="cursor-pointer text-concept-ink/80 select-none">
                   I agree to the{" "}
                   <button
                     type="button"
                     onClick={() => setIsAgreementOpen(true)}
-                    className="text-brand-clay font-bold underline hover:text-brand-moss transition-colors"
+                    className="text-concept-green font-bold underline hover:text-concept-deep transition-colors"
                   >
                     Tutor Independent Contractor Agreement
                   </button>
@@ -1525,12 +1525,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         )}
 
         {/* Footer Navigation Buttons */}
-        <div className="flex gap-4 mt-8 pt-6 border-t border-brand-moss/5">
+        <div className="flex gap-4 mt-8 pt-6 border-t border-concept-deep/5">
           {step > 1 && (
             <button
               onClick={handlePrev}
               type="button"
-              className="py-3 px-6 rounded-full border border-brand-moss/10 text-brand-moss hover:bg-brand-moss/5 font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all"
+              className="py-3 px-6 rounded-full border border-concept-deep/10 text-concept-deep hover:bg-concept-green/5 font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all"
             >
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
@@ -1540,7 +1540,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <button
               onClick={handleNext}
               type="button"
-              className="flex-1 py-3 px-6 max-sm:min-h-[44px] rounded-full bg-brand-moss hover:bg-brand-moss/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all"
+              className="flex-1 py-3 px-6 max-sm:min-h-[44px] rounded-full bg-concept-green hover:bg-concept-deep/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all"
             >
               Next Step <ArrowRight className="w-4 h-4" />
             </button>
@@ -1548,7 +1548,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <button
               onClick={handleSubmit}
               disabled={loading || submitSaved || !recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort}
-              className="flex-1 py-3 px-6 rounded-full bg-brand-clay hover:bg-brand-clay/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-brand-clay/10 transition-all disabled:opacity-40"
+              className="flex-1 py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-concept-green/10 transition-all disabled:opacity-40"
             >
               {loading ? 'Submitting Application...' : submitSaved ? '✓ Application Saved' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />
             </button>

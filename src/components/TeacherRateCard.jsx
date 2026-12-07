@@ -38,7 +38,7 @@ const BADGE_CLASSES = {
 
 function RateCardPreview({ model }) {
   return (
-    <div className="w-[248px] shrink-0 rounded-2xl overflow-hidden shadow-lg shadow-brand-moss/20 border border-brand-moss/10 bg-white font-sans select-none">
+    <div className="w-[248px] shrink-0 rounded-2xl overflow-hidden shadow-lg shadow-concept-green/20 border border-concept-deep/10 bg-white font-sans select-none">
       {/* Photo hero */}
       <div className="relative h-[162px] bg-gradient-to-b from-emerald-600 via-emerald-800 to-[#04382A]">
         {model.hasRealPhoto && (
@@ -154,21 +154,21 @@ export default function TeacherRateCard({ teacher }) {
   };
 
   return (
-    <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
-      <span className="font-mono text-2xs uppercase tracking-widest text-brand-charcoal/50 block mb-2">YOUR RATE CARD</span>
-      <h3 className="font-heading font-bold text-2xl text-brand-moss mb-1">Your Rate Card, Ready to Share</h3>
-      <p className="font-sans text-xs text-brand-charcoal/70 mb-5">
+    <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
+      <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block mb-2">YOUR RATE CARD</span>
+      <h3 className="font-heading font-bold text-2xl text-concept-deep mb-1">Your Rate Card, Ready to Share</h3>
+      <p className="font-sans text-xs text-concept-ink/70 mb-5">
         A portrait card sized for WhatsApp Status and Instagram Stories — your photo, subjects, hourly rate and the trust checks you have earned, all pointing parents to your EduVistar page to book.
       </p>
 
       {!model.ready ? (
-        <div className="bg-brand-cream/40 border border-brand-moss/10 rounded-2xl px-5 py-4">
-          <p className="font-sans text-xs text-brand-charcoal/80 font-semibold mb-1.5">Almost there — your rate card needs:</p>
-          <ul className="font-sans text-xs text-brand-charcoal/70 space-y-1 list-disc list-inside">
+        <div className="bg-concept-mist/40 border border-concept-deep/10 rounded-2xl px-5 py-4">
+          <p className="font-sans text-xs text-concept-ink/80 font-semibold mb-1.5">Almost there — your rate card needs:</p>
+          <ul className="font-sans text-xs text-concept-ink/70 space-y-1 list-disc list-inside">
             {model.missing.includes('username') && <li>A public username — it becomes the booking link printed on your card. Set it in the Profile Builder below.</li>}
             {model.missing.includes('rate') && <li>Your hourly rate — the price printed on your card. Set it in the Profile Builder below.</li>}
           </ul>
-          <p className="font-sans text-[11px] text-brand-charcoal/50 mt-2">Add {model.missing.length > 1 ? 'those' : 'that'} and your card generates itself here automatically.</p>
+          <p className="font-sans text-[11px] text-concept-ink/50 mt-2">Add {model.missing.length > 1 ? 'those' : 'that'} and your card generates itself here automatically.</p>
         </div>
       ) : (
         <div className="flex flex-col md:flex-row gap-6 md:items-start">
@@ -189,7 +189,7 @@ export default function TeacherRateCard({ teacher }) {
               </div>
             )}
             <div className="flex flex-wrap gap-2 mt-4">
-              <button type="button" onClick={handleDownload} disabled={downloading} className={`${shareBtn} bg-brand-clay text-white hover:opacity-90 disabled:opacity-60`}>
+              <button type="button" onClick={handleDownload} disabled={downloading} className={`${shareBtn} bg-concept-green text-white hover:opacity-90 disabled:opacity-60`}>
                 <ImageDown size={13} /> {downloading ? 'Preparing…' : 'Download Rate Card (PNG)'}
               </button>
               <a href={rateCardWhatsappShareUrl(teacher)} target="_blank" rel="noreferrer" className={`${shareBtn} bg-[#12805C] text-white hover:opacity-90`}>
@@ -197,7 +197,7 @@ export default function TeacherRateCard({ teacher }) {
               </a>
             </div>
             {downloadError && <p className="font-sans text-[11px] text-red-600 mt-2">{downloadError}</p>}
-            <p className="font-sans text-[11px] text-brand-charcoal/50 mt-3">
+            <p className="font-sans text-[11px] text-concept-ink/50 mt-3">
               Tip: post the PNG to your WhatsApp Status — parents tap through to {model.displayUrl} and book you there. Payment stays protected by EduVistar escrow.
             </p>
           </div>
