@@ -2614,6 +2614,60 @@ export default function App() {
         </div>
       </section>
 
+      {/* Parent testimonials — the reference concept's parent-voices
+          section (added 7 Dec 2026 at Emmanuel's explicit direction:
+          "add them as-is", 12:45 WAT, go-ahead confirmed 12:48).
+          Eyebrow, headline and the three quotes are carried over
+          exactly as the concept presents them, in the concept's
+          position: ahead of the closing teacher pitch and final
+          CTA. This is fixed copy, deliberately separate from
+          HomeReviews above — that component renders only real
+          reviews pulled from live teacher records and remains the
+          data-driven path; nothing here reads from or feeds into
+          it. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-concept-mist border-b border-black/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mb-12">
+            <span className="font-sans text-sm font-bold text-[#7C3AED] block mb-3">Verified Parent Voices</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+              One Great Teacher Can Change a Child&rsquo;s Learning Journey
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                quote: 'Before Eduvistar, finding a reliable maths tutor who genuinely engaged Tobi felt impossible. After six lessons with Dr. Amina, his confidence soared—and her Communication Book report after every class lets me track every step.',
+                name: 'Mrs. Folake Adeyemi',
+                descriptor: 'Mother of Tobi (Age 11) & Zara (Age 8) · Lekki, Lagos',
+              },
+              {
+                quote: "Watching Kwame's one-minute intro video convinced us immediately. Kwabena went from playing games to building his own Python quiz app in four weeks, with safe delayed-settlement payments.",
+                name: 'Mr. Kojo Boateng',
+                descriptor: 'Father of Kwabena (Age 13) · Cantonments, Accra',
+              },
+              {
+                quote: "Our daughter used to dread reading aloud. Chidinma's gentle storytelling sessions helped her win second place in her school speech showcase within one term.",
+                name: 'Dr. Ngozi Nwosu',
+                descriptor: 'Mother of Chisom (Age 9) · Maitama, Abuja',
+              },
+            ].map((item, idx) => (
+              <Reveal key={idx} delay={idx * 120} className="h-full">
+                <figure className="h-full bg-white border border-black/5 rounded-[2rem] p-8 flex flex-col shadow-sm">
+                  <blockquote className="font-sans text-[15px] text-brand-charcoal/85 leading-relaxed flex-1">
+                    &ldquo;{item.quote}&rdquo;
+                  </blockquote>
+                  <figcaption className="mt-6">
+                    <span className="font-heading font-bold text-concept-ink block">{item.name}</span>
+                    <span className="font-sans text-xs text-brand-charcoal/55 block mt-1">{item.descriptor}</span>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* For Teachers — the reference concept's teacher pitch,
           rebuilt with the platform's real terms (homepage redesign,
           7 Dec 2026): teachers set their own rates, 85% of every

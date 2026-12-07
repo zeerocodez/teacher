@@ -87,7 +87,7 @@ test('italki header: slim public nav — Find a Tutor / How It Works / Become a 
   assert.ok(!appJsx.includes('isTutorMenuOpen'), 'removed Tutors dropdown state is back');
 });
 
-test('italki homepage: structure order — holiday banner, hero, grid, trust, how it works, reviews, banner, FAQ, teacher pitch, final CTA', () => {
+test('italki homepage: structure order — holiday banner, hero, grid, trust, how it works, reviews, banner, FAQ, parent voices, teacher pitch, final CTA', () => {
   // UPDATED 4 Dec 2026 (homepage prune): the Browse by Subject
   // section that anchored "subjects" in this chain was removed at
   // Emmanuel's direction — the subject list rendered there a third
@@ -107,6 +107,12 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   // How It Works carries four steps, and the page closes with the
   // teacher pitch and a final parent CTA. The diaspora banner and
   // the FAQ keep their settled positions between reviews and pitch.
+  // — RE-PINNED again 7 Dec 2026 (parent-voices testimonials,
+  // Emmanuel's explicit direction "add them as-is", 12:45 WAT,
+  // go-ahead confirmed 12:48): the concept's testimonials section
+  // now sits between the FAQ and the teacher pitch — the position
+  // the concept gives it, immediately ahead of its closing
+  // educator/parent panels (our pitch and final CTA).
   const holiday = appJsx.indexOf('December holiday bookings are open');
   const hero = appJsx.indexOf("t('heroStrapline')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
@@ -115,12 +121,13 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   const rev = appJsx.indexOf('<HomeReviews');
   const banner = appJsx.indexOf('Learning From Abroad');
   const faq = appJsx.indexOf('Questions, answered plainly');
+  const voices = appJsx.indexOf('Verified Parent Voices');
   const pitch = appJsx.indexOf('FOR TEACHERS');
   const cta = appJsx.indexOf('Give your child the learning experience they deserve');
-  for (const [name, idx] of Object.entries({ holiday, hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, pitch, cta })) {
+  for (const [name, idx] of Object.entries({ holiday, hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, voices, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
-  assert.ok(holiday < hero && hero < gridIdx && gridIdx < trust && trust < how && how < rev && rev < banner && banner < faq && faq < pitch && pitch < cta,
+  assert.ok(holiday < hero && hero < gridIdx && gridIdx < trust && trust < how && how < rev && rev < banner && banner < faq && faq < voices && voices < pitch && pitch < cta,
     'homepage sections out of order');
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });

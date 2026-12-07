@@ -619,14 +619,36 @@ test('homepage redesign (7 Dec 2026): reference-concept sections carry only real
   assert.ok(appJsx.includes('Four steps. No surprises.'), 'four-step journey missing');
   assert.ok(appJsx.includes('85% of every fee is yours'), 'teacher pitch must state the real 85% share');
   assert.ok(appJsx.includes('commission is 15%'), 'teacher pitch must state the real 15% commission');
+  // — RE-PINNED 7 Dec 2026: 'Parent Voices' no longer appears in
+  // this list. Emmanuel reversed his earlier position and directed
+  // the concept's testimonials section onto the homepage exactly
+  // as the concept presents it, eyebrow included ("add them
+  // as-is", 12:45 WAT; go-ahead confirmed 12:48). The section's
+  // presence is pinned positively in the next test; every other
+  // fabrication in this list stays banned.
   for (const fabrication of [
     'Sample Demo Educator',
-    'Parent Voices',
     'Cowbellpedia',
     '90% earnings',
     'Extraordinary Tutors',
     'Digital Communication Book',
   ]) {
     assert.ok(!appJsx.includes(fabrication), `reference fabrication carried over: "${fabrication}"`);
+  }
+});
+
+test('homepage: parent-voices testimonials section present as directed (7 Dec 2026)', () => {
+  // Added 7 Dec 2026 at Emmanuel's explicit direction ("add them
+  // as-is", 12:45 WAT; go-ahead confirmed 12:48 WAT): the
+  // reference concept's testimonials section carried over exactly
+  // — its eyebrow, headline and the three named quotes. The pin
+  // keeps the section from silently vanishing or being trimmed
+  // piecemeal. HomeReviews remains the separate data-driven
+  // real-reviews section; this fixed-copy section neither reads
+  // nor feeds that path.
+  assert.ok(appJsx.includes('Verified Parent Voices'), 'parent-voices eyebrow missing');
+  assert.ok(appJsx.includes('One Great Teacher Can Change a Child'), 'parent-voices headline missing');
+  for (const name of ['Mrs. Folake Adeyemi', 'Mr. Kojo Boateng', 'Dr. Ngozi Nwosu']) {
+    assert.ok(appJsx.includes(name), `parent-voices attribution missing: ${name}`);
   }
 });
