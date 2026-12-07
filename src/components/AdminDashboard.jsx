@@ -367,6 +367,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [activeEscrowHolds, setActiveEscrowHolds] = useState([]);
   const [isRunningEscrowCron, setIsRunningEscrowCron] = useState(false);
   const [transferringPayoutId, setTransferringPayoutId] = useState(null);
+  const [recheckingPayoutId, setRecheckingPayoutId] = useState(null);
 
   // B2B school partnerships
   const [b2bSchools, setB2bSchools] = useState([]);
@@ -1168,6 +1169,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       }
       if (data.reason === 'nothing_to_sweep') {
         setCommissionRelease({ status: 'done', message: 'Nothing to release — there is no unreleased settled commission right now.' });
+      } else if (data.status === 'pending' || data.status === 'initiated') {
+        // The sweep ran but Paystack has not confirmed the transfer —
+        // nothing is marked swept until it does (7 Dec 2026: never
+        // announce an unconfirmed transfer as released).
+        setCommissionRelease({ status: 'done', message: 'The commission transfer is in flight at Paystack. Commission is marked swept only when Paystack confirms it — run Release again later and it will reconcile before sweeping anything new.' });
+      } else if (data.status === 'failed') {
+        setCommissionRelease({ status: 'error', message: data.error || 'The commission transfer failed at Paystack. Nothing was marked swept.' });
       } else if (data.success) {
         setCommissionRelease({ status: 'done', message: `Released ${formatCurrency(convertMinor(data.totalMinor || 0, selectedCurrency), selectedCurrency)} of retained commission to the configured bank account.` });
       } else {
@@ -1434,10 +1442,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             name: p.teacherName || p.teacherId,
             amount: p.amount,
             processor: p.payoutMethod || 'Wallet/Bank',
-            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : (p.status === 'rejected' ? 'Rejected' : 'Paid'))),
+            // Stored truth only (7 Dec 2026): 'Paid' requires a
+            // Paystack-verified successful transfer ON the record. An
+            // 'approved' record without one is 'Unverified' — never
+            // rendered as paid — and 'processing' is its own state
+            // (it previously fell through to 'Paid').
+            status: p.status === 'pending' ? 'Pending'
+              : p.status === 'processing' ? 'Processing'
+              : p.status === 'failed' ? 'Failed'
+              : p.status === 'rejected' ? 'Rejected'
+              : (p.status === 'approved' && p.transferStatus === 'success') ? 'Paid'
+              : 'Unverified',
             date: new Date(p.requestedAt).toLocaleDateString(),
             bankDetails: p.bankDetails || null,
-            error: p.errorDetails || null
+            error: p.errorDetails || null,
+            transferStatus: p.transferStatus || null,
+            transferReference: p.transferReference || null
           }));
           setPayouts(mappedPayouts);
         }
@@ -1566,17 +1586,56 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         body: JSON.stringify({ action: 'approve' })
       });
       const data = await res.json();
-      if (res.ok) {
+      // Announce ONLY the server's verified outcome (7 Dec 2026): the
+      // old handler toasted "successfully disbursed" for ANY 200 and
+      // stamped the row Paid/success locally — that is how a payout
+      // Paystack never ran was presented as paid. 'approved' from the
+      // server now means Paystack-verified 'success'; 'processing'
+      // means accepted-but-unconfirmed; anything else is a failure.
+      if (res.ok && data.status === 'approved') {
         triggerToast(`✓ Payout of ₦${(payout.amount/100).toLocaleString()} successfully disbursed via Paystack Transfer!`);
-        setPayouts(prev => prev.map(p => p.id === payout.id ? { ...p, status: 'Paid', transferStatus: 'success' } : p));
+      } else if (res.ok && data.status === 'processing') {
+        triggerToast(`Payout of ₦${(payout.amount/100).toLocaleString()} is PROCESSING at Paystack — not yet confirmed sent. Re-check it from the queue to settle.`);
       } else {
         triggerToast(`Transfer failed: ${data.error || 'Server error'}`);
       }
+      if (res.ok) fetchAdminData();
     } catch (err) {
       console.error("Transfer execution error:", err);
       triggerToast("Network error executing transfer. Please verify server status.");
     } finally {
       setTransferringPayoutId(null);
+    }
+  };
+
+  // Re-check a PROCESSING payout against Paystack's final state
+  // (POST /api/admin/payouts/:id/recheck): success settles it as paid,
+  // failure refunds the teacher's wallet, still-in-flight leaves it
+  // processing. The toast reports the server's settled outcome.
+  const handleRecheckPayout = async (payout) => {
+    setRecheckingPayoutId(payout.id);
+    try {
+      const res = await fetch(`${API_BASE}/admin/payouts/${payout.id}/recheck`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({})
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === 'approved') {
+        triggerToast(`✓ Payout of ₦${(payout.amount/100).toLocaleString()} confirmed at Paystack — settled as paid.`);
+      } else if (res.ok && data.status === 'failed') {
+        triggerToast(`Transfer did not complete — the amount was refunded to the teacher's wallet.`);
+      } else if (res.ok && data.status === 'processing') {
+        triggerToast(`Still processing at Paystack (status: ${data.transferStatus || 'pending'}). Nothing settled yet.`);
+      } else {
+        triggerToast(`Re-check failed: ${data.error || 'Server error'}`);
+      }
+      if (res.ok) fetchAdminData();
+    } catch (err) {
+      console.error("Payout recheck error:", err);
+      triggerToast("Network error re-checking the transfer. Nothing was changed.");
+    } finally {
+      setRecheckingPayoutId(null);
     }
   };
 
@@ -1778,10 +1837,22 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             name: p.teacherName || p.teacherId,
             amount: p.amount,
             processor: p.payoutMethod || 'Wallet/Bank',
-            status: p.status === 'pending' ? 'Pending' : (p.status === 'approved' ? 'Scheduled' : (p.status === 'failed' ? 'Failed' : (p.status === 'rejected' ? 'Rejected' : 'Paid'))),
+            // Stored truth only (7 Dec 2026): 'Paid' requires a
+            // Paystack-verified successful transfer ON the record. An
+            // 'approved' record without one is 'Unverified' — never
+            // rendered as paid — and 'processing' is its own state
+            // (it previously fell through to 'Paid').
+            status: p.status === 'pending' ? 'Pending'
+              : p.status === 'processing' ? 'Processing'
+              : p.status === 'failed' ? 'Failed'
+              : p.status === 'rejected' ? 'Rejected'
+              : (p.status === 'approved' && p.transferStatus === 'success') ? 'Paid'
+              : 'Unverified',
             date: new Date(p.requestedAt).toLocaleDateString(),
             bankDetails: p.bankDetails || null,
-            error: p.errorDetails || null
+            error: p.errorDetails || null,
+            transferStatus: p.transferStatus || null,
+            transferReference: p.transferReference || null
           }));
           setPayouts(mappedPayouts);
         }
@@ -1800,9 +1871,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   // Bulk Approve is WIRED (Phase 3): it loops the existing per-payout
   // respond endpoint — POST /api/admin/payouts/:id/respond, action
   // 'approve' — for every payout still 'Pending' client-side (the only
-  // status the endpoint accepts; 'Scheduled' is server 'approved' and
-  // would 400). Per-item results are surfaced, then the queue resyncs
-  // from the server. No new endpoint.
+  // status the endpoint accepts; already-settled rows — Paid,
+  // Processing, Unverified — are not pending and would 400). Per-item
+  // results are surfaced, then the queue resyncs from the server. No
+  // new endpoint. (An item counted "approved" here means the endpoint
+  // accepted it; a transfer that settles as processing resyncs into
+  // the queue as Processing, never as Paid.)
   const handleBulkApprovePayouts = async () => {
     const pending = payouts.filter(p => p.status === 'Pending');
     if (pending.length === 0) {
@@ -1839,11 +1913,19 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
         headers: getAuthHeaders(),
         body: JSON.stringify({ action: (action === 'Paid' || action === 'Scheduled') ? 'approve' : 'reject' })
       });
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        setPayouts(prev => prev.map(p => p.id === payoutId ? { ...p, status: action } : p));
-        triggerToast(`Payout ${payoutId} updated to: ${action}`);
+        // Announce the SERVER's settled outcome, not the clicked
+        // label (7 Dec 2026): an approval can settle as 'processing',
+        // and the queue resyncs from stored truth either way.
+        if (data.status === 'processing') {
+          triggerToast(`Payout ${payoutId} is processing at Paystack — not yet confirmed sent.`);
+        } else {
+          triggerToast(`Payout ${payoutId} updated to: ${data.status || action}`);
+        }
+        fetchAdminData();
       } else {
-        triggerToast(`Failed to process payout ${payoutId}.`);
+        triggerToast(data.error || `Failed to process payout ${payoutId}.`);
       }
     } catch (err) {
       console.warn("Failed to process payout:", err);
@@ -2675,7 +2757,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                     className="w-full bg-white border border-brand-moss/10 rounded-lg p-1 text-[9px] focus:outline-none"
                   >
                     <option value="All">All</option>
-                    <option value="Scheduled">Scheduled</option>
+                    <option value="Unverified">Unverified</option>
                     <option value="Pending">Pending</option>
                     <option value="Failed">Failed</option>
                     <option value="Processing">Processing</option>
@@ -2714,7 +2796,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               )}
 
               <div className="space-y-3">
-                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Pending & Scheduled Logs</span>
+                <span className="font-mono text-[8px] text-brand-charcoal/50 uppercase block tracking-wider pt-2 border-t border-brand-moss/5">Payout Request Logs</span>
                 {payouts.filter(p => p.status !== 'Failed' && 
                   (payoutFilterProcessor === 'All' || p.processor === payoutFilterProcessor) && 
                   (payoutFilterStatus === 'All' || p.status === payoutFilterStatus) && 
@@ -2735,13 +2817,23 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             <div>Bank: <span className="font-bold text-brand-charcoal">{pay.bankDetails.bankName || 'N/A'}</span></div>
                           </div>
                         )}
+                        {(pay.transferReference || pay.transferStatus) && (
+                          <span className="font-mono text-[8px] text-brand-charcoal/50 block mt-1.5 uppercase">
+                            Transfer: {pay.transferReference || '—'} · Paystack status: {pay.transferStatus || '—'}
+                          </span>
+                        )}
+                        {pay.status === 'Unverified' && (
+                          <span className="font-sans text-[10px] text-amber-700 block mt-1 max-w-md">
+                            Recorded as approved, but no Paystack-verified successful transfer is stored for this payout — do not treat it as paid. Run the payout recovery (dry-run first) to settle it.
+                          </span>
+                        )}
                       </div>
                       <div className="text-right">
                         <span className="font-heading font-bold text-xs text-brand-moss block">
                           {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)}
                         </span>
                         <span className={`font-mono text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-full border block w-fit ml-auto mt-1 ${
-                          pay.status === 'Scheduled' || pay.status === 'Processing'
+                          pay.status === 'Processing' || pay.status === 'Unverified'
                             ? 'bg-amber-50 border-amber-200 text-amber-800'
                             : 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
                         }`}>
@@ -2779,6 +2871,21 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             on the row (persona review §9, rows 10–11). */}
                         <p className="w-full text-right font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
                           Approving sends {formatCurrency(convertMinor(pay.amount, selectedCurrency), selectedCurrency)} from the Paystack balance (shown above) to {pay.name}'s bank. If the balance can't cover it, nothing is sent and the amount returns to the teacher's wallet. Rejecting returns the amount to {pay.name}'s EduVistar wallet — nothing leaves the platform.
+                        </p>
+                      </div>
+                    )}
+
+                    {pay.status === 'Processing' && (
+                      <div className="flex flex-wrap gap-2 justify-end items-center pt-2 border-t border-brand-moss/5">
+                        <button
+                          onClick={() => handleRecheckPayout(pay)}
+                          disabled={recheckingPayoutId === pay.id}
+                          className="bg-amber-600 hover:bg-amber-600/90 text-white font-mono text-[9px] uppercase font-bold py-1.5 px-3 rounded-lg shadow-sm transition-all disabled:opacity-50"
+                        >
+                          {recheckingPayoutId === pay.id ? 'Checking…' : 'Re-check transfer at Paystack'}
+                        </button>
+                        <p className="w-full text-right font-sans text-[10px] text-brand-charcoal/55 leading-relaxed">
+                          Paystack accepted this transfer but had not confirmed it when it was approved, so it is NOT marked paid. Re-checking asks Paystack for the final state: success settles it as paid; failure refunds {pay.name}'s wallet.
                         </p>
                       </div>
                     )}

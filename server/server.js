@@ -68,6 +68,7 @@ import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { isRelistedTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
+import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
 
 import { SEED_TEACHERS } from '../src/data/seedTeachers.js';
@@ -1791,6 +1792,29 @@ async function refreshDashboardCollections(cols) {
     const s = state[col];
     return s?.status !== 'ok' && !(s?.loadedAt > 0);
   });
+}
+
+// ── Money-view freshness (7 Dec 2026) ───────────────────────────────────
+// GET /api/admin/money used ensureCollectionsReadable, which reloads
+// only collections whose load FAILED — a healthy-but-stale cache passed
+// it untouched, so the Money view computed from the answering instance's
+// snapshot (the same staleness the 5 Dec dashboard fix cured elsewhere:
+// a payout approved minutes earlier still read ₦0 disbursed). The money
+// view therefore forces ONE targeted reload of every collection it
+// reads — the same reload refreshDashboardCollections performs — but
+// keeps the money view's STRICTER blind definition: a collection counts
+// as blind when its load state is not 'ok' AFTER the forced reload, so
+// a collection whose refresh just failed nulls the figures it feeds
+// (unavailableCollections) instead of serving a stale snapshot as
+// current money truth. Dashboards make the opposite trade (serve the
+// last real snapshot) for availability; money figures may not. The
+// reload inherits the write-quiet/merge safety verbatim, so freshness
+// here can never lose a local write, and the money guard's fail-closed
+// write behaviour is untouched (this is a read path only).
+async function forceRefreshMoneyCollections(cols) {
+  await Promise.all(cols.map((col) => refreshCollectionNow(col)));
+  const state = getCollectionLoadState();
+  return cols.filter((col) => state[col]?.status !== 'ok');
 }
 
 // ── Money guard (5 Dec 2026) ────────────────────────────────────────────
@@ -3659,14 +3683,17 @@ app.get('/api/admin/stats', authenticateToken, requireRole(['Admin']), async (re
 // against the stored ledger/wallet/session shapes. Same integrity
 // discipline as /api/admin/stats: figures fed by an unreadable
 // collection come back null with the source named in
-// unavailableCollections — never as fabricated zeros.
+// unavailableCollections — never as fabricated zeros. Freshness
+// (7 Dec 2026): the figures are computed only after a forced targeted
+// reload of every collection read (forceRefreshMoneyCollections) —
+// never from the answering instance's possibly-stale snapshot.
 app.get('/api/admin/money', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
     const resolved = resolveMoneyPeriod({ period: req.query.period, from: req.query.from, to: req.query.to });
     if (resolved.error) {
       return res.status(400).json({ error: resolved.error });
     }
-    const blind = await ensureCollectionsReadable(MONEY_COLLECTIONS);
+    const blind = await forceRefreshMoneyCollections(MONEY_COLLECTIONS);
     const blindSet = new Set(blind);
     const money = computeAdminMoney(db, {
       startMs: resolved.startMs,
@@ -3720,7 +3747,14 @@ app.post('/api/admin/commission/release', authenticateToken, requireRole(['Admin
         error: 'Commission release is not configured: COMMISSION_SWEEP_BANK_CODE and COMMISSION_SWEEP_ACCOUNT_NUMBER must be set on the server before commission can be released to a bank account. No destination is ever guessed.',
       });
     }
-    res.json({ success: Boolean(result.ran), ...result });
+    // Success means the sweep's OWN confirmed outcome (7 Dec 2026): the
+    // sweep verifies its transfer against Paystack before stamping
+    // anything swept, and reports status 'pending'/'initiated' while a
+    // transfer is still in flight and 'failed' when Paystack refuses
+    // it. The old mapping (success = the run merely ran) let the Money
+    // view announce "Released" for a transfer Paystack had not
+    // confirmed — the same unverified-success shape as the payout bug.
+    res.json({ success: result.status === 'success', ...result });
   } catch (err) {
     console.error("Commission release failed:", err);
     res.status(500).json({ error: "Commission release failed unexpectedly. Commission is only marked swept when Paystack confirms the transfer — check the sweep record before retrying." });
@@ -9121,6 +9155,50 @@ app.get('/api/admin/payouts', authenticateToken, requireRole(['Admin']), async (
   res.json(enhanced);
 });
 
+// Refund a payout request's amount to the teacher's wallet — the one
+// wallet write every payout failure path shares (transfer throw,
+// returned failure object, re-check failure). The wallet was deducted
+// when the request was made; a failure that does not refund strands
+// the teacher's money in limbo (the 7 Dec 2026 incident).
+async function refundPayoutToWallet(payoutReq) {
+  const wallet = db.findOne('wallets', w => w.uid === payoutReq.teacherId);
+  if (wallet) {
+    await db.update('wallets', wallet.id, { balance: Number(wallet.balance) + Number(payoutReq.amount) });
+  }
+  return wallet;
+}
+
+// The "money is on its way" notifications (in-app + WhatsApp + email).
+// Sent ONLY when a transfer is verified 'success' at Paystack — at
+// approval time, or later when a re-check settles a processing payout.
+// Never sent for processing or failed outcomes: a teacher must never
+// be told money was sent when it was not (7 Dec 2026).
+async function sendPayoutSentNotifications(payoutReq) {
+  await createNotification(payoutReq.teacherId, 'payout_approved', 'Payout Approved', `Your payout of ₦${payoutReq.amount/100} has been processed and sent to your bank account.`);
+
+  // WhatsApp to the teacher (Phase 1, env-gated, deduped per payout
+  // request): the money has left for their bank — the message they
+  // will actually see today.
+  await notifyWhatsApp({
+    event: 'payout_sent',
+    dedupeKey: `payout_sent:${payoutReq.id}`,
+    userId: payoutReq.teacherId,
+    teacherId: payoutReq.teacherId,
+    context: { formattedAmount: `₦${(payoutReq.amount / 100).toLocaleString('en-US')}` },
+  });
+
+  try {
+    const teacherUser = db.findOne('users', u => u.uid === payoutReq.teacherId);
+    if (teacherUser && teacherUser.email) {
+      sendTransactionalEmail(teacherUser.email, "EduVista: Payout Request Approved", "payout_approved", {
+        formattedAmount: `₦${payoutReq.amount/100}`
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send payout approved email:", err);
+  }
+}
+
 // POST Approve/Reject Payout (Admin)
 app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admin']), async (req, res) => {
   // Money guard: approval fires a real bank transfer and rejection
@@ -9135,61 +9213,96 @@ app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admi
   }
 
   if (action === 'approve') {
-    const bankDetails = payoutReq.bankDetails;
-    if (bankDetails && bankDetails.accountNumber && bankDetails.bankCode) {
-      try {
-        const transferResult = await executePaystackTransfer(payoutReq.amount, {
-          name: bankDetails.accountName || 'EduVista Partner',
-          accountNumber: bankDetails.accountNumber,
-          bankCode: bankDetails.bankCode,
-          bankName: bankDetails.bankName
-        });
-        await db.update('payout_requests', payoutReq.id, { 
-          status: 'approved', 
-          processedAt: new Date().toISOString(),
-          transferReference: transferResult.reference || 'simulated',
-          transferStatus: transferResult.status || 'success'
-        });
-      } catch (transferErr) {
-        console.error("[PAYOUT] Paystack Transfer failed:", transferErr.message);
-        const wallet = db.findOne('wallets', w => w.uid === payoutReq.teacherId);
-        if (wallet) {
-          await db.update('wallets', wallet.id, { balance: Number(wallet.balance) + payoutReq.amount });
-        }
-        await db.update('payout_requests', payoutReq.id, {
-          status: 'failed',
-          errorDetails: transferErr.message,
-          processedAt: new Date().toISOString()
-        });
-        return res.status(500).json({ error: `Transfer failed: ${transferErr.message}. Funds refunded to tutor wallet.` });
-      }
-    } else {
-      await db.update('payout_requests', payoutReq.id, { status: 'approved', processedAt: new Date().toISOString() });
+    // Destination (7 Dec 2026 fix): the request's own snapshot first;
+    // if it is unusable — above all a missing bank code, the shape
+    // that used to take the silent-skip branch — fall back to the
+    // teacher's Paystack-verified account on file. If NEITHER yields a
+    // complete destination, the approval REFUSES with a 400: the
+    // request stays 'pending' (its amount stays deducted, exactly as
+    // pending semantics already are) and the admin can reject to
+    // refund. The old else branch marked such requests 'approved'
+    // with NO transfer attempted — a payout announced as paid that
+    // never existed. Never again.
+    let bankDetails = payoutReq.bankDetails;
+    if (!bankDetails || !bankDetails.accountNumber || !bankDetails.bankCode) {
+      const teacher = db.findOne('teachers', t => t.uid === payoutReq.teacherId || t.id === payoutReq.teacherId);
+      const resolved = payoutBankDetailsSnapshot(teacher);
+      if (resolved) bankDetails = resolved;
+    }
+    if (!bankDetails || !bankDetails.accountNumber || !bankDetails.bankCode) {
+      return res.status(400).json({ error: "This payout cannot be approved: no complete verified bank destination is available — the request carries no bank code and the teacher has no verified bank account on file. Nothing was sent and nothing was marked paid. The request stays pending (reject it to refund the teacher's wallet), or ask the teacher to add a verified bank account and then approve again." });
     }
 
-    await createNotification(payoutReq.teacherId, 'payout_approved', 'Payout Approved', `Your payout of ₦${payoutReq.amount/100} has been processed and sent to your bank account.`);
-
-    // WhatsApp to the teacher (Phase 1, env-gated, deduped per payout
-    // request): the money has left for their bank — the message they
-    // will actually see today.
-    await notifyWhatsApp({
-      event: 'payout_sent',
-      dedupeKey: `payout_sent:${payoutReq.id}`,
-      userId: payoutReq.teacherId,
-      teacherId: payoutReq.teacherId,
-      context: { formattedAmount: `₦${(payoutReq.amount / 100).toLocaleString('en-US')}` },
-    });
-
+    let transferResult;
     try {
-      const teacherUser = db.findOne('users', u => u.uid === payoutReq.teacherId);
-      if (teacherUser && teacherUser.email) {
-        sendTransactionalEmail(teacherUser.email, "EduVista: Payout Request Approved", "payout_approved", {
-          formattedAmount: `₦${payoutReq.amount/100}`
-        });
-      }
-    } catch (err) {
-      console.error("Failed to send payout approved email:", err);
+      transferResult = await executePaystackTransfer(payoutReq.amount, {
+        name: bankDetails.accountName || 'EduVista Partner',
+        accountNumber: bankDetails.accountNumber,
+        bankCode: bankDetails.bankCode,
+        bankName: bankDetails.bankName
+      });
+    } catch (transferErr) {
+      console.error("[PAYOUT] Paystack Transfer failed:", transferErr.message);
+      await refundPayoutToWallet(payoutReq);
+      await db.update('payout_requests', payoutReq.id, {
+        status: 'failed',
+        errorDetails: transferErr.message,
+        processedAt: new Date().toISOString()
+      });
+      return res.status(500).json({ error: `Transfer failed: ${transferErr.message}. Funds refunded to tutor wallet.` });
     }
+
+    // Verify the RETURNED outcome before anything is called "paid"
+    // (7 Dec 2026 fix — the incident): executePaystackTransfer can
+    // RETURN a failure object without throwing (its production
+    // test-key guard does exactly that), and a real Paystack
+    // initiation can come back 'pending'/'otp'. The old code checked
+    // neither: it recorded 'approved' — with transferReference
+    // 'simulated' from an `|| 'simulated'` fallback — and announced
+    // the money as sent while Paystack's own history showed no
+    // transfer at all. Only a returned 'success' settles a payout.
+    if (!transferResult || transferResult.status === 'failed') {
+      const reason = (transferResult && transferResult.error) || 'Paystack transfer failed.';
+      console.error("[PAYOUT] Paystack Transfer returned failure:", reason);
+      await refundPayoutToWallet(payoutReq);
+      await db.update('payout_requests', payoutReq.id, {
+        status: 'failed',
+        errorDetails: reason,
+        processedAt: new Date().toISOString()
+      });
+      return res.status(500).json({ error: `Transfer failed: ${reason}. Funds refunded to tutor wallet.` });
+    }
+
+    if (transferResult.status === 'success') {
+      await db.update('payout_requests', payoutReq.id, {
+        status: 'approved',
+        processedAt: new Date().toISOString(),
+        transferReference: transferResult.reference || null,
+        transferStatus: 'success'
+      });
+      await sendPayoutSentNotifications(payoutReq);
+      return res.json({ success: true, status: 'approved', transferStatus: 'success', transferReference: transferResult.reference || null });
+    }
+
+    // Non-final Paystack state ('pending', 'otp', …): the transfer
+    // was accepted but the money is NOT proven sent. Record it as
+    // 'processing' with the real reference/status, send NO success
+    // notifications, and let the admin re-check action
+    // (POST /api/admin/payouts/:id/recheck) settle it against
+    // Paystack's final state.
+    await db.update('payout_requests', payoutReq.id, {
+      status: 'processing',
+      processedAt: new Date().toISOString(),
+      transferReference: transferResult.reference || null,
+      transferStatus: transferResult.status
+    });
+    return res.json({
+      success: true,
+      status: 'processing',
+      transferStatus: transferResult.status,
+      transferReference: transferResult.reference || null,
+      message: `Paystack accepted the transfer but has not confirmed it (status: ${transferResult.status}). The payout is marked PROCESSING — not paid. Re-check it from the payout queue to settle the final state.`
+    });
   } else if (action === 'reject') {
     await db.update('payout_requests', payoutReq.id, { status: 'rejected', processedAt: new Date().toISOString() });
     
@@ -9215,7 +9328,108 @@ app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admi
     return res.status(400).json({ error: "Action must be approve or reject." });
   }
 
-  res.json({ success: true, status: action === 'approve' ? 'approved' : 'rejected' });
+  // Only the reject branch reaches this line — every approve outcome
+  // returns from inside its branch with the verified transfer state.
+  res.json({ success: true, status: 'rejected' });
+});
+
+// POST Re-check a PROCESSING payout against Paystack (Admin) — the
+// settle action for a payout whose transfer came back non-final
+// ('pending'/'otp') at approval time. Re-queries the transfer by
+// reference: 'success' settles the record to 'approved' and sends the
+// payout notifications (the only other path allowed to announce money
+// sent); 'failed'/'abandoned'/'reversed' — or no transfer found under
+// the reference — refunds the wallet and marks 'failed'; still
+// non-final leaves it 'processing' with the freshest status stored. A
+// verification error writes NOTHING (an unproven state never moves
+// money in either direction).
+app.post('/api/admin/payouts/:id/recheck', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'payout transfer re-check')) return;
+  const payoutReq = db.findOne('payout_requests', p => p.id === req.params.id);
+  if (!payoutReq) {
+    return res.status(404).json({ error: "Payout request not found." });
+  }
+  if (payoutReq.status !== 'processing') {
+    return res.status(400).json({ error: `Only a processing payout can be re-checked (this one is '${payoutReq.status}').` });
+  }
+  if (!payoutReq.transferReference) {
+    return res.status(400).json({ error: "This processing payout has no Paystack transfer reference to re-check." });
+  }
+  const paystack = createPayoutPaystackClient(process.env);
+  let verify;
+  try {
+    verify = await paystack.fetchTransferByReference(payoutReq.transferReference);
+  } catch (err) {
+    console.error("[PAYOUT] Transfer re-check failed:", err.message);
+    return res.status(502).json({ error: `Could not verify the transfer with Paystack: ${err.message}. Nothing was changed.` });
+  }
+  if (verify.found && verify.status === 'success') {
+    await db.update('payout_requests', payoutReq.id, {
+      status: 'approved',
+      transferStatus: 'success',
+      settledAt: new Date().toISOString()
+    });
+    await sendPayoutSentNotifications(payoutReq);
+    return res.json({ success: true, status: 'approved', transferStatus: 'success', transferReference: payoutReq.transferReference });
+  }
+  if (!verify.found || ['failed', 'abandoned', 'reversed'].includes(verify.status)) {
+    const reason = !verify.found
+      ? 'Paystack has no transfer under the stored reference — the money never moved.'
+      : `Paystack reports this transfer as ${verify.status}.`;
+    await refundPayoutToWallet(payoutReq);
+    await db.update('payout_requests', payoutReq.id, {
+      status: 'failed',
+      transferStatus: verify.found ? verify.status : payoutReq.transferStatus,
+      errorDetails: reason,
+      processedAt: new Date().toISOString()
+    });
+    return res.json({ success: true, status: 'failed', refunded: true, message: `${reason} The amount has been refunded to the teacher's wallet.` });
+  }
+  await db.update('payout_requests', payoutReq.id, { transferStatus: verify.status });
+  return res.json({ success: true, status: 'processing', transferStatus: verify.status, message: `Paystack still reports this transfer as ${verify.status} — nothing has been settled yet.` });
+});
+
+// POST Recover unverified payouts (Admin only) — the audited repair
+// for payout approvals recorded 'approved' WITHOUT a Paystack-verified
+// successful transfer (the 7 Dec 2026 incident: an approval announced
+// as disbursed while Paystack's own history proved no transfer ever
+// ran, and the teacher's wallet stayed deducted). The in-production
+// twin of scripts/recover-unverified-payouts.js. Body { apply: true }
+// writes; anything else is a DRY-RUN: every in-scope record's stored
+// fields come back (they also reveal which defective path marked it
+// paid) and NOTHING is written and Paystack is never called. Apply
+// settles each record against Paystack truth via
+// server/lib/payoutRecovery.js — verified transfers are corrected,
+// provably-never-sent amounts are refunded to the teacher's wallet
+// exactly once, unprovable records are skipped untouched. Idempotent:
+// a second apply plans zero candidates.
+app.post('/api/admin/payouts/recover-unverified', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'payout recovery')) return;
+  try {
+    const blind = await refreshDashboardCollections(['payout_requests', 'wallets', 'teachers', 'users']);
+    if (blind.length > 0) {
+      return respondDataUnavailable(res, blind, 'The payout recovery');
+    }
+    const apply = req.body?.apply === true;
+    const allRequests = db.find('payout_requests');
+    const teachers = db.find('teachers');
+    const users = db.find('users');
+    const nameFor = (teacherId) => {
+      const u = users.find((x) => x.uid === teacherId || x.id === teacherId);
+      const t = teachers.find((x) => x.uid === teacherId || x.id === teacherId);
+      return u?.displayName || t?.name || null;
+    };
+    const candidates = planPayoutRecovery(allRequests, nameFor);
+    if (!apply) {
+      return res.json({ success: true, apply: false, scanned: allRequests.length, candidates });
+    }
+    const paystack = createPayoutPaystackClient(process.env);
+    const results = await executePayoutRecovery({ db, paystack, candidates });
+    res.json({ success: true, apply: true, scanned: allRequests.length, results });
+  } catch (err) {
+    console.error("Payout recovery error:", err);
+    res.status(500).json({ error: "Failed to run the payout recovery operation." });
+  }
 });
 
 
