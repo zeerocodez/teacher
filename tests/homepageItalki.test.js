@@ -113,8 +113,14 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   // now sits between the FAQ and the teacher pitch — the position
   // the concept gives it, immediately ahead of its closing
   // educator/parent panels (our pitch and final CTA).
+  // — RE-PINNED again later 7 Dec 2026 (hero copy, Emmanuel's own
+  // words, 15:32 WAT): the hero strapline was removed (his
+  // no-repetitions rule — the new headline carries its sentiment),
+  // so the hero section-order anchor below now keys on the hero
+  // headline itself instead of the deleted strapline render. The
+  // ordering this test protects is unchanged.
   const holiday = appJsx.indexOf('December holiday bookings are open');
-  const hero = appJsx.indexOf("t('heroStrapline')");
+  const hero = appJsx.indexOf("t('heroTitleFirst')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
   const trust = appJsx.indexOf('WHY FAMILIES TRUST EDUVISTAR');
   const how = appJsx.indexOf('id="how-it-works"');

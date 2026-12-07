@@ -2465,10 +2465,17 @@ export default function App() {
           {/* Hero — concept visual match (Emmanuel, 7 Dec 2026: "the
           site was meant to look like the eduvistar.ai.studio copy —
           make it look identical"): white two-column hero in the
-          concept's composition. Left: the concept's headline in
-          near-black ink (i18n heroTitleFirst/Second now carry it),
-          Emmanuel's strapline under it, and the concept's dark-green
-          uppercase pill CTA into the real grid. Right: the concept's
+          concept's composition. Left: the headline in
+          near-black ink (i18n heroTitleFirst/Second carry it) and
+          the dark-green uppercase pill CTA into the real grid.
+          — UPDATED later 7 Dec 2026 (hero copy, Emmanuel's own
+          words, 15:32 WAT): the headline is now his sentence —
+          "Your child deserves more than they get in classrooms!" —
+          the strapline under it is REMOVED (his no-repetitions
+          rule: the headline already carries its sentiment, and
+          the strapline's i18n key is deleted from every locale),
+          and the pill CTA reads "Find an Extraordinary Online
+          Tutor" (his wording). Right: the concept's
           own hero scene (a parent learning with her children on
           laptops — generic scene imagery from Emmanuel's concept
           site, used at his direction; it depicts no EduVistar tutor
@@ -2485,16 +2492,13 @@ export default function App() {
                 <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
                 <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleSecond')}</span>
               </h1>
-              <p className="hero-fade font-sans text-brand-charcoal/70 text-base sm:text-lg leading-relaxed mt-6 max-w-xl mx-auto lg:mx-0">
-                {t('heroStrapline')}
-              </p>
               <div className="hero-fade mt-8">
                 <button
                   type="button"
                   onClick={() => scrollToHomeSection('marketplace')}
                   className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-concept-green/25"
                 >
-                  <span>Find an Extraordinary Tutor</span>
+                  <span>Find an Extraordinary Online Tutor</span>
                 </button>
               </div>
             </div>

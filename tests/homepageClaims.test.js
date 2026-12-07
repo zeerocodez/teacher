@@ -137,13 +137,28 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // child"). The strapline pins below are unchanged — Emmanuel's
   // statement line still runs under the headline. FR/SW carry
   // translations of the concept headline.
-  assert.ok(i18n.includes('heroTitleFirst: "Your Child Deserves More Than"'), 'hero headline line 1 (concept copy, 7 Dec 2026) missing from i18n');
+  // — RE-PINNED again later 7 Dec 2026 (hero copy, Emmanuel's own
+  // words sent 15:32 WAT with a screenshot of the live hero):
+  // the headline is now HIS sentence — "Your child deserves more
+  // than they get in classrooms!" — carried across the two i18n
+  // lines, superseding the concept headline pinned above. The
+  // strapline is REMOVED entirely (the heroStrapline key is
+  // deleted from every locale and nothing renders it): his
+  // standing no-repetitions rule — the new headline already
+  // carries the statement line's sentiment ("deserve more"), so
+  // the line now appears NOWHERE on the homepage. The hero pill
+  // CTA carries his wording too: "Find an Extraordinary Online
+  // Tutor". FR/SW carry translations of the new headline.
+  assert.ok(i18n.includes('heroTitleFirst: "Your child deserves more than"'), 'hero headline line 1 (Emmanuel\'s copy, 7 Dec 2026) missing from i18n');
   assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
-  assert.ok(i18n.includes('School is not enough — our children deserve more.'), 'hero strapline must open with the statement line');
-  assert.ok(!appJsx.includes('School is not enough'), 'statement line must appear once only — in the hero strapline, not as a standalone section');
-  assert.ok(i18n.includes('heroTitleSecond: "Ordinary Lessons."'), 'concept hero headline line 2 (EN) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "des leçons ordinaires."'), 'concept hero headline line 2 (FR) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "masomo ya kawaida."'), 'concept hero headline line 2 (SW) missing from i18n');
+  assert.ok(!i18n.includes('heroStrapline'), 'removed hero strapline key is back in i18n');
+  assert.ok(!appJsx.includes('heroStrapline'), 'App.jsx renders the removed hero strapline again');
+  assert.ok(!i18n.includes('School is not enough — our children deserve more.'), 'removed hero strapline statement line is back in i18n');
+  assert.ok(!appJsx.includes('School is not enough'), 'removed strapline statement line is back in App.jsx');
+  assert.ok(i18n.includes('heroTitleSecond: "they get in classrooms!"'), 'hero headline line 2 (EN, Emmanuel\'s copy, 7 Dec 2026) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "ce qu\'il reçoit en classe !"'), 'hero headline line 2 (FR) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "anachopata darasani!"'), 'hero headline line 2 (SW) missing from i18n');
+  assert.ok(appJsx.includes('Find an Extraordinary Online Tutor'), 'hero pill CTA (Emmanuel\'s wording, 7 Dec 2026) missing from App.jsx');
   assert.ok(!i18n.includes('— or for you'), 'dual-audience hero headline tail (EN) is back in i18n');
   assert.ok(!i18n.includes('— ou pour vous'), 'dual-audience hero headline tail (FR) is back in i18n');
   assert.ok(!i18n.includes('au kwa ajili yako mwenyewe'), 'dual-audience hero headline tail (SW) is back in i18n');
