@@ -5,6 +5,26 @@ import { TeacherGradeBadge } from './TeacherGradeBadge';
 import ScrollSliderRow from './ScrollSliderRow';
 import { isBioValid } from '../utils/bioRule';
 import { getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
+import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
+
+// The standard-subjects list behind the 'Others' bucket: a teacher
+// matches 'Others' when ANY of their subjects sits outside this list.
+// Since the 7 Dec 2026 subject taxonomy build this is DERIVED from the
+// canonical catalogue (utils/subjectCatalogue.js) instead of a
+// hand-maintained literal copy — the copy had silently drifted (it
+// missed six school subjects, e.g. Further Mathematics and Basic
+// Science, bucketing their teachers as 'Others' here while the server
+// directory treated them as standard). The legacy short forms below
+// ('English', 'Literature', 'Data Science', 'French', 'Spanish')
+// predate the catalogue and stay for backwards compatibility with
+// stored teacher data — the client twin of LEGACY_STANDARD_SUBJECTS in
+// server/lib/teacherDirectory.js, whose STANDARD_SUBJECTS is built the
+// same way, so the two surfaces cannot drift apart again.
+const LEGACY_SUBJECT_FORMS = ['English', 'Literature', 'Data Science', 'French', 'Spanish'];
+const standardSubjects = [
+  ...LEGACY_SUBJECT_FORMS,
+  ...ALL_SUBJECTS.filter((s) => !LEGACY_SUBJECT_FORMS.includes(s)),
+];
 
 export default function Marketplace({ 
   teachers = [], 
@@ -115,58 +135,6 @@ export default function Marketplace({
 
     const tSubjects = t.subjects || [];
     const tCurricula = t.curricula || t.curriculums || [];
-
-    const standardSubjects = [
-      'Mathematics', 
-      'Physics', 
-      'Chemistry', 
-      'Biology',
-      'English Phonics',
-      'English', 
-      'Literature', 
-      'Economics',
-      'Government',
-      'Coding & Robotics', 
-      'Data Science',
-      'French', 
-      'Spanish',
-      'Yoruba Language',
-      'Igbo Language',
-      'Hausa Language',
-      'Efik Language',
-      'Ibibio Language',
-      'Christian Religious Studies',
-      'Nigerian Culture & Heritage',
-      // 2 Dec 2026 catalogue expansion (canonical names from
-      // utils/subjectCatalogue.js): standard, so teachers offering only
-      // these are matched by their own filter chip, not the Others bucket.
-      'French Language',
-      'Spanish Language',
-      'German Language',
-      'Piano & Keyboard',
-      'Guitar',
-      'Violin',
-      'Singing & Voice Training',
-      'Music Theory',
-      'Python Programming',
-      'Web Development',
-      'Data Analysis',
-      'Public Speaking & Communication',
-      'IELTS Preparation',
-      'SAT Preparation',
-      'Accounting (ACCA/ICAN)',
-      'Artificial Intelligence (AI)',
-      'AI Automation',
-      'AI Image & Video Generation',
-      'Digital Marketing',
-      'Social Media Marketing & Management',
-      'Content Creation & Video Editing',
-      'Graphic Design',
-      'UI/UX Design',
-      'Copywriting',
-      'Remote Sales',
-      'Tech Sales'
-    ];
 
     const standardCurricula = [
       'Nursery (Ages 2-5)', 

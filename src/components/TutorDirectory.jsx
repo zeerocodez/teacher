@@ -18,7 +18,8 @@ import {
   Home,
   Laptop,
   MapPin,
-  Sparkles
+  Sparkles,
+  GraduationCap
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
 import ScrollSliderRow from './ScrollSliderRow';
@@ -27,6 +28,7 @@ import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
+import { EXAM_BODIES } from '../utils/teacherApplication';
 import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
 import { requestLevelForStage } from '../utils/goals';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
@@ -87,6 +89,10 @@ export default function TutorDirectory({
   const [selectedCity, setSelectedCity] = useState(() => savedFilters?.selectedCity ?? 'All'); // 'All' | 'Lagos_Island' | 'Lagos_Mainland' | 'Abuja' | 'PortHarcourt' | 'Online'
   const [selectedStage, setSelectedStage] = useState(() => savedFilters?.selectedStage ?? 'All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
   const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
+  // Exam-body filter (7 Dec 2026): a SEPARATE axis from subjects — the
+  // bodies the teacher declared preparation for (EXAM_BODIES in
+  // utils/teacherApplication.js; the record's sanitised examBodies).
+  const [selectedExamBody, setSelectedExamBody] = useState(() => savedFilters?.selectedExamBody ?? 'All');
   const [selectedExperience, setSelectedExperience] = useState(() => savedFilters?.selectedExperience ?? 'All');
   const [selectedGrade, setSelectedGrade] = useState(() => savedFilters?.selectedGrade ?? 'All'); // 'All' | 'Grade A' | 'Grade B' — via the ONE shared grade module
   const [selectedAvailability, setSelectedAvailability] = useState(() => savedFilters?.selectedAvailability ?? []); // subset of ['evenings','weekends'] — declared-grid facets only (utils/availability)
@@ -115,6 +121,7 @@ export default function TutorDirectory({
     setSelectedCity('All');
     setSelectedStage('All');
     setSelectedSubject('All');
+    setSelectedExamBody('All');
     setSelectedExperience('All');
     setSelectedGrade('All');
     setSelectedAvailability([]);
@@ -219,11 +226,11 @@ export default function TutorDirectory({
   useEffect(() => {
     saveDirectoryFilters({
       searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
-      selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy, viewMode,
+      selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy, viewMode,
       selectedAvailability,
     }, directoryPage);
   }, [searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
-      selectedExperience, selectedGrade, rateFilterTier, maxHourlyRate, sortBy,
+      selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy,
       viewMode, directoryPage, selectedAvailability]);
 
   useEffect(() => {
@@ -252,7 +259,7 @@ export default function TutorDirectory({
     : (USD_TIER_IDS.includes(rateFilterTier) ? 'All' : rateFilterTier);
 
   const directoryFilterKey = JSON.stringify([
-    debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject,
+    debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody,
     selectedExperience, selectedGrade, effectiveRateTier, debouncedMaxRate, sortBy,
     selectedAvailability.join(','), viewerInternational
   ]);
@@ -278,6 +285,7 @@ export default function TutorDirectory({
         params.set('pageSize', String(DIRECTORY_PAGE_SIZE));
         if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
         if (selectedSubject !== 'All') params.set('subject', selectedSubject);
+        if (selectedExamBody !== 'All') params.set('examBody', selectedExamBody);
         if (selectedMode !== 'all') params.set('mode', selectedMode);
         if (selectedCity !== 'All') params.set('city', selectedCity);
         if (selectedStage !== 'All') params.set('stage', selectedStage);
@@ -516,6 +524,17 @@ export default function TutorDirectory({
       });
     }
 
+    // 2.5. Filter by Exam Body — the teacher's declared preparation
+    // bodies (record field examBodies), the same exact-per-body rule
+    // the server applies (server/lib/teacherDirectory.js). A teacher
+    // with no declared bodies matches no exam-body filter.
+    if (selectedExamBody !== 'All') {
+      list = list.filter(t => {
+        if (!Array.isArray(t.examBodies)) return false;
+        return t.examBodies.some(b => String(b).toLowerCase() === selectedExamBody.toLowerCase());
+      });
+    }
+
     // 3. Filter by Experience Level
     if (selectedGrade !== 'All') {
       list = list.filter(tutor => getTeacherGrade(tutor).grade === selectedGrade);
@@ -586,7 +605,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, fx]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, fx]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -595,6 +614,7 @@ export default function TutorDirectory({
     setSelectedCity('All');
     setSelectedStage('All');
     setSelectedSubject('All');
+    setSelectedExamBody('All');
     setSelectedExperience('All');
     setSelectedGrade('All');
     setSelectedAvailability([]);
@@ -603,7 +623,7 @@ export default function TutorDirectory({
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0;
+  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExamBody !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0;
 
   return (
     <section id="directory" className={`${isNested ? 'pt-4 pb-16' : 'py-20'} px-4 sm:px-8 md:px-16 lg:px-24 bg-brand-cream max-w-7xl mx-auto scroll-mt-24`}>
@@ -824,6 +844,27 @@ export default function TutorDirectory({
               {availableSubjects.includes('Others') && (
                 <option value="Others">Others</option>
               )}
+            </select>
+          </div>
+
+          {/* 1b. Filter by Exam Body — a separate axis from subjects:
+              the exam bodies the teacher declared preparation for in
+              their application (EXAM_BODIES, utils/teacherApplication).
+              This is where exam prep (WAEC, JAMB, IGCSE…) is filtered —
+              never as a subject. */}
+          <div className="space-y-1.5">
+            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-moss font-bold flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5 text-brand-clay" /> Exam Preparation
+            </label>
+            <select
+              value={selectedExamBody}
+              onChange={(e) => setSelectedExamBody(e.target.value)}
+              className="w-full min-h-[48px] bg-brand-cream/30 border border-brand-moss/15 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-brand-clay cursor-pointer"
+            >
+              <option value="All">All Exam Bodies</option>
+              {EXAM_BODIES.map(body => (
+                <option key={body} value={body}>{body}</option>
+              ))}
             </select>
           </div>
 

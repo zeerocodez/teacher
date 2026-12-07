@@ -15,6 +15,12 @@
 // catalogue's shape (six groups incl. Digital, AI & Sales — the
 // commission named five categories; the catalogue's sixth group is
 // real and its 11 subjects stay offered).
+//
+// RE-PINNED 7 Dec 2026 (subject taxonomy expansion, Emmanuel: "expand
+// the subjects with what we already have"): the catalogue gained ONE
+// subject — 'Early Literacy & Numeracy' in School Subjects — so the
+// shape pin below moves 47 → 48. Nothing else about the catalogue or
+// the picker changed; spec: teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,13 +32,13 @@ const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const { SUBJECT_GROUPS, ALL_SUBJECTS } = await import('../src/utils/subjectCatalogue.js');
 
-test('the catalogue is untouched: six groups, 47 canonical subjects', () => {
+test('the catalogue: six groups, 48 canonical subjects (47 + Early Literacy & Numeracy, 7 Dec 2026)', () => {
   assert.deepEqual(
     SUBJECT_GROUPS.map((g) => g.label),
     ['School Subjects', 'Languages', 'Music', 'Tech & Skills', 'Exams & Certifications', 'Digital, AI & Sales'],
   );
-  assert.equal(ALL_SUBJECTS.length, 47);
-  assert.equal(new Set(ALL_SUBJECTS).size, 47, 'no duplicates introduced');
+  assert.equal(ALL_SUBJECTS.length, 48);
+  assert.equal(new Set(ALL_SUBJECTS).size, 48, 'no duplicates introduced');
 });
 
 test('the shared picker renders one dropdown per category with checkbox rows', () => {

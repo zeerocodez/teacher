@@ -264,6 +264,7 @@ export function getDirectoryFilters() {
   if (typeof saved.selectedSubject === 'string') out.selectedSubject = cleanString(saved.selectedSubject, 80);
   if (typeof saved.searchQuery === 'string') out.searchQuery = cleanString(saved.searchQuery, 120);
   if (typeof saved.selectedGrade === 'string') out.selectedGrade = cleanString(saved.selectedGrade, 40);
+  if (typeof saved.selectedExamBody === 'string') out.selectedExamBody = cleanString(saved.selectedExamBody, 40);
   if (Number.isFinite(saved.maxHourlyRate)) {
     out.maxHourlyRate = Math.min(Math.max(Math.round(saved.maxHourlyRate), 0), 1000000);
   }
@@ -283,6 +284,7 @@ export function saveDirectoryFilters(filters, page) {
       selectedSubject: filters.selectedSubject,
       selectedExperience: filters.selectedExperience,
       selectedGrade: filters.selectedGrade,
+      selectedExamBody: filters.selectedExamBody,
       rateFilterTier: filters.rateFilterTier,
       maxHourlyRate: filters.maxHourlyRate,
       sortBy: filters.sortBy,

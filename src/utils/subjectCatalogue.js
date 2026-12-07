@@ -15,6 +15,16 @@
 // Exams & Certifications, and Digital, AI & Sales ("include AI, AI image
 // and video generation, remote sales, tech sales etc. include top rated
 // digital skills", plus "AI Automation" added minutes later).
+// On 7 Dec 2026, reviewing the AI Studio concept's directory filter
+// against this catalogue, Emmanuel directed "expand the subjects with
+// what we already have": the concept list added exactly ONE genuinely
+// new subject — 'Early Literacy & Numeracy' (School Subjects, after
+// Quantitative Reasoning) — matching free-form values ("Basic Numeracy
+// & Literacy") already stored on live teacher records. Every other
+// concept item was already canonical, a combined duplicate of separate
+// entries, or an exam body (a separate axis — utils/teacherApplication
+// EXAM_BODIES, now also a directory filter). Spec:
+// teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md.
 //
 // Stored teacher subjects are free-form strings; this module only defines
 // the OFFERED options. New groups will initially have few or no teachers —
@@ -39,6 +49,7 @@ export const SUBJECT_GROUPS = [
       'Government',
       'Basic Science',
       'Quantitative Reasoning',
+      'Early Literacy & Numeracy',
       'Yoruba Language',
       'Igbo Language',
       'Hausa Language',

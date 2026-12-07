@@ -42,19 +42,22 @@ delete process.env.SMTP_PASS;
 
 const ROOT = process.cwd();
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const countOccurrences = (haystack, needle) => haystack.split(needle).length - 1;
-
 const { SUBJECT_GROUPS, ALL_SUBJECTS, EXPANSION_SUBJECTS } = await import('../src/utils/subjectCatalogue.js');
 const { STANDARD_SUBJECTS, matchesSubjectFilter } = await import('../server/lib/teacherDirectory.js');
 const { matchTutorsForRequest } = await import('../server/lib/matching.js');
 
+// RE-PINNED 7 Dec 2026 (subject taxonomy expansion): 'Early Literacy &
+// Numeracy' added after 'Quantitative Reasoning' at Emmanuel's
+// direction — the one genuinely new subject from the concept-list
+// review (spec: teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md §5). The
+// school list is otherwise in its original order.
 const SCHOOL_SUBJECTS = [
   'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology',
   'English Phonics', 'English Language', 'Literature-in-English',
   'Coding & Robotics', 'Economics', 'Commerce', 'Government',
-  'Basic Science', 'Quantitative Reasoning', 'Yoruba Language',
-  'Igbo Language', 'Hausa Language', 'Efik Language', 'Ibibio Language',
-  'Christian Religious Studies', 'Nigerian Culture & Heritage'
+  'Basic Science', 'Quantitative Reasoning', 'Early Literacy & Numeracy',
+  'Yoruba Language', 'Igbo Language', 'Hausa Language', 'Efik Language',
+  'Ibibio Language', 'Christian Religious Studies', 'Nigerian Culture & Heritage'
 ];
 
 const EXPANSION = [
@@ -76,15 +79,15 @@ test('catalogue: six groups with the directed labels, school first', () => {
   );
 });
 
-test('catalogue: school subjects unchanged and first, in their original order', () => {
+test('catalogue: school subjects first, in order (with the 7 Dec 2026 Early Literacy & Numeracy addition)', () => {
   assert.deepEqual(SUBJECT_GROUPS[0].subjects, SCHOOL_SUBJECTS);
   assert.deepEqual(ALL_SUBJECTS.slice(0, SCHOOL_SUBJECTS.length), SCHOOL_SUBJECTS);
 });
 
-test('catalogue: all 26 expansion subjects present verbatim; 47 unique subjects total', () => {
+test('catalogue: all 26 expansion subjects present verbatim; 48 unique subjects total', () => {
   assert.deepEqual(EXPANSION_SUBJECTS, EXPANSION);
-  assert.equal(ALL_SUBJECTS.length, 47);
-  assert.equal(new Set(ALL_SUBJECTS).size, 47, 'no duplicate subject names');
+  assert.equal(ALL_SUBJECTS.length, 48);
+  assert.equal(new Set(ALL_SUBJECTS).size, 48, 'no duplicate subject names');
   for (const s of EXPANSION) assert.ok(ALL_SUBJECTS.includes(s), `catalogue is missing "${s}"`);
 });
 
@@ -146,10 +149,21 @@ test('surfaces: homepage offers expansion subjects in the grid dropdown; the req
   assert.ok(grid.includes("Don't see your subject?"), 'grid must carry the single request line');
 });
 
-test('surfaces: marketplace chips AND standardSubjects include every expansion subject', () => {
+test('surfaces: marketplace chips list every expansion subject; standardSubjects derives from the catalogue', () => {
+  // RE-PINNED 7 Dec 2026 (subject taxonomy build): Marketplace's
+  // hand-copied standardSubjects literal was replaced by a derivation
+  // from the canonical catalogue (ALL_SUBJECTS + legacy short forms),
+  // closing the drift the taxonomy spec found — the literal had missed
+  // six school subjects entirely. The guarantee is unchanged: every
+  // expansion subject is standard in Marketplace (matched by its own
+  // chip, never bucketed as 'Others'). It is now pinned where it
+  // lives: the chips stay literal in the component, and the standard
+  // list is pinned by the catalogue import + derivation.
   const src = readSrc('src/components/Marketplace.jsx');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'Marketplace must import the canonical catalogue');
+  assert.ok(src.includes('...ALL_SUBJECTS.filter'), 'Marketplace standardSubjects must derive from ALL_SUBJECTS');
   for (const s of EXPANSION) {
-    assert.ok(countOccurrences(src, `'${s}'`) >= 2, `Marketplace must list '${s}' in both standardSubjects and the filter chips`);
+    assert.ok(src.includes(`'${s}'`), `Marketplace filter chips are missing '${s}'`);
   }
 });
 

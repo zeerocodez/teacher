@@ -18,6 +18,7 @@
 // (src/utils/tutorExperience.js).
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
+import { EXAM_BODIES } from '../../src/utils/teacherApplication.js';
 import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
 import { matchesHomeLevel, matchesGradeLevel } from '../../src/utils/homeLevels.js';
 import { effectiveRateUsdMinor } from './dualPricing.js';
@@ -126,6 +127,22 @@ export function matchesSubjectFilter(teacher, subject) {
     return subjects.some((s) => !STANDARD_SUBJECTS.includes(s) || s === 'Others');
   }
   return subjects.some((s) => String(s).toLowerCase() === String(subject).toLowerCase());
+}
+
+// Exam-body filter (7 Dec 2026, subject taxonomy expansion): exam bodies
+// are a SEPARATE axis from subjects — the bodies a teacher declares
+// preparation for (record field `examBodies`, sanitised server-side to
+// the canonical EXAM_BODIES values from src/utils/teacherApplication.js
+// at save time). Matching is exact per body, case-insensitive like the
+// subject matcher; a value outside EXAM_BODIES names no known body and
+// matches nobody, and a teacher with no declared bodies matches no
+// exam-body filter — the honest empty state, never an error.
+export function matchesExamBodyFilter(teacher, examBody) {
+  if (!examBody || examBody === 'All') return true;
+  const wanted = EXAM_BODIES.find((b) => b.toLowerCase() === String(examBody).toLowerCase());
+  if (!wanted) return false;
+  const bodies = Array.isArray(teacher?.examBodies) ? teacher.examBodies : [];
+  return bodies.some((b) => String(b).toLowerCase() === wanted.toLowerCase());
 }
 
 // Lesson-mode semantics of the existing GET /api/teachers endpoint.
@@ -247,6 +264,7 @@ export function matchesSearchQuery(teacher, q) {
 export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn } = {}) {
   let list = Array.isArray(pool) ? [...pool] : [];
   if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
+  if (query.examBody) list = list.filter((t) => matchesExamBodyFilter(t, query.examBody));
   if (query.mode) list = list.filter((t) => matchesModeFilter(t, query.mode));
   if (query.city) list = list.filter((t) => matchesCityFilter(t, query.city));
   if (query.q) list = list.filter((t) => matchesSearchQuery(t, query.q));

@@ -53,8 +53,6 @@ const NEW_SUBJECTS = [
   'Nigerian Culture & Heritage'
 ];
 
-const countOccurrences = (haystack, needle) => haystack.split(needle).length - 1;
-
 test('taxonomy: teacher onboarding picker offers the languages, religion & culture subjects', () => {
   // Since the 2 Dec 2026 expansion the picker renders the canonical
   // catalogue — the names live in src/utils/subjectCatalogue.js and the
@@ -85,12 +83,19 @@ test('taxonomy: directory subject filter defaults include the new subjects', () 
   }
 });
 
-test('taxonomy: marketplace filter chips AND standardSubjects both include the new subjects', () => {
+test('taxonomy: marketplace filter chips include the new subjects; standardSubjects derives from the catalogue', () => {
+  // RE-PINNED 7 Dec 2026 (subject taxonomy build): standardSubjects is
+  // no longer a literal list inside Marketplace — it derives from the
+  // canonical catalogue (ALL_SUBJECTS + legacy short forms), so the
+  // "not in the Others bucket" guarantee now lives in the catalogue
+  // itself plus the component's import of it. The chips stay literal.
   const src = readSrc('src/components/Marketplace.jsx');
+  const catalogue = readSrc('src/utils/subjectCatalogue.js');
+  assert.ok(src.includes("from '../utils/subjectCatalogue'"), 'Marketplace must import the canonical catalogue');
+  assert.ok(src.includes('...ALL_SUBJECTS.filter'), 'Marketplace standardSubjects must derive from ALL_SUBJECTS');
   for (const s of NEW_SUBJECTS) {
-    // Once in standardSubjects (so they do not fall into the "Others"
-    // bucket) and once in the rendered filter chips.
-    assert.ok(countOccurrences(src, `'${s}'`) >= 2, `Marketplace must list '${s}' in both standardSubjects and the filter chips`);
+    assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (standard in Marketplace via the import)`);
+    assert.ok(src.includes(`'${s}'`), `Marketplace filter chips are missing '${s}'`);
   }
 });
 
