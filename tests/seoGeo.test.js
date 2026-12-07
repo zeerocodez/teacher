@@ -45,7 +45,12 @@ test('seo: public/llms.txt exists and states the factual summary', () => {
   // Contact email corrected 4 Dec 2026 (Emmanuel's ruling): llms.txt
   // listed nuel@closecrafthq.com — a CloseCraft address — as
   // EduVistar's contact; EduVistar's contact is support@eduvistar.com.
-  for (const fact of ['EduVistar', 'Grade A — Academy Certified', 'Grade B — Verified Teacher', 'A teacher whose application is not complete is not featured', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'support@eduvistar.com']) {
+  // Re-pinned 7 Dec 2026: Emmanuel's gate override relisted the 22
+  // re-registration-cohort teachers while they complete, so the old
+  // "not complete ⇒ not featured" fact is no longer true; llms.txt now
+  // states the standing that holds for everyone — no grade until the
+  // application is complete and approved.
+  for (const fact of ['EduVistar', 'Grade A — Academy Certified', 'Grade B — Verified Teacher', 'A teacher whose application is not complete holds no grade', 'escrow', 'Morichcare Educational Enterprise', 'RC 2819279', 'Founded 2026', 'support@eduvistar.com']) {
     assert.ok(llms.includes(fact), `llms.txt must state: ${fact}`);
   }
   assert.ok(!llms.includes('nuel@closecrafthq.com'), 'llms.txt must not list the CloseCraft address as EduVistar contact');

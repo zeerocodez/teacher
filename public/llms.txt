@@ -19,7 +19,7 @@
 
 - Grade B — Verified Teacher: the teacher completed the full EduVistar application — the staged questions, the written interview answer and the intro video — and was approved. The application is the verification: EduVistar does not vet by uploaded documents, which can be faked.
 - Grade A — Academy Certified: everything Grade B requires, plus completion of the EduVistar Academy course. The course is the only difference between the two grades.
-- A teacher whose application is not complete is not featured in the directory.
+- A teacher whose application is not complete holds no grade; their profile shows the application as incomplete, with what is still outstanding, until they complete it and are approved.
 
 ## Pricing
 

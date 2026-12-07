@@ -2517,7 +2517,7 @@ export default function App() {
               },
               {
                 q: "How do I know the tutor is really qualified?",
-                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the two facts behind it. Grade B means the tutor completed the full application — the staged questions, a written interview answer and an intro video — and was approved. Grade A means all of that, plus they completed the EduVistar Academy course. EduVistar does not vet by documents, which can be faked — the application and the video are the verification. A teacher whose application is not complete is not featured in the directory at all."
+                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the two facts behind it. Grade B means the tutor completed the full application — the staged questions, a written interview answer and an intro video — and was approved. Grade A means all of that, plus they completed the EduVistar Academy course. EduVistar does not vet by documents, which can be faked — the application and the video are the verification. A teacher whose application is not complete holds no grade yet — their profile says so openly, with the checklist of what is still outstanding, until they finish and are approved."
               },
               {
                 q: "Can I change my child's tutor?",
