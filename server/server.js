@@ -48,6 +48,12 @@ import { recordEscrowCronRun, readEscrowCronRun, recordTopupSweepRun } from './l
 import { sendTutorRequestAcknowledgement, sendTutorRequestDeclined } from './lib/tutorRequestEmail.js';
 import { issueBookingInvoice } from './lib/bookingInvoice.js';
 import { validateRecurrence, expandWeeklySeries, findAllSlotConflicts } from './lib/recurringSeries.js';
+import { getBundleTier, discountedSessionCost } from '../src/utils/bundlePackages.js';
+import {
+  validateGroupClassInput, buildSingleGroupSlot, publicGroupClassView, teacherGroupClassView,
+  groupClassStartMs, groupClassCutoffMs, activeSeatsFor, isActiveSeat,
+  GROUP_MIN_LEAD_MS,
+} from './lib/groupLessons.js';
 import { buildLearnerPassport, buildPassportSummary, passportSummaryLine, renderPassportHtml } from './lib/progressPassport.js';
 import {
   ACADEMY_ENROLLMENT_PRICE_MINOR, ACADEMY_PAYMENT_TYPE, ACADEMY_PAYMENT_COLLECTION,
@@ -5695,7 +5701,7 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   // must never run on an instance that cannot prove it sees the real
   // store (5 Dec 2026).
   if (!guardMoneyOr503(res, 'booking wallet debit')) return;
-  const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum, recurrence } = req.body;
+  const { teacherId, teacherName, studentId, studentName, parentId, slots, subject, curriculum, recurrence, bookingType, selectedPackage, isSiblingBundle } = req.body;
   const idempotencyKey = req.headers['idempotency-key'] || req.body.idempotencyKey;
   if (idempotencyKey && !claimIdempotencyKey(`book:${parentId}:${idempotencyKey}`)) {
     return res.status(409).json({ error: "This booking request was already submitted. Please check your bookings before retrying." });
@@ -5736,6 +5742,37 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   if (!bookingSlots || !Array.isArray(bookingSlots) || bookingSlots.length === 0) {
     return res.status(400).json({ error: "No slots selected." });
   }
+
+  // Monthly bundle (retainer) tiers — the BookingModal has presented
+  // Starter 8 / Standard 12 (5% off) / Intensive 16 (10% off) for as
+  // long as it has existed, but the booking path never priced them:
+  // the server charged the full rate × slots and never checked the
+  // count, so the displayed bundle price was not the charged price.
+  // The tier is now honoured server-side from the ONE canonical table
+  // (src/utils/bundlePackages.js): the slot count must be exactly the
+  // tier's session count, and the discounted per-session cost is
+  // applied to the server's own pricing below. A series is priced at
+  // the full rate × lessons (the modal never offers discounts there),
+  // so a tier or the sibling discount alongside a recurrence is a
+  // malformed request, not a pricing choice.
+  let bundleTier = null;
+  if (bookingType === 'package') {
+    bundleTier = getBundleTier(selectedPackage);
+    if (!bundleTier) {
+      return res.status(400).json({ error: "Please choose a valid monthly bundle package." });
+    }
+    if (seriesId) {
+      return res.status(400).json({ error: "A term series cannot also be a monthly bundle — please book one or the other." });
+    }
+    if (bookingSlots.length !== bundleTier.sessions) {
+      return res.status(400).json({ error: `The ${bundleTier.label} bundle covers exactly ${bundleTier.sessions} lessons — please select ${bundleTier.sessions} lesson slots.` });
+    }
+  }
+  // The sibling discount (10% off the per-session cost for concurrent
+  // sibling classes) rides on single and bundle bookings; a series is
+  // priced at the full rate, so the flag is ignored there — the modal
+  // clears it in series mode too.
+  const siblingBundleApplied = isSiblingBundle === true && !seriesId;
 
   // Fixed duration: every lesson is exactly one hour. A client-supplied
   // duration that says otherwise is rejected, never honoured.
@@ -5788,8 +5825,14 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     // Double-booking check: 60-minute interval overlap against the teacher's
     // ACTIVE sessions (pending, scheduled, … — only cancelled / rejected /
     // refunded / expired sessions free their slot), plus duplicates inside
-    // this very request.
-    const existingBookings = db.find('sessions', s => s.teacherId === teacherId);
+    // this very request. Group-lesson SEATS are excluded — a seat does not
+    // occupy the teacher, the class occurrence does — and the teacher's
+    // open/confirmed class occurrences are folded in as occupied slots,
+    // so a one-to-one booking can never be taken over a group lesson.
+    const existingBookings = db.find('sessions', s => s.teacherId === teacherId && !s.groupClassId);
+    for (const gc of db.find('group_classes', g => g.teacherId === teacherId && (g.status === 'open' || g.status === 'confirmed'))) {
+      existingBookings.push({ teacherId, status: 'Scheduled', slot: gc.slot, groupClassId: gc.id });
+    }
     if (seriesId) {
       // A series is refused as a whole — never partially created — and
       // EVERY clashing occurrence is named so the parent can re-pick in
@@ -5826,7 +5869,16 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
     if (!pricing) {
       return { error: { status: 400, message: "This teacher has no valid rate set yet, so booking is unavailable." } };
     }
-    const { costPerSession, totalCost } = pricing;
+    let { costPerSession, totalCost } = pricing;
+    // Bundle tier / sibling discount: applied to the SERVER's own
+    // per-session price (dual pricing already resolved above), rounded
+    // per session so every session's escrow hold is equal — the total
+    // is the per-session cost × the slot count, exactly as the client
+    // now mirrors it (src/utils/bundlePackages.js).
+    if (bundleTier || siblingBundleApplied) {
+      costPerSession = discountedSessionCost(costPerSession, { siblingBundle: siblingBundleApplied, tier: bundleTier });
+      totalCost = costPerSession * bookingSlots.length;
+    }
 
     // 1+2. Check wallet and lock escrow — serialised per wallet so two
     // concurrent bookings cannot both spend the same balance.
@@ -5886,6 +5938,12 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         // solely on series lessons. seriesIndex is 1-based so the
         // dashboards can label "Lesson 3 of 10".
         ...(seriesId ? { seriesId, seriesIndex: slotIndex, seriesCount: seriesLessons } : {}),
+        // Bundle stamps (additive, present only on discounted
+        // bookings): which tier priced this session, and whether the
+        // sibling discount was part of its per-session cost — the
+        // audit trail for why `cost` is below the teacher's rate.
+        ...(bundleTier ? { bundleTier: bundleTier.id, bundleSessions: bundleTier.sessions } : {}),
+        ...(siblingBundleApplied ? { siblingBundle: true } : {}),
         slot: { ...slot, durationMinutes: SESSION_DURATION_MINUTES },
         durationMinutes: SESSION_DURATION_MINUTES,
         // The zone the slot's wall-clock times belong to: the teacher's
@@ -6145,8 +6203,19 @@ async function executeTeacherNoShow(session, { reporterUid }) {
     // before the session closes, so the session's noShow record and
     // the teacher's own history can never disagree about it.
     const teacher = db.findOne('teachers', t => t.uid === fresh.teacherId || t.id === fresh.teacherId);
-    const strikeNumber = (Number(teacher?.noShowStrikes) || 0) + 1;
-    const bookingsPaused = strikeNumber >= NO_SHOW_STRIKE_LIMIT;
+    // Group lessons: one missed class is ONE event, however many
+    // parents report it. When a sibling seat of the same occurrence
+    // already carries this no-show's strike, this report reuses that
+    // strike number and the teacher record is not struck again.
+    const siblingStrike = fresh.groupClassId
+      ? db.findOne('sessions', s => s.groupClassId === fresh.groupClassId && s.id !== fresh.id && s.noShow && s.noShow.reason === 'teacher_no_show')
+      : null;
+    const strikeNumber = siblingStrike
+      ? siblingStrike.noShow.strikeNumber
+      : (Number(teacher?.noShowStrikes) || 0) + 1;
+    const bookingsPaused = siblingStrike
+      ? siblingStrike.noShow.teacherBookingsPaused === true
+      : strikeNumber >= NO_SHOW_STRIKE_LIMIT;
 
     const noShow = {
       reportedBy: reporterUid,
@@ -6237,8 +6306,9 @@ async function executeTeacherNoShow(session, { reporterUid }) {
     });
 
     // The strike itself: count + per-strike history on the teacher
-    // record, and the pause when the limit is reached.
-    if (teacher) {
+    // record, and the pause when the limit is reached. Skipped when a
+    // sibling seat already struck for this group occurrence.
+    if (teacher && !siblingStrike) {
       const history = [...(Array.isArray(teacher.noShowHistory) ? teacher.noShowHistory : []), {
         sessionId: fresh.id,
         date: reportedAt,
@@ -6298,6 +6368,750 @@ async function runPendingBookingExpiryCron(now = new Date()) {
   }
   return { expiredCount, checkedAt: now.toISOString() };
 }
+
+// ── Group Lessons (Emmanuel, 8 Dec 2026) ─────────────────────────────────
+// Teacher-opened classes; parents book seats. The money rules are the
+// one-to-one rules, per seat: each seat is an ordinary session (with
+// groupClassId set) whose escrow holds, releases on the parent's own
+// sign-off / 24h backstop, and refunds exactly like any other booking.
+// The occurrence record (group_classes) holds no money — only the
+// class definition, its seat bounds and its lifecycle status.
+
+// Refund ONE group seat in full and move it to a terminal status —
+// refundPendingBooking's reversal exactly (wallet hold returns to the
+// parent's balance; a card-funded split unwinds), but status-guarded
+// for a seat's lifecycle: a seat sits 'Scheduled' from booking (the
+// teacher committed by opening the class — there is no per-seat
+// confirmation step), so this path serves 'Scheduled' seats that have
+// not been completed or released. Serialised on the same lock key as
+// the pending refund, so a seat can never be refunded twice or race a
+// decline/expiry refund of the same record.
+async function refundGroupSeat(session, { newStatus, reason }) {
+  assertMoneyPathSafe(moneyGuardState(), 'group seat refund');
+  return withLock(`escrow-refund:${session.id}`, async () => {
+    const fresh = db.findOne('sessions', s => s.id === session.id) || session;
+    if (!fresh.groupClassId || fresh.escrowReleased) {
+      return { refunded: false, session: fresh };
+    }
+    if (fresh.status !== 'Scheduled' && fresh.status !== 'Pending Confirmation') {
+      return { refunded: false, session: fresh };
+    }
+    const config = db.findOne('platform_config', c => c.id === 'default') || { commissionRate: 15 };
+    const commissionRate = config.commissionRate || 15;
+    const commission = Math.round(fresh.cost * (commissionRate / 100));
+    const payout = fresh.cost - commission;
+
+    const parentWallet = db.findOne('wallets', w => w.uid === fresh.parentId);
+    const fundingSource = fresh.fundingSource
+      || (parentWallet && Number(parentWallet.escrow) >= fresh.cost ? 'wallet' : 'card');
+
+    if (fundingSource === 'wallet') {
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost,
+          escrow: Math.max(0, Number(parentWallet.escrow) - fresh.cost)
+        });
+      }
+    } else {
+      const teacherWallet = db.findOne('wallets', w => w.uid === fresh.teacherId);
+      if (teacherWallet) {
+        await db.update('wallets', teacherWallet.id || teacherWallet.uid, {
+          escrow: Math.max(0, Number(teacherWallet.escrow) - payout)
+        });
+      }
+      const adminUser = db.findOne('users', u => u.role === 'Admin') || { uid: 'admin_1' };
+      const adminWallet = db.findOne('wallets', w => w.uid === adminUser.uid);
+      if (adminWallet) {
+        await db.update('wallets', adminWallet.id || adminWallet.uid, {
+          balance: Math.max(0, Number(adminWallet.balance) - commission)
+        });
+      }
+      if (parentWallet) {
+        await db.update('wallets', parentWallet.id || parentWallet.uid, {
+          balance: Number(parentWallet.balance) + fresh.cost
+        });
+      } else {
+        await db.insert('wallets', { uid: fresh.parentId, balance: fresh.cost, escrow: 0 });
+      }
+    }
+
+    const updated = await db.update('sessions', fresh.id, {
+      status: newStatus,
+      refundedAt: new Date().toISOString(),
+      refundReason: reason,
+      autoReleaseAt: null
+    });
+    await db.insert('transactions', {
+      amount: fresh.cost,
+      amountMinorUnits: fresh.cost,
+      currency: "NGN",
+      commission: 0,
+      status: "refunded",
+      type: "booking_refund",
+      fromUserId: fresh.teacherId,
+      toUserId: fresh.parentId,
+      sessionId: fresh.id,
+      ...(fresh.groupClassId ? { groupClassId: fresh.groupClassId } : {}),
+      paymentProcessor: "escrow",
+      payoutStatus: "refunded",
+      refundReason: reason,
+      date: new Date().toISOString()
+    });
+    return { refunded: true, session: updated };
+  });
+}
+
+// Settle an occurrence whose confirmation cutoff has passed — exactly
+// once. Enough active seats ⇒ 'confirmed' (the class runs even if a
+// parent later drops out). Too few ⇒ 'cancelled' and every active seat
+// refunded in full. Runs lazily from the group read/write paths and
+// from the daily cron; the status leaves 'open' only inside the
+// per-run lock with a fresh re-read, so concurrent settles and re-runs
+// refund nothing twice. A money-guard refusal leaves the occurrence
+// 'open' and untouched — the cron retries on a healthy instance.
+async function settleGroupClassCutoff(occurrence, now = new Date()) {
+  if (!occurrence || occurrence.status !== 'open') return occurrence;
+  const cutoffMs = groupClassCutoffMs(occurrence);
+  if (cutoffMs === null || now.getTime() < cutoffMs) return occurrence;
+  return withLock(`group-run:${occurrence.groupRunId || occurrence.id}`, async () => {
+    const fresh = db.findOne('group_classes', g => g.id === occurrence.id) || occurrence;
+    if (fresh.status !== 'open') return fresh;
+    const freshCutoff = groupClassCutoffMs(fresh);
+    if (freshCutoff === null || now.getTime() < freshCutoff) return fresh;
+    const seats = db.find('sessions', s => s.groupClassId === fresh.id);
+    const active = activeSeatsFor(fresh.id, seats);
+    const evaluatedAt = now.toISOString();
+    if (active.length >= fresh.minSeats) {
+      const updated = await db.update('group_classes', fresh.id, {
+        status: 'confirmed',
+        cutoffEvaluatedAt: evaluatedAt
+      });
+      for (const seat of active) {
+        await createNotification(
+          seat.parentId,
+          "group_class_confirmed",
+          "Group Lesson Confirmed",
+          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} has enough learners and will run as planned.`
+        );
+      }
+      await createNotification(
+        fresh.teacherId,
+        "group_class_confirmed",
+        "Group Lesson Confirmed",
+        `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} reached its minimum — ${active.length} learner(s) are booked in.`
+      );
+      return updated;
+    }
+    const updated = await db.update('group_classes', fresh.id, {
+      status: 'cancelled',
+      cancelReason: 'below_minimum_seats',
+      cutoffEvaluatedAt: evaluatedAt
+    });
+    for (const seat of active) {
+      const result = await refundGroupSeat(seat, { newStatus: 'Cancelled', reason: 'group_class_below_minimum' });
+      if (result.refunded) {
+        await createNotification(
+          seat.parentId,
+          "group_class_cancelled",
+          "Group Lesson Cancelled — Refunded",
+          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} did not reach its minimum of ${fresh.minSeats} learners, so it has been cancelled and ₦${(seat.cost / 100).toLocaleString()} has been refunded in full to your wallet.`
+        );
+      }
+    }
+    await createNotification(
+      fresh.teacherId,
+      "group_class_cancelled",
+      "Group Lesson Cancelled",
+      `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} was cancelled at the confirmation cutoff — ${active.length} of the ${fresh.minSeats} minimum learners had booked. All booked seats were refunded in full.`
+    );
+    return updated;
+  });
+}
+
+// Cron driver for the cutoff settlement: every still-'open' occurrence
+// whose cutoff has passed. Isolated per occurrence — one failure never
+// stops the rest, and a guard refusal simply leaves the occurrence for
+// the next run.
+async function runGroupClassCutoffSweep(now = new Date()) {
+  const open = db.find('group_classes', g => g.status === 'open');
+  let settled = 0;
+  for (const occurrence of open) {
+    const cutoffMs = groupClassCutoffMs(occurrence);
+    if (cutoffMs === null || now.getTime() < cutoffMs) continue;
+    try {
+      const before = occurrence.status;
+      const after = await settleGroupClassCutoff(occurrence, now);
+      if (after && after.status !== before) settled++;
+    } catch (err) {
+      console.error(`[GROUP CLASS] Cutoff settlement failed for ${occurrence.id}:`, err);
+    }
+  }
+  if (settled > 0) {
+    console.log(`[GROUP CLASS] Settled ${settled} occurrence(s) at the confirmation cutoff at ${now.toISOString()}`);
+  }
+  return { settledCount: settled, checkedAt: now.toISOString() };
+}
+
+// Lazy settlement on read/write paths: settle ONE occurrence if its
+// cutoff has passed, swallowing money-guard refusals (the record stays
+// 'open' and the cron retries) so a read never fails over money state.
+async function settleGroupClassIfDue(occurrence) {
+  if (!occurrence || occurrence.status !== 'open') return occurrence;
+  try {
+    return await settleGroupClassCutoff(occurrence);
+  } catch (err) {
+    console.error(`[GROUP CLASS] Lazy cutoff settlement deferred for ${occurrence.id}:`, err.message);
+    return db.findOne('group_classes', g => g.id === occurrence.id) || occurrence;
+  }
+}
+
+// The teacher summary a class card carries — the same slim record the
+// directory serves, so the grade badge on a class card is computed
+// from exactly the fields a teacher card uses.
+function groupClassTeacherSlim(teacherId) {
+  const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+  return teacher ? toSlimTeacherRecord(teacher) : null;
+}
+
+// POST Create a group lesson (Teacher) — a single occurrence, or a
+// weekly run of occurrences when `recurrence` is supplied (the same
+// server-side expansion as a term series: the client sends the
+// pattern, never the occurrence list).
+app.post('/api/group-classes', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const teacherProfile = db.findOne('teachers', t => t.uid === req.user.uid || t.id === req.user.uid);
+  if (!teacherProfile) {
+    return res.status(404).json({ error: "Teacher profile not found." });
+  }
+  if (!isApprovedTeacher(teacherProfile)) {
+    return res.status(403).json({ error: "This teacher is not currently approved for bookings." });
+  }
+  if (teacherProfile.bookingsPaused) {
+    return res.status(403).json({ error: "This tutor is not currently taking new bookings. Please choose another tutor." });
+  }
+  const validated = validateGroupClassInput(req.body);
+  if (validated.error) {
+    return res.status(400).json({ error: validated.error });
+  }
+
+  // Occurrence slots: a single date/time, or the weekly series pattern
+  // expanded server-side exactly as session series are.
+  let slots;
+  if (req.body.recurrence != null) {
+    const rec = validateRecurrence(req.body.recurrence);
+    if (rec.error) {
+      return res.status(400).json({ error: rec.error });
+    }
+    slots = expandWeeklySeries(rec);
+  } else {
+    const single = buildSingleGroupSlot(req.body);
+    if (single.error) {
+      return res.status(400).json({ error: single.error });
+    }
+    slots = [single.slot];
+  }
+
+  // Lead time: the first occurrence must start at least 24h from now,
+  // so the confirmation cutoff is always still ahead at creation.
+  const now = Date.now();
+  const firstStart = groupClassStartMs({ slot: slots[0] });
+  if (firstStart === null || firstStart - now < GROUP_MIN_LEAD_MS) {
+    return res.status(400).json({ error: "A group lesson must start at least 24 hours from now, so parents have time to book before the confirmation cutoff." });
+  }
+
+  const teacherId = teacherProfile.uid;
+  const outcome = await withLock(`group-create:${teacherId}`, async () => {
+    // Clash check: the teacher's ordinary active sessions (group seats
+    // excluded — the occurrence is the occupation) plus their other
+    // open/confirmed occurrences, against EVERY requested slot; a run
+    // is refused whole, with all clashing dates named.
+    const occupied = db.find('sessions', s => s.teacherId === teacherId && !s.groupClassId)
+      .map(s => ({ teacherId, status: s.status, slot: s.slot }));
+    for (const gc of db.find('group_classes', g => g.teacherId === teacherId && (g.status === 'open' || g.status === 'confirmed'))) {
+      occupied.push({ teacherId, status: 'Scheduled', slot: gc.slot });
+    }
+    const conflicts = findAllSlotConflicts(occupied, teacherId, slots);
+    if (conflicts.length > 0) {
+      const named = conflicts.map(c => `${c.slot.day} at ${c.slot.time}`).join('; ');
+      return { error: { status: 409, message: `Some lessons in this class clash with your existing bookings: ${named}. No class was created — please pick a different start date or time.` } };
+    }
+
+    const storedClassLink = typeof teacherProfile.classroomLink === 'string' ? teacherProfile.classroomLink.trim() : '';
+    const classLink = storedClassLink === PLACEHOLDER_CLASS_LINK ? '' : storedClassLink;
+    const groupRunId = `grun_${crypto.randomUUID()}`;
+    const created = [];
+    for (const slot of slots) {
+      created.push(await db.insert('group_classes', {
+        groupRunId: slots.length > 1 ? groupRunId : undefined,
+        teacherId,
+        teacherName: teacherProfile.name || req.user.displayName || 'Educator',
+        subject: validated.subject,
+        level: validated.level,
+        description: validated.description,
+        slot,
+        timezone: teacherProfile.timezone || 'Africa/Lagos',
+        pricePerSeat: validated.pricePerSeat,
+        minSeats: validated.minSeats,
+        maxSeats: validated.maxSeats,
+        status: 'open',
+        classLink
+      }));
+    }
+    // A single-occurrence class is its own run.
+    if (slots.length === 1) {
+      const one = await db.update('group_classes', created[0].id, { groupRunId: created[0].id });
+      created[0] = one || created[0];
+    }
+    return { created };
+  });
+
+  if (outcome.error) {
+    return res.status(outcome.error.status).json({ error: outcome.error.message });
+  }
+  const slim = groupClassTeacherSlim(teacherId);
+  res.status(201).json({
+    success: true,
+    classes: outcome.created.map(gc => publicGroupClassView(gc, [], slim)),
+    groupRunId: outcome.created[0].groupRunId || outcome.created[0].id
+  });
+});
+
+// GET the signed-in teacher's own classes, with rosters (Teacher)
+app.get('/api/group-classes/mine', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const mine = db.find('group_classes', g => g.teacherId === req.user.uid)
+    .sort((a, b) => (groupClassStartMs(a) || 0) - (groupClassStartMs(b) || 0));
+  const settled = [];
+  for (const gc of mine) {
+    settled.push(await settleGroupClassIfDue(gc));
+  }
+  const slim = groupClassTeacherSlim(req.user.uid);
+  const classes = settled.map(gc => teacherGroupClassView(gc, db.find('sessions', s => s.groupClassId === gc.id), slim));
+  res.json({ success: true, classes });
+});
+
+// GET one run's occurrences (public) — the booking modal reads the
+// run's remaining occurrences for the series / bundle shapes.
+app.get('/api/group-classes/run/:runId', async (req, res) => {
+  const runId = req.params.runId;
+  const occurrences = db.find('group_classes', g => (g.groupRunId || g.id) === runId)
+    .sort((a, b) => (groupClassStartMs(a) || 0) - (groupClassStartMs(b) || 0));
+  if (occurrences.length === 0) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  const settled = [];
+  for (const gc of occurrences) {
+    settled.push(await settleGroupClassIfDue(gc));
+  }
+  const slim = groupClassTeacherSlim(settled[0].teacherId);
+  const seats = db.find('sessions', s => settled.some(gc => gc.id === s.groupClassId));
+  res.json({
+    success: true,
+    classes: settled.map(gc => publicGroupClassView(gc, seats, slim))
+  });
+});
+
+// GET group lessons open for booking (public directory surface).
+// Only occurrences that are still bookable are listed: status open or
+// confirmed, starting in the future, with seats left.
+app.get('/api/group-classes', async (req, res) => {
+  const { subject, teacherId } = req.query || {};
+  let occurrences = db.find('group_classes', g => g.status === 'open' || g.status === 'confirmed');
+  if (teacherId) {
+    occurrences = occurrences.filter(g => g.teacherId === teacherId);
+  }
+  if (subject) {
+    occurrences = occurrences.filter(g => g.subject === subject);
+  }
+  const settled = [];
+  for (const gc of occurrences) {
+    settled.push(await settleGroupClassIfDue(gc));
+  }
+  const now = Date.now();
+  const seats = db.find('sessions', s => s.groupClassId);
+  const views = settled
+    .map(gc => publicGroupClassView(gc, seats, groupClassTeacherSlim(gc.teacherId)))
+    .filter(v => (v.status === 'open' || v.status === 'confirmed')
+      && (groupClassStartMs(v) || 0) > now
+      && v.seatsLeft > 0)
+    .sort((a, b) => (groupClassStartMs(a) || 0) - (groupClassStartMs(b) || 0));
+  const mp = parsePagination(req.query, 50, 200);
+  res.json({ success: true, classes: paginate(views, mp), total: views.length });
+});
+
+// GET one occurrence (public view — never the roster)
+app.get('/api/group-classes/:id', async (req, res) => {
+  let gc = db.findOne('group_classes', g => g.id === req.params.id);
+  if (!gc) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  gc = await settleGroupClassIfDue(gc);
+  const seats = db.find('sessions', s => s.groupClassId === gc.id);
+  res.json({ success: true, class: publicGroupClassView(gc, seats, groupClassTeacherSlim(gc.teacherId)) });
+});
+
+// Create ONE seat session inside an occurrence — the caller holds the
+// run lock and has already validated capacity, duplicates and wallet.
+// The seat is an ordinary session in every money respect: wallet →
+// escrow at booking, release on the parent's sign-off or the 24h
+// backstop after completion, refund by the group refund path.
+async function insertGroupSeat({ occurrence, parentId, studentId, studentName, cost, shape, tier }) {
+  const teacherProfile = db.findOne('teachers', t => t.uid === occurrence.teacherId || t.id === occurrence.teacherId);
+  const studentClassSnapshot = resolveStudentLevelSnapshot(db, { parentId, studentId });
+  return db.insert('sessions', {
+    teacherId: occurrence.teacherId,
+    teacherName: occurrence.teacherName,
+    studentId,
+    studentName,
+    parentId,
+    ...(studentClassSnapshot ? { studentClass: studentClassSnapshot } : {}),
+    cost,
+    slot: { ...occurrence.slot, durationMinutes: SESSION_DURATION_MINUTES },
+    durationMinutes: SESSION_DURATION_MINUTES,
+    timezone: occurrence.timezone || 'Africa/Lagos',
+    fundingSource: "wallet",
+    // 'Scheduled' from creation: the teacher committed by opening the
+    // class, and the minimum-seats cutoff — not a per-seat response —
+    // is the confirmation gate. (This also keeps seats out of the
+    // pending-booking expiry, which serves unanswered requests.)
+    status: "Scheduled",
+    arrivalPin: generateArrivalPin(),
+    handshakeVerified: false,
+    clockedIn: false,
+    clockLog: [],
+    recordingConsent: { teacher: true, parent: true },
+    subject: occurrence.subject,
+    curriculum: (teacherProfile && teacherProfile.curricula && teacherProfile.curricula[0]) || "Standard",
+    classLink: occurrence.classLink || '',
+    groupClassId: occurrence.id,
+    groupRunId: occurrence.groupRunId || occurrence.id,
+    groupShape: shape,
+    ...(tier ? { bundleTier: tier.id, bundleSessions: tier.sessions } : {})
+  });
+}
+
+// Shared seat-booking core for the single and run shapes. Everything
+// is validated before any money moves; the wallet is debited once for
+// the whole booking and the seats are created — or nothing is.
+async function bookGroupSeats({ req, occurrences, studentId, studentName, shape, tier }) {
+  const parentId = req.user.uid;
+  const first = occurrences[0];
+  return withLock(`group-run:${first.groupRunId || first.id}`, async () => {
+    // Fresh reads inside the lock: capacity and status are decided on
+    // current state, never on the caller's snapshot.
+    const freshOccurrences = [];
+    for (const occ of occurrences) {
+      let fresh = db.findOne('group_classes', g => g.id === occ.id) || occ;
+      fresh = await settleGroupClassIfDue(fresh);
+      freshOccurrences.push(fresh);
+    }
+    const now = Date.now();
+    for (const fresh of freshOccurrences) {
+      if (fresh.status !== 'open' && fresh.status !== 'confirmed') {
+        return { error: { status: 409, message: `The ${fresh.subject} group lesson on ${fresh.slot.day} is no longer open for booking.` } };
+      }
+      if ((groupClassStartMs(fresh) || 0) <= now) {
+        return { error: { status: 409, message: `The ${fresh.subject} group lesson on ${fresh.slot.day} has already started.` } };
+      }
+      const seats = db.find('sessions', s => s.groupClassId === fresh.id);
+      if (activeSeatsFor(fresh.id, seats).length >= fresh.maxSeats) {
+        return { error: { status: 409, message: `The ${fresh.subject} group lesson on ${fresh.slot.day} is fully booked.` } };
+      }
+      const duplicate = seats.some(s => s.parentId === parentId && s.studentId === studentId && isActiveSeat(s));
+      if (duplicate) {
+        return { error: { status: 409, message: `${studentName || 'This learner'} already has a seat in the ${fresh.subject} group lesson on ${fresh.slot.day}.` } };
+      }
+    }
+
+    // Price: the class's published per-seat price; a bundle applies
+    // the canonical tier multiplier per seat, rounded per seat so
+    // every seat's escrow hold is equal (the one-to-one bundle rule).
+    const perSeatCost = tier
+      ? discountedSessionCost(first.pricePerSeat, { tier })
+      : first.pricePerSeat;
+    const totalCost = perSeatCost * freshOccurrences.length;
+
+    const wallet = await withLock(`wallet:${parentId}`, async () => {
+      const w = db.findOne('wallets', w => w.uid === parentId);
+      if (!w || w.balance < totalCost) return null;
+      return db.update('wallets', w.id, {
+        balance: w.balance - totalCost,
+        escrow: w.escrow + totalCost
+      });
+    });
+    if (!wallet) {
+      return { error: { status: 400, message: `Insufficient wallet balance for ${freshOccurrences.length > 1 ? 'these seats' : 'this seat'} (₦${(totalCost / 100).toLocaleString('en-US')} needed). Nothing was booked and nothing was charged — please top up your wallet.` } };
+    }
+
+    const createdSeats = [];
+    for (const fresh of freshOccurrences) {
+      createdSeats.push(await insertGroupSeat({
+        occurrence: fresh, parentId, studentId, studentName,
+        cost: perSeatCost, shape, tier
+      }));
+    }
+
+    await db.insert('transactions', {
+      amount: totalCost,
+      amountMinorUnits: totalCost,
+      currency: "NGN",
+      commission: 0,
+      status: "secured",
+      fromUserId: parentId,
+      toUserId: first.teacherId,
+      sessionId: createdSeats[0].id,
+      groupRunId: first.groupRunId || first.id,
+      paymentProcessor: "escrow",
+      payoutStatus: "locked"
+    });
+
+    const parentUser = db.findOne('users', u => u.uid === parentId) || { email: "parent@eduvista.com" };
+    try {
+      await issueBookingInvoice({ parent: parentUser, sessions: createdSeats, paymentMethod: 'Wallet' });
+    } catch (invoiceErr) {
+      console.error("Failed to issue group booking invoice (booking unaffected):", invoiceErr);
+    }
+
+    await createNotification(
+      parentId,
+      "booking_secured",
+      "Group Lesson Seat Secured",
+      freshOccurrences.length > 1
+        ? `₦${(totalCost / 100).toLocaleString()} has been locked in escrow for ${createdSeats.length} seats in the ${first.subject} group lesson series with ${first.teacherName}.`
+        : `₦${(totalCost / 100).toLocaleString()} has been locked in escrow for a seat in the ${first.subject} group lesson with ${first.teacherName} on ${first.slot.day} at ${first.slot.time}.`
+    );
+    await createNotification(
+      first.teacherId,
+      "group_seat_booked",
+      "New Group Lesson Seat Booked",
+      `${studentName || 'A learner'} booked a seat in your ${first.subject} group lesson on ${first.slot.day} at ${first.slot.time}.`
+    );
+
+    return { createdSeats, wallet, perSeatCost, totalCost };
+  });
+}
+
+// POST Book ONE seat in an occurrence (Parent)
+app.post('/api/group-classes/:id/book-seat', authenticateToken, requireRole(['Parent']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'group seat booking wallet debit')) return;
+  const gc = db.findOne('group_classes', g => g.id === req.params.id);
+  if (!gc) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  if (gc.teacherId === req.user.uid) {
+    return res.status(400).json({ error: "You cannot book a seat in your own group lesson." });
+  }
+  const { studentId, studentName } = req.body || {};
+  if (!studentId) {
+    return res.status(400).json({ error: "Please choose the learner this seat is for." });
+  }
+  const outcome = await bookGroupSeats({
+    req, occurrences: [gc], studentId, studentName, shape: 'single', tier: null
+  });
+  if (outcome.error) {
+    return res.status(outcome.error.status).json({ error: outcome.error.message });
+  }
+  res.status(201).json({
+    success: true,
+    seats: outcome.createdSeats,
+    walletBalance: outcome.wallet.balance,
+    escrowBalance: outcome.wallet.escrow
+  });
+});
+
+// POST Book seats across a run (Parent) — the term-series shape (every
+// remaining occurrence from the chosen start) or the monthly-bundle
+// shape (the tier's count of consecutive occurrences from the chosen
+// start, at the tier's per-seat price). Refused whole when the run
+// cannot supply the shape — never partially booked.
+app.post('/api/group-classes/book-run', authenticateToken, requireRole(['Parent']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'group seat booking wallet debit')) return;
+  const { runId, startOccurrenceId, shape, tier: tierId, studentId, studentName } = req.body || {};
+  if (!runId || !startOccurrenceId) {
+    return res.status(400).json({ error: "Please choose the group lesson and where the booking starts." });
+  }
+  if (!studentId) {
+    return res.status(400).json({ error: "Please choose the learner these seats are for." });
+  }
+  let tier = null;
+  if (shape === 'bundle') {
+    tier = getBundleTier(tierId);
+    if (!tier) {
+      return res.status(400).json({ error: "Please choose a valid monthly bundle package." });
+    }
+  } else if (shape !== 'series') {
+    return res.status(400).json({ error: "Please choose how to book: the full series, or a monthly bundle." });
+  }
+
+  const runOccurrences = db.find('group_classes', g => (g.groupRunId || g.id) === runId)
+    .sort((a, b) => (groupClassStartMs(a) || 0) - (groupClassStartMs(b) || 0));
+  const startIdx = runOccurrences.findIndex(g => g.id === startOccurrenceId);
+  if (startIdx === -1) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  if (runOccurrences[0].teacherId === req.user.uid) {
+    return res.status(400).json({ error: "You cannot book a seat in your own group lesson." });
+  }
+  const now = Date.now();
+  const remaining = runOccurrences.slice(startIdx)
+    .filter(g => (g.status === 'open' || g.status === 'confirmed') && (groupClassStartMs(g) || 0) > now);
+  const wanted = shape === 'bundle' ? tier.sessions : remaining.length;
+  if (remaining.length < wanted || wanted === 0) {
+    return res.status(400).json({ error: shape === 'bundle'
+      ? `This bundle needs ${tier.sessions} upcoming lessons in the run, but only ${remaining.length} remain — please choose a different start or the series shape.`
+      : "There are no upcoming lessons left in this run to book." });
+  }
+  const occurrences = remaining.slice(0, wanted);
+  const outcome = await bookGroupSeats({
+    req, occurrences, studentId, studentName, shape, tier
+  });
+  if (outcome.error) {
+    return res.status(outcome.error.status).json({ error: outcome.error.message });
+  }
+  res.status(201).json({
+    success: true,
+    seats: outcome.createdSeats,
+    walletBalance: outcome.wallet.balance,
+    escrowBalance: outcome.wallet.escrow
+  });
+});
+
+// POST Cancel ONE occurrence (Teacher owner) — every active seat is
+// refunded in full; the occurrence closes. A completed or already
+// cancelled occurrence cannot be cancelled again.
+app.post('/api/group-classes/:id/cancel', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'group class cancellation refunds')) return;
+  const gc = db.findOne('group_classes', g => g.id === req.params.id);
+  if (!gc) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  if (gc.teacherId !== req.user.uid) {
+    return res.status(403).json({ error: "Access forbidden. You are not the teacher of this group lesson." });
+  }
+  const settled = await settleGroupClassIfDue(gc);
+  if (settled.status === 'cancelled') {
+    return res.json({ success: true, alreadyCancelled: true, class: settled });
+  }
+  if (settled.status === 'completed') {
+    return res.status(400).json({ error: "This group lesson has already taken place and cannot be cancelled." });
+  }
+  const outcome = await withLock(`group-run:${settled.groupRunId || settled.id}`, async () => {
+    const fresh = db.findOne('group_classes', g => g.id === settled.id) || settled;
+    if (fresh.status === 'cancelled') return { alreadyCancelled: true, class: fresh };
+    const updated = await db.update('group_classes', fresh.id, {
+      status: 'cancelled',
+      cancelReason: 'teacher_cancelled'
+    });
+    const seats = db.find('sessions', s => s.groupClassId === fresh.id);
+    let refunded = 0;
+    for (const seat of seats) {
+      if (!isActiveSeat(seat)) continue;
+      const result = await refundGroupSeat(seat, { newStatus: 'Cancelled', reason: 'group_class_teacher_cancelled' });
+      if (result.refunded) {
+        refunded++;
+        await createNotification(
+          seat.parentId,
+          "group_class_cancelled",
+          "Group Lesson Cancelled — Refunded",
+          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} has been cancelled by the teacher. ₦${(seat.cost / 100).toLocaleString()} has been refunded in full to your wallet.`
+        );
+      }
+    }
+    return { class: updated, refunded };
+  });
+  res.json({ success: true, ...outcome });
+});
+
+// POST Set the class link for an occurrence (Teacher owner) — the
+// link is the lesson's, as everywhere: it lands on the occurrence and
+// on every still-active seat, whose own surfaces read session.classLink.
+app.post('/api/group-classes/:id/link', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const gc = db.findOne('group_classes', g => g.id === req.params.id);
+  if (!gc) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  if (gc.teacherId !== req.user.uid) {
+    return res.status(403).json({ error: "Access forbidden. You are not the teacher of this group lesson." });
+  }
+  const classLink = typeof req.body?.classLink === 'string' ? req.body.classLink.trim() : '';
+  if (!classLink || !isPersistableUrl(classLink)) {
+    return res.status(400).json({ error: "Please provide a valid class link." });
+  }
+  const updated = await db.update('group_classes', gc.id, { classLink });
+  const seats = db.find('sessions', s => s.groupClassId === gc.id);
+  for (const seat of seats) {
+    if (isActiveSeat(seat)) {
+      await db.update('sessions', seat.id, { classLink });
+    }
+  }
+  res.json({ success: true, class: updated });
+});
+
+// POST Mark attendance for an occurrence's seats (Teacher owner).
+// Attendance is a record and a prompt filter — never a money gate: an
+// absent seat's escrow stays exactly where a one-to-one learner
+// no-show leaves it (held, with the dispute path open to both sides).
+app.post('/api/group-classes/:id/attendance', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+  const gc = db.findOne('group_classes', g => g.id === req.params.id);
+  if (!gc) {
+    return res.status(404).json({ error: "Group lesson not found." });
+  }
+  if (gc.teacherId !== req.user.uid) {
+    return res.status(403).json({ error: "Access forbidden. You are not the teacher of this group lesson." });
+  }
+  const startMs = groupClassStartMs(gc);
+  if (startMs === null || Date.now() < startMs) {
+    return res.status(400).json({ error: "Attendance can be marked once the lesson has started." });
+  }
+  const marks = Array.isArray(req.body?.marks) ? req.body.marks : [];
+  if (marks.length === 0) {
+    return res.status(400).json({ error: "No attendance marks were supplied." });
+  }
+  const markedAt = new Date().toISOString();
+  const updatedSeats = [];
+  for (const mark of marks) {
+    const seat = db.findOne('sessions', s => s.id === mark?.sessionId && s.groupClassId === gc.id);
+    if (!seat) continue;
+    const updated = await db.update('sessions', seat.id, {
+      attendance: mark.attended === false ? 'absent' : 'attended',
+      attendanceMarkedAt: markedAt,
+      attendanceMarkedBy: req.user.uid
+    });
+    if (updated) updatedSeats.push(updated);
+  }
+  res.json({ success: true, seats: updatedSeats });
+});
+
+// POST Cancel ONE seat (Parent, own seat) — the seat's escrow hold
+// returns in full, the platform's only cancellation-shaped money
+// outcome (a declined or expired booking refunds in full; there is no
+// partial-refund policy anywhere in the product). The occurrence
+// itself is untouched: before the cutoff the freed seat simply lowers
+// the count the cutoff will judge; after confirmation the class runs
+// regardless — the minimum is judged at the cutoff, not continuously.
+app.post('/api/group-classes/seats/:sessionId/cancel', authenticateToken, requireRole(['Parent']), async (req, res) => {
+  if (!guardMoneyOr503(res, 'group seat cancellation refund')) return;
+  const seat = db.findOne('sessions', s => s.id === req.params.sessionId);
+  if (!seat || !seat.groupClassId) {
+    return res.status(404).json({ error: "Seat not found." });
+  }
+  if (seat.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+  const startMs = groupClassStartMs(db.findOne('group_classes', g => g.id === seat.groupClassId) || { slot: seat.slot });
+  if (startMs !== null && Date.now() >= startMs) {
+    return res.status(400).json({ error: "This lesson has already started, so its seat can no longer be cancelled." });
+  }
+  const result = await refundGroupSeat(seat, { newStatus: 'Cancelled', reason: 'parent_cancelled_seat' });
+  if (!result.refunded) {
+    return res.status(400).json({ error: "This seat can no longer be cancelled." });
+  }
+  await createNotification(
+    seat.teacherId,
+    "group_seat_cancelled",
+    "Group Lesson Seat Cancelled",
+    `A parent cancelled their seat in your ${seat.subject} group lesson on ${seat.slot.day} at ${seat.slot.time}. The seat has been refunded.`
+  );
+  res.json({ success: true, session: result.session, refundedAmount: seat.cost });
+});
 
 // POST Respond to booking requests (manual confirmation)
 app.post('/api/sessions/respond', authenticateToken, requireRole(['Teacher']), async (req, res) => {
@@ -7479,6 +8293,14 @@ app.post('/api/sessions/:id/reschedule/request', authenticateToken, async (req, 
   const session = db.findOne('sessions', s => s.id === id);
   if (!session) return res.status(404).json({ error: "Session not found." });
 
+  // Group seats keep the class's slot: moving one seat would silently
+  // unseat it from the occurrence its price, capacity and cutoff are
+  // governed by. The parent's remedy is to cancel the seat (refunded
+  // in full) and book another class.
+  if (session.groupClassId) {
+    return res.status(400).json({ error: "A group lesson seat can't be rescheduled — cancel the seat for a full refund and book another class instead." });
+  }
+
   // Structured proposals (the calendar picker's shape) are validated
   // against the teacher's stored availability and rebuilt in canonical
   // form before they are stored — a real dateString, a published time,
@@ -8400,6 +9222,19 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Booking expiry sweep failed (escrow result unaffected):", expiryErr);
       bookingExpiry = { expiredCount: 0, error: 'booking_expiry_failed' };
     }
+    // Group-lesson cutoff settlement (8 Dec 2026): occurrences whose
+    // 24h-before-start confirmation cutoff has passed are confirmed
+    // (minimum met) or cancelled with every seat refunded in full.
+    // Lazy settlement on the group routes is the primary path; this
+    // daily pass is the backstop for classes nobody touched. Fully
+    // isolated like the sweeps above.
+    let groupClassCutoff = { settledCount: 0 };
+    try {
+      groupClassCutoff = await runGroupClassCutoffSweep();
+    } catch (groupErr) {
+      console.error("Group class cutoff sweep failed (escrow result unaffected):", groupErr);
+      groupClassCutoff = { settledCount: 0, error: 'group_class_cutoff_failed' };
+    }
     // Commission sweep — MANUAL ONLY (Emmanuel's directive, 5 Dec
     // 2026, superseding the 2 Dec daily auto-sweep design): platform
     // commission is RETAINED on the platform until the admin releases
@@ -8467,7 +9302,7 @@ app.all('/api/cron/escrow-release', async (req, res) => {
       console.error("Top-up reconcile sweep failed (escrow result unaffected):", sweepErr);
       topupSweep = { ran: false, error: 'topup_sweep_failed' };
     }
-    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, commissionSweep, lessonReminders, reviewNudge, classLinkNudge, topupSweep });
+    res.json({ success: true, releasedCount: result.releasedCount, checkedAt: result.checkedAt, digest, docReminders, parentActivation, bookingExpiry, groupClassCutoff, commissionSweep, lessonReminders, reviewNudge, classLinkNudge, topupSweep });
   } catch (err) {
     console.error("Escrow cron (Vercel) error:", err);
     // A failed run is recorded too (best-effort): "last run failed"
@@ -11458,9 +12293,12 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
     // Run automated 24h escrow release check on startup
     runAutomatedEscrowReleaseCron().catch(e => console.error("[ESCROW CRON] Initial run error:", e));
 
-    // Recurring automated escrow release worker (every 10 minutes)
+    // Recurring automated escrow release worker (every 10 minutes).
+    // The group-lesson cutoff settlement rides the same interval (on
+    // Vercel the daily cron handler piggybacks it instead).
     setInterval(() => {
       runAutomatedEscrowReleaseCron().catch(e => console.error("[ESCROW CRON] Recurring run error:", e));
+      runGroupClassCutoffSweep().catch(e => console.error("[GROUP CLASS] Recurring cutoff sweep error:", e));
     }, 10 * 60 * 1000);
 
     // Auto top-up reconcile sweeper (5 Dec 2026): boot run + recurring
@@ -11509,5 +12347,5 @@ if (isDirectRun && (process.env.NODE_ENV !== 'production' || !process.env.VERCEL
   });
 }
 
-export { ensureDb, runAutomatedEscrowReleaseCron, runTopupReconcileSweep, enforceOwnerAdminRoles };
+export { ensureDb, runAutomatedEscrowReleaseCron, runTopupReconcileSweep, enforceOwnerAdminRoles, runGroupClassCutoffSweep, settleGroupClassCutoff };
 export default app;

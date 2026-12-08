@@ -809,6 +809,32 @@ export default function ParentDashboard({
     }
   };
 
+  // Group seat cancellation (8 Dec 2026): a parent may cancel their own
+  // seat before the lesson starts for a full refund of that seat's
+  // escrow. If the cancellation drops the class below its minimum
+  // before the 24-hour cutoff, the cutoff rule decides for everyone.
+  const handleCancelGroupSeat = async (session) => {
+    if (!window.confirm(`Cancel ${session.studentName || 'your learner'}'s seat in this group lesson? The full ${formatCurrency(convertMinor(session.cost, selectedCurrency), selectedCurrency)} will be refunded to your wallet.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/group-classes/seats/${session.id}/cancel`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        alert('✓ Seat cancelled — the full amount has been refunded to your wallet.');
+        fetchDashboard();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to cancel this seat.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Connection failed — the seat was NOT cancelled and no refund was made. Please check your network and retry.');
+    }
+  };
+
   // Topup Submit Handler
   const handleTopupSubmit = async (e) => {
     e.preventDefault();
@@ -1629,7 +1655,30 @@ export default function ParentDashboard({
                               🔁 Weekly Series · Lesson {session.seriesIndex || '–'} of {session.seriesCount || '–'}
                             </span>
                           )}
+
+                          {/* Group lessons (8 Dec 2026): a seat in a
+                              teacher-opened class — the parent sees only
+                              their own child's seat, report and sign-off. */}
+                          {session.groupClassId && (
+                            <span className="font-mono text-[9px] font-bold py-0.5 px-2 rounded border uppercase tracking-wider bg-concept-deep/10 border-concept-deep/25 text-concept-deep flex items-center gap-1">
+                              👥 Group Lesson Seat{session.groupShape === 'series' ? ' · Term Series' : session.groupShape === 'bundle' ? ' · Monthly Bundle' : ''}
+                            </span>
+                          )}
                         </div>
+
+                        {/* Cancel a group seat before the lesson starts —
+                            full refund of that seat only. */}
+                        {session.groupClassId && session.status === 'Scheduled' && !session.lessonEnded && (
+                          <div className="mt-3">
+                            <button
+                              type="button"
+                              onClick={() => handleCancelGroupSeat(session)}
+                              className="py-1.5 px-3 min-h-[40px] bg-white hover:bg-red-50 border border-red-200 text-red-700 rounded-full font-heading font-bold text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
+                            >
+                              Cancel Seat — Full Refund
+                            </button>
+                          </div>
+                        )}
 
                         {/* Live lesson clock + end-lesson (shared with the teacher's card) */}
                         <div className="mt-3">
@@ -1646,9 +1695,23 @@ export default function ParentDashboard({
                           </div>
                         )}
 
+                        {/* Group seat marked absent (8 Dec 2026): the
+                            teacher recorded that this learner did not
+                            attend, so no sign-off is asked for. The seat's
+                            escrow follows the usual learner no-show
+                            posture — the parent can raise an issue through
+                            the normal dispute flow if they disagree. */}
+                        {session.groupClassId && session.attendance === 'absent' && session.status !== 'Completed' && (
+                          <div className="mt-3 p-3 bg-stone-50 border border-stone-200 rounded-xl">
+                            <p className="text-[11px] text-stone-800 leading-snug">
+                              <b>Marked absent.</b> {session.teacherName} recorded that {session.studentName || 'your learner'} did not attend this group lesson, so there is nothing to sign off. If this is wrong, please contact your tutor or raise an issue from this lesson.
+                            </p>
+                          </div>
+                        )}
+
                         {/* Ended-lesson banner: who ended it, how long it ran,
                             and the sign-off that releases escrow */}
-                        {session.lessonEnded && session.status !== 'Completed' && (
+                        {session.lessonEnded && session.status !== 'Completed' && !(session.groupClassId && session.attendance === 'absent') && (
                           <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <p className="text-[11px] text-amber-900 leading-snug">
                               {session.endedByRole === 'Teacher' ? (

@@ -168,14 +168,17 @@ test('A: non-chunk errors never reload and never consume the guard', () => {
 test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   const app = readSrc('src/App.jsx');
   const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
-  // 14: the italki-pattern homepage redesign (4 Dec 2026) removed the
-  // TutorShowcase and Academy lazy sites with their homepage sections
-  // and added the HomeTutorGrid lazy site for the homepage tutor grid.
-  // (Was 15 after the homepage scale redesign added TutorShowcase;
-  // 14 before that, when de-duplication removed the Marketplace lazy
-  // site from App.jsx; Marketplace is still imported directly by
-  // ParentDashboard.)
-  assert.equal(wrapped.length, 14);
+  // 15: group lessons (8 Dec 2026) added the GroupBookingModal lazy
+  // site (a named export of components/GroupLessons, adapted to the
+  // { default } shape React.lazy requires).
+  // (Was 14: the italki-pattern homepage redesign (4 Dec 2026) removed
+  // the TutorShowcase and Academy lazy sites with their homepage
+  // sections and added the HomeTutorGrid lazy site for the homepage
+  // tutor grid; 15 before that, after the homepage scale redesign
+  // added TutorShowcase; 14 before that, when de-duplication removed
+  // the Marketplace lazy site from App.jsx; Marketplace is still
+  // imported directly by ParentDashboard.)
+  assert.equal(wrapped.length, 15);
   assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
 });
 

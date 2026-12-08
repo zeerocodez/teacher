@@ -60,6 +60,7 @@ import { bioExcerpt } from './utils/bioText';
 
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
+const GroupBookingModal = lazyWithRecovery(() => import('./components/GroupLessons').then(m => ({ default: m.GroupBookingModal })));
 import TeacherVideoPlayer from './components/TeacherVideoPlayer';
 const TutorDirectory = lazyWithRecovery(() => import('./components/TutorDirectory'));
 const HomeTutorGrid = lazyWithRecovery(() => import('./components/HomeTutorGrid'));
@@ -419,6 +420,8 @@ export default function App() {
   const [myStudents, setMyStudents] = useState([]);
   const [bookingPreselectedSlots, setBookingPreselectedSlots] = useState([]);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  // Group lessons (8 Dec 2026): the class a parent is booking a seat in.
+  const [selectedGroupClass, setSelectedGroupClass] = useState(null);
   const [isRequestTutorOpen, setIsRequestTutorOpen] = useState(false);
   // Demand-capture seed: when a visitor arrives at the request form from
   // a directory empty state ("Request a {subject} Tutor"), the subject
@@ -1021,6 +1024,20 @@ export default function App() {
     setIsBookingOpen(true);
   };
 
+  // Group lessons: booking a seat needs a signed-in parent (the seat is
+  // paid from the wallet). A signed-out click opens the parent sign-up
+  // exactly like a one-to-one booking click does.
+  const handleBookGroupClass = (groupClass) => {
+    if (!groupClass) return;
+    if (!currentUser) {
+      setAuthRole('Parent');
+      setAuthTab('register');
+      setIsAuthOpen(true);
+      return;
+    }
+    setSelectedGroupClass(groupClass);
+  };
+
   const handleBackToHome = () => {
     const basePath = window.location.pathname.startsWith('/EduVista') ? '/EduVista/' : '/';
     window.history.pushState({}, '', basePath);
@@ -1276,6 +1293,14 @@ export default function App() {
           // and the server expands it into the series' sessions. Series
           // are wallet-only — as is every booking since 3 Dec 2026.
           ...(options.recurrence ? { recurrence: options.recurrence } : {}),
+          // Monthly bundle tier + sibling discount (8 Dec 2026): the
+          // server prices these from the canonical table
+          // (src/utils/bundlePackages.js) — until now the modal sent
+          // neither, so the displayed bundle price was never the
+          // charged price. Forwarded verbatim from the modal's options.
+          ...(options.bookingType ? { bookingType: options.bookingType } : {}),
+          ...(options.bookingType === 'package' && options.selectedPackage ? { selectedPackage: options.selectedPackage } : {}),
+          ...(options.isSiblingBundle ? { isSiblingBundle: true } : {}),
           subject: options.subject || (selectedTeacherForBooking.subjects && selectedTeacherForBooking.subjects[0]) || 'General',
           curriculum: options.curriculum || (selectedTeacherForBooking.curricula && selectedTeacherForBooking.curricula[0]) || 'Standard'
         })
@@ -2350,6 +2375,7 @@ export default function App() {
               username={profileUsername}
               onBack={handleBackToHome}
               onBookClick={handleBookClick}
+              onBookGroupClass={handleBookGroupClass}
               selectedCurrency={selectedCurrency}
               formatCurrency={formatCurrency}
               convertMinor={convertMinor}
@@ -2478,6 +2504,7 @@ export default function App() {
                 directorySeed={directorySeed}
                 selectedCurrency={selectedCurrency}
                 onBookClick={handleBookClick}
+                onBookGroupClass={handleBookGroupClass}
                 formatCurrency={formatCurrency}
                 convertMinor={convertMinor}
                 onTeacherSelect={handleTutorProfileSelect}
@@ -3285,6 +3312,23 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Group Lesson Seat Booking Modal */}
+      {selectedGroupClass && (
+        <ErrorBoundary onReset={() => setSelectedGroupClass(null)}>
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <GroupBookingModal
+              gc={selectedGroupClass}
+              currentUser={currentUser}
+              students={myStudents}
+              defaultStudent={resolveBookingStudent()}
+              walletBalance={walletBalance}
+              onClose={() => setSelectedGroupClass(null)}
+              onBooked={() => fetchInitialData()}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* Interactive Booking Modal */}
       <ErrorBoundary onReset={() => setIsBookingOpen(false)}>
