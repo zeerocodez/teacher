@@ -34,6 +34,7 @@ import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability'
 import { requestLevelForStage } from '../utils/goals';
 import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
 import TrustShieldModal from './TrustShieldModal';
+import { GroupClassesSection } from './GroupLessons';
 import { teacherRateUsdMinor, effectiveRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
 
@@ -41,6 +42,7 @@ export default function TutorDirectory({
   teachers: initialTeachers = [],
   selectedCurrency = 'NGN',
   onBookClick,
+  onBookGroupClass,
   formatCurrency,
   convertMinor,
   onTeacherSelect,
@@ -1466,6 +1468,10 @@ export default function TutorDirectory({
           How It Works →
         </a>
       </div>
+
+      {/* Group lessons (8 Dec 2026): bookable classes sit below the
+          tutor grid as their own card type. */}
+      <GroupClassesSection onBookGroupClass={onBookGroupClass} />
 
       {/* EduVista Trust Shield Modal */}
       {/* How grades work — visible to every parent browsing. Suppressed

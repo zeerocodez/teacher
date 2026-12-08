@@ -16,6 +16,7 @@ import { USD_RATE_BENCHMARK_HINT, formatNgnRateInUsd, usdMinorToNgnMinor } from 
 import { useFxRates } from '../utils/useFxRates';
 import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import SubjectGroupPicker from './SubjectGroupPicker';
+import { TeacherGroupPanel } from './GroupLessons';
 import ScrollSliderRow from './ScrollSliderRow';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS, sanitizeGradeLevels } from '../utils/homeLevels';
@@ -1491,6 +1492,9 @@ export default function TeacherDashboard({
                 </div>
               );
             })()}
+            {/* Group lessons (8 Dec 2026): open and manage classes from
+                the overview — create, roster, link, attendance, cancel. */}
+            <TeacherGroupPanel currentUser={currentUser} />
             {/* Incoming Booking Requests */}
             <div id="teacher-booking-requests" className="bg-white border border-concept-deep/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm scroll-mt-24">
               <h3 className="font-heading font-bold text-xl text-concept-deep mb-4 flex items-center justify-between">

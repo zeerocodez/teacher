@@ -35,11 +35,13 @@ import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
 import { declaredGradeLevels, formatGradeLevels } from '../utils/homeLevels';
+import { GroupClassesSection } from './GroupLessons';
 
 export default function TeacherPublicProfile({
   username,
   onBack,
   onBookClick,
+  onBookGroupClass,
   selectedCurrency,
   formatCurrency,
   convertMinor,
@@ -1218,6 +1220,17 @@ export default function TeacherPublicProfile({
           </button>
         </div>
       </div>
+
+      {/* Group lessons this teacher has opened (8 Dec 2026) — renders
+          nothing when the teacher has none. */}
+      {teacher && (teacher.uid || teacher.id) && (
+        <GroupClassesSection
+          teacherId={teacher.uid || teacher.id}
+          onBookGroupClass={onBookGroupClass}
+          heading={`${teacher.name ? teacher.name.split(' ')[0] : 'This tutor'}'s Group Lessons`}
+          subheading="Small classes this tutor has opened — book a seat for your child."
+        />
+      )}
 
     </article>
   );

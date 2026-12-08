@@ -213,6 +213,13 @@ export const collections = [
   'students',
   'wallets',
   'sessions',
+  // Group lessons (8 Dec 2026): one record per class OCCURRENCE (a
+  // teacher-opened class meeting). Consulted by the booking paths
+  // BEFORE money writes (seat capacity + the teacher's slot conflicts),
+  // so it stays HOT by default per the classification rule above. The
+  // occurrences hold no money — every seat is an ordinary 'sessions'
+  // record with groupClassId set.
+  'group_classes',
   'assignments',
   'transactions',
   'disputes',

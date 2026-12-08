@@ -13,6 +13,7 @@ import {
   generateGoogleCalendarUrl,
   downloadIcsCalendarInvite
 } from '../utils/timezone';
+import { getBundleTier, discountedSessionCost } from '../utils/bundlePackages';
 
 export default function BookingModal({ 
   isOpen, 
@@ -97,10 +98,10 @@ export default function BookingModal({
   const teacherRateMinor = intlRateMinor !== null ? intlRateMinor : (Number(teacher?.rate) || 400000);
   const baseActiveRateMinor = teacherRateMinor;
 
-  // Apply 10% Sibling bundle discount if selected
-  const activeRateMinor = isSiblingBundle
-    ? Math.round(baseActiveRateMinor * 0.9)
-    : baseActiveRateMinor;
+  // (The sibling-discounted rate lived here as `activeRateMinor` until
+  // 8 Dec 2026 — it is now folded into the shared per-session pricing
+  // below, utils/bundlePackages.js, so the modal and the server can
+  // never price the same booking differently again.)
 
   // (convertedRateMinor / formattedRate stood here until 3 Dec 2026 —
   // their only consumer was the removed card form's Pay button.)
@@ -229,8 +230,8 @@ export default function BookingModal({
     if (confirmedBooking) clearFlowDraft('booking');
   }, [confirmedBooking]);
 
-  const packageSessionsCount = selectedPackage === 'starter' ? 8 : (selectedPackage === 'intensive' ? 16 : 12);
-  const packageMultiplier = selectedPackage === 'starter' ? 1.0 : (selectedPackage === 'intensive' ? 0.90 : 0.95);
+  const bundleTier = bookingType === 'package' ? getBundleTier(selectedPackage) : null;
+  const packageSessionsCount = bundleTier ? bundleTier.sessions : 12;
 
   const numSelected = bookingType === 'package'
     ? packageSessionsCount
@@ -238,14 +239,17 @@ export default function BookingModal({
       ? seriesLessons
       : (selectedSlots.length > 0 ? selectedSlots.length : 1);
 
-  // A series is priced exactly as the server prices it: the teacher's
-  // full hourly rate × the number of lessons. No package multiplier and
-  // no sibling discount — the money model has neither.
-  const totalRateMinor = bookingType === 'package'
-    ? Math.round(activeRateMinor * packageSessionsCount * packageMultiplier)
-    : bookingType === 'series'
-      ? baseActiveRateMinor * seriesLessons
-      : activeRateMinor * (selectedSlots.length > 0 ? selectedSlots.length : 1);
+  // Every shape is priced exactly as the server prices it (the series
+  // rule, generalised 8 Dec 2026): the discounted PER-SESSION cost —
+  // sibling discount first, then the bundle tier multiplier, rounded
+  // per session from the canonical table (utils/bundlePackages.js,
+  // shared with the server) — times the number of sessions. A series
+  // takes neither discount: the teacher's full rate × lessons.
+  const perSessionMinor = discountedSessionCost(baseActiveRateMinor, {
+    siblingBundle: isSiblingBundle && bookingType !== 'series',
+    tier: bundleTier
+  }) ?? baseActiveRateMinor;
+  const totalRateMinor = perSessionMinor * numSelected;
 
   // The series' occurrence list, expanded client-side for PREVIEW only
   // (the server expands authoritatively from the same pattern): weekly
@@ -310,9 +314,18 @@ export default function BookingModal({
   };
 
   const [bookingError, setBookingError] = useState('');
+  // A bundle books exactly its tier's session count — the server
+  // refuses any other count, so the modal must too (before this, a
+  // "package" booking silently booked however many slots happened to
+  // be selected, at the full rate).
+  const packageIncomplete = bookingType === 'package' && selectedSlots.length !== packageSessionsCount;
   const handlePay = async () => {
     const activeSlotList = selectedSlots.length > 0 ? selectedSlots : (slots.length > 0 ? [slots[0].id] : []);
     if (activeSlotList.length === 0 && slots.length === 0) { setBookingError('Please select at least one lesson slot.'); return; }
+    if (packageIncomplete) {
+      setBookingError(`The ${bundleTier ? bundleTier.label : 'monthly'} bundle covers exactly ${packageSessionsCount} lessons — please select ${packageSessionsCount} lesson slots (${selectedSlots.length} selected so far).`);
+      return;
+    }
     setBookingError('');
     if (bookingType === 'series') {
       // Weekly term series — wallet only. Only the pattern (first
@@ -583,8 +596,7 @@ export default function BookingModal({
                     { id: 'intensive', label: 'Intensive Prep', sessions: 16, freq: '4x / week', badge: '🚀 10% OFF' }
                   ].map(pkg => {
                     const isSelected = selectedPackage === pkg.id;
-                    const mult = pkg.id === 'starter' ? 1.0 : (pkg.id === 'intensive' ? 0.90 : 0.95);
-                    const costMinor = Math.round(activeRateMinor * pkg.sessions * mult);
+                    const costMinor = (discountedSessionCost(baseActiveRateMinor, { siblingBundle: isSiblingBundle, tier: getBundleTier(pkg.id) }) ?? baseActiveRateMinor) * pkg.sessions;
                     const formattedPkgCost = safeFormatCurrency(safeConvertMinor(costMinor, activeCurrency), activeCurrency);
 
                     return (
@@ -718,7 +730,7 @@ export default function BookingModal({
               <span className="font-heading font-bold text-xs uppercase tracking-wider text-concept-ink block mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-concept-green" /> 
-                  {bookingType === 'package' ? '1. Select First Class Date & Start Slot' : bookingType === 'series' ? '1. Select the First Lesson — the Series Repeats Weekly' : '1. Select Availability Slot'}
+                  {bookingType === 'package' ? `1. Select Your ${packageSessionsCount} Lesson Slots (${selectedSlots.length} selected)` : bookingType === 'series' ? '1. Select the First Lesson — the Series Repeats Weekly' : '1. Select Availability Slot'}
                 </span>
                 <span className="font-mono text-[9px] bg-concept-green/10 px-2 py-0.5 rounded-full text-concept-ink font-bold">
                   🌍 {timezoneAbbr}
@@ -903,9 +915,9 @@ export default function BookingModal({
             <div className="space-y-3">
               <button
                 onClick={handlePay}
-                disabled={((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient || isProcessing)}
+                disabled={((selectedSlots.length === 0 && bookingType !== 'package') || packageIncomplete || isWalletInsufficient || isProcessing)}
                 className={`btn-magnetic w-full py-3.5 min-h-[48px] rounded-full font-sans font-bold text-xs uppercase tracking-wider text-white shadow-lg transition-all cursor-pointer ${
-                  ((selectedSlots.length === 0 && bookingType !== 'package') || isWalletInsufficient)
+                  ((selectedSlots.length === 0 && bookingType !== 'package') || packageIncomplete || isWalletInsufficient)
                     ? 'bg-concept-green/40 cursor-not-allowed shadow-none'
                     : 'bg-concept-green hover:bg-concept-deep shadow-concept-green/20'
                 }`}
@@ -916,9 +928,11 @@ export default function BookingModal({
                     ? selectedSlots.length > 0
                       ? `Pay ${formattedTotalRate} & Lock Escrow for ${seriesLessons} Lessons`
                       : "Select the First Lesson"
-                    : (selectedSlots.length > 0 || bookingType === 'package')
-                      ? `Pay ${formattedTotalRate} & Lock Escrow`
-                      : "Select a Start Slot"
+                    : packageIncomplete
+                      ? `Select ${packageSessionsCount} Lesson Slots (${selectedSlots.length} selected)`
+                      : (selectedSlots.length > 0 || bookingType === 'package')
+                        ? `Pay ${formattedTotalRate} & Lock Escrow`
+                        : "Select a Start Slot"
                 }
               </button>
               
