@@ -2601,6 +2601,23 @@ export default function TeacherDashboard({
                       </div>
                     </div>
                   )}
+
+                  {/* Profile video ≠ application video (Emmanuel, 8 Dec 2026):
+                      a video sitting in this profile field does NOT satisfy
+                      the application's intro-video stage — the application
+                      needs the video submitted there so its length (up to
+                      2 minutes) is verified at capture. Teachers kept
+                      reading the outstanding stage as a bug while their
+                      video played above it, so say it where the confusion
+                      happens. Shown only in that exact case: a profile
+                      video exists and the video stage is still unmet. */}
+                  {videoUrl && applicationProgress && applicationProgress.missing.some(s => s.key === 'video') && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
+                      <p className="text-[11px] font-sans text-amber-900 leading-relaxed">
+                        This video is on your profile — but it doesn&apos;t complete your application. The application needs the video added there, so its length (up to 2 minutes) can be verified. Use the <strong className="font-heading">Complete Your Application</strong> button at the top of this page to add it.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div>
