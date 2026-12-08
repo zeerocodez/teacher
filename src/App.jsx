@@ -2754,11 +2754,17 @@ export default function App() {
           the lesson report is stated as what it is — something
           your tutor can leave after the lesson. The concept's
           mock-drill feature claim, its four-curricula claim and
-          its blanket verified-educators line are NOT carried over. The concept's photo strip is also omitted:
-          the only exam-adjacent scene on file already illustrates
-          How It Works below, and the same image never appears
-          twice on one page (Emmanuel's no-repetitions rule). The
-          button opens the directory on the WAEC exam-body filter —
+          its blanket verified-educators line are NOT carried over.
+          The concept's photo strip was omitted in the first build
+          (the only exam-adjacent scene on file already illustrated
+          How It Works, and the same image never appears twice on
+          one page); Emmanuel reversed that on 8 Dec 2026 ("Add an
+          appropriate HD images here"), so the strip now runs a NEW
+          licensed scene sourced for this card — students revising
+          at their classroom desk (exam-prep-study, credited in
+          public/images/home/CREDITS.md) — used nowhere else on the
+          page. The button opens the directory on the WAEC
+          exam-body filter —
           the first body named on the card — where every other body
           is one filter change away. */}
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
@@ -2773,17 +2779,28 @@ export default function App() {
             <h3 className="font-heading font-bold text-2xl sm:text-3xl tracking-tight leading-tight max-w-2xl">
               Prepare for Entrance Exams, WAEC, Checkpoint &amp; IGCSE with Confidence
             </h3>
+            {/* Same fixed-slot tick treatment as the featured-tutors
+                checklist (alignment fix, Emmanuel, 8 Dec 2026): the
+                slot matches the line height (h-5 at text-sm, h-6 at
+                text-base) so the tick centres on the first line of
+                each row instead of floating on an mt-0.5 fudge. */}
             <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                </span>
                 <span>Exam preparation across WAEC, NECO, JAMB, Common Entrance, IGCSE and Cambridge Checkpoint</span>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                </span>
                 <span>One-hour live lessons, one-to-one with a tutor you choose</span>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                </span>
                 <span>After the lesson, your tutor can leave a written report of what was covered</span>
               </li>
             </ul>
@@ -2795,6 +2812,19 @@ export default function App() {
               <span>Find Academic Tutors</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+            {/* Photo strip at the card's foot (Emmanuel, 8 Dec
+                2026): a new licensed exam-preparation scene used
+                nowhere else on this page — see the section comment
+                above and public/images/home/CREDITS.md. */}
+            <div className="mt-9 overflow-hidden rounded-3xl">
+              <HomePhoto
+                base="exam-prep-study"
+                widths={[800, 1200]}
+                alt="Students in school uniform revising together at their classroom desk, an open book in front of them"
+                sizes="(min-width: 1152px) 1024px, 100vw"
+                imgClassName="h-44 w-full object-cover sm:h-60"
+              />
+            </div>
           </div>
         </div>
       </section>

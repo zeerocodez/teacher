@@ -7,6 +7,7 @@ import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 import { useFxRates } from '../utils/useFxRates';
 import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from '../utils/homeLevels';
 import { SUBJECT_GROUPS } from '../utils/subjectCatalogue';
+import { isRealTeacherAvatar } from '../utils/avatar';
 
 /**
  * Homepage tutor grid (italki-pattern redesign, Emmanuel 4 Dec 2026):
@@ -44,9 +45,33 @@ import { SUBJECT_GROUPS } from '../utils/subjectCatalogue';
  *    Request a Tutor demand-capture flow — never filler tutors;
  *  - the count line reads the server's filtered total, never the
  *    size of the downloaded pages.
+ *  - PHOTO-ONLY (Emmanuel, 8 Dec 2026: "Remove any teacher card
+ *    from the home page without a photo"): this grid shows only
+ *    teachers with a real uploaded photo. The selection runs
+ *    server-side (photoOnly=1 — filterDirectoryTeachers applies the
+ *    card's own avatar test to the raw record before pagination, so
+ *    totals and pages stay exact) and is restated on the served
+ *    records below (hasServedPhoto), so no initials/monogram card
+ *    can render here even against a stale response. The standalone
+ *    directory is untouched: it still lists every teacher, with the
+ *    initials fallback where no photo exists.
  */
 
 const PAGE_SIZE = 12;
+
+// Photo-only selection on the SERVED record (8 Dec 2026): the server
+// substitutes the generated brand monogram — a data: URI — for the
+// avatar of a teacher with no real uploaded photo, and that monogram
+// is what a card would otherwise render as the "photo". A served
+// record therefore carries a real photo only when its avatar is a
+// hosted URL passing the card's own test (isRealTeacherAvatar, the
+// predicate TeacherCard applies to this very field). The server's
+// photoOnly filter already removed the rest before pagination; this
+// restatement keeps the rule at the surface itself.
+const hasServedPhoto = (t) => {
+  const a = typeof t?.avatar === 'string' ? t.avatar.trim() : '';
+  return a !== '' && !a.toLowerCase().startsWith('data:') && isRealTeacherAvatar(a);
+};
 
 const PRICE_TIERS = [
   { id: 'All', label: 'Any price' },
@@ -136,6 +161,10 @@ export default function HomeTutorGrid({
       const params = new URLSearchParams();
       params.set('page', String(pageNum));
       params.set('pageSize', String(PAGE_SIZE));
+      // Homepage-only selection (8 Dec 2026): teachers with a real
+      // uploaded photo only — see the header note. The directory
+      // page never sends this and is unchanged.
+      params.set('photoOnly', '1');
       if (subjectFilter !== 'All') params.set('subject', subjectFilter);
       if (levelFilter !== 'All') params.set('level', levelFilter);
       if (classFilter !== 'All') params.set('class', classFilter);
@@ -148,7 +177,8 @@ export default function HomeTutorGrid({
         .filter(t =>
           t.name && t.name.trim().length >= 3 &&
           Array.isArray(t.subjects) && t.subjects.length > 0 &&
-          Number(t.rate) > 0
+          Number(t.rate) > 0 &&
+          hasServedPhoto(t)
         )
         .map(t => ({
           ...t,
@@ -235,17 +265,31 @@ export default function HomeTutorGrid({
           <p className="font-sans text-sm text-white/70 mt-3 leading-relaxed">
             Rates are set by the tutors themselves and shown upfront.
           </p>
-          <ul className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-x-8 gap-y-2.5 font-sans text-sm text-white/85">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+          {/* Checklist alignment (Emmanuel, 8 Dec 2026: "The bullets
+              are misaligned"): each item is a proper flex row — the
+              tick sits in a fixed h-5 slot (the text-sm line height,
+              so it centres on the FIRST line however the text wraps),
+              the text is left-aligned, and the list lives in a
+              centred max-width block, so the group sits centred while
+              every row starts at the same x. On wider screens the
+              rows spread into the centred trio, same slots. */}
+          <ul className="mt-6 mx-auto w-full max-w-md flex flex-col gap-2.5 font-sans text-sm text-white/85 sm:max-w-none sm:flex-row sm:justify-center sm:gap-x-8">
+            <li className="flex items-start gap-2.5 text-left">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+              </span>
               <span>Approved tutors, honestly labelled</span>
             </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+            <li className="flex items-start gap-2.5 text-left">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+              </span>
               <span>Money held in escrow until you confirm the lesson</span>
             </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+            <li className="flex items-start gap-2.5 text-left">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+              </span>
               <span>Your tutor can leave a written lesson report</span>
             </li>
           </ul>

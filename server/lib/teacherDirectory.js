@@ -149,6 +149,55 @@ export function matchesExamBodyFilter(teacher, examBody) {
   return bodies.some((b) => String(b).toLowerCase() === wanted.toLowerCase());
 }
 
+// ── Photo filter (8 Dec 2026, Emmanuel: "Remove any teacher card from
+// the home page without a photo") ─────────────────────────────────────
+// The homepage grid (HomeTutorGrid) asks for photoOnly=1: only teachers
+// whose record carries a REAL uploaded photo. The test is the card's
+// own — TeacherCard decides photo vs initials fallback with
+// isRealTeacherAvatar(tutor.avatar) (src/utils/avatar.js) — applied
+// here to the RAW pool record, before buildPublicTeacherRecord
+// substitutes the brand monogram for a missing photo. The two outcomes
+// correspond exactly: a raw avatar passing this test is served
+// unchanged and the card renders the photo; one failing it is served
+// as the monogram data URI and the card renders initials — precisely
+// the records this filter removes. The rejected-pattern list mirrors
+// REJECTED_PATTERNS in src/utils/avatar.js and REJECTED_AVATAR_PATTERNS
+// in server/server.js; the three copies must stay in step. Opt-in
+// only: the standalone directory never sends photoOnly and keeps
+// listing every pooled teacher, initials fallback included.
+const REJECTED_AVATAR_PATTERNS = [
+  'unsplash.com',
+  'images.unsplash.com',
+  'ui-avatars.com',
+  'placeholder',
+  'avatar-default',
+  'v1792159',
+  'ekb2uxzepcz2cyl79d99',
+  'gr8kdtbut0mm0oyr87uh',
+  'ywftcvfkiypy6nwlzuyl',
+  'uhh3vabvc08i1ukgefdz',
+  's8x3upcakgfaksbhnv38',
+  'fmyjjovymarmn7almbg5',
+  'aaqlqy5vbyaaectrkwe5',
+  'v33k30ec1dykr8fvstwc',
+  'evn2aha8ohnhzl1yllih',
+  'leuhhovqy481gj7gnq9n',
+  't7osrcncmeweybsguwqz',
+  'lbjqorktmrzghfwlfdpp',
+  'yfk97qh8g7ekbaaif9od',
+];
+
+export function hasRealTeacherPhoto(teacher) {
+  const avatar = teacher?.avatar;
+  if (!avatar || typeof avatar !== 'string') return false;
+  const clean = avatar.trim().toLowerCase();
+  if (!clean) return false;
+  for (const pattern of REJECTED_AVATAR_PATTERNS) {
+    if (clean.includes(pattern)) return false;
+  }
+  return true;
+}
+
 // Lesson-mode semantics of the existing GET /api/teachers endpoint.
 export function matchesModeFilter(teacher, mode) {
   if (mode === 'home') {
@@ -269,6 +318,10 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn }
   let list = Array.isArray(pool) ? [...pool] : [];
   if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
   if (query.examBody) list = list.filter((t) => matchesExamBodyFilter(t, query.examBody));
+  // Homepage photo-only selection (8 Dec 2026): runs with the other
+  // filters, BEFORE pagination, so the homepage grid's total and pages
+  // reflect the photo-carrying set exactly (see hasRealTeacherPhoto).
+  if (query.photoOnly === '1' || query.photoOnly === 'true') list = list.filter((t) => hasRealTeacherPhoto(t));
   if (query.mode) list = list.filter((t) => matchesModeFilter(t, query.mode));
   if (query.city) list = list.filter((t) => matchesCityFilter(t, query.city));
   if (query.q) list = list.filter((t) => matchesSearchQuery(t, query.q));

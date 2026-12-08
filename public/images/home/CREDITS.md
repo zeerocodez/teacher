@@ -18,6 +18,7 @@ locally resized/cropped derivatives (WebP + JPEG) of the originals.
 | `steps-family-learning` | RDNE Stock project | https://www.pexels.com/photo/a-family-sitting-on-the-couch-7951657/ | How It Works — a mother and grandmother reading a book together with a young girl at home (orig. 6367×4245) |
 | `diaspora-online-lesson` | Katerina Holmes | https://www.pexels.com/photo/5905709/ | Learning From Abroad banner — a young pupil in a video lesson, her tutor smiling on the laptop screen (orig. 6000×4000) |
 | `concierge-high-five` | Katerina Holmes | https://www.pexels.com/photo/5905918/ | Tutor-grid concierge card — a pupil high-fiving his tutor over an open workbook (orig. 5809×3873) |
+| `exam-prep-study` | Tosin Olowoleni | https://www.pexels.com/photo/african-students-focused-on-classroom-studies-34162714/ | Exam-prep card photo strip — students in school uniform concentrating on their studies at a classroom desk, an open book in front of them (orig. 5315×3595; licence verified on its Pexels photo page, 8 Dec 2026) |
 
 ## Concept-site scenes (added 7 Dec 2026, Emmanuel's direction)
 
