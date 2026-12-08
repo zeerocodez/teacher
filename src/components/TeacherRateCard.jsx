@@ -45,7 +45,7 @@ function RateCardPreview({ model }) {
           <img
             src={model.photoSrc}
             alt={model.name}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover object-top"
             style={{ objectPosition: 'center 22%' }}
           />
         )}

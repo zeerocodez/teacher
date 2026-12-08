@@ -440,7 +440,7 @@ export default function BookingModal({
                 <img
                   src={getTeacherAvatar(teacher.avatar, teacher.name)}
                   alt={teacher.name}
-                  className="w-11 h-11 rounded-full object-cover border border-black/10"
+                  className="w-11 h-11 rounded-full object-cover object-top border border-black/10"
                   onError={handleAvatarError(teacher.name)}
                 />
                 <div>
@@ -630,7 +630,7 @@ export default function BookingModal({
                   <img 
                     src={getTeacherAvatar(teacher.avatar, teacher.name)} 
                     alt={teacher.name || 'Tutor'} 
-                    className="w-full h-full object-cover" 
+                    className="w-full h-full object-cover object-top" 
                     onError={handleAvatarError(teacher.name)}
                   />
                 </div>

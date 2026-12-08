@@ -358,7 +358,7 @@ export default function SessionEngine({
                         <img
                           src={getTeacherAvatar(session.avatar, session.teacherName)}
                           alt={session.teacherName || 'Tutor'}
-                          className="w-10 h-10 rounded-full object-cover border border-brand-cream/20"
+                          className="w-10 h-10 rounded-full object-cover object-top border border-brand-cream/20"
                           onError={handleAvatarError(session.teacherName)}
                         />
                         <div>
@@ -499,7 +499,7 @@ export default function SessionEngine({
                         <img 
                           src={getTeacherAvatar(activeSession.avatar, activeSession.teacherName)} 
                           alt={activeSession.teacherName || 'Tutor'} 
-                          className="absolute inset-0 w-full h-full object-cover opacity-80" 
+                          className="absolute inset-0 w-full h-full object-cover object-top opacity-80" 
                           onError={handleAvatarError(activeSession.teacherName)}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />

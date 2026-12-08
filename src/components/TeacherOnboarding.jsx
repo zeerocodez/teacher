@@ -956,7 +956,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     <img
                       src={getTeacherAvatar(avatar, name || currentUser?.displayName)}
                       alt="Avatar Preview"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                       onError={handleAvatarError(name || currentUser?.displayName)}
                     />
                   </div>

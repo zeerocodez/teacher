@@ -689,7 +689,7 @@ export default function TeacherPublicProfile({
               <img 
                 src={teacherAvatarSrc} 
                 alt={teacher.name || 'Tutor'} 
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl sm:rounded-[2rem] object-cover border-4 border-white shadow-md mx-auto sm:mx-0"
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl sm:rounded-[2rem] object-cover object-top border-4 border-white shadow-md mx-auto sm:mx-0"
                 onError={handleAvatarError(teacher.name)}
               />
               <span className={`absolute -bottom-1 -right-1 ${trust.verified ? 'bg-emerald-500' : 'bg-amber-400'} w-5 h-5 rounded-full border-2 border-white shadow-xs`} title={trust.activityLabel} />
