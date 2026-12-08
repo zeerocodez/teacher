@@ -103,10 +103,11 @@ function getHtmlWrapper(title, contentHtml) {
         <div class="container">
           <div class="header">
             <!-- Brand emblem (logo restored everywhere it belongs,
-                 7 Dec 2026): hosted PNG of the real EduVistar emblem.
-                 Its disc is the header's own #2E4036, so it sits
-                 seamlessly on the band; the <h1> name below stays as
-                 the text fallback when a client blocks images. -->
+                 7 Dec 2026; colours corrected to the real logo,
+                 8 Dec 2026): hosted PNG of the real EduVistar emblem.
+                 Its disc is the logo black, so it sits on the band as
+                 a badge; the <h1> name below stays as the text
+                 fallback when a client blocks images. -->
             <img src="https://eduvistar.com/images/logo-emblem.png" alt="EduVista Africa" width="56" height="56" style="display: block; margin: 0 auto 10px auto; border: 0;" />
             <h1>EduVista</h1>
           </div>

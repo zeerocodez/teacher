@@ -3,14 +3,23 @@
 // The 7 Dec concept visual-match build had replaced the header brand
 // with the AI-Studio concept's plain text wordmark ("Eduvistar" in
 // bold dark-green type) and the footer carried the same text mark, so
-// the platform's real logo — the BrandLogo emblem + EDUVISTA/AFRICA
+// the platform's real logo — the BrandLogo emblem + EDUVISTAR/AFRICA
 // lockup — survived only inside the auth modal. These pins lock the
 // restoration in source: header and footer mount the real lockup, the
 // modal loading fallback carries the emblem instead of the old "EB"
-// monogram, the favicon is the emblem in its true colours (it had the
-// right geometry in off-brand black/blue), the email wrapper's header
-// carries the hosted emblem image with the text name as fallback, and
-// the hosted assets those surfaces point at actually ship.
+// monogram, the favicon is the emblem in its true colours, the email
+// wrapper's header carries the hosted emblem image with the text name
+// as fallback, and the hosted assets those surfaces point at actually
+// ship.
+//
+// COLOUR CORRECTION (Emmanuel, 8 Dec 2026): the 7 Dec restoration
+// recoloured the emblem deep green (#2E4036) + terracotta (#CC5833) +
+// cream (#F2F0E9), believing those were the brand colours — they were
+// not. Emmanuel supplied the actual logo file on 8 Dec: a BLACK disc
+// with the S-curve and both dots in the logo's sky blue, #33A8DC, and
+// the wordmark spelled EDUVISTAR (the lockup had dropped the R). The
+// pins below lock the TRUE colours and spelling; the green/terracotta
+// pair is now the one that must stay gone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -22,9 +31,9 @@ const appJsx = readSrc('src/App.jsx');
 const brandLogo = readSrc('src/components/BrandLogo.jsx');
 
 test('brand: BrandLogo is the real emblem lockup (colours + stacked text)', () => {
-  assert.ok(brandLogo.includes('fill="#2E4036"'), 'emblem disc must be the brand deep green');
-  assert.ok(brandLogo.includes('stroke="#CC5833"'), 'emblem curve must be the brand terracotta');
-  assert.ok(brandLogo.includes('EDUVISTA'), 'lockup carries EDUVISTA');
+  assert.ok(brandLogo.includes('fill="#000000"'), 'emblem disc must be the logo black');
+  assert.ok(brandLogo.includes('stroke="#33A8DC"'), 'emblem curve must be the logo sky blue');
+  assert.ok(brandLogo.includes('EDUVISTAR'), 'lockup carries EDUVISTAR');
   assert.ok(brandLogo.includes('AFRICA'), 'lockup carries AFRICA');
   assert.ok(brandLogo.includes('compact'), 'compact lockup variant exists for the small-screen header');
 });
@@ -48,11 +57,11 @@ test('brand: loading fallbacks carry the emblem, not the EB monogram', () => {
 
 test('brand: favicon.svg is the emblem in its true colours', () => {
   const favicon = readSrc('public/favicon.svg');
-  assert.ok(favicon.includes('fill="#2E4036"'), 'favicon disc must be the brand deep green');
-  assert.ok(favicon.includes('stroke="#CC5833"'), 'favicon curve must be the brand terracotta');
-  assert.ok(favicon.includes('fill="#F2F0E9"'), 'favicon dots must be the brand cream');
-  assert.ok(!favicon.includes('#00AEEF'), 'the off-brand blue must stay gone');
-  assert.ok(!favicon.includes('#000000'), 'the off-brand black disc must stay gone');
+  assert.ok(favicon.includes('fill="#000000"'), 'favicon disc must be the logo black');
+  assert.ok(favicon.includes('stroke="#33A8DC"'), 'favicon curve must be the logo sky blue');
+  assert.ok(favicon.includes('fill="#33A8DC"'), 'favicon dots must be the logo sky blue');
+  assert.ok(!favicon.includes('#2E4036'), 'the mistaken deep green must stay gone');
+  assert.ok(!favicon.includes('#CC5833'), 'the mistaken terracotta must stay gone');
 });
 
 test('brand: hosted logo assets ship (email emblem, apple touch icon)', () => {
