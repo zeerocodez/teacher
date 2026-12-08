@@ -6462,13 +6462,22 @@ async function refundGroupSeat(session, { newStatus, reason }) {
 }
 
 // Settle an occurrence whose confirmation cutoff has passed — exactly
-// once. Enough active seats ⇒ 'confirmed' (the class runs even if a
-// parent later drops out). Too few ⇒ 'cancelled' and every active seat
-// refunded in full. Runs lazily from the group read/write paths and
-// from the daily cron; the status leaves 'open' only inside the
-// per-run lock with a fresh re-read, so concurrent settles and re-runs
-// refund nothing twice. A money-guard refusal leaves the occurrence
-// 'open' and untouched — the cron retries on a healthy instance.
+// once. The owner's final rule (8 Dec 2026: no minimum at all — the
+// platform never auto-cancels a class for low bookings): the teacher's
+// minSeats is advisory only and gates nothing here. Two or more active
+// seats ⇒ 'confirmed' as a group (and it then runs even if a parent
+// later drops out). Exactly one active seat ⇒ 'converted': the booking
+// defaults to a one-to-one class — the lone seat detaches and becomes
+// a standalone one-to-one session at the price already held in escrow,
+// with NO refund and NO additional charge, and the occurrence closes
+// as converted. Zero seats ⇒ the empty occurrence closes ('cancelled',
+// reason 'no_bookings'; nothing was charged, so nothing is refunded).
+// Settlement moves no money at all. It runs lazily from the group
+// read/write paths and from the cron sweep; the status leaves 'open'
+// only inside the per-run lock with a fresh re-read, so concurrent
+// settles and re-runs convert, confirm and close nothing twice.
+// Settlement is per occurrence: in a weekly run, one occurrence may
+// convert while another confirms, independently.
 async function settleGroupClassCutoff(occurrence, now = new Date()) {
   if (!occurrence || occurrence.status !== 'open') return occurrence;
   const cutoffMs = groupClassCutoffMs(occurrence);
@@ -6481,7 +6490,50 @@ async function settleGroupClassCutoff(occurrence, now = new Date()) {
     const seats = db.find('sessions', s => s.groupClassId === fresh.id);
     const active = activeSeatsFor(fresh.id, seats);
     const evaluatedAt = now.toISOString();
-    if (active.length >= fresh.minSeats) {
+
+    // Exactly one learner: the booking defaults to a one-to-one class
+    // (the owner's words, 8 Dec 2026). The seat keeps the amount
+    // already held in escrow — no refund, no top-up — and detaches
+    // from the class, so every downstream path (sign-off, 24h
+    // backstop, lesson report, disputes, money views, clash checks)
+    // treats it as the ordinary one-to-one booking it now is.
+    // Provenance stays on the session as convertedFromGroupClassId
+    // so the teacher's group roster can still show who the lesson
+    // became. The class link, if the teacher set one on the class,
+    // carries over (seat sessions already mirror it; this re-stamps
+    // it so the converted lesson can never lose it).
+    if (active.length === 1) {
+      const seat = active[0];
+      const updated = await db.update('group_classes', fresh.id, {
+        status: 'converted',
+        cutoffEvaluatedAt: evaluatedAt,
+        convertedSessionId: seat.id,
+        convertedAt: evaluatedAt
+      });
+      await db.update('sessions', seat.id, {
+        groupClassId: null,
+        convertedFromGroupClassId: fresh.id,
+        convertedAt: evaluatedAt,
+        ...(fresh.classLink ? { classLink: fresh.classLink } : {})
+      });
+      await createNotification(
+        seat.parentId,
+        "group_class_converted",
+        "Your Lesson Is Now One-to-One",
+        `Only one learner booked the ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time}, so it will run as a one-to-one lesson with ${fresh.teacherName} instead — same day, same time, same price. The ₦${(seat.cost / 100).toLocaleString()} already held in escrow is unchanged: there is nothing more to pay and nothing has been refunded.`
+      );
+      await createNotification(
+        fresh.teacherId,
+        "group_class_converted",
+        "Group Lesson Became One-to-One",
+        `Only one learner booked your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time}, so it will run as a one-to-one lesson instead — same time, at the seat price already held in escrow. You'll find it in your normal lesson list.`
+      );
+      return updated;
+    }
+
+    // Two or more learners: the class is confirmed as a group,
+    // whatever the teacher's advisory minimum says.
+    if (active.length >= 2) {
       const updated = await db.update('group_classes', fresh.id, {
         status: 'confirmed',
         cutoffEvaluatedAt: evaluatedAt
@@ -6491,38 +6543,31 @@ async function settleGroupClassCutoff(occurrence, now = new Date()) {
           seat.parentId,
           "group_class_confirmed",
           "Group Lesson Confirmed",
-          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} has enough learners and will run as planned.`
+          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} will run as planned.`
         );
       }
       await createNotification(
         fresh.teacherId,
         "group_class_confirmed",
         "Group Lesson Confirmed",
-        `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} reached its minimum — ${active.length} learner(s) are booked in.`
+        `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} is confirmed — ${active.length} learner(s) are booked in.`
       );
       return updated;
     }
+
+    // No bookings at all: the empty occurrence closes. Nothing was
+    // charged, so nothing is refunded — this is bookkeeping, not a
+    // cancellation of anyone's lesson.
     const updated = await db.update('group_classes', fresh.id, {
       status: 'cancelled',
-      cancelReason: 'below_minimum_seats',
+      cancelReason: 'no_bookings',
       cutoffEvaluatedAt: evaluatedAt
     });
-    for (const seat of active) {
-      const result = await refundGroupSeat(seat, { newStatus: 'Cancelled', reason: 'group_class_below_minimum' });
-      if (result.refunded) {
-        await createNotification(
-          seat.parentId,
-          "group_class_cancelled",
-          "Group Lesson Cancelled — Refunded",
-          `The ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} did not reach its minimum of ${fresh.minSeats} learners, so it has been cancelled and ₦${(seat.cost / 100).toLocaleString()} has been refunded in full to your wallet.`
-        );
-      }
-    }
     await createNotification(
       fresh.teacherId,
-      "group_class_cancelled",
-      "Group Lesson Cancelled",
-      `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} was cancelled at the confirmation cutoff — ${active.length} of the ${fresh.minSeats} minimum learners had booked. All booked seats were refunded in full.`
+      "group_class_closed",
+      "Group Lesson Closed — No Bookings",
+      `Your ${fresh.subject} group lesson on ${fresh.slot.day} at ${fresh.slot.time} closed at the confirmation cutoff with no seats booked. Nothing was charged, so nothing needed refunding.`
     );
     return updated;
   });
@@ -6684,7 +6729,7 @@ app.get('/api/group-classes/mine', authenticateToken, requireRole(['Teacher']), 
     settled.push(await settleGroupClassIfDue(gc));
   }
   const slim = groupClassTeacherSlim(req.user.uid);
-  const classes = settled.map(gc => teacherGroupClassView(gc, db.find('sessions', s => s.groupClassId === gc.id), slim));
+  const classes = settled.map(gc => teacherGroupClassView(gc, db.find('sessions', s => s.groupClassId === gc.id || s.convertedFromGroupClassId === gc.id), slim));
   res.json({ success: true, classes });
 });
 
@@ -6769,9 +6814,10 @@ async function insertGroupSeat({ occurrence, parentId, studentId, studentName, c
     timezone: occurrence.timezone || 'Africa/Lagos',
     fundingSource: "wallet",
     // 'Scheduled' from creation: the teacher committed by opening the
-    // class, and the minimum-seats cutoff — not a per-seat response —
-    // is the confirmation gate. (This also keeps seats out of the
-    // pending-booking expiry, which serves unanswered requests.)
+    // class, and the confirmation cutoff — not a per-seat response —
+    // is the gate that confirms the class (2+ seats) or converts a
+    // lone seat to a one-to-one lesson. (This also keeps seats out of
+    // the pending-booking expiry, which serves unanswered requests.)
     status: "Scheduled",
     arrivalPin: generateArrivalPin(),
     handshakeVerified: false,
@@ -6993,6 +7039,9 @@ app.post('/api/group-classes/:id/cancel', authenticateToken, requireRole(['Teach
   if (settled.status === 'completed') {
     return res.status(400).json({ error: "This group lesson has already taken place and cannot be cancelled." });
   }
+  if (settled.status === 'converted') {
+    return res.status(400).json({ error: "This group lesson became a one-to-one lesson at the confirmation cutoff — manage or cancel it from your normal lesson list." });
+  }
   const outcome = await withLock(`group-run:${settled.groupRunId || settled.id}`, async () => {
     const fresh = db.findOne('group_classes', g => g.id === settled.id) || settled;
     if (fresh.status === 'cancelled') return { alreadyCancelled: true, class: fresh };
@@ -7085,8 +7134,9 @@ app.post('/api/group-classes/:id/attendance', authenticateToken, requireRole(['T
 // outcome (a declined or expired booking refunds in full; there is no
 // partial-refund policy anywhere in the product). The occurrence
 // itself is untouched: before the cutoff the freed seat simply lowers
-// the count the cutoff will judge; after confirmation the class runs
-// regardless — the minimum is judged at the cutoff, not continuously.
+// the count the cutoff will see (two or more seats confirm the class;
+// a lone remaining seat converts it to a one-to-one lesson); after
+// settlement the outcome is permanent, whatever happens later.
 app.post('/api/group-classes/seats/:sessionId/cancel', authenticateToken, requireRole(['Parent']), async (req, res) => {
   if (!guardMoneyOr503(res, 'group seat cancellation refund')) return;
   const seat = db.findOne('sessions', s => s.id === req.params.sessionId);
