@@ -25,6 +25,24 @@
 // entries, or an exam body (a separate axis — utils/teacherApplication
 // EXAM_BODIES, now also a directory filter). Spec:
 // teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md.
+// On 8 Dec 2026 Emmanuel directed a further expansion ("expand our
+// skill and subject catalogues") with a level focus ("Our focus at the
+// start are pre primary, and primary courses. Then post primary
+// courses, etc"): the School group is now ordered BY LEVEL —
+// Pre-Primary first, then Primary, then Post-Primary — and gained
+// Geography, History, Social Studies, Civic Education, Agricultural
+// Science, Business Studies, Home Economics, Financial Accounting
+// (the school-level subject, distinct from the professional
+// Accounting (ACCA/ICAN)), Computer Studies & ICT, Creative Writing
+// and Verbal Reasoning. The combined coding entry was split into
+// Coding & Programming and Robotics; the combined value survives as
+// a recognised legacy form (server/lib/teacherDirectory.js
+// LEGACY_STANDARD_SUBJECTS and the Marketplace twin), so stored
+// records carrying it stay standard. Languages gained Chinese
+// (Mandarin) and Arabic; Tech & Skills gained Financial Literacy,
+// Entrepreneurship and Photography; Music gained Drums & Percussion;
+// Exams & Certifications gained TOEFL Preparation, GMAT Preparation
+// and GRE Preparation. NABTEB joined EXAM_BODIES the same day.
 //
 // Stored teacher subjects are free-form strings; this module only defines
 // the OFFERED options. New groups will initially have few or no teachers —
@@ -35,28 +53,43 @@ export const SUBJECT_GROUPS = [
     id: 'school',
     label: 'School Subjects',
     subjects: [
-      'Mathematics',
-      'Further Mathematics',
-      'Physics',
-      'Chemistry',
-      'Biology',
-      'English Phonics',
-      'English Language',
-      'Literature-in-English',
-      'Coding & Robotics',
-      'Economics',
-      'Commerce',
-      'Government',
-      'Basic Science',
-      'Quantitative Reasoning',
+      // Pre-Primary (level ordering, 8 Dec 2026)
       'Early Literacy & Numeracy',
+      'English Phonics',
+      // Primary
+      'Mathematics',
+      'English Language',
+      'Quantitative Reasoning',
+      'Verbal Reasoning',
+      'Basic Science',
+      'Social Studies',
+      'Civic Education',
+      'Nigerian Culture & Heritage',
+      'Christian Religious Studies',
       'Yoruba Language',
       'Igbo Language',
       'Hausa Language',
       'Efik Language',
       'Ibibio Language',
-      'Christian Religious Studies',
-      'Nigerian Culture & Heritage'
+      'Computer Studies & ICT',
+      'Creative Writing',
+      'Home Economics',
+      'Agricultural Science',
+      // Post-Primary
+      'Further Mathematics',
+      'Physics',
+      'Chemistry',
+      'Biology',
+      'Literature-in-English',
+      'Economics',
+      'Commerce',
+      'Government',
+      'Geography',
+      'History',
+      'Business Studies',
+      'Financial Accounting',
+      'Coding & Programming',
+      'Robotics'
     ]
   },
   {
@@ -65,7 +98,9 @@ export const SUBJECT_GROUPS = [
     subjects: [
       'French Language',
       'Spanish Language',
-      'German Language'
+      'German Language',
+      'Chinese (Mandarin)',
+      'Arabic'
     ]
   },
   {
@@ -76,7 +111,8 @@ export const SUBJECT_GROUPS = [
       'Guitar',
       'Violin',
       'Singing & Voice Training',
-      'Music Theory'
+      'Music Theory',
+      'Drums & Percussion'
     ]
   },
   {
@@ -86,7 +122,10 @@ export const SUBJECT_GROUPS = [
       'Python Programming',
       'Web Development',
       'Data Analysis',
-      'Public Speaking & Communication'
+      'Public Speaking & Communication',
+      'Financial Literacy',
+      'Entrepreneurship',
+      'Photography'
     ]
   },
   {
@@ -95,7 +134,10 @@ export const SUBJECT_GROUPS = [
     subjects: [
       'IELTS Preparation',
       'SAT Preparation',
-      'Accounting (ACCA/ICAN)'
+      'Accounting (ACCA/ICAN)',
+      'TOEFL Preparation',
+      'GMAT Preparation',
+      'GRE Preparation'
     ]
   },
   {
@@ -117,8 +159,8 @@ export const SUBJECT_GROUPS = [
   }
 ];
 
-// Flat canonical list, in display order (school subjects keep the order
-// they have always been offered in).
+// Flat canonical list, in display order (school subjects lead, ordered
+// by level — Pre-Primary, Primary, Post-Primary — since 8 Dec 2026).
 export const ALL_SUBJECTS = SUBJECT_GROUPS.flatMap((g) => g.subjects);
 
 // The groups added by the 2 Dec 2026 expansion — everything beyond the

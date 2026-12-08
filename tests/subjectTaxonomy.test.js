@@ -145,11 +145,18 @@ test('taxonomy: admin revenue subject filter offers the new subjects', () => {
 test('taxonomy: no existing subject option was renamed or removed', () => {
   // Both pickers render the canonical catalogue (see the amendment note
   // in the header), so the no-rename/no-removal pin scans the catalogue.
+  // RE-PINNED 8 Dec 2026 (catalogue expansion): ONE directed exception —
+  // at Emmanuel's direction the combined coding entry was SPLIT into
+  // 'Coding & Programming' and 'Robotics', so the pair replaces it
+  // below. The combined value is not lost to stored records: it lives
+  // on as a recognised legacy form in the server directory's
+  // LEGACY_STANDARD_SUBJECTS and the Marketplace twin. Every other
+  // entry in this list stands as the no-rename guarantee.
   const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const existing = [
     'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology',
     'English Phonics', 'English Language', 'Literature-in-English',
-    'Coding & Robotics', 'Economics', 'Commerce', 'Government',
+    'Coding & Programming', 'Robotics', 'Economics', 'Commerce', 'Government',
     'Basic Science', 'Quantitative Reasoning'
   ];
   for (const s of existing) {

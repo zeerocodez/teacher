@@ -21,6 +21,12 @@
 // subject — 'Early Literacy & Numeracy' in School Subjects — so the
 // shape pin below moves 47 → 48. Nothing else about the catalogue or
 // the picker changed; spec: teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md.
+//
+// RE-PINNED 8 Dec 2026 (catalogue expansion, Emmanuel: "expand our
+// skill and subject catalogues", with the pre-primary/primary level
+// focus): the catalogue grew 48 → 69 (22 new names, the combined
+// coding entry split into two), so the shape pin below moves 48 → 69.
+// The picker's structure is untouched.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,13 +38,13 @@ const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 const { SUBJECT_GROUPS, ALL_SUBJECTS } = await import('../src/utils/subjectCatalogue.js');
 
-test('the catalogue: six groups, 48 canonical subjects (47 + Early Literacy & Numeracy, 7 Dec 2026)', () => {
+test('the catalogue: six groups, 69 canonical subjects (48 + the 8 Dec 2026 expansion)', () => {
   assert.deepEqual(
     SUBJECT_GROUPS.map((g) => g.label),
     ['School Subjects', 'Languages', 'Music', 'Tech & Skills', 'Exams & Certifications', 'Digital, AI & Sales'],
   );
-  assert.equal(ALL_SUBJECTS.length, 48);
-  assert.equal(new Set(ALL_SUBJECTS).size, 48, 'no duplicates introduced');
+  assert.equal(ALL_SUBJECTS.length, 69);
+  assert.equal(new Set(ALL_SUBJECTS).size, 69, 'no duplicates introduced');
 });
 
 test('the shared picker renders one dropdown per category with checkbox rows', () => {

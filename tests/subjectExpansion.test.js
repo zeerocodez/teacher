@@ -27,6 +27,14 @@
 // (demand capture through the request-a-tutor flow), never presented as
 // staffed availability. The directory empty state for a specific subject
 // routes to the request form with that subject pre-selected.
+//
+// Amendment (8 Dec 2026, catalogue expansion): the catalogue grew again
+// at Emmanuel's direction — 48 → 69 subjects, the school group ordered
+// by level (Pre-Primary → Primary → Post-Primary), the combined coding
+// entry split in two, and nine more expansion subjects across Languages,
+// Music, Tech & Skills and Exams & Certifications. The pins below were
+// re-pinned with the new lists; the demand-capture contract above is
+// unchanged and covers the new subjects the same way.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -51,20 +59,39 @@ const { matchTutorsForRequest } = await import('../server/lib/matching.js');
 // direction — the one genuinely new subject from the concept-list
 // review (spec: teacher-fixes/SUBJECT_TAXONOMY_EXPANSION.md §5). The
 // school list is otherwise in its original order.
+// RE-PINNED AGAIN 8 Dec 2026 (catalogue expansion, Emmanuel: "expand
+// our skill and subject catalogues" + "Our focus at the start are pre
+// primary, and primary courses. Then post primary courses, etc"): the
+// school list is now ordered BY LEVEL — Pre-Primary, Primary,
+// Post-Primary — and gained Geography, History, Social Studies, Civic
+// Education, Agricultural Science, Business Studies, Home Economics,
+// Financial Accounting, Computer Studies & ICT, Creative Writing and
+// Verbal Reasoning; the combined coding entry split into 'Coding &
+// Programming' + 'Robotics' (the combined value survives as a legacy
+// form in the server/Marketplace standard lists). The expansion groups
+// gained Chinese (Mandarin), Arabic, Drums & Percussion, Financial
+// Literacy, Entrepreneurship, Photography, TOEFL Preparation, GMAT
+// Preparation and GRE Preparation. 48 → 69 subjects total.
 const SCHOOL_SUBJECTS = [
-  'Mathematics', 'Further Mathematics', 'Physics', 'Chemistry', 'Biology',
-  'English Phonics', 'English Language', 'Literature-in-English',
-  'Coding & Robotics', 'Economics', 'Commerce', 'Government',
-  'Basic Science', 'Quantitative Reasoning', 'Early Literacy & Numeracy',
-  'Yoruba Language', 'Igbo Language', 'Hausa Language', 'Efik Language',
-  'Ibibio Language', 'Christian Religious Studies', 'Nigerian Culture & Heritage'
+  'Early Literacy & Numeracy', 'English Phonics',
+  'Mathematics', 'English Language', 'Quantitative Reasoning', 'Verbal Reasoning',
+  'Basic Science', 'Social Studies', 'Civic Education', 'Nigerian Culture & Heritage',
+  'Christian Religious Studies', 'Yoruba Language', 'Igbo Language', 'Hausa Language',
+  'Efik Language', 'Ibibio Language', 'Computer Studies & ICT', 'Creative Writing',
+  'Home Economics', 'Agricultural Science',
+  'Further Mathematics', 'Physics', 'Chemistry', 'Biology', 'Literature-in-English',
+  'Economics', 'Commerce', 'Government', 'Geography', 'History', 'Business Studies',
+  'Financial Accounting', 'Coding & Programming', 'Robotics'
 ];
 
 const EXPANSION = [
-  'French Language', 'Spanish Language', 'German Language',
+  'French Language', 'Spanish Language', 'German Language', 'Chinese (Mandarin)', 'Arabic',
   'Piano & Keyboard', 'Guitar', 'Violin', 'Singing & Voice Training', 'Music Theory',
+  'Drums & Percussion',
   'Python Programming', 'Web Development', 'Data Analysis', 'Public Speaking & Communication',
+  'Financial Literacy', 'Entrepreneurship', 'Photography',
   'IELTS Preparation', 'SAT Preparation', 'Accounting (ACCA/ICAN)',
+  'TOEFL Preparation', 'GMAT Preparation', 'GRE Preparation',
   'Artificial Intelligence (AI)', 'AI Automation', 'AI Image & Video Generation',
   'Digital Marketing', 'Social Media Marketing & Management',
   'Content Creation & Video Editing', 'Graphic Design', 'UI/UX Design',
@@ -79,15 +106,15 @@ test('catalogue: six groups with the directed labels, school first', () => {
   );
 });
 
-test('catalogue: school subjects first, in order (with the 7 Dec 2026 Early Literacy & Numeracy addition)', () => {
+test('catalogue: school subjects first, in level order (Pre-Primary, Primary, Post-Primary — 8 Dec 2026)', () => {
   assert.deepEqual(SUBJECT_GROUPS[0].subjects, SCHOOL_SUBJECTS);
   assert.deepEqual(ALL_SUBJECTS.slice(0, SCHOOL_SUBJECTS.length), SCHOOL_SUBJECTS);
 });
 
-test('catalogue: all 26 expansion subjects present verbatim; 48 unique subjects total', () => {
+test('catalogue: all 35 expansion subjects present verbatim; 69 unique subjects total (8 Dec 2026)', () => {
   assert.deepEqual(EXPANSION_SUBJECTS, EXPANSION);
-  assert.equal(ALL_SUBJECTS.length, 48);
-  assert.equal(new Set(ALL_SUBJECTS).size, 48, 'no duplicate subject names');
+  assert.equal(ALL_SUBJECTS.length, 69);
+  assert.equal(new Set(ALL_SUBJECTS).size, 69, 'no duplicate subject names');
   for (const s of EXPANSION) assert.ok(ALL_SUBJECTS.includes(s), `catalogue is missing "${s}"`);
 });
 

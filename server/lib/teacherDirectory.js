@@ -93,7 +93,11 @@ export function selectShowcaseTeachers(pool, { dateString, count = 8, gradeOf } 
 //
 // The legacy short forms below ('English', 'Literature', 'Data Science',
 // 'French', 'Spanish') predate the canonical catalogue and stay for
-// backwards compatibility with stored teacher data. Since the 2 Dec 2026
+// backwards compatibility with stored teacher data. 'Coding & Robotics'
+// joined them on 8 Dec 2026: the catalogue split the combined entry
+// into 'Coding & Programming' and 'Robotics', and this legacy entry —
+// already present here — is now what keeps stored records carrying the
+// combined value standard (never 'Others'). Since the 2 Dec 2026
 // subject expansion, the canonical catalogue (src/utils/subjectCatalogue.js)
 // is appended so every offered subject — Languages, Music, Tech & Skills,
 // Exams & Certifications, Digital AI & Sales included — is "standard":

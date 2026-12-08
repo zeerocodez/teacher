@@ -171,9 +171,12 @@ export const MIN_INTERVIEW_ANSWER_CHARS = 100;
 export const MAX_INTERVIEW_ANSWER_CHARS = 4000;
 
 // Exam bodies a teacher can declare preparation for (spec §2 Stage 1.3).
+// NABTEB appended 8 Dec 2026 (catalogue expansion, Emmanuel: "expand
+// our skill and subject catalogues") — the sanitizer below derives from
+// this list, so this one edit is the whole change.
 export const EXAM_BODIES = [
   'WAEC', 'NECO', 'JAMB', 'Common Entrance', 'BECE', 'IGCSE', 'IB',
-  'SAT', 'IELTS', 'TOEFL', '11+', 'Cambridge Checkpoint',
+  'SAT', 'IELTS', 'TOEFL', '11+', 'Cambridge Checkpoint', 'NABTEB',
 ];
 
 // Languages offered in the application (the record's own list wins —

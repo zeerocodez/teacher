@@ -94,8 +94,8 @@ export const GOALS = [
     group: 'skills',
     label: 'Learn to code',
     detail: 'Coding and robotics for kids and teens, and programming foundations for adults.',
-    subjects: ['Coding & Robotics', 'Python Programming', 'Web Development'],
-    directory: { subject: 'Coding & Robotics' },
+    subjects: ['Coding & Programming', 'Robotics', 'Python Programming', 'Web Development'],
+    directory: { subject: 'Coding & Programming' },
     requestLevel: null,
   },
   // ── Career goals (the Digital, AI & Sales catalogue) ────────────────

@@ -20,7 +20,11 @@ import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 // stored teacher data — the client twin of LEGACY_STANDARD_SUBJECTS in
 // server/lib/teacherDirectory.js, whose STANDARD_SUBJECTS is built the
 // same way, so the two surfaces cannot drift apart again.
-const LEGACY_SUBJECT_FORMS = ['English', 'Literature', 'Data Science', 'French', 'Spanish'];
+// 'Coding & Robotics' joined the legacy forms on 8 Dec 2026, when the
+// catalogue split the combined entry into 'Coding & Programming' and
+// 'Robotics' — the twin of the same entry in the server list, keeping
+// stored records with the combined value standard here too.
+const LEGACY_SUBJECT_FORMS = ['English', 'Literature', 'Data Science', 'French', 'Spanish', 'Coding & Robotics'];
 const standardSubjects = [
   ...LEGACY_SUBJECT_FORMS,
   ...ALL_SUBJECTS.filter((s) => !LEGACY_SUBJECT_FORMS.includes(s)),
@@ -315,7 +319,8 @@ export default function Marketplace({
                 'Literature', 
                 'French', 
                 'Spanish', 
-                'Coding & Robotics', 
+                'Coding & Programming', 
+                'Robotics', 
                 'Data Science',
                 'Yoruba Language',
                 'Igbo Language',
@@ -327,18 +332,27 @@ export default function Marketplace({
                 'French Language',
                 'Spanish Language',
                 'German Language',
+                'Chinese (Mandarin)',
+                'Arabic',
                 'Piano & Keyboard',
                 'Guitar',
                 'Violin',
                 'Singing & Voice Training',
                 'Music Theory',
+                'Drums & Percussion',
                 'Python Programming',
                 'Web Development',
                 'Data Analysis',
                 'Public Speaking & Communication',
+                'Financial Literacy',
+                'Entrepreneurship',
+                'Photography',
                 'IELTS Preparation',
                 'SAT Preparation',
                 'Accounting (ACCA/ICAN)',
+                'TOEFL Preparation',
+                'GMAT Preparation',
+                'GRE Preparation',
                 'Artificial Intelligence (AI)',
                 'AI Automation',
                 'AI Image & Video Generation',

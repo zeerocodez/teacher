@@ -18,6 +18,12 @@
 //      server/lib/teacherDirectory.js (filterDirectoryTeachers reads
 //      the query's examBody), with the same rule applied client-side in
 //      TutorDirectory for its non-paginated mode.
+//
+// Amendment (8 Dec 2026, catalogue expansion): the school group is now
+// level-ordered, so item 1's position pin moved — Early Literacy &
+// Numeracy leads the school list (Pre-Primary first) — and NABTEB
+// joined EXAM_BODIES as a thirteenth body. Both pins below re-pinned
+// with the new facts; the filter behaviour is unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,13 +38,18 @@ const { EXAM_BODIES } = await import('../src/utils/teacherApplication.js');
 const { STANDARD_SUBJECTS, matchesExamBodyFilter, filterDirectoryTeachers } = await import('../server/lib/teacherDirectory.js');
 
 // ── The new subject ────────────────────────────────────────────────────────
-test('catalogue: Early Literacy & Numeracy sits in School Subjects after Quantitative Reasoning', () => {
+// RE-PINNED 8 Dec 2026 (catalogue expansion): the school group is now
+// ordered BY LEVEL at Emmanuel's direction ("Our focus at the start
+// are pre primary, and primary courses. Then post primary courses,
+// etc"), so Early Literacy & Numeracy — a Pre-Primary subject — LEADS
+// the school list instead of sitting after Quantitative Reasoning,
+// and the catalogue total moved 48 → 69.
+test('catalogue: Early Literacy & Numeracy leads School Subjects (Pre-Primary first, level ordering 8 Dec 2026)', () => {
   const school = SUBJECT_GROUPS.find((g) => g.id === 'school');
   const idx = school.subjects.indexOf('Early Literacy & Numeracy');
-  assert.ok(idx > 0, 'the new subject must be in the school group');
-  assert.equal(school.subjects[idx - 1], 'Quantitative Reasoning', 'position: directly after Quantitative Reasoning (spec §6)');
+  assert.equal(idx, 0, 'Pre-Primary leads the level-ordered school list');
   assert.ok(ALL_SUBJECTS.includes('Early Literacy & Numeracy'));
-  assert.equal(ALL_SUBJECTS.length, 48);
+  assert.equal(ALL_SUBJECTS.length, 69);
 });
 
 test('catalogue: the new subject is standard server-side — its teachers never fall into Others', () => {
@@ -46,10 +57,12 @@ test('catalogue: the new subject is standard server-side — its teachers never 
 });
 
 // ── The exam-body axis ─────────────────────────────────────────────────────
-test('exam bodies: the canonical list is the 12 application bodies, unchanged', () => {
+test('exam bodies: the canonical list is the 13 application bodies (12 + NABTEB, 8 Dec 2026)', () => {
+  // RE-PINNED 8 Dec 2026 (catalogue expansion): NABTEB appended at
+  // Emmanuel's direction; the original 12 keep their order.
   assert.deepEqual(EXAM_BODIES, [
     'WAEC', 'NECO', 'JAMB', 'Common Entrance', 'BECE', 'IGCSE', 'IB',
-    'SAT', 'IELTS', 'TOEFL', '11+', 'Cambridge Checkpoint',
+    'SAT', 'IELTS', 'TOEFL', '11+', 'Cambridge Checkpoint', 'NABTEB',
   ]);
 });
 
