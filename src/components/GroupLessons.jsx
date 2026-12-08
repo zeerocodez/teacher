@@ -62,7 +62,7 @@ export function GroupClassCard({ gc, onBook }) {
         )}
         <div className="font-sans text-xs text-concept-ink/70 space-y-1 mt-auto">
           <p className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-concept-green" /> {slotLabel(gc)}</p>
-          <p className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-concept-green" /> {gc.seatsLeft} of {gc.maxSeats} seats left · runs with {gc.minSeats}+ learners</p>
+          <p className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-concept-green" /> {gc.seatsLeft} of {gc.maxSeats} seats left</p>
         </div>
         <div className="flex items-center justify-between pt-3 border-t border-black/5 mt-1">
           <div>
@@ -386,7 +386,7 @@ export function GroupBookingModal({ gc, currentUser, students = [], defaultStude
                     <span className="font-heading font-extrabold text-base text-concept-ink">{formatNgnMinor(totalMinor)}</span>
                   </div>
                   <p className="text-[10px] text-concept-ink/60 mt-2 leading-relaxed">
-                    Every lesson is held in its own escrow and released only after it takes place and you sign it off. If a lesson does not reach its minimum of {gc.minSeats} learners by 24 hours before it starts, it is cancelled and that seat is refunded in full.
+                    Every lesson is held in its own escrow and released only after it takes place and you sign it off. If only one learner has booked a lesson by 24 hours before it starts, that lesson runs as a one-to-one lesson at the same seat price — the amount held in escrow stays exactly the same.
                   </p>
                 </div>
               )}
@@ -565,6 +565,7 @@ export function TeacherGroupPanel({ currentUser }) {
     const styles = {
       open: 'bg-sky-100 text-sky-800',
       confirmed: 'bg-emerald-100 text-emerald-800',
+      converted: 'bg-violet-100 text-violet-800',
       cancelled: 'bg-red-100 text-red-700',
       completed: 'bg-stone-200 text-stone-700'
     };
@@ -578,7 +579,7 @@ export function TeacherGroupPanel({ currentUser }) {
         <h3 className="font-heading font-bold text-lg text-concept-ink">Group Lessons</h3>
       </div>
       <p className="text-xs text-concept-ink/60 mb-5 max-w-xl">
-        Open a small class and parents book seats into it. Each seat is paid from the parent's wallet into its own escrow and released when that parent signs the lesson off. A lesson runs once at least the minimum number of learners have booked by 24 hours before it starts — otherwise it is cancelled and every seat is refunded in full.
+        Open a small class and parents book seats into it. Each seat is paid from the parent's wallet into its own escrow and released when that parent signs the lesson off. A lesson with two or more learners runs as a group lesson; if only one learner has booked by 24 hours before it starts, it runs as a one-to-one lesson at the same seat price instead — a class is never cancelled for low numbers.
       </p>
 
       <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">

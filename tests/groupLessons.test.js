@@ -2,15 +2,23 @@
 // teacher-opened classes. A seat is an ordinary session with
 // groupClassId set, so every assertion here runs through the REAL
 // booking/escrow/sign-off/report endpoints — the group layer only
-// adds class creation, the minimum-seats cutoff, and per-seat
+// adds class creation, the confirmation cutoff, and per-seat
 // cancellation on top. Same harness as tests/bookingIntegrity.test.js.
 //
 // Pinned rules:
 //  - escrow releases exactly once per seat, and only on THAT seat's
 //    sign-off (a sibling seat's sign-off moves nothing);
 //  - the lesson report never gates a seat's escrow release;
-//  - below-minimum at the 24h cutoff auto-cancels and refunds EVERY
-//    seat in full, exactly once, and re-running the sweep is a no-op;
+//  - the cutoff has NO minimum (the owner's final rule, 8 Dec 2026):
+//    two or more seats at the 24h cutoff confirm the class as a group
+//    even below the teacher's stated minimum, with escrow untouched
+//    and re-running the sweep a no-op — no low-number auto-cancel
+//    path exists;
+//  - exactly one seat at the cutoff CONVERTS: the seat detaches and
+//    becomes a standalone one-to-one session at the amount already
+//    in escrow (no refund, no top-up), the occurrence closes as
+//    'converted', conversion is idempotent under re-settlement, and
+//    occurrences in a run settle independently;
 //  - min met at the cutoff → the class is confirmed and survives a
 //    later single-seat cancellation;
 //  - teacher cancel refunds every seat; teacher no-show refunds every
@@ -268,34 +276,114 @@ test('reports are per child: a parent cannot read another child\'s report', asyn
   assert.equal(aSeat.lessonReport.topicsCovered, 'Fractions');
 });
 
-test('below minimum at the cutoff: the class auto-cancels and every seat is refunded exactly once', async () => {
-  const gc = await createClass({ time: '9:00 AM' });
+test('below the stated minimum at the cutoff: two seats still confirm and run as a group — no minimum gate', async () => {
+  const gc = await createClass({ time: '9:00 AM' }); // stated minimum 3
   const seatA = (await bookSeat(gc.id, PARENT_A, STUDENT_A, 'Learner A')).json.seats[0];
   const seatB = (await bookSeat(gc.id, PARENT_B, STUDENT_B, 'Learner B')).json.seats[0];
-  // Only 2 of the minimum 3 seats are booked. Run the sweep with a
-  // clock one hour past THIS class's cutoff, then again.
+  // Only 2 of the stated minimum 3 seats are booked. Under the owner's
+  // final rule (no minimum at all) the class must still confirm, with
+  // every seat's escrow exactly where booking left it.
+  const balA = await walletOf(PARENT_A);
+  const balB = await walletOf(PARENT_B);
   const stored = await db.findOne('group_classes', g => g.id === gc.id);
   const sweepNow = new Date(groupClassCutoffMs(stored) + 3600 * 1000);
 
   const first = await runGroupClassCutoffSweep(sweepNow);
-  assert.ok(first.settledCount >= 1, 'the sweep settles the below-minimum class');
+  assert.ok(first.settledCount >= 1, 'the sweep settles the class');
   const afterClass = await db.findOne('group_classes', g => g.id === gc.id);
-  assert.equal(afterClass.status, 'cancelled');
-  assert.equal(afterClass.cancelReason, 'below_minimum_seats');
+  assert.equal(afterClass.status, 'confirmed', 'two seats confirm the class even below the stated minimum of 3');
   for (const seat of [seatA, seatB]) {
     const s = await sessionById(seat.id);
-    assert.equal(s.status, 'Cancelled');
-    const refunds = await refundTxFor(seat.id);
-    assert.equal(refunds.length, 1, 'exactly one refund per seat');
-    assert.equal(refunds[0].amount, SEAT_PRICE, 'the refund is the full seat price');
+    assert.equal(s.status, 'Scheduled', 'the seat still runs');
+    assert.equal(s.groupClassId, gc.id, 'the seat stays a group seat');
+    assert.equal((await refundTxFor(seat.id)).length, 0, 'no refund — nothing was cancelled');
   }
+  assert.equal(await walletOf(PARENT_A), balA, 'escrow untouched: parent A balance unchanged by settlement');
+  assert.equal(await walletOf(PARENT_B), balB, 'escrow untouched: parent B balance unchanged by settlement');
 
-  // Idempotent: a second sweep settles nothing and refunds nothing more.
+  // Idempotent: a second sweep settles nothing and moves nothing.
   const second = await runGroupClassCutoffSweep(new Date(sweepNow.getTime() + 3600 * 1000));
   assert.equal(second.settledCount, 0);
   for (const seat of [seatA, seatB]) {
-    assert.equal((await refundTxFor(seat.id)).length, 1);
+    assert.equal((await refundTxFor(seat.id)).length, 0);
   }
+});
+
+test('no low-number auto-cancel path remains: two seats under a stated minimum of 8 settle to confirmed, escrow untouched', async () => {
+  const gc = await createClass({ time: '2:00 PM', minSeats: 8, maxSeats: 12 });
+  const seatA = (await bookSeat(gc.id, PARENT_A, STUDENT_A, 'Learner A')).json.seats[0];
+  const seatB = (await bookSeat(gc.id, PARENT_B, STUDENT_B, 'Learner B')).json.seats[0];
+  const balA = await walletOf(PARENT_A);
+  const balB = await walletOf(PARENT_B);
+  const stored = await db.findOne('group_classes', g => g.id === gc.id);
+  const sweepNow = new Date(groupClassCutoffMs(stored) + 3600 * 1000);
+
+  const sweep = await runGroupClassCutoffSweep(sweepNow);
+  assert.ok(sweep.settledCount >= 1);
+  const afterClass = await db.findOne('group_classes', g => g.id === gc.id);
+  assert.equal(afterClass.status, 'confirmed', 'a 2-seat class under a stated minimum of 8 still runs as a group');
+  assert.equal(afterClass.cancelReason, undefined, 'no cancellation was recorded');
+  for (const seat of [seatA, seatB]) {
+    const s = await sessionById(seat.id);
+    assert.equal(s.status, 'Scheduled');
+    assert.equal(s.escrowReleased, undefined, 'the seat price is still held in escrow');
+    assert.equal((await refundTxFor(seat.id)).length, 0);
+  }
+  assert.equal(await walletOf(PARENT_A), balA);
+  assert.equal(await walletOf(PARENT_B), balB);
+});
+
+test('exactly one seat at the cutoff: the booking converts to a one-to-one lesson — escrow unchanged, no refund, seat detached', async () => {
+  const gc = await createClass({ time: '9:00 PM' }); // stated minimum 3, one seat booked
+  const seat = (await bookSeat(gc.id, PARENT_A, STUDENT_A, 'Learner A')).json.seats[0];
+  const balAfterBooking = await walletOf(PARENT_A);
+  const stored = await db.findOne('group_classes', g => g.id === gc.id);
+  const sweepNow = new Date(groupClassCutoffMs(stored) + 3600 * 1000);
+
+  const first = await runGroupClassCutoffSweep(sweepNow);
+  assert.ok(first.settledCount >= 1, 'the sweep settles the lone-seat class');
+  const afterClass = await db.findOne('group_classes', g => g.id === gc.id);
+  assert.equal(afterClass.status, 'converted', 'the occurrence closes as converted');
+  assert.equal(afterClass.convertedSessionId, seat.id);
+
+  const converted = await sessionById(seat.id);
+  assert.equal(converted.groupClassId, null, 'the seat detaches from the group class');
+  assert.equal(converted.convertedFromGroupClassId, gc.id, 'provenance is kept on the session');
+  assert.equal(converted.status, 'Scheduled', 'the lesson still runs');
+  assert.equal(converted.cost, SEAT_PRICE, 'the amount in escrow is the seat price, unchanged');
+  assert.equal((await refundTxFor(seat.id)).length, 0, 'no refund — conversion is not a cancellation');
+  assert.equal(await walletOf(PARENT_A), balAfterBooking, 'no money moved at conversion: no refund, no top-up');
+
+  // The group seat-cancel surface no longer knows this booking — it is
+  // an ordinary session now.
+  const groupCancel = await api('POST', `/api/group-classes/seats/${seat.id}/cancel`, { token: parentToken(PARENT_A), body: {} });
+  assert.equal(groupCancel.status, 404);
+
+  // Idempotent under re-settlement: a second sweep and a lazy settle
+  // (via the public read path) both leave the converted pair alone.
+  const second = await runGroupClassCutoffSweep(new Date(sweepNow.getTime() + 3600 * 1000));
+  assert.equal(second.settledCount, 0);
+  const pub = await api('GET', `/api/group-classes/${gc.id}`);
+  assert.equal(pub.status, 200);
+  assert.equal(pub.json.class.status, 'converted');
+  const still = await sessionById(seat.id);
+  assert.equal(still.groupClassId, null);
+  assert.equal(still.status, 'Scheduled');
+  assert.equal((await refundTxFor(seat.id)).length, 0);
+  assert.equal(await walletOf(PARENT_A), balAfterBooking);
+
+  // Thereafter it behaves as an ordinary one-to-one booking: the
+  // lesson ends, the parent signs off with NO report written (a
+  // report never gates release), and escrow releases exactly once.
+  await db.update('sessions', seat.id, { lessonEnded: true, lessonEndedAt: new Date().toISOString(), endedByRole: 'Teacher', lessonElapsedMinutes: 60 });
+  const teacherBefore = await walletOf(TEACHER);
+  const signoff = await api('POST', `/api/sessions/${seat.id}/departure/signoff`, { token: parentToken(PARENT_A), body: {} });
+  assert.equal(signoff.status, 200, signoff.text);
+  const done = await sessionById(seat.id);
+  assert.equal(done.status, 'Completed');
+  assert.equal(done.escrowReleased, true);
+  assert.equal(done.lessonReport, undefined);
+  assert.equal(await walletOf(TEACHER) - teacherBefore, Math.round(SEAT_PRICE * 0.85), 'teacher receives 85% of the seat price, as for any one-to-one lesson');
 });
 
 test('minimum met at the cutoff: the class confirms and survives a later single-seat cancellation', async () => {
@@ -453,6 +541,58 @@ test('bundle seats: the tier price is charged per occurrence seat; a run that ca
     assert.equal(seat.bundleTier, 'starter');
     assert.equal(seat.groupShape, 'bundle');
   }
+});
+
+test('per-occurrence independence: in one run, a lone-seat occurrence converts while a two-seat occurrence confirms as a group', async () => {
+  const create = await api('POST', '/api/group-classes', {
+    token: teacherToken(),
+    body: {
+      subject: 'Mathematics', level: 'Primary (Ages 6–11)', pricePerSeat: SEAT_PRICE,
+      minSeats: 3, maxSeats: 6,
+      recurrence: { startDate: futureDateString(4), time: '4:00 PM', lessons: 4 }
+    }
+  });
+  assert.equal(create.status, 201, create.text);
+  const run = create.json.classes;
+  assert.equal(run.length, 4);
+  const [occ1, occ2, occ3] = run;
+
+  const seat1 = (await bookSeat(occ1.id, PARENT_A, STUDENT_A, 'Learner A')).json.seats[0];
+  const seat2a = (await bookSeat(occ2.id, PARENT_B, STUDENT_B, 'Learner B')).json.seats[0];
+  const seat2b = (await bookSeat(occ2.id, PARENT_C, STUDENT_C, 'Learner C')).json.seats[0];
+
+  // One sweep past the SECOND occurrence's cutoff settles both of the
+  // first two occurrences — each on its own seat count.
+  const stored2 = await db.findOne('group_classes', g => g.id === occ2.id);
+  const sweepNow = new Date(groupClassCutoffMs(stored2) + 3600 * 1000);
+  const sweep = await runGroupClassCutoffSweep(sweepNow);
+  assert.ok(sweep.settledCount >= 2, 'both due occurrences settle in the one sweep');
+
+  const after1 = await db.findOne('group_classes', g => g.id === occ1.id);
+  assert.equal(after1.status, 'converted', 'the lone-seat occurrence converts');
+  assert.equal(after1.convertedSessionId, seat1.id);
+  const s1 = await sessionById(seat1.id);
+  assert.equal(s1.groupClassId, null, 'the converted seat detached');
+  assert.equal(s1.convertedFromGroupClassId, occ1.id);
+  assert.equal(s1.status, 'Scheduled');
+  assert.equal((await refundTxFor(seat1.id)).length, 0, 'conversion refunds nothing');
+
+  const after2 = await db.findOne('group_classes', g => g.id === occ2.id);
+  assert.equal(after2.status, 'confirmed', 'the two-seat occurrence confirms as a group, below the stated minimum of 3');
+  for (const seat of [seat2a, seat2b]) {
+    const s = await sessionById(seat.id);
+    assert.equal(s.groupClassId, occ2.id, 'group seats stay group seats');
+    assert.equal(s.status, 'Scheduled');
+    assert.equal((await refundTxFor(seat.id)).length, 0);
+  }
+
+  const after3 = await db.findOne('group_classes', g => g.id === occ3.id);
+  assert.equal(after3.status, 'open', 'a later occurrence is untouched by its siblings settling');
+
+  // Re-settlement is a no-op across the whole run.
+  const again = await runGroupClassCutoffSweep(new Date(sweepNow.getTime() + 3600 * 1000));
+  assert.equal(again.settledCount, 0);
+  assert.equal((await sessionById(seat1.id)).groupClassId, null);
 });
 
 test('one-to-one monthly bundle (the gap this build closed): tier price charged, count enforced, sibling discount applies', async () => {

@@ -17,14 +17,21 @@
 //    (src/utils/bundlePackages.js) applied to consecutive occurrences
 //    of a run — 8 / 12 / 16 seats at the tier's per-seat multiplier.
 //
-// The minimum-seats rule: an occurrence starts 'open'. At the
-// confirmation cutoff — 24 hours before its start — it is settled
-// exactly once: enough active seats ⇒ 'confirmed' (and it then runs
-// even if a parent later drops out); too few ⇒ 'cancelled' and every
-// seat is refunded in full. Settlement is lazy (any read/write path
-// that touches a past-cutoff occurrence settles it) with the daily
-// cron as the backstop, and it is idempotent: the status leaves 'open'
-// only inside the per-run lock, so re-runs refund nothing twice.
+// The confirmation cutoff (the owner's final rule, 8 Dec 2026 — no
+// minimum at all): an occurrence starts 'open'. At the cutoff —
+// 24 hours before its start — it is settled exactly once: two or
+// more active seats ⇒ 'confirmed' as a group (the teacher's minSeats
+// is stored for display/advisory only and never gates this; a
+// confirmed class then runs even if a parent later drops out);
+// exactly one active seat ⇒ 'converted' — the lone seat detaches
+// (groupClassId cleared, convertedFromGroupClassId kept as
+// provenance) and becomes a standalone one-to-one session at the
+// price already held in escrow, no refund and no top-up; no seats ⇒
+// the empty occurrence closes. Settlement moves no money, is lazy
+// (any read/write path that touches a past-cutoff occurrence settles
+// it) with the cron as the backstop, and is idempotent: the status
+// leaves 'open' only inside the per-run lock, so re-runs settle
+// nothing twice.
 import { parseSlotTimeToMinutes, slotIntervalMs, isActiveBookingStatus, SESSION_DURATION_MINUTES } from './security.js';
 import { isValidSeriesDateString, formatSeriesDay } from './recurringSeries.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
@@ -143,7 +150,10 @@ export function publicGroupClassView(occurrence, seats, teacherSlim) {
 // and each seat's state.
 export function teacherGroupClassView(occurrence, seats, teacherSlim) {
   const view = publicGroupClassView(occurrence, seats, teacherSlim);
-  const mine = (seats || []).filter(s => s && s.groupClassId === occurrence.id);
+  // A converted occurrence's lone seat has detached (groupClassId
+  // cleared) but stays on the teacher's roster via its provenance
+  // stamp, so the teacher can still see who the lesson became.
+  const mine = (seats || []).filter(s => s && (s.groupClassId === occurrence.id || s.convertedFromGroupClassId === occurrence.id));
   view.roster = mine.map(s => ({
     sessionId: s.id,
     studentName: s.studentName || '',
