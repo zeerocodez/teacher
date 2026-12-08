@@ -3320,7 +3320,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <img 
                                   src={getTeacherAvatar(app.avatar, app.name)} 
                                   alt={app.name || 'Tutor'} 
-                                  className="w-12 h-12 rounded-full object-cover border border-concept-deep/15 shrink-0"
+                                  className="w-12 h-12 rounded-full object-cover object-top border border-concept-deep/15 shrink-0"
                                   onError={handleAvatarError(app.name)}
                                 />
                                 <div className="min-w-0">
@@ -3392,7 +3392,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <img 
                             src={getTeacherAvatar(selectedApp.avatar, selectedApp.name)} 
                             alt={selectedApp.name || 'Tutor'} 
-                            className="w-16 h-16 rounded-[1.25rem] object-cover border border-concept-deep/10 shrink-0"
+                            className="w-16 h-16 rounded-[1.25rem] object-cover object-top border border-concept-deep/10 shrink-0"
                             onError={handleAvatarError(selectedApp.name)}
                           />
                           <div className="min-w-0 flex-1">
@@ -4076,7 +4076,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <img
                                     src={getTeacherAvatar(teacher.avatar, teacher.name)}
                                     alt={teacher.name}
-                                    className="w-14 h-14 min-w-[3.5rem] rounded-full object-cover border-2 border-concept-deep/10 shrink-0"
+                                    className="w-14 h-14 min-w-[3.5rem] rounded-full object-cover object-top border-2 border-concept-deep/10 shrink-0"
                                     onError={handleAvatarError(teacher.name)}
                                   />
                                   <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${
@@ -6109,7 +6109,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <img
                                     src={getTeacherAvatar(t.avatar, t.name)}
                                     alt={t.name}
-                                    className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-concept-deep/10 shrink-0"
+                                    className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover object-top border border-concept-deep/10 shrink-0"
                                     onError={handleAvatarError(t.name)}
                                   />
                                   <div className="min-w-0 flex-1 text-left">

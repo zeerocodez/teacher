@@ -249,7 +249,7 @@ export default function Marketplace({
                     <img
                       src={getTeacherAvatar(teacher.avatar, teacher.name)}
                       alt={teacher.name || 'Tutor'}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                       onError={handleAvatarError(teacher.name)}
                     />
                   </div>
@@ -569,7 +569,7 @@ export default function Marketplace({
                     <img
                       src={getTeacherAvatar(teacher.avatar, teacher.name)}
                       alt={teacher.name || 'Tutor'}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                       onError={handleAvatarError(teacher.name)}
                     />
                   </div>

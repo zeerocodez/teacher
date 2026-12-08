@@ -37,7 +37,7 @@ export function GroupClassCard({ gc, onBook }) {
         <img
           src={getTeacherAvatar(teacher.avatar, teacher.name)}
           alt={teacher.name || 'Tutor'}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover object-top"
           onError={handleAvatarError(teacher.name)}
         />
         <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-concept-deep text-white font-sans font-bold text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full">

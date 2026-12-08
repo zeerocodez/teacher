@@ -110,7 +110,7 @@ export default function TeacherShareCard({ teacher }) {
             src={getTeacherAvatar(teacher.avatar, teacher.name)}
             alt={teacher.name}
             onError={handleAvatarError(teacher.name)}
-            className="w-16 h-16 rounded-full object-cover border-2 border-concept-gold shrink-0"
+            className="w-16 h-16 rounded-full object-cover object-top border-2 border-concept-gold shrink-0"
           />
           <div className="min-w-0">
             <p className="font-heading font-bold text-concept-mist text-sm truncate">{model.name}</p>

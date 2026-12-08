@@ -2019,7 +2019,7 @@ export default function TeacherDashboard({
                     <img
                       src={getTeacherAvatar(avatar || teacherProfile?.avatar, name || teacherProfile?.name)}
                       alt={name || teacherProfile?.name || 'Teacher'}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-top"
                       onError={handleAvatarError(name || teacherProfile?.name)}
                     />
                   </div>
@@ -2498,7 +2498,7 @@ export default function TeacherDashboard({
                       <img 
                         src={getTeacherAvatar(avatar, name)} 
                         alt={name || 'Teacher Avatar'} 
-                        className="w-full h-full object-cover" 
+                        className="w-full h-full object-cover object-top" 
                         onError={handleAvatarError(name)}
                       />
                     </div>

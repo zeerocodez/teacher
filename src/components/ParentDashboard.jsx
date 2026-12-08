@@ -1595,7 +1595,7 @@ export default function ParentDashboard({
                       <img 
                         src={getTeacherAvatar(session.avatar, session.teacherName)} 
                         alt={session.teacherName || 'Tutor'} 
-                        className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover border border-black/10 shrink-0"
+                        className="w-10 h-10 min-w-[2.5rem] rounded-full object-cover object-top border border-black/10 shrink-0"
                         onError={handleAvatarError(session.teacherName)}
                       />
                       <div className="min-w-0">
@@ -2923,7 +2923,7 @@ export default function ParentDashboard({
                       <img
                         src={getTeacherAvatar(record?.avatar, tutorEntry.teacherName)}
                         alt={tutorEntry.teacherName}
-                        className="w-11 h-11 rounded-full object-cover border border-white shadow-xs shrink-0"
+                        className="w-11 h-11 rounded-full object-cover object-top border border-white shadow-xs shrink-0"
                         onError={handleAvatarError(tutorEntry.teacherName)}
                       />
                       <div className="min-w-0 flex-1">

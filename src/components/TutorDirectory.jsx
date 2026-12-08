@@ -1249,7 +1249,7 @@ export default function TutorDirectory({
                       src={getTeacherAvatar(tutor.avatar, tutor.name)}
                       alt={tutor.name || 'Tutor'}
                       loading="lazy"
-                      className="w-16 h-16 rounded-full object-cover border-2 border-concept-mist group-hover:scale-105 transition-transform"
+                      className="w-16 h-16 rounded-full object-cover object-top border-2 border-concept-mist group-hover:scale-105 transition-transform"
                       onError={handleAvatarError(tutor.name)}
                     />
                     {tutor.online !== false && (
@@ -1587,7 +1587,7 @@ export function TeacherCard({
             alt={tutor.name || 'Tutor'}
             loading="lazy"
             onClick={() => onTeacherSelect && onTeacherSelect(tutorId)}
-            className="absolute inset-0 h-full w-full cursor-pointer object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="absolute inset-0 h-full w-full cursor-pointer object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
             onError={handleAvatarError(tutor.name)}
           />
         ) : (
