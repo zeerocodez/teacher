@@ -40,6 +40,29 @@ export default {
           // close "as it is"): the teacher panel's violet eyebrow/button.
           violet: '#6D28D9',     // Teacher-panel eyebrow + button
           'violet-deep': '#5B21B6' // Teacher-panel button hover
+        },
+        // Kid palette (homepage design replacement, Emmanuel 8 Dec
+        // 2026: the new AI Studio concept's section designs re-skinned
+        // in a "child friendly colour pallette" — bright, warm,
+        // playful). Scoped to the HOMEPAGE BODY only: hero, browse
+        // grids, exam-prep card, featured-tutors panel, stats band and
+        // the homepage's own sections. The concept tokens above keep
+        // serving the header/footer chrome and every dashboard —
+        // their values are NOT changed by this addition.
+        kid: {
+          violet: '#6D28F2',     // Hero panel (concept #4C00D5 lifted brighter/warmer)
+          'violet-deep': '#5718D6', // Hero gradient foot / violet hover
+          sun: '#FFD600',        // Primary CTA yellow (concept sunny family)
+          sky: '#2E9BFF',        // Secondary buttons / tutor banner (concept royal #0057FF softened toward sky)
+          'sky-deep': '#1273C4', // Sky text on white / sky hover
+          leaf: '#1FA84A',       // Exam-prep card green (bright leaf, white text stays readable)
+          'leaf-deep': '#15803D', // Exam-prep gradient foot
+          coral: '#FF6B5E',      // Small playful accents
+          plum: '#3B1D5E',       // Dark sections (featured panel, stats band) — warm plum, not corporate navy
+          'plum-deep': '#2C1447', // Stats band / darkest plum
+          cream: '#FFF9F0',      // Warm cream canvas
+          gold: '#FFB800',       // Eyebrows + ticks on dark (concept gold family)
+          ink: '#2A2140'         // Warm plum-ink headings on light
         }
       },
       fontFamily: {

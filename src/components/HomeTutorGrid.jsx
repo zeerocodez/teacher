@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Search, ArrowRight, BookOpen } from 'lucide-react';
+import { Search, ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
 import HomePhoto from './HomePhoto';
 import TrustShieldModal from './TrustShieldModal';
@@ -215,20 +215,43 @@ export default function HomeTutorGrid({
   const hasMore = tutors.length < total;
 
   return (
-    <section className="py-16 sm:py-20 px-4 sm:px-8 md:px-16 lg:px-24 bg-white">
+    <section className="py-16 sm:py-20 px-4 sm:px-8 md:px-16 lg:px-24 bg-kid-plum text-white">
       <div className="max-w-7xl mx-auto">
-        {/* Grid header */}
+        {/* Grid header — design replacement (8 Dec 2026): the
+            concept's dark featured-tutors panel chrome in the
+            child-friendly plum. The heading stays the section's own
+            ("Featured tutors" — the concept's headline for this
+            panel named a demo section and stays off the page), and
+            the checklist below compresses the trust trio's three
+            facts into one line each — the trio itself, further down
+            the page, keeps the full wording. Nothing here claims
+            Academy completion for every tutor: listing is approval
+            plus an honest grade label, exactly as the trio states. */}
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">FIND A TUTOR</span>
-          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+          <span className="font-mono text-xs uppercase tracking-widest text-kid-gold font-bold block mb-3">FIND A TUTOR</span>
+          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-white tracking-tight">
             Featured tutors
           </h2>
-          <p className="font-sans text-sm text-brand-charcoal/70 mt-3 leading-relaxed">
+          <p className="font-sans text-sm text-white/70 mt-3 leading-relaxed">
             Rates are set by the tutors themselves and shown upfront.
           </p>
+          <ul className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-x-8 gap-y-2.5 font-sans text-sm text-white/85">
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+              <span>Approved tutors, honestly labelled</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+              <span>Money held in escrow until you confirm the lesson</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0" />
+              <span>Your tutor can leave a written lesson report</span>
+            </li>
+          </ul>
           {!loading && total > 0 && (
-            <p className="font-sans text-xs text-brand-charcoal/60 mt-3">
-              Showing <b className="text-concept-green font-bold">{tutors.length}</b> of <b className="text-concept-green font-bold">{total}</b> {total === 1 ? 'tutor' : 'tutors'}
+            <p className="font-sans text-xs text-white/60 mt-4">
+              Showing <b className="text-kid-sun font-bold">{tutors.length}</b> of <b className="text-kid-sun font-bold">{total}</b> {total === 1 ? 'tutor' : 'tutors'}
             </p>
           )}
         </div>
@@ -254,7 +277,7 @@ export default function HomeTutorGrid({
             <select
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+              className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
               aria-label="Subject"
             >
               <option value="All">All subjects</option>
@@ -273,7 +296,7 @@ export default function HomeTutorGrid({
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+              className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
               aria-label="Level"
             >
               {HOME_LEVELS.map(l => (
@@ -286,7 +309,7 @@ export default function HomeTutorGrid({
             <select
               value={classFilter}
               onChange={(e) => setClassFilter(e.target.value)}
-              className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+              className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
               aria-label="Grade Level"
             >
               {GRADE_LEVEL_OPTIONS.map(o => (
@@ -299,7 +322,7 @@ export default function HomeTutorGrid({
             <select
               value={effectivePriceTier}
               onChange={(e) => setPriceFilter(e.target.value)}
-              className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+              className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
               aria-label="Price"
             >
               {priceTiers.map(tier => (
@@ -311,7 +334,7 @@ export default function HomeTutorGrid({
 
         {/* Fetch error */}
         {fetchError && (
-          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 text-xs flex items-center justify-between max-w-xl mx-auto">
+          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs flex items-center justify-between max-w-xl mx-auto">
             <span>{fetchError}</span>
             <button type="button" onClick={retryLast} className="font-bold underline ml-3 cursor-pointer min-h-[44px] px-2">
               Retry
@@ -340,9 +363,9 @@ export default function HomeTutorGrid({
         ) : tutors.length === 0 ? (
           <div className="bg-white border border-brand-moss/10 rounded-[2.5rem] p-10 md:p-14 text-center max-w-xl mx-auto shadow-sm">
             <div className="w-16 h-16 bg-brand-cream/50 rounded-full flex items-center justify-center mx-auto border border-brand-moss/5 mb-4">
-              <Search className="w-8 h-8 text-concept-green" />
+              <Search className="w-8 h-8 text-kid-violet" />
             </div>
-            <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">No tutor matches that yet</h3>
+            <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">No tutor matches that yet</h3>
             <p className="font-sans text-sm text-brand-charcoal/70 mb-6 leading-relaxed">
               {subjectFilter !== 'All'
                 ? `No tutor on the platform teaches ${subjectFilter} at this level and price right now. Request one — your request tells us exactly who to recruit next, and we will contact you when there is a match.`
@@ -352,7 +375,7 @@ export default function HomeTutorGrid({
               <button
                 type="button"
                 onClick={() => { setSubjectFilter('All'); setLevelFilter('All'); setClassFilter('All'); setPriceFilter('All'); }}
-                className="min-h-[48px] py-3 px-6 rounded-full border border-brand-moss/25 text-brand-moss font-heading font-bold text-xs uppercase tracking-wider hover:bg-brand-moss/5 transition-all cursor-pointer"
+                className="min-h-[48px] py-3 px-6 rounded-full border border-kid-plum/30 text-kid-plum font-heading font-bold text-xs uppercase tracking-wider hover:bg-kid-plum/5 transition-all cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -360,7 +383,7 @@ export default function HomeTutorGrid({
                 <button
                   type="button"
                   onClick={() => onRequestTutor(subjectFilter !== 'All' ? subjectFilter : undefined)}
-                  className="min-h-[48px] py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  className="min-h-[48px] py-3 px-6 rounded-full bg-kid-sun hover:bg-kid-gold text-kid-ink font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                 >
                   {subjectFilter !== 'All' ? `Request a ${subjectFilter} Tutor` : 'Request a Tutor'}
                 </button>
@@ -392,7 +415,7 @@ export default function HomeTutorGrid({
           </div>
         )}
 
-        <p className="font-sans text-[11px] text-brand-charcoal/50 text-center mt-6">
+        <p className="font-sans text-[11px] text-white/50 text-center mt-6">
           {viewerInternational
             ? 'Tutors set their own international rates in USD. Lessons are charged in ₦ from your wallet at the platform rate — the exact ₦ amount is shown before you book.'
             : 'Rates are charged in ₦. Where a £ / $ figure appears beside a rate, it is an approximate equivalent, for guidance only.'}
@@ -405,7 +428,7 @@ export default function HomeTutorGrid({
               type="button"
               onClick={() => loadPage(page + 1, { append: true })}
               disabled={loadingMore}
-              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white border border-brand-moss/25 text-brand-moss px-8 py-4 rounded-full shadow-sm inline-flex items-center justify-center gap-2 hover:bg-brand-moss/5 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white/10 border border-white/30 text-white px-8 py-4 rounded-full shadow-sm inline-flex items-center justify-center gap-2 hover:bg-white/15 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <span>{loadingMore ? 'Loading tutors…' : 'Show more tutors'}</span>
             </button>
@@ -415,7 +438,7 @@ export default function HomeTutorGrid({
             <button
               type="button"
               onClick={onViewAll}
-              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white px-8 py-4 rounded-full shadow-lg inline-flex items-center justify-center gap-2 hover:bg-concept-deep cursor-pointer"
+              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-kid-sky text-white px-8 py-4 rounded-full shadow-lg inline-flex items-center justify-center gap-2 hover:bg-kid-sky-deep cursor-pointer"
             >
               <span>View All Tutors</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -435,14 +458,14 @@ export default function HomeTutorGrid({
               imgClassName="absolute inset-0 h-full w-full object-cover"
             />
             <div>
-              <h3 className="font-heading font-bold text-lg text-concept-ink mb-2">Not sure who to pick?</h3>
+              <h3 className="font-heading font-bold text-lg text-kid-ink mb-2">Not sure who to pick?</h3>
               <p className="font-sans text-sm text-brand-charcoal/70 leading-relaxed mb-5">
                 Tell us what your child needs — subject, level, home or online — and our education advisors will review your request and contact you with matches.
               </p>
               <button
                 type="button"
                 onClick={() => onRequestTutor && onRequestTutor()}
-                className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-concept-green/25"
+                className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-kid-violet text-white hover:bg-kid-violet-deep px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-kid-violet/25"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>Request a Tutor</span>
@@ -460,12 +483,12 @@ export default function HomeTutorGrid({
             found through the filter above, never presented as
             request-only on the same page. */}
         {onRequestTutor && (
-          <p className="font-sans text-sm text-brand-charcoal/60 text-center mt-8">
+          <p className="font-sans text-sm text-white/60 text-center mt-8">
             Don't see your subject?{' '}
             <button
               type="button"
               onClick={() => onRequestTutor()}
-              className="font-semibold text-concept-green underline underline-offset-2 cursor-pointer inline-flex items-center min-h-[44px] px-1"
+              className="font-semibold text-kid-sun underline underline-offset-2 cursor-pointer inline-flex items-center min-h-[44px] px-1"
             >
               Request it →
             </button>

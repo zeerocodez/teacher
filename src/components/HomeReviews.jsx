@@ -62,15 +62,15 @@ export default function HomeReviews() {
     <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5">
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">PARENT REVIEWS</span>
-          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+          <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">PARENT REVIEWS</span>
+          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
             What parents say after real lessons
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {reviews.map((review, idx) => (
-            <figure key={idx} className="bg-concept-mist border border-black/5 rounded-[2rem] p-7 flex flex-col shadow-sm">
+            <figure key={idx} className="bg-kid-cream border border-black/5 rounded-[2rem] p-7 flex flex-col shadow-sm">
               {review.score != null && (
                 <div className="flex items-center gap-1.5 text-amber-700 mb-4">
                   <Star className="w-4 h-4 fill-current" />
@@ -81,7 +81,7 @@ export default function HomeReviews() {
                 “{review.text}”
               </blockquote>
               <figcaption className="mt-5 pt-4 border-t border-black/10">
-                <span className="font-heading font-bold text-sm text-concept-ink block">{review.parent}</span>
+                <span className="font-heading font-bold text-sm text-kid-ink block">{review.parent}</span>
                 <span className="font-sans text-xs text-brand-charcoal/55 block mt-0.5">
                   Lessons with {review.teacherName}{review.subject ? ` · ${review.subject}` : ''}
                 </span>

@@ -52,6 +52,9 @@ export default function TutorDirectory({
   // directory a one-shot seed — { subject } or { stage }, an optional
   // requestLevel for the empty state's request-a-tutor routing, and a
   // fresh `at` identity per click so each click applies exactly once.
+  // (8 Dec 2026: the homepage browse grids — Emmanuel's concept
+  // subjects/skills/exam cards — seed through the same machinery,
+  // adding { examBody } for the exam-prep cards.)
   directorySeed = null,
   // Server-paginated mode (the standalone directory view): pages of SLIM
   // records are fetched from GET /api/teachers?page=… with the filters
@@ -129,7 +132,16 @@ export default function TutorDirectory({
     setRateFilterTier('All');
     setMaxHourlyRate(15000);
     setSortBy('recommended');
-    if (typeof directorySeed.subject === 'string' && directorySeed.subject) {
+    if (typeof directorySeed.examBody === 'string' && directorySeed.examBody) {
+      // Homepage browse-grid seed (8 Dec 2026, homepage design
+      // replacement): the subjects/skills/exam cards on the homepage
+      // hand the directory a one-shot seed — an exam-prep card seeds
+      // its exam body on the exam axis, exactly as a goal card seeds
+      // its subject or stage. The reset above has already cleared
+      // every other filter, so the visitor lands on this body's own
+      // result set (and its honest empty state).
+      setSelectedExamBody(directorySeed.examBody);
+    } else if (typeof directorySeed.subject === 'string' && directorySeed.subject) {
       setSelectedSubject(directorySeed.subject);
     } else if (typeof directorySeed.stage === 'string' && directorySeed.stage) {
       setSelectedStage(directorySeed.stage);

@@ -133,9 +133,20 @@ test('goals: wiring — App seeds the directory, the directory applies the seed,
   // seed machinery and the modal's level handling stay in place and
   // stay pinned below — they are shared infrastructure, and the
   // directory's own goal/stage entry points still use them.
+  // — RE-PINNED 8 Dec 2026 (homepage design replacement, Emmanuel:
+  // the concept's subjects/skills/exam grids go on the homepage):
+  // homepage cards hand the directory a seed once more — the browse
+  // grids' subject and exam-body cards — so the absence pin below
+  // flips to a presence pin for the wiring. What this test still
+  // protects is unchanged: the GOAL cards and their handler stay
+  // removed ('openGoalDirectory' stays banned, and the goal section
+  // pins above still hold); the seed now flows from the browse
+  // grids through handleBrowseDirectory, and the directory gained
+  // an { examBody } seed branch for the exam-prep cards.
   const appJsx = readSrc('src/App.jsx');
   assert.ok(!appJsx.includes('openGoalDirectory'), 'removed goal landing handler is back in App');
-  assert.ok(!appJsx.includes('directorySeed={directorySeed}'), 'App must not seed the directory without goal cards');
+  assert.ok(appJsx.includes('directorySeed={directorySeed}'), 'browse grids must hand their seed to the directory (8 Dec 2026)');
+  assert.ok(appJsx.includes('handleBrowseDirectory'), 'browse-grid seed handler missing from App');
 
   const dir = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(dir.includes('directorySeed'), 'directory must accept the goal seed');

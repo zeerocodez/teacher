@@ -26,13 +26,23 @@ import {
   Play,
   Search,
   Menu,
-  LogOut
+  LogOut,
+  ArrowRight,
+  Code2,
+  Bot,
+  PenLine,
+  Mic,
+  PiggyBank,
+  Rocket,
+  Palette,
+  Languages
 } from 'lucide-react';
 
 import { translations } from './locales/i18n';
 import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import HomeReviews from './components/HomeReviews';
+import HomeStatsBand from './components/HomeStatsBand';
 import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
 import BrandLogo from './components/BrandLogo';
@@ -45,7 +55,7 @@ import { lazyWithRecovery } from './utils/chunkRecovery';
 import { fetchFreshTeacherRecord } from './utils/freshTeacherRecord';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
-import { ALL_SUBJECTS } from './utils/subjectCatalogue';
+import { ALL_SUBJECTS, SUBJECT_GROUPS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
 
 
@@ -66,6 +76,31 @@ const PrivacyModal = lazyWithRecovery(() => import('./components/PrivacyModal'))
 const RequestTutorModal = lazyWithRecovery(() => import('./components/RequestTutorModal'));
 
 gsap.registerPlugin(ScrollTrigger);
+
+// ── Homepage browse grids (design replacement, 8 Dec 2026) ────────────────
+// The reference concept's two card grids, driven by the canonical
+// catalogue — never a hand-typed list. CENTRE ATTENTION (Emmanuel,
+// 8 Dec 2026): the subjects grid leads with the youngest learners —
+// the School group's level order (Pre-Primary → Primary →
+// Post-Primary, catalogue expansion of the same morning) puts Early
+// Literacy & Numeracy and English Phonics first, and the grid takes
+// the school list in that order. Exam bodies are a separate axis
+// (utils/teacherApplication EXAM_BODIES): the exam cards seed the
+// directory's exam-body filter, they are not subjects. Display
+// labels may shorten ("French"); the seeded filter value always
+// stays the canonical catalogue string.
+const SCHOOL_SUBJECT_CARDS = (SUBJECT_GROUPS.find(g => g.id === 'school')?.subjects ?? []).slice(0, 12);
+const EXAM_BODY_CARDS = ['Common Entrance', 'Cambridge Checkpoint', 'WAEC', 'NECO', 'JAMB', 'IGCSE'];
+const SKILL_CARDS = [
+  { label: 'Coding & Programming', subject: 'Coding & Programming', Icon: Code2 },
+  { label: 'Robotics', subject: 'Robotics', Icon: Bot },
+  { label: 'Creative Writing', subject: 'Creative Writing', Icon: PenLine },
+  { label: 'Public Speaking', subject: 'Public Speaking & Communication', Icon: Mic },
+  { label: 'Financial Literacy', subject: 'Financial Literacy', Icon: PiggyBank },
+  { label: 'Entrepreneurship', subject: 'Entrepreneurship', Icon: Rocket },
+  { label: 'Graphic Design', subject: 'Graphic Design', Icon: Palette },
+  { label: 'French', subject: 'French Language', Icon: Languages },
+];
 
 // ── Capabilities (same account, both functions) ─────────────────────────────
 // Mirrors capabilitiesFor() in server/lib/auth.js: the account has ONE
@@ -176,12 +211,12 @@ function MobileFindTutorBar({ suppressed, onFind }) {
       className="find-tutor-bar fixed inset-x-4 z-40 lg:hidden"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-center gap-2 bg-concept-green text-white rounded-full pl-5 pr-1.5 py-1.5 shadow-2xl shadow-concept-green/40 border border-white/10">
+      <div className="flex items-center gap-2 bg-kid-violet text-white rounded-full pl-5 pr-1.5 py-1.5 shadow-2xl shadow-kid-violet/40 border border-white/10">
         <span className="font-sans text-sm font-semibold flex-1 leading-tight">Looking for a tutor?</span>
         <button
           type="button"
           onClick={onFind}
-          className="min-h-[44px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-5 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+          className="min-h-[44px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-white text-kid-violet hover:bg-kid-cream px-5 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
         >
           Find a tutor
         </button>
@@ -1063,6 +1098,24 @@ export default function App() {
   // this view instead.
   const handleViewAllTutors = (e) => {
     if (e) e.preventDefault();
+    setCurrentView('tutors');
+    setIsMobileMenuOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById('directory');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      ScrollTrigger.refresh();
+    }, 80);
+  };
+
+  // Browse-grid entry (8 Dec 2026, homepage design replacement): a
+  // subjects / skills / exam card hands the full directory a one-shot
+  // seed — { subject } or { examBody } — through the directory's own
+  // seed machinery, then opens the directory view on it, the same
+  // landing handleViewAllTutors performs. Each click carries a fresh
+  // `at` identity so the seed applies exactly once per click.
+  const [directorySeed, setDirectorySeed] = useState(null);
+  const handleBrowseDirectory = (seed) => {
+    setDirectorySeed({ ...seed, at: Date.now() });
     setCurrentView('tutors');
     setIsMobileMenuOpen(false);
     setTimeout(() => {
@@ -2422,6 +2475,7 @@ export default function App() {
             <Suspense fallback={<LoadingFallback />}>
               <TutorDirectory
                 serverPaginated
+                directorySeed={directorySeed}
                 selectedCurrency={selectedCurrency}
                 onBookClick={handleBookClick}
                 formatCurrency={formatCurrency}
@@ -2443,96 +2497,85 @@ export default function App() {
               the live tutors below for the holiday weeks) and routes
               into the grid. Seasonal copy: retire it when the January
               term starts. */}
-          <div className="bg-concept-green text-white px-6 py-3.5">
+          <div className="bg-kid-plum text-white px-6 py-3.5">
             <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center">
               <p className="font-sans text-xs sm:text-sm leading-relaxed flex items-center justify-center gap-2">
-                <Calendar className="w-4 h-4 text-concept-gold shrink-0" />
+                <Calendar className="w-4 h-4 text-kid-gold shrink-0" />
                 <span>
-                  <strong className="font-heading font-bold text-concept-gold">December holiday bookings are open.</strong>{' '}
+                  <strong className="font-heading font-bold text-kid-gold">December holiday bookings are open.</strong>{' '}
                   Schools break up this month — line up your child&apos;s holiday tutor now.
                 </span>
               </p>
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('marketplace')}
-                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-concept-gold underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
+                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-kid-sun underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
               >
                 Find a tutor
               </button>
             </div>
           </div>
 
-          {/* Hero — concept visual match (Emmanuel, 7 Dec 2026: "the
-          site was meant to look like the eduvistar.ai.studio copy —
-          make it look identical"): white two-column hero in the
-          concept's composition. Left: the headline in
-          near-black ink (i18n heroTitleFirst/Second carry it) and
-          the dark-green uppercase pill CTA into the real grid.
-          — UPDATED later 7 Dec 2026 (hero copy, Emmanuel's own
-          words, 15:32 WAT): the headline is now his sentence —
-          "Your child deserves more than they get in classrooms!" —
-          the strapline under it is REMOVED (his no-repetitions
-          rule: the headline already carries its sentiment, and
-          the strapline's i18n key is deleted from every locale),
-          and the pill CTA reads "Find an Extraordinary Online
-          Tutor" (his wording). Right: the concept's
-          own hero scene (a parent learning with her children on
-          laptops — generic scene imagery from Emmanuel's concept
-          site, used at his direction; it depicts no EduVistar tutor
-          or family). The real-filters search (subject · level ·
-          grade level, canonical lists only, seeding the live grid)
-          sits under the columns as the concept's filter bar does.
-          The previous hero's copy history is in git and in the
-          homepageClaims test notes. */}
-      <section className="relative bg-white px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
+          {/* Hero — design replacement (Emmanuel, 8 Dec 2026: the new
+          AI Studio concept's hero panel, re-skinned in his
+          child-friendly palette): a bright violet panel — gold
+          eyebrow, the headline in white, the sunny-yellow pill CTA,
+          a "Learn how it works" link into the steps, the real
+          search bar, and the hero photo as a rounded card at the
+          panel's foot. EVERY line of copy is the homepage's own,
+          unchanged: the headline is Emmanuel's sentence of 7 Dec
+          2026 (i18n heroTitleFirst/Second), the pill CTA his
+          wording ("Find an Extraordinary Online Tutor"), the photo
+          the concept scene already in use (a parent learning with
+          her children on laptops — generic scene imagery from his
+          concept site, depicting no EduVistar tutor or family), and
+          the search the real subject · level · grade level filters
+          seeding the live grid. The concept's own eyebrow line is
+          NOT carried over — it claimed a trust the platform has not
+          earned in those words; the eyebrow here states only what
+          the lessons are. The previous hero's copy history is in
+          git and in the homepageClaims test notes. */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-kid-violet to-kid-violet-deep text-white px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-kid-coral/25" />
+        <div aria-hidden="true" className="pointer-events-none absolute top-1/3 -left-20 w-56 h-56 rounded-full bg-kid-sky/25" />
         <div className="relative max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-            <div className="text-center lg:text-left">
-              <h1 className="font-heading font-extrabold text-concept-ink tracking-tight flex flex-col gap-1">
-                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
-                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleSecond')}</span>
-              </h1>
-              <div className="hero-fade mt-8">
-                <button
-                  type="button"
-                  onClick={() => scrollToHomeSection('marketplace')}
-                  className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-concept-green/25"
-                >
-                  <span>Find an Extraordinary Online Tutor</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Hero photo: the concept's own scene, in the concept's
-                large rounded frame. Framed (never full-bleed), with
-                the slow Ken Burns zoom as the hero's single motion
-                treatment and a reserved aspect box (no layout
-                shift). Preloaded from index.html. */}
-            <div className="hero-fade relative">
-              <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-concept-green/20 ring-1 ring-black/5 aspect-[4/3]">
-                <HomePhoto
-                  base="concept-hero-learning"
-                  widths={[800, 1376]}
-                  sizes="(max-width: 1024px) 100vw, 640px"
-                  eager
-                  alt="A parent and her children learning together at home, following an online lesson on their laptops"
-                  className="absolute inset-0 block h-full w-full"
-                  imgClassName="hero-photo-zoom h-full w-full object-cover"
-                />
-              </div>
+          <div className="text-center max-w-3xl mx-auto">
+            <span className="hero-fade font-sans text-xs sm:text-sm font-bold uppercase tracking-widest text-kid-gold block mb-5">Live one-to-one online lessons</span>
+            <h1 className="font-heading font-extrabold text-white tracking-tight flex flex-col gap-1">
+              <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
+              <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleSecond')}</span>
+            </h1>
+            <div className="hero-fade mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('marketplace')}
+                className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-kid-sun text-kid-ink hover:bg-white px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/20"
+              >
+                <span>Find an Extraordinary Online Tutor</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('how-it-works')}
+                className="min-h-[48px] font-sans font-bold text-sm text-white inline-flex items-center justify-center gap-2.5 cursor-pointer py-2"
+              >
+                <span className="w-10 h-10 rounded-full border-2 border-white/70 flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4 fill-current" />
+                </span>
+                <span className="underline underline-offset-4">Learn how it works</span>
+              </button>
             </div>
           </div>
 
           <form
             onSubmit={handleHeroSearch}
-            className="hero-fade mt-12 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-black/5 text-left max-w-4xl mx-auto"
+            className="hero-fade mt-12 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-black/20 text-left max-w-4xl mx-auto"
           >
             <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px]">
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Subject</span>
               <select
                 value={heroSubject}
                 onChange={(e) => setHeroSubject(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
                 aria-label="Subject"
               >
                 <option value="All">All subjects</option>
@@ -2546,7 +2589,7 @@ export default function App() {
               <select
                 value={heroLevel}
                 onChange={(e) => setHeroLevel(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
                 aria-label="Level"
               >
                 {HOME_LEVELS.map(l => (
@@ -2559,7 +2602,7 @@ export default function App() {
               <select
                 value={heroClass}
                 onChange={(e) => setHeroClass(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-concept-green outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
                 aria-label="Grade Level"
               >
                 {GRADE_LEVEL_OPTIONS.map(o => (
@@ -2569,24 +2612,190 @@ export default function App() {
             </label>
             <button
               type="submit"
-              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-concept-green text-white hover:bg-concept-deep px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-concept-green/25"
+              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-kid-sun text-kid-ink hover:bg-kid-gold px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-black/15"
             >
               <Search className="w-4 h-4" />
               <span>Find Tutors</span>
             </button>
           </form>
 
-          <p className="hero-fade font-sans text-xs text-brand-charcoal/60 mt-5 leading-relaxed text-center">
+          <p className="hero-fade font-sans text-xs text-white/75 mt-5 leading-relaxed text-center">
             Booking for yourself, not a child? Adults learn on EduVistar too —{' '}
             <button
               type="button"
               onClick={() => openRequestTutor()}
-              className="font-semibold text-concept-green underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
+              className="font-semibold text-kid-sun underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
             >
               request a tutor for yourself
             </button>
             {' '}and the form starts by asking who the lessons are for.
           </p>
+
+          {/* Hero photo: the concept's own scene, as the rounded
+              card at the panel's foot (design replacement, 8 Dec
+              2026). Framed (never full-bleed), with the slow Ken
+              Burns zoom as the hero's single motion treatment and a
+              reserved aspect box (no layout shift). Preloaded from
+              index.html. */}
+          <div className="hero-fade relative max-w-4xl mx-auto mt-12">
+            <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-black/25 ring-1 ring-white/20 aspect-[4/3] sm:aspect-[16/8]">
+              <HomePhoto
+                base="concept-hero-learning"
+                widths={[800, 1376]}
+                sizes="(max-width: 1024px) 100vw, 896px"
+                eager
+                alt="A parent and her children learning together at home, following an online lesson on their laptops"
+                className="absolute inset-0 block h-full w-full"
+                imgClassName="hero-photo-zoom h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Stats band (design replacement, 8 Dec 2026): the concept's
+          dark stats strip in the child-friendly plum — but every
+          figure is computed live from the real teacher pool by
+          HomeStatsBand; the concept's sample numbers are not
+          carried over, and the band renders nothing until real
+          data lands. */}
+      <HomeStatsBand />
+
+      {/* Subjects grid (design replacement, 8 Dec 2026): the
+          concept's "What subject does your child need help with?"
+          card grid. CENTRE ATTENTION (Emmanuel, same morning): the
+          cards lead with the youngest learners — they take the
+          School group in its level order (Pre-Primary first, then
+          Primary), straight from the canonical catalogue. Below
+          them, the exam-prep cards: exam bodies are a separate
+          axis, so those cards seed the directory's exam-body
+          filter rather than a subject. Every card opens the full
+          directory on its own filtered result set — and its honest
+          empty state, which routes into Request a Tutor, when
+          nobody teaches it yet. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">SCHOOL SUBJECTS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+              What subject does your child need help with?
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {SCHOOL_SUBJECT_CARDS.map((subject) => (
+              <button
+                key={subject}
+                type="button"
+                onClick={() => handleBrowseDirectory({ subject })}
+                className="group min-h-[56px] bg-white border border-black/10 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left shadow-sm hover:border-kid-violet/50 hover:shadow-md transition-all cursor-pointer"
+              >
+                <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{subject}</span>
+                <ArrowRight className="w-4 h-4 text-kid-violet shrink-0 transition-transform group-hover:translate-x-1" />
+              </button>
+            ))}
+          </div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-kid-coral font-bold mt-10 mb-4 text-center">Exam preparation</p>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {EXAM_BODY_CARDS.map((body) => (
+              <button
+                key={body}
+                type="button"
+                onClick={() => handleBrowseDirectory({ examBody: body })}
+                className="group min-h-[56px] bg-white border border-kid-coral/40 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left shadow-sm hover:border-kid-coral hover:shadow-md transition-all cursor-pointer"
+              >
+                <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{body} Prep</span>
+                <ArrowRight className="w-4 h-4 text-kid-coral shrink-0 transition-transform group-hover:translate-x-1" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Skills grid (design replacement, 8 Dec 2026): the
+          concept's "What do you want your child to learn?" cards —
+          the child skills first (centre attention applies here
+          too), each one a canonical catalogue subject seeding the
+          directory's subject filter. A skill nobody teaches yet
+          lands on the directory's honest empty state and its
+          Request a Tutor routing — presented as requestable,
+          never as staffed availability. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-sky-deep font-bold block mb-3">PRACTICAL SKILLS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+              What do you want your child to learn?
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {SKILL_CARDS.map(({ label, subject, Icon }) => (
+              <button
+                key={subject}
+                type="button"
+                onClick={() => handleBrowseDirectory({ subject })}
+                className="group min-h-[56px] bg-kid-cream border border-black/10 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left shadow-sm hover:border-kid-sky/60 hover:shadow-md transition-all cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-5 h-5 text-kid-sky-deep shrink-0" />
+                  <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{label}</span>
+                </span>
+                <ArrowRight className="w-4 h-4 text-kid-sky-deep shrink-0 transition-transform group-hover:translate-x-1" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Exam-prep pathway (design replacement, 8 Dec 2026): the
+          concept's green pathway card, sitting after the primary
+          centre as the post-primary route. Its copy is held to the
+          platform's real model: the exam bodies are the ones the
+          application actually collects, lessons are one hour, and
+          the lesson report is stated as what it is — something
+          your tutor can leave after the lesson. The concept's
+          mock-drill feature claim, its four-curricula claim and
+          its blanket verified-educators line are NOT carried over. The concept's photo strip is also omitted:
+          the only exam-adjacent scene on file already illustrates
+          How It Works below, and the same image never appears
+          twice on one page (Emmanuel's no-repetitions rule). The
+          button opens the directory on the WAEC exam-body filter —
+          the first body named on the card — where every other body
+          is one filter change away. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mb-10">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-leaf font-bold block mb-3">Academic &amp; Exam Prep</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+              Get top grades in tests &amp; exams
+            </h2>
+          </div>
+          <div className="bg-gradient-to-br from-kid-leaf to-kid-leaf-deep text-white rounded-[2.5rem] p-8 sm:p-12 shadow-xl shadow-kid-leaf/20">
+            <h3 className="font-heading font-bold text-2xl sm:text-3xl tracking-tight leading-tight max-w-2xl">
+              Prepare for Entrance Exams, WAEC, Checkpoint &amp; IGCSE with Confidence
+            </h3>
+            <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span>Exam preparation across WAEC, NECO, JAMB, Common Entrance, IGCSE and Cambridge Checkpoint</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span>One-hour live lessons, one-to-one with a tutor you choose</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-kid-gold shrink-0 mt-0.5" />
+                <span>After the lesson, your tutor can leave a written report of what was covered</span>
+              </li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => handleBrowseDirectory({ examBody: 'WAEC' })}
+              className="btn-magnetic min-h-[52px] mt-9 font-sans font-bold text-sm bg-white text-kid-leaf-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
+            >
+              <span>Find Academic Tutors</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -2630,41 +2839,41 @@ export default function App() {
       <section id="for-parents" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
               Checked tutors. Protected payments. Honest reviews.
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Reveal className="h-full">
-              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
+              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-kid-violet text-white flex items-center justify-center mb-5">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Approved tutors, honestly labelled</h3>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Approved tutors, honestly labelled</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video (a YouTube link or an uploaded video file) — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={120} className="h-full">
-              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
+              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-kid-sky text-white flex items-center justify-center mb-5">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Your money is held in escrow</h3>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Your money is held in escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   You pay by card or bank transfer through Paystack. When you book, that lesson&apos;s fee is held in escrow — it is released to the tutor only when you confirm the lesson happened, or automatically 24 hours later. If the lesson doesn&apos;t happen, the fee returns to your wallet.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={240} className="h-full">
-              <div className="h-full bg-concept-mist border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center mb-5">
+              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-kid-coral text-white flex items-center justify-center mb-5">
                   <Star className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Reviews come from real lessons</h3>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Reviews come from real lessons</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   A review can only be written after a completed, paid lesson — nobody can buy one, and we don&apos;t write them ourselves. A tutor with no reviews yet says &ldquo;No reviews yet&rdquo; on their profile, plainly.
                 </p>
@@ -2675,11 +2884,11 @@ export default function App() {
       </section>
 
       {/* How It Works — exactly four steps */}
-      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-concept-mist border-b border-black/5 scroll-mt-24">
+      <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">HOW EDUVISTAR WORKS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">HOW EDUVISTAR WORKS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
               Four steps. No surprises.
             </h2>
           </div>
@@ -2689,7 +2898,7 @@ export default function App() {
               sourced from Emmanuel's concept site at his direction
               (7 Dec 2026) — generic scene imagery, depicting no
               EduVistar tutor or student. See CREDITS.md. */}
-          <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-concept-green/10 ring-1 ring-black/5 aspect-[16/10] sm:aspect-[21/9] mb-12">
+          <Reveal className="relative overflow-hidden rounded-[2rem] shadow-xl shadow-kid-violet/10 ring-1 ring-black/5 aspect-[16/10] sm:aspect-[21/9] mb-12">
             <HomePhoto
               base="concept-beyond-classroom"
               widths={[800, 1200]}
@@ -2703,8 +2912,8 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <Reveal className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Pick a tutor</h3>
+                <div className="w-12 h-12 rounded-full bg-kid-violet text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">1</div>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Pick a tutor</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Browse the tutors above by subject, level and price. Every profile shows the tutor&apos;s grade, subjects and intro video, so you can check who will teach your child before you book.
                 </p>
@@ -2712,8 +2921,8 @@ export default function App() {
             </Reveal>
             <Reveal delay={120} className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Pay into escrow</h3>
+                <div className="w-12 h-12 rounded-full bg-kid-sky text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Pay into escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Top up your wallet by card or bank transfer and book the lesson. That lesson&apos;s fee is held in escrow — it is not handed to the tutor upfront.
                 </p>
@@ -2721,8 +2930,8 @@ export default function App() {
             </Reveal>
             <Reveal delay={240} className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Learn live</h3>
+                <div className="w-12 h-12 rounded-full bg-kid-leaf text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">3</div>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Learn live</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   The lesson happens live online — or at your home, where a tutor offers home lessons. Afterwards, your tutor writes up what was covered.
                 </p>
@@ -2730,8 +2939,8 @@ export default function App() {
             </Reveal>
             <Reveal delay={360} className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-concept-green text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
-                <h3 className="font-heading font-bold text-xl text-concept-ink mb-2">Confirm the lesson</h3>
+                <div className="w-12 h-12 rounded-full bg-kid-coral text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Confirm the lesson</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Sign off the lesson in your dashboard and the payment is released to the tutor. Then leave a review, so the next parent books with real information.
                 </p>
@@ -2751,7 +2960,7 @@ export default function App() {
           one line, one link into the same Request a Tutor flow (which
           asks curriculum + timezone). The pillar copy stays in i18n
           for the surfaces that still use it. */}
-      <section id="beyond-classroom" className="bg-concept-green text-white px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
+      <section id="beyond-classroom" className="bg-kid-sky text-white px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
         <Reveal>
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           {/* Supporting photo (licensed, CREDITS.md): learning at a
@@ -2767,7 +2976,7 @@ export default function App() {
             imgClassName="absolute inset-0 h-full w-full object-cover"
           />
           <div className="text-center sm:text-left sm:flex-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-concept-gold font-bold block mb-2">{t('intlEyebrow')}</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-kid-sun font-bold block mb-2">{t('intlEyebrow')}</span>
             <p className="font-heading font-bold text-xl sm:text-2xl text-white leading-snug">
               {t('intlTitleFirst')} {t('intlTitleSecond')}
             </p>
@@ -2775,7 +2984,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => openRequestTutor()}
-            className="btn-magnetic shrink-0 min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white text-concept-green hover:bg-concept-mist px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
+            className="btn-magnetic shrink-0 min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white text-kid-sky-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
           >
             <Globe className="w-4 h-4" />
             <span>{t('intlCta')}</span>
@@ -2788,8 +2997,8 @@ export default function App() {
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">COMMON QUESTIONS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">COMMON QUESTIONS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
               Questions, answered plainly
             </h2>
             <p className="font-sans text-brand-charcoal/70 mt-4 text-sm leading-relaxed">
@@ -2798,7 +3007,7 @@ export default function App() {
                 href="https://wa.me/2348136451607"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold text-concept-green underline underline-offset-2"
+                className="font-semibold text-kid-violet underline underline-offset-2"
               >
                 Message us on WhatsApp
               </a>
@@ -2837,15 +3046,15 @@ export default function App() {
               return (
                 <Reveal key={idx} delay={idx * 60}>
                 <div
-                  className="bg-concept-mist border border-black/5 rounded-[1.5rem] overflow-hidden transition-all duration-300"
+                  className="bg-kid-cream border border-black/5 rounded-[1.5rem] overflow-hidden transition-all duration-300"
                 >
                   <button
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-concept-ink text-base hover:bg-concept-green/5 transition-colors cursor-pointer"
+                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-kid-ink text-base hover:bg-kid-violet/5 transition-colors cursor-pointer"
                   >
                     <span>{item.q}</span>
-                    <span className={`text-concept-green font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
+                    <span className={`text-kid-violet font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
                       +
                     </span>
                   </button>
@@ -2878,11 +3087,11 @@ export default function App() {
           reviews pulled from live teacher records and remains the
           data-driven path; nothing here reads from or feeds into
           it. */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-concept-mist border-b border-black/5">
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl mb-12">
-            <span className="font-sans text-sm font-bold text-[#7C3AED] block mb-3">Verified Parent Voices</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
+            <span className="font-sans text-sm font-bold text-kid-violet block mb-3">Verified Parent Voices</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
               One Great Teacher Can Change a Child&rsquo;s Learning Journey
             </h2>
           </div>
@@ -2911,7 +3120,7 @@ export default function App() {
                     &ldquo;{item.quote}&rdquo;
                   </blockquote>
                   <figcaption className="mt-6">
-                    <span className="font-heading font-bold text-concept-ink block">{item.name}</span>
+                    <span className="font-heading font-bold text-kid-ink block">{item.name}</span>
                     <span className="font-sans text-xs text-brand-charcoal/55 block mt-1">{item.descriptor}</span>
                   </figcaption>
                 </figure>
@@ -2936,26 +3145,26 @@ export default function App() {
           the teacher signup flow and the tutor grid. */}
       <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white border border-black/10 rounded-[2rem] p-8 sm:p-10 shadow-sm">
-            <span className="font-sans text-sm font-bold text-concept-violet block mb-4">For Exceptional Educators</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight leading-tight">
+          <div className="bg-kid-sky text-white rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-sky/25">
+            <span className="font-sans text-sm font-bold text-kid-sun block mb-4">For Exceptional Educators</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-white tracking-tight leading-tight">
               Great Teachers Should Never Be Limited by Geography.
             </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-5 text-sm sm:text-base leading-relaxed">
+            <p className="font-sans text-white/85 mt-5 text-sm sm:text-base leading-relaxed">
               Complete Eduvistar Academy, showcase your 1-minute introduction video, set your own hourly rates, and teach children across Africa. Keep 85% of every lesson fee — EduVistar&apos;s commission is 15% — and your earnings land in your EduVistar wallet once the parent confirms the lesson.
             </p>
             <button
               type="button"
               onClick={handleOpenTeacherSignup}
-              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-concept-violet text-white hover:bg-concept-violet-deep px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-concept-violet/25"
+              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-white text-kid-sky-deep hover:bg-kid-cream px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
             >
               <span>Become an Eduvistar Tutor</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="bg-concept-green text-white rounded-[2rem] p-8 sm:p-10 shadow-sm">
-            <span className="font-sans text-sm font-bold text-concept-gold block mb-4">Start Learning Today</span>
+          <div className="bg-kid-plum text-white rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-plum/25">
+            <span className="font-sans text-sm font-bold text-kid-gold block mb-4">Start Learning Today</span>
             <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight leading-tight text-white">
               Give Your Child the Learning Experience They Deserve.
             </h2>
@@ -2965,7 +3174,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => scrollToHomeSection('marketplace')}
-              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-concept-gold text-concept-ink hover:bg-white px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
+              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-kid-sun text-kid-ink hover:bg-white px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
             >
               <Search className="w-4 h-4" />
               <span>Explore Extraordinary Tutors</span>
