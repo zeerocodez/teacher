@@ -459,7 +459,7 @@ export default function BookingModal({
                 {confirmedBooking.slotsData.map((slot, idx) => {
                   const timeInfo = convertZoneTime(slot.time, slot.dateString, teacherTimezone, userTimezone);
                   return (
-                    <div key={idx} className="bg-concept-mist/30 border border-black/10 rounded-xl p-3 flex justify-between items-center">
+                    <div key={idx} className="bg-[#EEF4F8] border border-transparent rounded-xl p-3 flex justify-between items-center">
                       <div>
                         <span className="font-bold text-concept-ink block">{slot.day}</span>
                         <span className="font-mono text-[10px] text-concept-green">
@@ -697,7 +697,7 @@ export default function BookingModal({
                   <select
                     value={selectedSubject}
                     onChange={(e) => setSelectedSubject(e.target.value)}
-                    className="w-full bg-concept-mist/30 border border-black/10 rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
                   >
                     {teacher.subjects && teacher.subjects.map(sub => (
                       <option key={sub} value={sub}>{sub}</option>
@@ -712,7 +712,7 @@ export default function BookingModal({
                   <select
                     value={selectedCurriculum}
                     onChange={(e) => setSelectedCurriculum(e.target.value)}
-                    className="w-full bg-concept-mist/30 border border-black/10 rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-3 py-2 text-xs font-sans text-concept-ink focus:outline-none focus:border-concept-green"
                   >
                     {teacher.curricula && teacher.curricula.map(curr => (
                       <option key={curr} value={curr}>{curr}</option>

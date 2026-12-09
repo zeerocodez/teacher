@@ -74,7 +74,7 @@ import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortD
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
-import { isRelistedTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
+import { isPubliclyListable, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
 import { planPayoutReconcile, executePayoutReconcile } from './lib/payoutReconcile.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
@@ -127,7 +127,7 @@ app.use(helmet({
       // 'unsafe-inline' because React renders inline style attributes
       // throughout the UI; styles cannot execute script in modern
       // browsers, so the residual risk is cosmetic defacement only.
-      scriptSrc: ["'self'", "'sha256-A6nW913HVdLUJER7dVIJjy9CQOuZQj4GbzPDNlElV+E='"],
+      scriptSrc: ["'self'", "'sha256-8p6zWyGPd7PGT7aPZltecYpj4p1FccNfNKPf1NvPBUk='"],
       styleSrc: ["'self'", "'unsafe-inline'", "https:"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:", "https:"],
@@ -1941,15 +1941,21 @@ function getPublicTeacherPool() {
     // unfeature-all purge has flipped off. Completing the application
     // clears the flag in the save paths, so re-registration
     // re-features automatically.
-    // Gate override (Emmanuel, 7 Dec 2026 — "Relist all 22 now"): a
-    // re-registration-cohort teacher carrying the relist flag
-    // (server/lib/relistCohort.js) is listed while they complete their
-    // application. Completeness and grades stay derived — a relisted
-    // teacher with an incomplete application holds NO grade and every
-    // surface says so; the override lifts only this completeness arm,
-    // never approval or the profile basics above.
-    if (!isRegistrationComplete(t) && !isRelistedTeacher(t)) return false;
+    // Gate reversal (Emmanuel, 9 Dec 2026): the 7 Dec relist override
+    // is RETIRED. Public display follows the derived grade alone —
+    // only a teacher whose staged application is complete (Grade B,
+    // or Grade A with the Academy) is listed; an incomplete
+    // application is not displayed publicly at all, whatever flags
+    // the record carries. No record or flag is changed by this: the
+    // moment the application completes, the teacher reappears here
+    // automatically, exactly as under the original 5 Dec gate.
+    if (!isRegistrationComplete(t)) return false;
     if (t.featured === false) return false;
+    // Admin manual hide (9 Dec 2026): a veto over this gate — a hidden
+    // teacher is never pooled, whatever their grade. Stored in its own
+    // flag so teacher profile saves (which re-feature automatically)
+    // can never undo it.
+    if (t.hiddenByAdmin === true) return false;
     return true;
   });
 }
@@ -1973,7 +1979,20 @@ function computeTeacherAggregates() {
 function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
   // Dynamic honest telemetry computed from real database records
   const teacherSessions = [...(sessionsByTeacher.get(t.uid) || []), ...(t.id && t.id !== t.uid ? (sessionsByTeacher.get(t.id) || []) : [])];
-  const completedCount = teacherSessions.filter(s => s.status === 'Completed').length;
+  const completedSessions = teacherSessions.filter(s => s.status === 'Completed');
+  const completedCount = completedSessions.length;
+  // Students taught (SabiTeach adoption, 9 Dec 2026): the number of
+  // DISTINCT learners across this teacher's completed sessions —
+  // keyed by the session's studentId when the booking carried one,
+  // else by parent + student name (the identity a name-booked seat
+  // actually has). Derived from real sessions only; surfaces render
+  // it only when > 0, never as an invented zero.
+  const studentKeys = new Set();
+  for (const s of completedSessions) {
+    if (s.studentId) studentKeys.add(`id:${s.studentId}`);
+    else if (s.parentId) studentKeys.add(`pn:${s.parentId}:${String(s.studentName || '').trim().toLowerCase()}`);
+  }
+  const studentsTaught = studentKeys.size;
   const totalSessions = teacherSessions.length;
   const attendanceRate = totalSessions > 0 ? Math.round((completedCount / totalSessions) * 100) : 100;
 
@@ -1998,6 +2017,7 @@ function buildPublicTeacherRecord(t, { sessionsByTeacher, reviewsByTeacher }) {
   return sanitizePublicTeacher(t, {
     attendanceRate,
     completedSessionsCount: completedCount,
+    studentsTaught,
     reviewsCount,
     rating,
     lessonModes: safeLessonModes,
@@ -2996,11 +3016,12 @@ app.get('/api/teachers/:uid', (req, res) => {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   // Featuring gate (5 Dec 2026): same rule as by-username — a public
-  // profile resolves only for a featured teacher. Gate override
-  // (7 Dec 2026): a relisted cohort teacher resolves while they
-  // complete their application — and the payload states the DERIVED
-  // completeness, never a hardcoded true.
-  if ((!isRegistrationComplete(teacher) && !isRelistedTeacher(teacher)) || teacher.featured === false) {
+  // profile resolves only for a featured teacher. Gate reversal
+  // (9 Dec 2026): the 7 Dec relist override is retired — an incomplete
+  // application does not resolve publicly; the payload states the
+  // DERIVED completeness, never a hardcoded true. An admin-hidden
+  // teacher (hiddenByAdmin veto, 9 Dec 2026) answers the same 404.
+  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const uidProfileStages = applicationStageBooleans(teacher);
@@ -3009,6 +3030,10 @@ app.get('/api/teachers/:uid', (req, res) => {
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
+    // The public profile's weekly availability strip reads this flag:
+    // it renders ONLY a grid the teacher actually declared, never
+    // the display default substituted below (9 Dec 2026).
+    availabilityDeclared: hasDeclaredAvailability(teacher),
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
       "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -4895,6 +4920,47 @@ app.post('/api/admin/teachers/:id/update', authenticateToken, requireRole(['Admi
   }
 });
 
+// POST /api/admin/teachers/:id/visibility - Admin manual hide/show
+// (Emmanuel, 9 Dec 2026). A manual hide is a VETO over the automatic
+// public-display gate, never an override of it: public display =
+// derived grade is Grade B/A AND not manually hidden. The flag is a
+// DEDICATED field (`hiddenByAdmin`) — deliberately NOT the `featured`
+// flag, whose save paths re-feature a complete teacher automatically
+// (see the /api/teachers/profile and /onboard handlers), which would
+// silently undo a hide stored there on the teacher's next edit.
+// "Show" only removes the veto; it can never force an incomplete
+// teacher into public view, because every public filter still applies
+// the completeness gate first.
+app.post('/api/admin/teachers/:id/visibility', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const teacherId = req.params.id;
+    const hidden = req.body?.hidden === true;
+    const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+    if (!teacher) {
+      return res.status(404).json({ error: "Teacher profile not found." });
+    }
+    const updated = await db.update('teachers', teacher.id, {
+      hiddenByAdmin: hidden,
+      hiddenByAdminAt: hidden ? new Date().toISOString() : null,
+      updatedAt: new Date().toISOString(),
+    });
+    const record = updated || { ...teacher, hiddenByAdmin: hidden };
+    return res.json({
+      success: true,
+      hiddenByAdmin: record.hiddenByAdmin === true,
+      // The EFFECTIVE public state after this action, from the same
+      // predicate the public surfaces honour — so the admin UI can
+      // show the truth (a shown-but-incomplete teacher is still not
+      // public, and the response says so).
+      publiclyListed: isPubliclyListable(record),
+      teacher: record,
+    });
+  } catch (err) {
+    console.error("Admin teacher visibility error:", err);
+    return res.status(500).json({ error: "Failed to update teacher visibility." });
+  }
+});
+
 // GET teacher by SEO-friendly username
 // GET /teacher/:username — serve the SPA shell with per-teacher SEO meta
 // injected (title, description, canonical, OG/Twitter tags). Until now
@@ -5016,10 +5082,12 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
   // featured teacher — application complete and not unfeatured by the
   // re-registration purge. An unfeatured teacher's link answers the
   // same 404 as an unknown one until they complete the application.
-  // Gate override (7 Dec 2026): a relisted cohort teacher's link
-  // resolves while they complete their application — and the payload
-  // states the DERIVED completeness, never a hardcoded true.
-  if ((!isRegistrationComplete(teacher) && !isRelistedTeacher(teacher)) || teacher.featured === false) {
+  // Gate reversal (9 Dec 2026): the 7 Dec relist override no longer
+  // resolves an incomplete teacher's link — public display is the
+  // derived grade alone (Grade B/A), and the payload states the
+  // DERIVED completeness, never a hardcoded true. An admin-hidden
+  // teacher (hiddenByAdmin veto, 9 Dec 2026) answers the same 404.
+  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const profileStages = applicationStageBooleans(teacher);
@@ -5028,6 +5096,10 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
+    // The public profile's weekly availability strip reads this flag:
+    // it renders ONLY a grid the teacher actually declared, never
+    // the display default substituted below (9 Dec 2026).
+    availabilityDeclared: hasDeclaredAvailability(teacher),
     availability: (teacher.availability && Object.keys(teacher.availability).length > 0) ? teacher.availability : {
       "Monday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
       "Tuesday": ["9:00 AM", "11:00 AM", "2:00 PM", "4:00 PM", "6:00 PM"],
@@ -6618,6 +6690,21 @@ function groupClassTeacherSlim(teacherId) {
   return teacher ? toSlimTeacherRecord(teacher) : null;
 }
 
+// Public display gate (Emmanuel, 9 Dec 2026): a group class is a public
+// surface, so it is displayed only while its teacher is publicly
+// listable in their own right — approved, staged application complete
+// (the derived Grade B/A) and not unfeatured. A class whose teacher
+// has not completed the application is not listed, and its public
+// views answer the same 404 as an unknown class; the moment the
+// teacher completes, their classes reappear automatically. Private
+// views (the teacher's own /mine list, seat management for parents
+// already booked) are unaffected.
+function isGroupClassTeacherPublic(teacherId) {
+  const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+  if (!teacher) return false;
+  return isApprovedTeacher(teacher) && isRegistrationComplete(teacher) && teacher.featured !== false && teacher.hiddenByAdmin !== true;
+}
+
 // POST Create a group lesson (Teacher) — a single occurrence, or a
 // weekly run of occurrences when `recurrence` is supplied (the same
 // server-side expansion as a term series: the client sends the
@@ -6739,7 +6826,7 @@ app.get('/api/group-classes/run/:runId', async (req, res) => {
   const runId = req.params.runId;
   const occurrences = db.find('group_classes', g => (g.groupRunId || g.id) === runId)
     .sort((a, b) => (groupClassStartMs(a) || 0) - (groupClassStartMs(b) || 0));
-  if (occurrences.length === 0) {
+  if (occurrences.length === 0 || !isGroupClassTeacherPublic(occurrences[0].teacherId)) {
     return res.status(404).json({ error: "Group lesson not found." });
   }
   const settled = [];
@@ -6759,7 +6846,8 @@ app.get('/api/group-classes/run/:runId', async (req, res) => {
 // confirmed, starting in the future, with seats left.
 app.get('/api/group-classes', async (req, res) => {
   const { subject, teacherId } = req.query || {};
-  let occurrences = db.find('group_classes', g => g.status === 'open' || g.status === 'confirmed');
+  let occurrences = db.find('group_classes', g => g.status === 'open' || g.status === 'confirmed')
+    .filter(g => isGroupClassTeacherPublic(g.teacherId));
   if (teacherId) {
     occurrences = occurrences.filter(g => g.teacherId === teacherId);
   }
@@ -6785,7 +6873,7 @@ app.get('/api/group-classes', async (req, res) => {
 // GET one occurrence (public view — never the roster)
 app.get('/api/group-classes/:id', async (req, res) => {
   let gc = db.findOne('group_classes', g => g.id === req.params.id);
-  if (!gc) {
+  if (!gc || !isGroupClassTeacherPublic(gc.teacherId)) {
     return res.status(404).json({ error: "Group lesson not found." });
   }
   gc = await settleGroupClassIfDue(gc);

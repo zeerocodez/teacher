@@ -260,7 +260,15 @@ test('directory & showcase: no blanket verification claims (A2 honesty)', () => 
     assert.ok(!source.includes('Meet Our Verified Tutors'), `${file} still blanket-labels tutors verified`);
     assert.ok(!source.includes('100% escrow payment protection guaranteed'), `${file} still carries the old guarantee wording`);
   }
-  assert.ok(directory.includes('We show you the checklist'), 'A2 headline missing from the directory header');
+  // 9 Dec 2026: Emmanuel removed the checklist/grade framing from
+  // the directory header entirely — parents see none of the grading
+  // machinery. The header now states the two facts that remain true
+  // and sufficient: every listed tutor completed the full
+  // application, and payment runs through escrow.
+  assert.ok(directory.includes('Every tutor here completed the full application'), 'directory header must state the completion truth');
+  assert.ok(directory.includes('released only after the lesson happens'), 'directory header must state the escrow mechanism');
+  assert.ok(!directory.includes('We show you the checklist'), 'the retired checklist framing must not return');
+  assert.ok(!directory.includes('Grades in the Open'), 'the retired grades headline must not return');
 });
 
 test('request modal: no money-back overclaim; approved escrow framing instead (2 Dec 2026)', () => {

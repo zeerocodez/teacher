@@ -14,6 +14,16 @@
 //   - The operation is idempotent; dry-run writes nothing.
 //   - The docs_incomplete reminder email must not tell a relisted
 //     teacher they are not featured — they are listed while they finish.
+//
+// REVERSAL (Emmanuel, 9 Dec 2026): the gate override above is RETIRED.
+// Public display follows the derived grade alone — a relisted teacher
+// whose application is incomplete is NOT publicly listed, their
+// profile does not resolve, and the reminder email's not-featured
+// wording is true for them again. The relist OPERATION (plan/execute,
+// cohort bookkeeping, idempotency) is unchanged and still pinned
+// below; what changed is only what the public gate does with the
+// flag — nothing. The affected assertions were rewritten to the new
+// truth and say so where they stand.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
@@ -137,7 +147,10 @@ test('plan targets the cohort member; execute flips ONLY the four bookkeeping fi
   assert.equal(writes[0].patch.unfeaturedAt, null);
   // Application data untouched: still incomplete, still no grade facts.
   assert.equal(record.interviewAnswer, '');
-  assert.equal(isPubliclyListable(record), true);
+  // 9 Dec 2026: the relist flag no longer makes anyone publicly
+  // listable — the gate is completeness alone (the override-era
+  // assertion here expected true).
+  assert.equal(isPubliclyListable(record), false);
 
   const replan = planRelistCohort([record], { sessions: [], wallets: [] });
   assert.equal(replan.changes.length, 0, 'idempotent — a second apply plans zero changes');
@@ -169,22 +182,28 @@ test('teacherDataGaps reports the real gaps of a legacy record', () => {
 
 // ── Reminder email honesty ──────────────────────────────────────────────────
 
-test('docs_incomplete email: relisted variant never claims the teacher is unfeatured', () => {
+test('docs_incomplete email: one truthful standing for every incomplete teacher (9 Dec 2026)', () => {
+  // Rewritten 9 Dec 2026: while the relist override lived, the
+  // template carried a relisted variant claiming the teacher was
+  // "listed in the directory while you finish". The override is
+  // retired, the variant is gone, and a relisted teacher now gets the
+  // same true wording as everyone else — not featured, parents cannot
+  // find them — even if a stale caller still passes the flag.
   const to = `relist_${Date.now().toString(36)}@test.local`;
   const record = sendTransactionalEmail(to, 'Complete your EduVistar teacher application', 'docs_incomplete', {
     displayName: 'Ezekiel Chidinma Ahika',
     missingItems: ['Interview answer', 'Intro video'],
     relisted: true,
   });
-  assert.match(record.body, /listed in the directory while you finish/);
-  assert.ok(!/not featured in the directory/.test(record.body), 'must not state the false consequence');
-  assert.ok(!/parents cannot find you/.test(record.body));
+  assert.match(record.body, /not featured in the directory/);
+  assert.match(record.body, /parents cannot find you/);
+  assert.ok(!/listed in the directory while you finish/.test(record.body), 'the retired relist claim must not return');
 
   const plain = sendTransactionalEmail(to.replace('relist_', 'plain_'), 'Complete your EduVistar teacher application', 'docs_incomplete', {
     displayName: 'Other Teacher',
     missingItems: ['Interview answer'],
   });
-  assert.match(plain.body, /not featured in the directory/, 'non-relisted teachers still get the true wording');
+  assert.match(plain.body, /not featured in the directory/, 'non-relisted teachers get the same true wording');
 });
 
 // ── Endpoint level: the gate override end to end ────────────────────────────
@@ -274,27 +293,31 @@ test('dry-run plans the cohort teacher with gaps and writes nothing', async () =
   assert.ok(!arr.map(t => t.username).includes('ezekiel'), 'dry-run must not list anyone');
 });
 
-test('apply relists the cohort teacher with NO grade and honest completeness; second apply is a no-op', async () => {
+test('apply still writes the relist bookkeeping, but the public gate ignores it (9 Dec 2026); second apply is a no-op', async () => {
+  // Rewritten 9 Dec 2026: the relist OPERATION is unchanged — apply
+  // writes the cohort flags and stays idempotent. What the override
+  // era asserted next (the teacher appearing in /api/teachers with
+  // grade null, the profile resolving) is exactly what Emmanuel
+  // reversed: an incomplete application is not displayed publicly,
+  // whatever flags the record carries.
   const admin = tokenFor(`${RUN}_admin`, 'Admin');
   const res = await api('POST', '/api/admin/teachers/relist-cohort', { token: admin, body: { apply: true } });
   assert.equal(res.status, 200);
   assert.ok(res.json.updated >= 1, 'at least the seeded cohort teacher was relisted');
 
+  const record = db.findOne('teachers', t => t.uid === EZEKIEL_UID);
+  assert.equal(record.relisted, true, 'the bookkeeping write still lands');
+  assert.equal(record.featured, true, 'the relist still restores the featured flag');
+
   const listRes = await api('GET', '/api/teachers');
   const list = Array.isArray(listRes.json) ? listRes.json : (listRes.json.teachers || []);
-  const relisted = list.find(t => t.username === 'ezekiel');
-  assert.ok(relisted, 'cohort teacher now listed');
-  assert.equal(relisted.grade, null, 'incomplete application ⇒ NO grade — never a fabricated Grade B');
-  assert.equal(relisted.registrationComplete, false, 'payload states the derived truth');
+  assert.ok(!list.map(t => t.username).includes('ezekiel'), 'relisted but incomplete ⇒ NOT listed (9 Dec gate)');
   assert.ok(!list.map(t => t.username).includes(`${RUN}-outsider`), 'outsider still gated out after the apply');
 
   const profile = await api('GET', `/api/teachers/by-username/ezekiel`);
-  assert.equal(profile.status, 200);
-  assert.equal(profile.json.registrationComplete, false, 'profile payload must not hardcode completeness');
-  assert.equal(profile.json.grade, null);
+  assert.equal(profile.status, 404, 'an incomplete profile does not resolve, relist flag or not');
   const byUid = await api('GET', `/api/teachers/${EZEKIEL_UID}`);
-  assert.equal(byUid.status, 200);
-  assert.equal(byUid.json.registrationComplete, false);
+  assert.equal(byUid.status, 404);
 
   const again = await api('POST', '/api/admin/teachers/relist-cohort', { token: admin, body: { apply: true } });
   assert.equal(again.json.updated, 0, 'idempotent');

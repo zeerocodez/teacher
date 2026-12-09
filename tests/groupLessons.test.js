@@ -131,7 +131,19 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 
   await db.insert('users', { uid: TEACHER, email: `${TEACHER}@test.local`, displayName: 'Group Teacher', role: 'Teacher', status: 'active' });
-  await db.insert('teachers', { uid: TEACHER, name: 'Group Teacher', status: 'verified', verified: true, rate: TEACHER_RATE, subjects: ['Mathematics'], curricula: ['WAEC'], availability: { Monday: ['4:00 PM'] } });
+  // Fixture completed 9 Dec 2026: the public-display gate (complete +
+  // approved + not hidden) now governs the public class views these
+  // tests read, so the fixture teacher carries a COMPLETE application
+  // — every stage field deriveStages reads — alongside its verified
+  // status. The escrow and cutoff behaviour under test is unchanged.
+  await db.insert('teachers', { uid: TEACHER, name: 'Group Teacher', status: 'verified', verified: true, rate: TEACHER_RATE, subjects: ['Mathematics'], curricula: ['WAEC'], availability: { Monday: ['4:00 PM'] },
+    whatsapp: '+2348000000000', languages: ['English'], location: 'Lagos, Nigeria', photoStandardMet: true,
+    lessonModes: ['online'], cities: ['Lagos'], yearsExperience: 5,
+    qualification: 'B.Ed Mathematics', qualificationInstitution: 'University of Lagos',
+    examBodies: ['WAEC'], subjectQualifications: { Mathematics: 'B.Ed in Mathematics, 5 years teaching it' },
+    bio: 'I am a mathematics teacher with five years of classroom experience helping students prepare for WAEC with patience, structure and steady practice every single week.',
+    interviewAnswer: 'I make mathematics concrete before it becomes abstract, I check understanding with small questions every few minutes, and I set practice that builds steadily week on week for every learner in my class.',
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' });
   await db.insert('wallets', { uid: TEACHER, balance: 0, escrow: 0 });
 
   for (const [uid, name] of [[PARENT_A, 'Parent A'], [PARENT_B, 'Parent B'], [PARENT_C, 'Parent C'], [PARENT_D, 'Parent D']]) {

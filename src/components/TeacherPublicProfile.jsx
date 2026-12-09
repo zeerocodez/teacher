@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
   User,
+  Users,
   Clock,
   BookOpen,
   Sparkles,
@@ -26,9 +27,8 @@ import {
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
-import { TeacherGradeBadge, GradeCriteriaList, HowGradesWork } from './TeacherGradeBadge';
 import PublicRateCard from './PublicRateCard';
-import { getTeacherGrade, getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
+import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
@@ -340,10 +340,10 @@ export default function TeacherPublicProfile({
   // Teacher avatar helper
   const teacherAvatarSrc = getTeacherAvatar(teacher.avatar, teacher.name);
 
-  // ALL trust wording on this page derives from the teacher's grade —
-  // Grade A/B may be called verified; a teacher with no grade (application
-  // incomplete) never is.
-  const trust = getTrustDisplay(teacher);
+  // No trust/grade wording renders on this page at all (Emmanuel,
+  // 9 Dec 2026): the trust-wording derivation and the grade badge are gone from
+  // the parent view; derivation continues server-side and in
+  // teacher/admin surfaces.
 
   // The rating shown in the header (Phase 3): the server's honest
   // average when it sent one; otherwise the average of the real review
@@ -358,17 +358,11 @@ export default function TeacherPublicProfile({
       ? Number((reviewScoreValues.reduce((a, b) => a + b, 0) / reviewScoreValues.length).toFixed(1))
       : null);
 
-  // Badge pills derive from the grade too, never from the raw badges array
-  // alone: a record can carry a stale 'badge-verified' while the teacher's
-  // application is incomplete, and that pill must never render as VERIFIED
-  // for them. 'badge-bg-checked' is filtered OUT entirely (5 Dec 2026):
-  // the platform no longer performs background/document checks, so the
-  // pill would claim a check that does not exist.
-  const displayBadges = (teacher.badges || []).filter(Boolean)
-    .filter(badge => badge !== 'badge-bg-checked')
-    .map(badge =>
-      badge === 'badge-verified' && !trust.verified ? 'badge-provisional' : badge
-    );
+  // No badge pills on the public profile (Emmanuel, 9 Dec 2026):
+  // the stored badges array ('badge-verified', 'badge-ai-cert', …)
+  // is verification/grading machinery and no longer renders here at
+  // all — neither as header chips nor as a badge cabinet. The
+  // record's badges data is untouched for teacher/admin surfaces.
 
   // The public rate card's booking button hands over to the booking panel:
   // on mobile that panel lives behind the Booking tab, so switch to it
@@ -450,12 +444,8 @@ export default function TeacherPublicProfile({
                 {Array.isArray(teacher.languages) ? teacher.languages.join(', ') : (teacher.languages || 'English')}
               </span>
             </div>
-            <div className="flex justify-between text-brand-charcoal/70 py-1">
-              <span>Vetting Status:</span>
-              <span className={`font-bold flex items-center gap-1 ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
-                <ShieldCheck className="w-3.5 h-3.5" /> {trust.vettingStatus}
-              </span>
-            </div>
+            {/* No vetting-status row (9 Dec 2026): verification
+                status is not parent-facing content. */}
           </div>
 
           {/* Interactive Availability Calendar */}
@@ -692,7 +682,9 @@ export default function TeacherPublicProfile({
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl sm:rounded-[2rem] object-cover object-top border-4 border-white shadow-md mx-auto sm:mx-0"
                 onError={handleAvatarError(teacher.name)}
               />
-              <span className={`absolute -bottom-1 -right-1 ${trust.verified ? 'bg-emerald-500' : 'bg-amber-400'} w-5 h-5 rounded-full border-2 border-white shadow-xs`} title={trust.activityLabel} />
+              {/* No status dot on the avatar (9 Dec 2026): it read as
+                  a presence/verification indicator, and the platform
+                  has no presence data to back one. */}
             </div>
 
             {/* Tutor Details */}
@@ -701,7 +693,7 @@ export default function TeacherPublicProfile({
                 <h1 className="font-heading font-bold text-xl sm:text-3xl text-concept-ink leading-tight tracking-tight">
                   {teacher.name}
                 </h1>
-                <Award className="w-5 h-5 text-concept-gold" title={trust.label} />
+                {/* No grade/verified icon beside the name (9 Dec 2026). */}
               </div>
               <p className="font-sans text-sm text-concept-green font-medium">
                 Professional Instructor in {Array.isArray(teacher.subjects) && teacher.subjects.length > 0 ? teacher.subjects.join(' · ') : (teacher.subjects || 'Private Lessons')}
@@ -714,14 +706,13 @@ export default function TeacherPublicProfile({
                 <span className="text-brand-charcoal/20">|</span>
                 {(reviews.length > 0 || (teacher.reviewsCount || 0) > 0) ? (
                   <div className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-current text-concept-gold" />
+                    <Star className="w-3.5 h-3.5 fill-current text-concept-green" />
                     <span className="font-bold text-concept-ink">{displayRating != null ? displayRating.toFixed(1) : 'Not yet rated'}</span>
                     <span className="text-brand-charcoal/50">({reviews.length || teacher.reviewsCount} reviews)</span>
                   </div>
                 ) : (
-                  <div className={`flex items-center gap-1 font-bold ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>{trust.educatorLabel}</span>
+                  <div className="flex items-center gap-1 font-bold text-brand-charcoal/50">
+                    <span>Not yet rated</span>
                   </div>
                 )}
                 {(teacher.completedSessionsCount || 0) > 0 && (
@@ -733,11 +724,18 @@ export default function TeacherPublicProfile({
                     </div>
                   </>
                 )}
-                <span className="text-brand-charcoal/20">|</span>
-                <div className={`flex items-center gap-1 font-bold ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  <Award className="w-3.5 h-3.5" />
-                  <span>{trust.credentialsLabel}</span>
-                </div>
+                {(teacher.studentsTaught || 0) > 0 && (
+                  <>
+                    <span className="text-brand-charcoal/20">|</span>
+                    <div className="flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-brand-charcoal/40" />
+                      <span>{teacher.studentsTaught} student{teacher.studentsTaught === 1 ? '' : 's'} taught</span>
+                    </div>
+                  </>
+                )}
+                {/* No educator/credentials labels here (9 Dec 2026):
+                    the trust-wording labels that rendered in this row
+                    are grading machinery, not parent content. */}
               </div>
 
               {/* Quick Action: Video Intro Pill */}
@@ -762,24 +760,9 @@ export default function TeacherPublicProfile({
             </div>
           </div>
 
-          {/* Badges checklist */}
-          <div className="flex gap-2 flex-wrap justify-center md:justify-end w-full md:w-auto">
-            {displayBadges.map(badge => (
-              <span key={badge} className={`font-mono text-[9px] uppercase tracking-wider font-bold py-1 px-3 rounded-full border ${
-                badge === 'badge-provisional'
-                  ? 'bg-gray-100 border-gray-300 text-gray-600'
-                  : badge === 'badge-bg-checked'
-                  ? 'bg-amber-50 border-amber-300 text-amber-700'
-                  : badge === 'badge-verified'
-                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                  : badge === 'badge-ai-cert'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'
-              }`}>
-                {String(badge).replace('badge-', '').replace('-', ' ')}
-              </span>
-            ))}
-          </div>
+          {/* No badge chips beside the header (9 Dec 2026) — the
+              stored badges are verification machinery, not parent
+              content. */}
         </div>
 
         {/* Public rate card — the share card's composition as a native
@@ -831,24 +814,48 @@ export default function TeacherPublicProfile({
           </button>
         </div>
 
-        {/* Teacher Grade — why: dedicated panel so parents see the grade AND
-            every criterion behind it, plus how grades work in general. */}
-        <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher grade explained">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink">Teacher Grade — why {teacher.name} holds it</h3>
-            <TeacherGradeBadge teacher={teacher} showWhy={false} size="lg" />
-          </div>
-          <p className="mt-2 font-sans text-xs sm:text-sm font-semibold text-concept-deep leading-relaxed">
-            Other platforms say "verified". EduVistar shows you the checklist.
-          </p>
-          <p className="mt-1 font-sans text-xs sm:text-sm text-brand-charcoal/70 leading-relaxed">
-            {getTeacherGrade(teacher).grade === null
-              ? 'This teacher has not completed the EduVistar application yet, so they are not verified. The checklist below shows openly what is still outstanding.'
-              : 'This grade is worked out from the checklist below — the same criteria, checked the same way, for every teacher on EduVistar.'}
-          </p>
-          <div className="mt-4"><GradeCriteriaList teacher={teacher} /></div>
-          {Object.keys(normaliseSocialLinks(teacher)).length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+        {/* Weekly availability (SabiTeach adoption, 9 Dec 2026): a
+            read-only strip of the teacher's OWN declared weekly
+            grid — the same real availability the booking calendar
+            reads. Renders ONLY when the server flags the grid as
+            declared (availabilityDeclared); the display-default grid
+            substituted for undeclared teachers is never presented
+            as their availability. Days with no declared slots show
+            a dash, not an invented time. */}
+        {teacher.availabilityDeclared === true && teacher.availability && Object.values(teacher.availability).some(slots => Array.isArray(slots) && slots.length > 0) && (
+          <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Weekly availability">
+            <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink mb-1">Weekly availability</h3>
+            <p className="font-sans text-xs text-brand-charcoal/50 mb-4">The times {teacher.name} teaches each week. Pick a day in the booking panel to see open dates.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
+                const slots = Array.isArray(teacher.availability[day]) ? teacher.availability[day] : [];
+                return (
+                  <div key={day} className="rounded-2xl bg-concept-mist/60 px-3.5 py-3">
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold block mb-1.5">{day}</span>
+                    {slots.length > 0 ? (
+                      <span className="flex flex-wrap gap-1">
+                        {slots.map(slot => (
+                          <span key={slot} className="font-sans text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF6FC] text-[#0B5E94]">{slot}</span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="font-sans text-[11px] text-brand-charcoal/40">No lessons</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Social links only (Emmanuel, 9 Dec 2026): the "Teacher
+            Grade" section that stood here is gone entirely — parents
+            see none of the grading machinery. The teacher's own
+            social links are profile content, so they stay, in their
+            own quiet section that renders only when links exist. */}
+        {Object.keys(normaliseSocialLinks(teacher)).length > 0 && (
+          <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher links">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Active profiles:</span>
               {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => (
                 <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-concept-green hover:underline">
@@ -856,14 +863,13 @@ export default function TeacherPublicProfile({
                 </a>
               ))}
             </div>
-          )}
-          <div className="mt-5"><HowGradesWork /></div>
-        </section>
+          </section>
+        )}
 
         {/* Content Layout Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
-          {/* Left Column: Teacher Info (About, Video, Trophy Cabinet, Parent Reviews) */}
+          {/* Left Column: Teacher Info (About, Video, Parent Reviews) */}
           <div className={`space-y-6 lg:col-span-8 ${mobileTab === 'booking' ? 'hidden lg:block' : 'block'}`}>
             
             {/* Section: Teacher Video Introduction */}
@@ -1035,51 +1041,11 @@ export default function TeacherPublicProfile({
               {mobileTab === 'all' && renderBookingAndClasses()}
             </div>
 
-            {/* Dropdown 2: Trophy Cabinet */}
-            {teacher.badges && teacher.badges.length > 0 && (
-              <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
-                <button
-                  type="button"
-                  onClick={() => toggleSection('trophies')}
-                  className="w-full flex items-center justify-between text-left group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-700 flex items-center justify-center shrink-0">
-                      <Award className="w-5 h-5 text-concept-gold" />
-                    </div>
-                    <div>
-                      <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink group-hover:text-concept-green transition-colors">
-                        Trophy Cabinet
-                      </h3>
-                      <span className="font-sans text-xs text-brand-charcoal/50 block">
-                        Verified badges, identity checks & academic tiers
-                      </span>
-                    </div>
-                  </div>
-                  <div className="p-2 rounded-full hover:bg-concept-mist text-brand-charcoal/50 transition-transform">
-                    {openSections.trophies ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                  </div>
-                </button>
-
-                {openSections.trophies && (
-                  <div className="pt-3 border-t border-black/5 flex gap-3 flex-wrap animate-fade-in">
-                    {displayBadges.map(badge => (
-                      <div key={badge} className="flex flex-col items-center justify-center p-4 border border-black/5 rounded-2xl bg-concept-mist min-w-[110px] flex-1">
-                        {badge === 'badge-top-rated' && <Star className="w-8 h-8 text-[#92400E] mb-2 fill-current" />}
-                        {badge === 'badge-ai-cert' && <Zap className="w-8 h-8 text-emerald-600 mb-2 fill-current" />}
-                        {badge === 'badge-verified' && <ShieldCheck className="w-8 h-8 text-blue-600 mb-2" />}
-                        {badge === 'badge-provisional' && <Clock className="w-8 h-8 text-gray-400 mb-2" />}
-                        {badge === 'badge-bg-checked' && <ShieldCheck className="w-8 h-8 text-concept-gold mb-2 animate-pulse" />}
-                        <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-brand-charcoal text-center">
-                          {String(badge).replace('badge-', '').replace('-', ' ')}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
+            {/* No badge cabinet (Emmanuel, 9 Dec 2026): the cabinet
+                of earned badges — "verified badges, identity checks
+                & academic tiers" — is verification machinery parents
+                no longer see, and its identity-check claim was
+                never true. */}
             {/* Dropdown 3: Parent Assessment Reviews */}
             <div className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm space-y-4">
               <button
@@ -1122,7 +1088,7 @@ export default function TeacherPublicProfile({
                                 const revScore = Number(rev.overallRating ?? rev.score);
                                 if (!Number.isFinite(revScore) || revScore <= 0) return null;
                                 return (
-                                  <div className="flex gap-0.5 text-concept-gold mt-1">
+                                  <div className="flex gap-0.5 text-concept-green mt-1">
                                     {Array.from({ length: Math.max(0, Math.min(5, Math.round(revScore))) }).map((_, i) => (
                                       <Star key={i} className="w-3.5 h-3.5 fill-current" />
                                     ))}

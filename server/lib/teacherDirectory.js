@@ -314,6 +314,16 @@ export function matchesSearchQuery(teacher, q) {
 // Apply every directory filter to the (raw, gate-passed) pool. Runs BEFORE
 // pagination, so `total` always reflects the filtered set. rateMin/rateMax
 // are in minor units, matching how teacher `rate` is stored.
+// Language semantics: exact (case-insensitive) membership in the
+// teacher's own declared languages array — the field onboarding
+// collects and every live record carries.
+export function matchesLanguageFilter(teacher, language) {
+  if (!language || language === 'All') return true;
+  const wanted = String(language).trim().toLowerCase();
+  const langs = Array.isArray(teacher?.languages) ? teacher.languages : (teacher?.languages ? [teacher.languages] : []);
+  return langs.some((l) => String(l).trim().toLowerCase() === wanted);
+}
+
 export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn } = {}) {
   let list = Array.isArray(pool) ? [...pool] : [];
   if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
@@ -353,6 +363,11 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn }
     gradeLevels: Array.isArray(t.gradeLevels) ? t.gradeLevels : [],
   }, query.class));
   if (query.experience) list = list.filter((t) => experienceLevelOf(t) === query.experience);
+  // Language filter (SabiTeach adoption, 9 Dec 2026): records carry a
+  // real languages array (onboarding collects it; every live record
+  // has one), matched case-insensitively against the teacher's own
+  // declared languages — never inferred from name or location.
+  if (query.language) list = list.filter((t) => matchesLanguageFilter(t, query.language));
   if (query.grade && gradeOf) list = list.filter((t) => gradeOf(t) === query.grade);
   // Availability facets (Phase 6): derived ONLY from the raw stored
   // weekly grid on the pool record — this filter runs before
@@ -440,8 +455,9 @@ export function parseDirectoryPagination(query = {}) {
 export const SLIM_TEACHER_FIELDS = [
   'id', 'uid', 'username', 'name',
   'subjects', 'curricula',
+  'languages',
   'cities', 'location',
-  'rate', 'rateUsd', 'rating', 'reviewsCount', 'completedSessionsCount',
+  'rate', 'rateUsd', 'rating', 'reviewsCount', 'completedSessionsCount', 'studentsTaught',
   'avatar', 'photoURL', 'photo', 'photoStandardMet',
   'videoUrl', 'videoStandardMet', 'videoMeetsStandard',
   'lessonModes', 'online',

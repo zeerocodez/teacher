@@ -91,9 +91,9 @@
 
 @layer base {
   :root {
-    --color-primary: #2E4036;     /* Moss */
-    --color-accent: #B84A26;      /* Clay (deepened from #CC5833 for WCAG AA text contrast) */
-    --color-background: #F2F0E9;  /* Cream */
+    --color-primary: #111418;     /* The logo black */
+    --color-accent: #0F6CA8;      /* The brand blue's AA shade (deepened #33A8DC for WCAG AA text contrast) */
+    --color-background: #F5F9FB;  /* Pale blue-grey canvas */
     --color-dark: #1A1A1A;        /* Charcoal */
 
     /* Brand font: Poppins everywhere (Emmanuel, 4 Dec 2026) — a single
@@ -143,14 +143,14 @@ html {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #F2F0E9;
+  background: #F5F9FB;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2E4036;
+  background: #111418;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B84A26;
+  background: #0F6CA8;
 }
 
 /* Magnetic Micro-Interactions */
@@ -182,11 +182,11 @@ html {
 
 /* Card custom styles */
 .custom-card-shadow {
-  box-shadow: 0 12px 40px rgba(46, 64, 54, 0.06), 0 2px 4px rgba(46, 64, 54, 0.04);
+  box-shadow: 0 12px 40px rgba(17, 20, 24, 0.06), 0 2px 4px rgba(17, 20, 24, 0.04);
 }
 
 .custom-card-shadow:hover {
-  box-shadow: 0 20px 60px rgba(46, 64, 54, 0.12), 0 0 0 1px rgba(204, 88, 51, 0.1);
+  box-shadow: 0 20px 60px rgba(17, 20, 24, 0.12), 0 0 0 1px rgba(51, 168, 220, 0.25);
 }
 
 /* Custom styles for stacking cards container */
@@ -208,11 +208,13 @@ html {
 
 /* ── Premium polish layer (28 Nov 2026) ─────────────────────────────────────
    Consistent focus, depth and motion across the app, on the existing
-   brand palette (moss #2E4036, clay #CC5833, cream #F2F0E9). */
+   brand palette — since the 9 Dec 2026 two-colour unification:
+   the logo black + sky blue #33A8DC (AA shade #0F6CA8) on the pale
+   canvas #F5F9FB. */
 
 /* Visible keyboard focus everywhere — premium and accessible. */
 :focus-visible {
-  outline: 2px solid #B84A26;
+  outline: 2px solid #0F6CA8;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -223,14 +225,14 @@ html {
 
 /* Grade tokens (shared with TeacherGradeBadge). */
 .grade-gold {
-  background: linear-gradient(135deg, #B8860B 0%, #D4A017 55%, #A87408 100%);
-  color: #FFF8E1;
-  box-shadow: 0 4px 14px rgba(184, 134, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #33A8DC 0%, #5BBCE8 55%, #0F6CA8 100%);
+  color: #111418;
+  box-shadow: 0 4px 14px rgba(51, 168, 220, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .grade-emerald {
-  background: linear-gradient(135deg, #047857 0%, #059669 100%);
-  color: #ECFDF5;
-  box-shadow: 0 4px 14px rgba(4, 120, 87, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, #111418 0%, #2A3138 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(17, 20, 24, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 /* Skeleton shimmer for loading states. */
@@ -239,7 +241,7 @@ html {
   100% { background-position: 400px 0; }
 }
 .skeleton-shimmer {
-  background: linear-gradient(90deg, rgba(46, 64, 54, 0.06) 25%, rgba(46, 64, 54, 0.12) 50%, rgba(46, 64, 54, 0.06) 75%);
+  background: linear-gradient(90deg, rgba(17, 20, 24, 0.06) 25%, rgba(17, 20, 24, 0.12) 50%, rgba(17, 20, 24, 0.06) 75%);
   background-size: 800px 100%;
   animation: eduvistar-shimmer 1.4s infinite linear;
 }
@@ -285,7 +287,7 @@ html {
 /* Soft warm glow behind the hero headline — depth without banding,
    so the cream hero flows straight into the cream grid below. */
 .hero-glow {
-  background: radial-gradient(62% 52% at 50% 0%, rgba(184, 74, 38, 0.09), rgba(184, 74, 38, 0) 70%);
+  background: radial-gradient(62% 52% at 50% 0%, rgba(51, 168, 220, 0.10), rgba(51, 168, 220, 0) 70%);
 }
 
 /* FAQ accordion: the answer now animates open/closed on the
@@ -322,4 +324,30 @@ html {
 }
 .find-tutor-bar {
   animation: bar-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ── Form pattern (Emmanuel, 9 Dec 2026) ─────────────────────────────
+   The unified form language, from the owner's fintech reference,
+   inside the two-colour system (black + logo blue #33A8DC):
+   - forms sit in a white card on the pale canvas (#F5F9FB);
+   - field labels are bold black (.field-label in components), helper
+     text small grey (#5A7184 — 5.08:1 on white);
+   - inputs are soft-filled (#EEF4F8), border-transparent, rounded
+     12px, comfortable height (≥52px);
+   - choice pills: pale fill unselected; SELECTED = solid black fill,
+     white text, and the logo-blue indicator dot below;
+   - the required mark is the blue asterisk (.req-star, #0F6CA8 —
+     the AA shade of the logo blue).                          */
+.pill-dot-on::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 9999px;
+  background: #33A8DC;
+}
+.req-star {
+  color: #0F6CA8;
+  font-weight: 700;
 }

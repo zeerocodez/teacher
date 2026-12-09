@@ -128,15 +128,16 @@ test('the entry banner is persistent, ungated by verified status, and honest abo
   assert.equal(vettingBlock.includes('onClick={onCompleteApplication}'), false, 'no duplicate entry inside the vetting banner');
 });
 
-test('the banner tells a relisted teacher the truth: live, labelled incomplete (7 Dec 2026)', () => {
-  // Added 7 Dec 2026: the relist override publicly lists the
-  // re-registration cohort while they complete, so the banner branches
-  // on the record's relist flag — a listed teacher is never told their
-  // profile "is not public yet". The not-public wording above remains
-  // for teachers the gate genuinely keeps out.
+test('the banner tells EVERY incomplete teacher the same truth: not public yet (9 Dec 2026)', () => {
+  // Rewritten 9 Dec 2026: Emmanuel retired the 7 Dec relist override,
+  // so the banner no longer branches on the record's relist flag —
+  // an incomplete application is not publicly listed for ANY teacher,
+  // cohort included, and the not-public wording above is once again
+  // the truth for all of them. (This replaces the 7 Dec test that
+  // pinned the "live in the directory while you finish" branch.)
   const dash = readSrc('src/components/TeacherDashboard.jsx');
-  assert.match(dash, /teacherProfile\.relisted === true/);
-  assert.match(dash, /Your profile is live in the directory while you finish — it shows as Application Incomplete, with no grade, until your application is complete\./);
+  assert.equal(dash.includes('Your profile is live in the directory while you finish'), false, 'the retired relist wording must not return');
+  assert.equal(dash.includes('teacherProfile.relisted === true'), false, 'the banner no longer branches on the relist flag');
 });
 
 test('the retired documents-gaps util is deleted', () => {

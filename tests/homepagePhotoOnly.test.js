@@ -142,7 +142,10 @@ test('alignment: featured checklist rows use fixed tick slots and left-aligned t
   assert.ok(!grid.includes('sm:flex-row items-center justify-center gap-x-8 gap-y-2.5'),
     'the old centre-aligned checklist row must not return');
   for (const line of [
-    'Approved tutors, honestly labelled',
+    // 9 Dec 2026: "honestly labelled" described the retired
+    // Application Incomplete label; under the display gate the true
+    // line is that only approved, complete tutors appear at all.
+    'Approved tutors only — every one completed the full application',
     'Money held in escrow until you confirm the lesson',
     'Your tutor can leave a written lesson report',
   ]) {

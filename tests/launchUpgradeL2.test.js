@@ -129,8 +129,13 @@ test('profile: no hard-coded trust labels, seed fallback, invented slots or stoc
   for (const s of forbidden) {
     assert.ok(!profile.includes(s), `TeacherPublicProfile still contains fabricated content: ${s}`);
   }
-  assert.ok(profile.includes('getTrustDisplay'), 'profile trust wording must derive from the grade module');
-  assert.ok(profile.includes('trust.vettingStatus'), 'vetting status row must use the derived wording');
+  // 9 Dec 2026 (Emmanuel): the profile renders NO trust wording at
+  // all — the vetting-status row and every derived trust label are
+  // gone from the parent view, so there is no wording left to derive.
+  // (These assertions replace the pins that required getTrustDisplay
+  // and the vetting row.)
+  assert.ok(!profile.includes('getTrustDisplay'), 'profile must not derive trust wording for parents');
+  assert.ok(!profile.includes('Vetting Status'), 'the vetting status row must not return');
 });
 
 test('trust shield modal: statuses are derived, never hard-coded passes', () => {

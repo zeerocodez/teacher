@@ -8,61 +8,68 @@ export default {
     extend: {
       colors: {
         brand: {
-          moss: '#2E4036',      // Primary
-          clay: '#B84A26',      // Accent (deepened from #CC5833 for WCAG AA: white-on-clay 5.19:1, clay-on-cream 4.55:1)
-          'clay-light': '#E07A4E', // Terracotta tint for display/label text on dark (moss/charcoal) surfaces
-          cream: '#F2F0E9',     // Background
+          moss: '#111418',      // Primary dark — the logo black (near-black neutral)
+          clay: '#0F6CA8',      // The brand blue's AA shade (deepened #33A8DC: white-on-clay 5.63:1, clay-on-canvas 5.63:1 — the old clay orange left the system in the 9 Dec 2026 two-colour unification)
+          'clay-light': '#8FCDEE', // Pale sky tint for display/label text on dark (black/charcoal) surfaces
+          cream: '#F5F9FB',     // Background — clean pale blue-grey neutral
           charcoal: '#1A1A1A',  // Text/Dark
-          primary: '#2E4036',
-          accent: '#B84A26',
-          bg: '#F2F0E9',
+          primary: '#111418',
+          accent: '#0F6CA8',
+          bg: '#F5F9FB',
           dark: '#1A1A1A'
         },
         // Concept skin (homepage visual match, Emmanuel 7 Dec 2026:
         // "the site was meant to look like the eduvistar.ai.studio
-        // copy — make it look identical"): the AI Studio concept's
-        // design language — white canvas, deep green lead, gold
-        // highlights, near-black ink. Adopted by the homepage and the
-        // shared header/footer chrome first, then by the teacher
-        // dashboard + application (Phase 4 reskin, 7 Dec 2026 —
-        // presentation only, behaviour frozen), then by the parent
-        // dashboard (Phase 3) and the admin control room (Phase 5
-        // reskin, 7 Dec 2026 — presentation only, behaviour frozen).
-        // The brand tokens above now survive only in shared
-        // components no phase has adopted yet.
+        // copy — make it look identical"): adopted by the homepage and
+        // the shared header/footer chrome first, then by the teacher
+        // dashboard + application, the parent dashboard and the admin
+        // control room (7 Dec 2026 reskins — presentation only,
+        // behaviour frozen).
+        // TWO-COLOUR UNIFICATION (Emmanuel, 9 Dec 2026 — "They used
+        // only two colours and the colours is from their logo. It
+        // feels professional that way", citing edX): every token in
+        // every family now resolves to the logo's own system — BLACK
+        // (#111418/#1A1A1A ink family) + the logo sky blue #33A8DC,
+        // its AA shade #0F6CA8 (for white-text fills and small blue
+        // text: #33A8DC itself fails WCAG AA for text at 2.70:1), on
+        // white and the pale neutral canvas #F5F9FB. The old green,
+        // clay, gold, violet, yellow and plum values are retired;
+        // token NAMES survive so every surface that consumes them
+        // lands in the one system without a class rewrite.
         concept: {
-          green: '#0B6B4F',      // Lead green (concept buttons, wordmark)
-          deep: '#063F2E',       // Dark green (footer, hover states)
-          gold: '#E2A81D',       // Banner lead-ins / eyebrows on green
-          ink: '#111714',        // Near-black headline ink
-          mist: '#F2F7F4',       // Pale green-grey section wash
+          green: '#0F6CA8',      // Lead blue — the brand blue's AA shade (concept buttons, wordmark)
+          deep: '#10161B',       // Near-black (footer, hover states)
+          gold: '#33A8DC',       // Banner lead-ins / eyebrows on dark — the logo sky blue itself
+          ink: '#1A1A1A',        // Near-black headline ink (one ink across the system)
+          mist: '#F5F9FB',       // Pale blue-grey section wash (one canvas across the system)
           // CTA panels (Emmanuel, 7 Dec 2026: the concept's two-panel
           // close "as it is"): the teacher panel's violet eyebrow/button.
-          violet: '#6D28D9',     // Teacher-panel eyebrow + button
-          'violet-deep': '#5B21B6' // Teacher-panel button hover
+          violet: '#111418',     // Teacher-panel eyebrow + button — black pattern (two-colour unification, 9 Dec 2026)
+          'violet-deep': '#000000' // Teacher-panel button hover
         },
         // Kid palette (homepage design replacement, Emmanuel 8 Dec
-        // 2026: the new AI Studio concept's section designs re-skinned
-        // in a "child friendly colour pallette" — bright, warm,
-        // playful). Scoped to the HOMEPAGE BODY only: hero, browse
-        // grids, exam-prep card, featured-tutors panel, stats band and
-        // the homepage's own sections. The concept tokens above keep
-        // serving the header/footer chrome and every dashboard —
-        // their values are NOT changed by this addition.
+        // 2026: the homepage's section designs re-skinned in a "child
+        // friendly colour pallette"). Scoped to the HOMEPAGE BODY:
+        // hero, browse grids, exam-prep card, featured-tutors panel,
+        // stats band and the homepage's own sections. Since the
+        // two-colour unification (9 Dec 2026, above) its values also
+        // resolve to the logo system — black hero panel, sky-blue
+        // CTAs with dark ink text, near-black dark sections — so the
+        // homepage reads as the same product as every other surface.
         kid: {
-          violet: '#6D28F2',     // Hero panel (concept #4C00D5 lifted brighter/warmer)
-          'violet-deep': '#5718D6', // Hero gradient foot / violet hover
-          sun: '#FFD600',        // Primary CTA yellow (concept sunny family)
-          sky: '#2E9BFF',        // Secondary buttons / tutor banner (concept royal #0057FF softened toward sky)
-          'sky-deep': '#1273C4', // Sky text on white / sky hover
-          leaf: '#1FA84A',       // Exam-prep card green (bright leaf, white text stays readable)
-          'leaf-deep': '#15803D', // Exam-prep gradient foot
-          coral: '#FF6B5E',      // Small playful accents
-          plum: '#3B1D5E',       // Dark sections (featured panel, stats band) — warm plum, not corporate navy
-          'plum-deep': '#2C1447', // Stats band / darkest plum
-          cream: '#FFF9F0',      // Warm cream canvas
-          gold: '#FFB800',       // Eyebrows + ticks on dark (concept gold family)
-          ink: '#2A2140'         // Warm plum-ink headings on light
+          violet: '#111418',     // Hero panel — the logo black (two-colour unification, 9 Dec 2026)
+          'violet-deep': '#000000', // Hero gradient foot / violet hover
+          sun: '#33A8DC',        // Primary CTA — the logo sky blue (always paired with dark ink text)
+          sky: '#33A8DC',        // Secondary buttons / tutor banner — the logo sky blue itself
+          'sky-deep': '#0F6CA8', // Sky text on white / sky hover — the blue's AA shade
+          leaf: '#0F6CA8',       // Exam-prep card — blue-deep (white text 5.63:1)
+          'leaf-deep': '#0B5E94', // Exam-prep gradient foot (white text 6.90:1)
+          coral: '#33A8DC',      // Small accents — the logo sky blue
+          plum: '#10161B',       // Dark sections (featured panel, stats band) — near-black
+          'plum-deep': '#000000', // Stats band / darkest ground
+          cream: '#F5F9FB',      // Pale blue-grey canvas (one canvas across the system)
+          gold: '#33A8DC',       // Eyebrows + ticks on dark — the logo sky blue
+          ink: '#1A1A1A'         // Near-black headings on light (one ink across the system)
         }
       },
       fontFamily: {

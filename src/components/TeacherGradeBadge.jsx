@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
 
 const STYLES = {
-  gold: 'bg-gradient-to-r from-amber-500 to-yellow-400 text-[#2A1E05] border border-yellow-200 shadow-sm',
-  emerald: 'bg-emerald-600 text-white border border-emerald-300 shadow-sm',
+  gold: 'bg-[#33A8DC] text-[#111418] border border-[#33A8DC] shadow-sm',
+  emerald: 'bg-[#111418] text-white border border-[#111418] shadow-sm',
   neutral: 'bg-stone-200 text-stone-700 border border-stone-300',
 };
 const CHIP = {
-  gold: 'bg-amber-50 text-amber-900 border-amber-200',
-  emerald: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+  gold: 'bg-[#EAF6FC] text-[#0B5E94] border-[#BFE6F7]',
+  emerald: 'bg-[#F5F9FB] text-[#111418] border-[#E3EDF3]',
   neutral: 'bg-stone-50 text-stone-700 border-stone-200',
 };
 
@@ -43,7 +43,7 @@ export function TeacherGradeBadge({ teacher, showWhy = true, size = 'md', overla
           <ul className="space-y-1">
             {g.criteria.map(c => (
               <li key={c.key} className="flex items-start gap-2 text-xs">
-                <span aria-hidden="true" className={c.met ? 'text-emerald-600 font-bold' : 'text-stone-400 font-bold'}>{c.met ? '✓' : '○'}</span>
+                <span aria-hidden="true" className={c.met ? 'text-[#0F6CA8] font-bold' : 'text-stone-400 font-bold'}>{c.met ? '✓' : '○'}</span>
                 <span className={c.met ? 'text-stone-800' : 'text-stone-500'}>{c.label}</span>
               </li>
             ))}
@@ -64,7 +64,7 @@ export function GradeCriteriaList({ teacher }) {
       <ul className="space-y-2">
         {g.criteria.map(c => (
           <li key={c.key} className="flex items-start gap-3 rounded-lg border border-stone-100 bg-stone-50 px-3 py-2">
-            <span aria-hidden="true" className={`mt-0.5 font-extrabold ${c.met ? 'text-emerald-600' : 'text-stone-400'}`}>{c.met ? '✓' : '○'}</span>
+            <span aria-hidden="true" className={`mt-0.5 font-extrabold ${c.met ? 'text-[#0F6CA8]' : 'text-stone-400'}`}>{c.met ? '✓' : '○'}</span>
             <span>
               <span className="block text-sm font-semibold text-stone-800">{c.label}</span>
               <span className="block text-xs text-stone-500">{c.detail}</span>
@@ -79,7 +79,7 @@ export function GradeCriteriaList({ teacher }) {
 export function HowGradesWork() {
   return (
     <section aria-label="How EduVistar teacher grades work" className="rounded-2xl border border-stone-200 bg-white p-5">
-      <h3 className="text-base font-extrabold text-[#1C2B22]">How teacher grades work</h3>
+      <h3 className="text-base font-extrabold text-[#111418]">How teacher grades work</h3>
       <p className="mt-1 text-sm text-stone-600">Every teacher carries one grade, worked out from the same checklist everywhere on EduVistar. Tap “Why this grade?” on any teacher to see exactly which criteria they have met.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         {GRADE_EXPLAINER.map(e => (

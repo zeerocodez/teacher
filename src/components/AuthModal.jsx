@@ -110,7 +110,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // the Google completion form. Rendered only for Parent accounts.
   const renderLearnerFork = () => (
     <div>
-      <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Who are the lessons for?</label>
+      <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Who are the lessons for?</label>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -728,7 +728,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {/* Form */}
           <form onSubmit={handleGoogleSetupSubmit} className="space-y-4 font-sans text-xs">
             <div>
-              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Full Name</label>
+              <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Full Name</label>
               <div className="relative flex items-center">
                 <User className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                 <input
@@ -737,13 +737,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   placeholder="e.g. Ngozi Adeleke"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                  className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Account Role</label>
+              <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Account Role</label>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -785,7 +785,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {role === 'Teacher' && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Public Username</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Public Username</label>
                 <div className="relative flex items-center">
                   <span className="absolute left-4 font-mono text-xs text-brand-charcoal/40">@</span>
                   <input
@@ -794,7 +794,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="adebayo-maths"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
                   />
                 </div>
               </div>
@@ -802,14 +802,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {role === 'Teacher' && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Elite Teachers Certificate (Optional)</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Elite Teachers Certificate (Optional)</label>
                 <div className="relative flex items-center">
                   <input
                     type="text"
                     placeholder="e.g. ETA-2026-XXXXXX"
                     value={eliteCertificate}
                     onChange={(e) => setEliteCertificate(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -817,11 +817,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
             {(role === 'Parent' || role === 'Teacher') && (
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Country of Residence</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Country of Residence</label>
                 <select
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                  className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 >
                   {TEACHER_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -940,7 +940,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
@@ -997,7 +997,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
@@ -1011,7 +1011,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="••••••••"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
@@ -1051,7 +1051,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -1066,7 +1066,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-2.5 sm:py-3 max-sm:min-h-[44px] text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -1087,7 +1087,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'register' && (role !== 'Teacher' || signupStep === 1) && (
             <>
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Full Name</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Full Name</label>
                 <div className="relative flex items-center">
                   <User className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
@@ -1096,7 +1096,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="e.g. Ngozi Adeleke"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
@@ -1104,7 +1104,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               {role === 'Teacher' && (
                 <>
                   <div>
-                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Public Username</label>
+                    <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Public Username</label>
                     <div className="relative flex items-center">
                       <span className="absolute left-4 font-mono text-xs text-brand-charcoal/40">@</span>
                       <input
@@ -1113,20 +1113,20 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                         placeholder="adebayo-maths"
                         value={username}
                         onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                        className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
+                        className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Elite Certificate (Optional)</label>
+                    <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Elite Certificate (Optional)</label>
                     <div className="relative flex items-center">
                       <input
                         type="text"
                         placeholder="e.g. ETA-2026-XXXXXX"
                         value={eliteCertificate}
                         onChange={(e) => setEliteCertificate(e.target.value)}
-                        className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                        className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                       />
                     </div>
                   </div>
@@ -1134,7 +1134,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               )}
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Email Address</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Email Address</label>
                 <div className="relative flex items-center">
                   <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
@@ -1143,13 +1143,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Password</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Password</label>
                 <div className="relative flex items-center">
                   <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
@@ -1158,13 +1158,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Account Role</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Account Role</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -1206,11 +1206,11 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
               {(role === 'Parent' || role === 'Teacher') && (
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Country of Residence</label>
+                  <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Country of Residence</label>
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   >
                     {TEACHER_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
@@ -1223,7 +1223,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           {activeTab === 'register' && role === 'Teacher' && signupStep === 2 && (
             <div className="space-y-4 animate-fade-up">
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">WhatsApp Contact Number</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">WhatsApp Contact Number</label>
                 <div className="relative flex items-center">
                   <Phone className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
@@ -1232,13 +1232,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="e.g. +234 813 645 1607"
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Social / Professional Profiles — at least ONE is required</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Social / Professional Profiles — at least ONE is required</label>
                 <p className="text-[10px] text-brand-charcoal/50 mb-2">Add any active profiles you have. LinkedIn is welcome but not mandatory — Instagram, X, Facebook, TikTok or YouTube count too. Our vetting team checks that the profile is active and really yours.</p>
                 <div className="space-y-2">
                   <div className="relative flex items-center">
@@ -1248,7 +1248,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder="LinkedIn — https://linkedin.com/in/yourname (optional)"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
                     />
                   </div>
                   {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
@@ -1258,7 +1258,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       placeholder={`${n.label} profile URL (optional)`}
                       value={socialLinks[n.key] || ''}
                       onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
                     />
                   ))}
                 </div>
@@ -1271,7 +1271,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
             <div className="space-y-4 animate-fade-up">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Hourly Rate</label>
+                  <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Hourly Rate</label>
                   <div className="relative flex items-center">
                     <DollarSign className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
@@ -1280,13 +1280,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       min="1"
                       value={rate}
                       onChange={(e) => setRate(parseInt(e.target.value) || 0)}
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Years of Experience</label>
+                  <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Years of Experience</label>
                   <div className="relative flex items-center">
                     <Clock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
@@ -1297,17 +1297,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       value={yearsExperience}
                       onChange={(e) => setYearsExperience(e.target.value)}
                       placeholder="e.g. 5"
-                      className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Base Currency</label>
+                  <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Base Currency</label>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm h-[46px]"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm h-[46px]"
                   >
                     <option value="NGN">NGN (₦)</option>
                     <option value="USD">USD ($)</option>
@@ -1320,13 +1320,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Preferred Timezone</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Preferred Timezone</label>
                 <div className="relative flex items-center">
                   <Globe className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <select
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm appearance-none"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm appearance-none"
                   >
                     <option value="Africa/Lagos">West Africa Time (Lagos, UTC+1)</option>
                     <option value="Africa/Nairobi">East Africa Time (Nairobi, UTC+3)</option>
@@ -1339,7 +1339,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Preferred Classroom Link</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Preferred Classroom Link</label>
                 <div className="relative flex items-center">
                   <Link2 className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
@@ -1347,17 +1347,17 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="e.g. Google Meet or Zoom classroom url"
                     value={classroomLink}
                     onChange={(e) => setClassroomLink(e.target.value)}
-                    className="w-full bg-concept-mist/60 border border-black/10 rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-heading font-bold text-xs uppercase tracking-wider text-brand-charcoal/70 block mb-2">Classroom Recording Tool</label>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Classroom Recording Tool</label>
                 <select
                   value={recordingTool}
                   onChange={(e) => setRecordingTool(e.target.value)}
-                  className="w-full bg-concept-mist/60 border border-black/10 rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
+                  className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                 >
                   <option value="recordly.site">Recordly.site (Recommended)</option>
                   <option value="zoom-cloud">Zoom Cloud Native</option>
