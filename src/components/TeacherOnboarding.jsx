@@ -778,7 +778,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       ? 'border-[#111418] bg-[#111418] text-white font-bold pill-dot-on'
       : 'border-transparent bg-[#EEF4F8] text-concept-ink/70 hover:bg-[#DFEBF3]'
   }`;
-  const inputClass = "w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3.5 min-h-[52px] text-concept-ink focus:outline-none focus:border-[#0F6CA8] focus:bg-white text-sm";
+  const inputClass = "w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3.5 min-h-[52px] text-concept-ink focus:outline-none focus:border-[#104760] focus:bg-white text-sm";
   const labelClass = "font-heading font-bold text-sm text-[#111418] block mb-1.5";
 
   return (

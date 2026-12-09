@@ -224,7 +224,7 @@ export default function Marketplace({
                   </button>
                 </div>
               )}
-              <span className="bg-[#EAF6FC] text-[#0B5E94] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#BFE6F7] text-center shadow-xs">
+              <span className="bg-[#EAF6FC] text-[#104760] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#BFE6F7] text-center shadow-xs">
                 ★ Top Global Showcase
               </span>
             </div>
@@ -528,7 +528,7 @@ export default function Marketplace({
                       {(teacher.badges || []).map(badge => {
                         if (badge === 'badge-top-rated') {
                           return (
-                            <span key={badge} className="bg-[#EAF6FC] text-[#0B5E94] font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-[#BFE6F7] shadow-sm whitespace-nowrap">
+                            <span key={badge} className="bg-[#EAF6FC] text-[#104760] font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-[#BFE6F7] shadow-sm whitespace-nowrap">
                               ★ TOP RATED
                             </span>
                           );
