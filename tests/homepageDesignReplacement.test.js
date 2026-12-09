@@ -25,25 +25,34 @@ const stats = readSrc('src/components/HomeStatsBand.jsx');
 const tailwind = readSrc('tailwind.config.js');
 const { SUBJECT_GROUPS } = await import('../src/utils/subjectCatalogue.js');
 
-test('design replacement: kid palette tokens defined; concept tokens untouched for the rest of the site', () => {
-  // The child-friendly values chosen for the homepage body.
+test('design replacement: ALL palette families carry the unified two-colour values (9 Dec 2026)', () => {
+  // REWRITTEN 9 Dec 2026 (site unification, Emmanuel — two-colour
+  // discipline modelled on edx.org): the kid, concept and brand token
+  // families all resolve to the logo's own colours — black + sky
+  // blue #33A8DC on clean light neutrals. This replaces the 8 Dec
+  // pins (kid palette values; concept tokens "untouched") — the
+  // unification deliberately moves every family, dashboards
+  // included, through the shared token layer.
   for (const token of [
-    "violet: '#6D28F2'", // hero panel (concept violet lifted brighter/warmer)
-    "sun: '#FFD600'", // sunny-yellow primary CTA
-    "sky: '#2E9BFF'", // secondary buttons / tutor banner
-    "leaf: '#1FA84A'", // exam-prep card green
-    "coral: '#FF6B5E'", // playful accents
-    "plum: '#3B1D5E'", // dark sections — warm plum, not corporate navy
-    "cream: '#FFF9F0'", // warm cream canvas
-    "gold: '#FFB800'", // eyebrows + ticks on dark
-    "ink: '#2A2140'", // warm plum-ink on light
+    "violet: '#111418'", // hero panel — now black
+    "sun: '#33A8DC'", // primary CTA — logo blue (dark text)
+    "sky: '#33A8DC'", // tutor banner — logo blue
+    "leaf: '#0F6CA8'", // exam-prep panel — AA blue for white text
+    "coral: '#33A8DC'", // accents — logo blue
+    "plum: '#10161B'", // dark sections — near-black
+    "cream: '#F5F9FB'", // pale blue-grey canvas
+    "gold: '#33A8DC'", // ticks on dark — logo blue
+    "ink: '#1A1A1A'", // ink on light
   ]) {
     assert.ok(tailwind.includes(token), `kid palette token missing from tailwind config: ${token}`);
   }
-  // The concept palette still serves the header/footer and every
-  // dashboard (Phases 2–5) — its values must not move.
-  assert.ok(tailwind.includes("green: '#0B6B4F'"), 'concept green changed — dashboards depend on it');
-  assert.ok(tailwind.includes("deep: '#063F2E'"), 'concept deep changed — footer/dashboards depend on it');
+  assert.ok(tailwind.includes("green: '#0F6CA8'"), 'concept green must carry the unified AA blue');
+  assert.ok(tailwind.includes("deep: '#10161B'"), 'concept deep must carry the unified near-black');
+  // The retired palettes must not return: no kid rainbow, no concept
+  // green, no green/terracotta brand family, no burnt orange.
+  for (const retired of ['#6D28F2', '#FFD600', '#2E9BFF', '#1FA84A', '#FF6B5E', '#3B1D5E', '#FFF9F0', '#FFB800', '#2A2140', '#0B6B4F', '#063F2E', '#2E4036', '#CC5833', '#DC6733']) {
+    assert.ok(!tailwind.includes(retired), `retired palette value back in tailwind config: ${retired}`);
+  }
 });
 
 test('design replacement: hero is the violet panel with the homepage\u2019s own copy', () => {
@@ -94,7 +103,10 @@ test('design replacement: exam-prep pathway card states only the real model', ()
 test('design replacement: featured tutors wear the plum panel; TeacherCard and checklist stay honest', () => {
   assert.ok(grid.includes('bg-kid-plum'), 'featured-tutors plum panel missing');
   for (const line of [
-    'Approved tutors, honestly labelled',
+    // 9 Dec 2026: "honestly labelled" described the retired
+    // Application Incomplete label; under the display gate the true
+    // line is that only approved, complete tutors appear at all.
+    'Approved tutors only — every one completed the full application',
     'Money held in escrow until you confirm the lesson',
     'Your tutor can leave a written lesson report',
   ]) {
@@ -116,7 +128,11 @@ test('design replacement: stats band computes real figures and renders nothing w
 });
 
 test('design replacement: closing panels re-skinned, corrected copy verbatim', () => {
-  assert.ok(appJsx.includes('bg-kid-sky text-white rounded-[2rem]'), 'teacher panel must be the sky banner');
+  // 9 Dec 2026: the sky banner now carries DARK text — white on
+  // #33A8DC measures 2.70:1 and fails WCAG AA; #1A1A1A on it is
+  // 6.44:1. The panel is still the sky banner; only its text colour
+  // moved with the two-colour unification.
+  assert.ok(appJsx.includes('bg-kid-sky text-kid-ink rounded-[2rem]'), 'teacher panel must be the sky banner');
   assert.ok(appJsx.includes('bg-kid-plum text-white rounded-[2rem]'), 'parent panel must be the plum panel');
   assert.ok(appJsx.includes('85% of every lesson fee'), 'teacher panel must keep the real 85% share');
   assert.ok(!appJsx.includes('90% earnings'), 'concept earnings share carried over');

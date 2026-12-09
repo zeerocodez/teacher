@@ -26,7 +26,7 @@
 
 import { getApplicationProgress } from '../../src/utils/teacherApplication.js';
 import { sendTransactionalEmail, isMailConfigured } from '../services/email.js';
-import { isRelistedTeacher } from './relistCohort.js';
+
 
 export const DOC_REMINDER_COOLDOWN_DAYS = 7;
 export const DOC_REMINDER_SUBJECT = 'Complete your EduVistar teacher application';
@@ -107,11 +107,10 @@ function defaultSendDocReminder({ to, displayName, missingItems, teacher }) {
   const record = sendTransactionalEmail(to, DOC_REMINDER_SUBJECT, 'docs_incomplete', {
     displayName,
     missingItems,
-    // Gate override (7 Dec 2026): a relisted cohort teacher IS in the
-    // directory while they complete — the template must not tell them
-    // parents cannot find them. The flag rides the record, derived by
-    // the same cohort predicate the public gate uses.
-    relisted: isRelistedTeacher(teacher),
+    // (9 Dec 2026: the 7 Dec relist override is retired — an
+    // incomplete application is not publicly listed for ANY teacher,
+    // cohort included, so the template's single not-featured wording
+    // is true for every recipient and no relist flag rides along.)
   });
   return Boolean(record) && record.status !== 'not_sent_no_provider';
 }

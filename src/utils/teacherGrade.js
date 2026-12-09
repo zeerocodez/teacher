@@ -17,11 +17,12 @@
 //              Grade A stays the highest grade.
 //
 // A teacher whose application is incomplete holds NO grade (grade:
-// null). Featuring is a separate gate: an incomplete teacher is not
-// normally featured in the public directory — the one exception is
-// Emmanuel's 7 Dec 2026 relist cohort, publicly listed while they
-// complete and labelled Application Incomplete (the gate predicate
-// lives in server/lib/relistCohort.js). The grade is
+// null). Featuring follows the grade: an incomplete teacher is not
+// featured on any public surface. (Emmanuel's 7 Dec 2026 relist
+// cohort was the one exception — publicly listed while completing,
+// labelled Application Incomplete; he retired that override on
+// 9 Dec 2026 and public display is once again the derived grade
+// alone.) The grade is
 // DERIVED from facts on the record — the staged application's stored
 // data (src/utils/teacherApplication.js) and the server's own Academy
 // completion state. No admin-set tier, badge or flag can stand in for

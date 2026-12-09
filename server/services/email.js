@@ -591,24 +591,18 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     `);
   } else if (templateName === 'docs_incomplete') {
     const missingItems = Array.isArray(templateData.missingItems) ? templateData.missingItems : [];
-    // Gate override (7 Dec 2026): a relisted re-registration-cohort
-    // teacher is listed in the directory WHILE they complete, so the
-    // not-featured wording would be false for them. The relisted
-    // variant states their real standing: listed, no grade yet, the
-    // outstanding checklist visible on their public profile.
-    const relisted = templateData.relisted === true;
-    body = relisted
-      ? `Hello ${templateData.displayName},\n\nYour EduVistar teacher application is not complete yet. Your profile is listed in the directory while you finish it, but it shows your application as incomplete and you do not hold a grade yet — parents see exactly what is still outstanding.\n\nStill outstanding in your application:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place and your application is approved, you become Grade B — Verified Teacher. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your application: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`
-      : `Hello ${templateData.displayName},\n\nYour EduVistar teacher application is not complete yet, so you are not featured in the directory and parents cannot find you.\n\nStill outstanding in your application:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place and your application is approved, you become Grade B — Verified Teacher, and your listing goes live. Parents see your grade, and the checklist behind it, on your public profile.\n\nComplete your application: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
+    // One standing, true for every recipient (gate reversal, 9 Dec
+    // 2026): an incomplete application is not publicly listed — the
+    // 7 Dec relist variant that told cohort teachers they were listed
+    // while completing was retired with the override itself.
+    body = `Hello ${templateData.displayName},\n\nYour EduVistar teacher application is not complete yet, so you are not featured in the directory and parents cannot find you.\n\nStill outstanding in your application:\n${missingItems.map(item => `- ${item}`).join('\n')}\n\nOnce everything above is in place and your application is approved, you become Grade B — Verified Teacher, and your listing goes live. Parents see your grade on your public profile.\n\nComplete your application: ${APP_URL}/dashboard\n\nWarm regards,\nThe EduVistar Team`;
     htmlBody = getHtmlWrapper(subject, `
       <div style="text-align: center; margin-bottom: 25px;">
         <span class="badge" style="letter-spacing: 1px; text-transform: uppercase;">Teacher Profile</span>
       </div>
       <h2 style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 24px; color: #2E4036; margin-top: 0; line-height: 1.3; font-weight: bold;">Your teacher profile is not complete yet.</h2>
       <p>Hello <strong>${templateData.displayName}</strong>,</p>
-      ${relisted
-        ? `<p>Your EduVistar teacher application is <strong>not complete yet</strong>. Your profile is listed in the directory while you finish it, but it shows your application as incomplete and you do not hold a grade yet — parents see exactly what is still outstanding:</p>`
-        : `<p>Your EduVistar teacher application is <strong>not complete yet</strong>, so you are not featured in the directory — because some sections of your application are still outstanding:</p>`}
+      <p>Your EduVistar teacher application is <strong>not complete yet</strong>, so you are not featured in the directory — because some sections of your application are still outstanding:</p>
       <div style="background-color: #F9F8F6; border: 1px solid rgba(46,64,54,0.08); border-radius: 16px; padding: 20px; margin: 25px 0;">
         <h3 style="color: #2E4036; font-size: 15px; margin-top: 0; font-weight: bold;">Still outstanding on your profile:</h3>
         <ul style="padding-left: 20px; margin: 0; color: #1A1A1A; line-height: 1.6;">
@@ -616,9 +610,7 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
         </ul>
       </div>
       <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
-        ${relisted
-          ? `Once everything above is in place and your application is approved, you become Grade B — Verified Teacher. Parents see your grade, and the checklist behind it, on your public profile.`
-          : `Once everything above is in place and your application is approved, you become Grade B — Verified Teacher, and your listing goes live. Parents see your grade, and the checklist behind it, on your public profile.`}
+        Once everything above is in place and your application is approved, you become Grade B — Verified Teacher, and your listing goes live. Parents see your grade on your public profile.
       </p>
       <div style="text-align: center;">
         <a class="button" href="${APP_URL}/dashboard">Complete Your Profile</a>

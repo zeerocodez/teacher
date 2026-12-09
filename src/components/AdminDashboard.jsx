@@ -1698,6 +1698,39 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   };
 
   // Vetting & Tier Decision Flow logic
+  // Public visibility toggle (Emmanuel, 9 Dec 2026): hide is a manual
+  // VETO over the automatic display rule (derived Grade B/A + approved);
+  // show removes only the veto — it never forces an incomplete or
+  // unapproved teacher into public view. The endpoint answers with the
+  // effective public state, and the card re-renders from local state.
+  const handleToggleVisibility = async (teacher) => {
+    const teacherId = teacher.uid || teacher.id;
+    const nextHidden = teacher.hiddenByAdmin !== true;
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${teacherId}/visibility`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ hidden: nextHidden })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        triggerToast(`Failed: ${data.error || 'Could not update visibility'}`);
+        return;
+      }
+      setApplications(prev => prev.map(a => (
+        (a.uid === teacherId || a.id === teacherId)
+          ? { ...a, hiddenByAdmin: data.hiddenByAdmin === true }
+          : a
+      )));
+      triggerToast(data.hiddenByAdmin
+        ? `${teacher.name} is now hidden from parents.`
+        : `${teacher.name} is back under the automatic display rule.`);
+    } catch (err) {
+      console.error('Visibility toggle error:', err);
+      triggerToast('Could not update visibility — please try again.');
+    }
+  };
+
   const handleRespond = async (teacherUid, action, notes = '') => {
     if (action === 'Reject' && !notes) {
       setShowRejectModal(true);
@@ -4203,6 +4236,31 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 }`}
                               >
                                 {isSuspended ? 'Activate' : 'Suspend'}
+                              </button>
+                            </div>
+
+                            {/* Public visibility (Emmanuel, 9 Dec 2026):
+                                hide is a manual veto over the automatic
+                                rule (Grade B/A + approved); show removes
+                                only the veto — it never displays an
+                                incomplete or unapproved teacher. */}
+                            <div className="flex items-center justify-between gap-3 pt-1">
+                              <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-concept-deep">
+                                {teacher.hiddenByAdmin
+                                  ? '🚫 Hidden by admin'
+                                  : (teacherGrade && !isPending && !isSuspended)
+                                    ? '👁 Publicly visible'
+                                    : '👁 Not public — automatic gate'}
+                              </span>
+                              <button
+                                onClick={() => handleToggleVisibility(teacher)}
+                                className={`px-3 py-1.5 rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider border ${
+                                  teacher.hiddenByAdmin
+                                    ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                                    : 'border-rose-200 text-rose-600 hover:bg-rose-50'
+                                }`}
+                              >
+                                {teacher.hiddenByAdmin ? 'Show' : 'Hide'}
                               </button>
                             </div>
 

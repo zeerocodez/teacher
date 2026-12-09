@@ -15,7 +15,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
 
   const g = getTeacherGrade(tutor);
   const criteria = Object.fromEntries(g.criteria.map(c => [c.key, c.met]));
-  const badgeFor = (met) => (met ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
+  const badgeFor = (met) => (met ? 'bg-[#EAF6FC] text-[#0B5E94]' : 'bg-stone-100 text-stone-600');
   const statusFor = (met, okText) => (met ? okText : 'Not yet');
 
   const trustTiers = [
@@ -54,7 +54,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
         </button>
 
         <div className="text-center mb-6">
-          <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-emerald-200 shadow-xs">
+          <div className="w-14 h-14 bg-[#EAF6FC] text-[#0F6CA8] rounded-2xl flex items-center justify-center mx-auto mb-3 border border-[#BFE6F7] shadow-xs">
             <ShieldCheck className="w-7 h-7" />
           </div>
           <span className="font-mono text-2xs uppercase tracking-widest text-brand-clay font-bold block mb-1">
@@ -75,7 +75,7 @@ export default function TrustShieldModal({ isOpen, onClose, tutor }) {
               <div key={idx} className="bg-white border border-brand-moss/10 rounded-2xl p-3.5 space-y-1 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className={`p-1.5 rounded-lg ${tier.met ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-moss/5 text-brand-charcoal/60'}`}>
+                    <div className={`p-1.5 rounded-lg ${tier.met ? 'bg-[#EAF6FC] text-[#0F6CA8]' : 'bg-brand-moss/5 text-brand-charcoal/60'}`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <span className="font-heading font-bold text-xs text-brand-moss">{tier.title}</span>

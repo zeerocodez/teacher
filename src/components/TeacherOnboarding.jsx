@@ -768,13 +768,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     }
   };
 
+  // Form pattern (Emmanuel, 9 Dec 2026 — the fintech reference form,
+  // inside the two-colour system): soft-filled inputs on the pale
+  // blue-grey fill with no harsh border, bold black labels, and
+  // choice pills whose SELECTED state is a solid black fill with
+  // white text and the logo-blue indicator dot (.pill-dot-on).
   const chipClass = (active) => `min-h-[44px] py-2.5 px-4 rounded-xl border font-sans text-xs inline-flex items-center transition-all duration-300 ${
     active
-      ? 'border-concept-green bg-concept-gold/5 text-concept-ink font-bold'
-      : 'border-concept-deep/10 bg-white text-concept-ink/70 hover:border-concept-deep/20'
+      ? 'border-[#111418] bg-[#111418] text-white font-bold pill-dot-on'
+      : 'border-transparent bg-[#EEF4F8] text-concept-ink/70 hover:bg-[#DFEBF3]'
   }`;
-  const inputClass = "w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm";
-  const labelClass = "font-heading font-bold text-xs uppercase tracking-wider text-concept-deep block mb-2";
+  const inputClass = "w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3.5 min-h-[52px] text-concept-ink focus:outline-none focus:border-[#0F6CA8] focus:bg-white text-sm";
+  const labelClass = "font-heading font-bold text-sm text-[#111418] block mb-1.5";
 
   return (
     <section className="relative py-28 px-6 md:px-16 lg:px-24 bg-concept-mist min-h-screen flex items-center justify-center">
@@ -821,6 +826,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             })}
           </div>
         </div>
+
+        {/* Required-fields note (form pattern, 9 Dec 2026): every
+            field in this application is required unless its label
+            says optional — stated once here rather than asterisked
+            per field, with the pattern's blue asterisk as the mark. */}
+        <p className="font-sans text-[11px] text-[#5A7184] mb-6">
+          <span className="req-star" aria-hidden="true">*</span> Every field is required unless marked optional.
+        </p>
 
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-xs py-3 px-4 rounded-xl mb-6 font-mono">
@@ -878,7 +891,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                      className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-8 pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-mono"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-8 pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-mono"
                       placeholder="adebayo-maths"
                     />
                   </div>
@@ -992,7 +1005,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   Choose how you wish to deliver lessons. If you do not choose in-person home tutoring, you will not be matched for home visits.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-concept-gold/5 border-concept-green' : 'bg-white border-concept-deep/10'}`}>
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('online') ? 'bg-[#111418] border-[#111418]' : 'bg-[#EEF4F8] border-transparent'}`}>
                     <input
                       type="checkbox"
                       checked={lessonModes.includes('online')}
@@ -1003,15 +1016,15 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                           setLessonModes(prev => prev.filter(m => m !== 'online'));
                         }
                       }}
-                      className="mt-0.5 accent-concept-gold"
+                      className="mt-0.5 accent-[#33A8DC]"
                     />
                     <div>
-                      <span className="font-heading font-bold text-xs text-concept-deep block">💻 Online Virtual Classes</span>
-                      <span className="text-[10px] text-concept-ink/65 block mt-0.5">Live 1-on-1 video lessons via EduVistar Classroom / Zoom for students globally.</span>
+                      <span className={`font-heading font-bold text-xs block ${lessonModes.includes('online') ? 'text-white' : 'text-concept-deep'}`}>💻 Online Virtual Classes</span>
+                      <span className={`text-[10px] block mt-0.5 ${lessonModes.includes('online') ? 'text-white/70' : 'text-concept-ink/65'}`}>Live 1-on-1 video lessons via EduVistar Classroom / Zoom for students globally.</span>
                     </div>
                   </label>
 
-                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-concept-gold/5 border-concept-green' : 'bg-white border-concept-deep/10'}`}>
+                  <label className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${lessonModes.includes('home') ? 'bg-[#111418] border-[#111418]' : 'bg-[#EEF4F8] border-transparent'}`}>
                     <input
                       type="checkbox"
                       checked={lessonModes.includes('home')}
@@ -1022,11 +1035,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                           setLessonModes(prev => prev.filter(m => m !== 'home'));
                         }
                       }}
-                      className="mt-0.5 accent-concept-gold"
+                      className="mt-0.5 accent-[#33A8DC]"
                     />
                     <div>
-                      <span className="font-heading font-bold text-xs text-concept-deep block">🏡 In-Person Home Tutoring</span>
-                      <span className="text-[10px] text-concept-ink/65 block mt-0.5">Physical visits to student residences in your local city.</span>
+                      <span className={`font-heading font-bold text-xs block ${lessonModes.includes('home') ? 'text-white' : 'text-concept-deep'}`}>🏡 In-Person Home Tutoring</span>
+                      <span className={`text-[10px] block mt-0.5 ${lessonModes.includes('home') ? 'text-white/70' : 'text-concept-ink/65'}`}>Physical visits to student residences in your local city.</span>
                     </div>
                   </label>
                 </div>
@@ -1166,7 +1179,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Describe your qualifications, teaching methodology, and tutoring experiences..."
-                  className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-28 resize-none text-sm leading-relaxed"
+                  className="w-full bg-[#EEF4F8] border border-transparent rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-28 resize-none text-sm leading-relaxed"
                 />
                 <div className="flex items-center justify-between mt-1.5">
                   <span className="font-sans text-[11px] text-concept-ink/55">
@@ -1198,7 +1211,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     required
                     value={rate}
                     onChange={(e) => setRate(e.target.value)}
-                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
                   />
                   <span className="absolute right-4 font-sans text-2xs text-concept-ink/50">/ hour</span>
                 </div>
@@ -1220,7 +1233,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     value={rateUsd}
                     onChange={(e) => setRateUsd(e.target.value)}
                     placeholder="e.g. 20"
-                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-[5.5rem] pr-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm font-bold"
                   />
                   <span className="absolute right-4 font-sans text-2xs text-concept-ink/50">/ hour</span>
                 </div>
@@ -1253,8 +1266,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                                 onClick={() => toggleSlot(day, hour)}
                                 className={`py-1.5 px-3 rounded-lg border text-[10px] font-mono tracking-tight transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] ${
                                   isSelected
-                                    ? 'bg-concept-green text-white border-concept-green font-bold shadow-sm'
-                                    : 'bg-white border-concept-deep/10 text-concept-ink/70 hover:border-concept-deep/30'
+                                    ? 'bg-[#111418] text-white border-[#111418] font-bold shadow-sm'
+                                    : 'bg-[#EEF4F8] border-transparent text-concept-ink/70 hover:border-[#111418]/30'
                                 }`}
                               >
                                 {hour}
@@ -1368,7 +1381,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     placeholder="Other subject (e.g. Tech Skills)"
                     value={customSubjectInput}
                     onChange={(e) => setCustomSubjectInput(e.target.value)}
-                    className="flex-1 bg-concept-mist/30 border border-concept-deep/10 rounded-xl px-3 py-2 text-xs text-concept-ink focus:outline-none focus:border-concept-green"
+                    className="flex-1 bg-[#EEF4F8] border border-transparent rounded-xl px-3 py-2 text-xs text-concept-ink focus:outline-none focus:border-concept-green"
                   />
                   <button
                     type="button"
@@ -1466,7 +1479,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   value={interviewAnswer}
                   onChange={(e) => setInterviewAnswer(e.target.value.slice(0, MAX_INTERVIEW_ANSWER_CHARS))}
                   placeholder="Write your answer here — your story, in your own words…"
-                  className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-36 resize-none text-sm leading-relaxed mt-3"
+                  className="w-full bg-[#EEF4F8] border border-transparent rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-36 resize-none text-sm leading-relaxed mt-3"
                 />
                 <div className="flex items-center justify-between mt-1.5">
                   <span className="font-sans text-[11px] text-concept-ink/55">
@@ -1487,14 +1500,14 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   Record your video, then either upload it to YouTube and paste the link, or upload the video file directly here — whichever is easier. Either way, it must be within 2 minutes.
                 </p>
                 <div className="relative flex items-center">
-                  <span className="font-sans font-bold text-[10px] uppercase text-concept-ink/40 bg-concept-mist/30 border border-concept-deep/10 px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
+                  <span className="font-sans font-bold text-[10px] uppercase text-concept-ink/40 bg-[#EEF4F8] border border-transparent px-3 py-3 rounded-l-xl border-r-0">YouTube</span>
                   <input
                     type="url"
                     placeholder="https://www.youtube.com/watch?v=…"
                     value={introVideoYoutubeUrl}
                     onChange={(e) => setIntroVideoYoutubeUrl(e.target.value)}
                     aria-invalid={youtubeInvalid}
-                    className="w-full bg-concept-mist/30 border border-concept-deep/10 rounded-r-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm"
+                    className="w-full bg-[#EEF4F8] border border-transparent rounded-r-xl px-4 py-3 text-concept-ink focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
                 {youtubeInvalid && (

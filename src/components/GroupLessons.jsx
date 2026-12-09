@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { X, Users, Calendar, Clock, CheckCircle2, Shield } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
-import { TeacherGradeBadge } from './TeacherGradeBadge';
 import { levelLabel, GRADE_LEVEL_GROUPS } from '../utils/gradeLevels';
 import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { BUNDLE_TIERS, discountedSessionCost } from '../utils/bundlePackages';
@@ -52,7 +51,7 @@ export function GroupClassCard({ gc, onBook }) {
       <div className="p-5 flex flex-col gap-2.5 flex-1">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-heading font-bold text-base text-concept-ink leading-snug">{teacher.name}</h3>
-          {gc.teacher && <TeacherGradeBadge teacher={gc.teacher} showWhy={false} size="sm" />}
+          {/* No grade badge on parent surfaces (9 Dec 2026). */}
         </div>
         <p className="font-sans text-xs text-concept-ink/70">
           <b className="text-concept-ink">{gc.subject}</b> · {levelLabel(gc.level)}

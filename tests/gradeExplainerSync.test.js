@@ -66,15 +66,19 @@ test('no contradicting grade criteria text outside teacherGrade.js', () => {
   }
 });
 
-// ---------- every explainer surface renders from GRADE_EXPLAINER ----------
-test('TutorDirectory imports GRADE_EXPLAINER and builds its grade filter from it', () => {
+// ---------- the directory carries NO grade filter (9 Dec 2026) ----------
+test('TutorDirectory has no parent-facing grade filter; the canonical module keeps GRADE_EXPLAINER', () => {
+  // REWRITTEN 9 Dec 2026 (Emmanuel): parents see none of the grading
+  // machinery — the directory's "Teacher Grade" filter is gone, and
+  // with it the directory's GRADE_EXPLAINER import. The canonical
+  // data still lives in the shared module for teacher/admin
+  // surfaces. (This replaces the pin that required the filter.)
   const dir = readSrc('src/components/TutorDirectory.jsx');
-  assert.ok(
-    dir.includes("import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade'"),
-    'TutorDirectory must import GRADE_EXPLAINER from the canonical module'
-  );
-  assert.ok(dir.includes('GRADE_EXPLAINER.map'), 'grade filter options must be built from GRADE_EXPLAINER');
+  assert.ok(!dir.includes('GRADE_EXPLAINER'), 'TutorDirectory must not import or render GRADE_EXPLAINER');
+  assert.ok(!dir.includes('All Grades'), 'the grade filter control must not return');
   assert.ok(!dir.includes('★ Grade A — Elite Verified</option>'), 'hand-written grade option labels must not return');
+  const shared = readSrc('src/utils/teacherGrade.js');
+  assert.ok(shared.includes('GRADE_EXPLAINER'), 'the canonical explainer data stays in the shared module');
 });
 
 test('HowGradesWork (TeacherGradeBadge) renders GRADE_EXPLAINER, not hand-written text', () => {
@@ -95,41 +99,48 @@ test('homepage grade section removed (3 Dec 2026): App.jsx no longer renders GRA
   assert.ok(!app.includes('Every tutor has a grade'), 'removed homepage grade explainer headline is back');
 });
 
-// ---------- homepage shows the explainer once, not twice ----------
-test('homepage suppresses the directory copy of the explainer; dashboard keeps it', () => {
-  // Homepage scale redesign (owner directive): the homepage no longer
-  // embeds TutorDirectory — it renders TutorShowcase, which carries no
-  // grades explainer at all. (Updated 3 Dec 2026: the homepage's own
-  // grade section was also removed, so the homepage now carries no
-  // explainer copy at all.) The standalone directory view and the
-  // parent dashboard keep the directory's explainer at its default ON.
-  // — UPDATED 4 Dec 2026 (italki-pattern redesign): the homepage now
-  // renders HomeTutorGrid instead of the showcase; the grid likewise
-  // carries no grades explainer (its cards carry the grade badge and
-  // the profile carries the checklist), so the suppression guarantee
-  // is unchanged in substance.
+// ---------- no parent-facing surface renders the explainer ----------
+test('no parent-facing surface renders the grades explainer (9 Dec 2026)', () => {
+  // REWRITTEN 9 Dec 2026 (Emmanuel: "remove the application incomplete
+  // and why this grade. It is not necessary for parents to see."):
+  // the "why this grade" explainer no longer renders on ANY
+  // parent-facing surface — not the homepage, not the directory, not
+  // the parent dashboard that embeds the directory. Parents see the
+  // grade badge as a positive signal only. The canonical explainer
+  // component still exists in TeacherGradeBadge.jsx for
+  // teacher/admin contexts (pinned above). This replaces the earlier
+  // pins that kept the directory's explainer ON by default and had
+  // the dashboard keep it.
   const app = readSrc('src/App.jsx');
   assert.ok(app.includes('<HomeTutorGrid'), 'homepage must render the live tutor grid');
   const homeGrid = readSrc('src/components/HomeTutorGrid.jsx');
   assert.ok(
     !homeGrid.includes('HowGradesWork'),
-    'the homepage grid must not render a second grades explainer'
+    'the homepage grid must not render the grades explainer'
   );
   const showcase = readSrc('src/components/TutorShowcase.jsx');
   assert.ok(
     !showcase.includes('HowGradesWork'),
-    'the showcase must not render a second grades explainer on the homepage'
+    'the showcase must not render the grades explainer on the homepage'
   );
   const dir = readSrc('src/components/TutorDirectory.jsx');
-  assert.ok(dir.includes('showGradesExplainer = true'), 'TutorDirectory must default the explainer ON');
   assert.ok(
-    dir.includes('{showGradesExplainer && ('),
-    'the HowGradesWork block must be gated on showGradesExplainer'
+    !dir.includes('HowGradesWork'),
+    'the directory must not render the grades explainer to parents'
+  );
+  assert.ok(
+    !dir.includes('showGradesExplainer'),
+    'the explainer toggle is gone with the explainer itself'
   );
   const dash = readSrc('src/components/ParentDashboard.jsx');
   assert.ok(
-    !dash.includes('showGradesExplainer={false}'),
-    'ParentDashboard has no other grade explainer, so it must keep the directory one'
+    !dash.includes('HowGradesWork'),
+    'the parent dashboard must not render the grades explainer either'
+  );
+  const profile = readSrc('src/components/TeacherPublicProfile.jsx');
+  assert.ok(
+    !profile.includes('HowGradesWork') && !profile.includes('GradeCriteriaList'),
+    'the public profile must not render the explainer or the criteria checklist'
   );
 });
 

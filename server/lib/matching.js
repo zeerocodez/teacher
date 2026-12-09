@@ -244,9 +244,11 @@ export function matchTutorsForRequest(request, teachers, { limit = 5 } = {}) {
     if (taughtList.length > 0) reasons.push(`Teaches ${taughtList.slice(0, 3).join(', ')}`);
     else if (matchedSubjects.length > 0) reasons.push(`Curriculum fit for ${matchedSubjects.map(r => r.subject).slice(0, 2).join(', ')}`);
     reasons.push(gradeInfo.label);
-    // The featuring claim must track the real gate (7 Dec 2026): a
-    // relisted cohort teacher IS featured publicly while incomplete,
-    // so only a teacher the gate actually keeps out gets that wording.
+    // The featuring claim must track the real gate (reversal, 9 Dec
+    // 2026): public display follows the derived grade alone, so an
+    // incomplete teacher — relisted cohort included — is NOT featured
+    // publicly. isPubliclyListable carries the gate, so the wording
+    // can never claim a listing the gate does not grant.
     if (provisional) reasons.push(isPubliclyListable(teacher)
       ? 'Application incomplete — listed publicly as Application Incomplete, review before assigning'
       : 'Application incomplete — not featured publicly, review before assigning');

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Search, ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
 import HomePhoto from './HomePhoto';
-import TrustShieldModal from './TrustShieldModal';
+
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 import { useFxRates } from '../utils/useFxRates';
 import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from '../utils/homeLevels';
@@ -140,7 +140,7 @@ export default function HomeTutorGrid({
   // other set reads as "Any price" rather than a mismatched band.
   const priceTiers = viewerInternational ? PRICE_TIERS_USD : PRICE_TIERS;
   const effectivePriceTier = priceTiers.some(t => t.id === priceFilter) ? priceFilter : 'All';
-  const [trustModalTutor, setTrustModalTutor] = useState(null);
+
   // Live FX: the cards' indicative equivalents re-derive from the
   // server's resolved rates when they land (the fetch-time value on
   // each record is the constant fallback, so nothing waits on this).
@@ -193,6 +193,25 @@ export default function HomeTutorGrid({
           rating: (t.rating != null && Number.isFinite(Number(t.rating))) ? Number(t.rating) : null,
           reviewsCount: t.reviewsCount || 0,
         }));
+      // Top Rated, folded into the featured row (SabiTeach adoption,
+      // 9 Dec 2026): with no filters active, teachers with REAL
+      // reviews lead the row — rating first, then review count —
+      // ahead of unrated teachers, whose relative order is
+      // untouched. A separate "Top Rated" section was considered
+      // and rejected for now: at ship time only one publicly
+      // displayed teacher has any reviews, so the section would
+      // hold a single card. When more teachers carry reviews this
+      // ordering already surfaces them; revisit the section then.
+      if (subjectFilter === 'All' && levelFilter === 'All' && classFilter === 'All') {
+        const rated = records.filter(t => t.rating != null && t.reviewsCount > 0);
+        if (rated.length > 0) {
+          const ratedIds = new Set(rated.map(t => t.id));
+          rated.sort((a, b) => (b.rating - a.rating) || (b.reviewsCount - a.reviewsCount));
+          const unrated = records.filter(t => !ratedIds.has(t.id));
+          records.length = 0;
+          records.push(...rated, ...unrated);
+        }
+      }
       setTotal(Number.isFinite(Number(data?.total)) ? Number(data.total) : 0);
       setPage(pageNum);
       setTutors(prev => {
@@ -278,7 +297,7 @@ export default function HomeTutorGrid({
               <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
                 <CheckCircle2 className="h-5 w-5 text-kid-gold" />
               </span>
-              <span>Approved tutors, honestly labelled</span>
+              <span>Approved tutors only — every one completed the full application</span>
             </li>
             <li className="flex items-start gap-2.5 text-left">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
@@ -451,7 +470,6 @@ export default function HomeTutorGrid({
                   onBookClick={onBookClick}
                   onTeacherSelect={onTeacherSelect}
                   onWatchVideo={onWatchVideo}
-                  onTrustClick={setTrustModalTutor}
                   viewerInternational={viewerInternational}
                 />
               </div>
@@ -482,7 +500,7 @@ export default function HomeTutorGrid({
             <button
               type="button"
               onClick={onViewAll}
-              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-kid-sky text-white px-8 py-4 rounded-full shadow-lg inline-flex items-center justify-center gap-2 hover:bg-kid-sky-deep cursor-pointer"
+              className="btn-magnetic group min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-kid-sky text-kid-ink px-8 py-4 rounded-full shadow-lg inline-flex items-center justify-center gap-2 hover:bg-white cursor-pointer"
             >
               <span>View All Tutors</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -540,13 +558,7 @@ export default function HomeTutorGrid({
         )}
       </div>
 
-      {trustModalTutor && (
-        <TrustShieldModal
-          isOpen={!!trustModalTutor}
-          onClose={() => setTrustModalTutor(null)}
-          tutor={trustModalTutor}
-        />
-      )}
+      {/* No Trust Shield modal on parent surfaces (9 Dec 2026). */}
     </section>
   );
 }

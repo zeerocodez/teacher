@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
-import TrustShieldModal from './TrustShieldModal';
+
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 import { useFxRates } from '../utils/useFxRates';
 
@@ -30,7 +30,7 @@ export default function TutorShowcase({
   const [total, setTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
-  const [trustModalTutor, setTrustModalTutor] = useState(null);
+
   // Live FX: equivalents re-derive from the server's resolved rates
   // when they land, from the RAW rate only (rawRate below) — never
   // from the display default. Until then the fetch-time equivalent
@@ -189,7 +189,6 @@ export default function TutorShowcase({
                 onBookClick={onBookClick}
                 onTeacherSelect={onTeacherSelect}
                 onWatchVideo={onWatchVideo}
-                onTrustClick={setTrustModalTutor}
               />
             ))}
           </div>
@@ -237,13 +236,7 @@ export default function TutorShowcase({
         </a>
       </div>
 
-      {trustModalTutor && (
-        <TrustShieldModal
-          isOpen={!!trustModalTutor}
-          onClose={() => setTrustModalTutor(null)}
-          tutor={trustModalTutor}
-        />
-      )}
+      {/* No Trust Shield modal on parent surfaces (9 Dec 2026). */}
 
     </section>
   );

@@ -19,12 +19,13 @@ import {
   Laptop,
   MapPin,
   Sparkles,
-  GraduationCap
+  GraduationCap,
+  Languages
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, getInitials } from '../utils/avatar';
 import ScrollSliderRow from './ScrollSliderRow';
 import { getDirectoryFilters, saveDirectoryFilters } from '../utils/continuity';
-import { getTeacherGrade, GRADE_EXPLAINER } from '../utils/teacherGrade';
+import { getTeacherGrade } from '../utils/teacherGrade';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { getTeacherQualificationLine } from '../utils/teacherQualification';
@@ -32,8 +33,6 @@ import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import { EXAM_BODIES } from '../utils/teacherApplication';
 import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
 import { requestLevelForStage } from '../utils/goals';
-import { TeacherGradeBadge, HowGradesWork } from './TeacherGradeBadge';
-import TrustShieldModal from './TrustShieldModal';
 import { GroupClassesSection } from './GroupLessons';
 import { teacherRateUsdMinor, effectiveRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
 import { useFxRates } from '../utils/useFxRates';
@@ -49,7 +48,6 @@ export default function TutorDirectory({
   onWatchVideo,
   onRequestTutor,
   isNested = false,
-  showGradesExplainer = true,
   // Goal-first entry (Phase 6): a homepage goal card hands the
   // directory a one-shot seed — { subject } or { stage }, an optional
   // requestLevel for the empty state's request-a-tutor routing, and a
@@ -93,6 +91,7 @@ export default function TutorDirectory({
   const [searchQuery, setSearchQuery] = useState(() => savedFilters?.searchQuery ?? '');
   const [selectedMode, setSelectedMode] = useState(() => savedFilters?.selectedMode ?? 'all'); // 'all' | 'home' | 'online'
   const [selectedCity, setSelectedCity] = useState(() => savedFilters?.selectedCity ?? 'All'); // 'All' | 'Lagos_Island' | 'Lagos_Mainland' | 'Abuja' | 'PortHarcourt' | 'Online'
+  const [selectedLanguage, setSelectedLanguage] = useState(() => savedFilters?.selectedLanguage ?? 'All'); // 'All' | a language the listed teachers declare
   const [selectedStage, setSelectedStage] = useState(() => savedFilters?.selectedStage ?? 'All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
   const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
   // Exam-body filter (7 Dec 2026): a SEPARATE axis from subjects — the
@@ -107,7 +106,6 @@ export default function TutorDirectory({
   const [sortBy, setSortBy] = useState(() => savedFilters?.sortBy ?? 'recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
   const [viewMode, setViewMode] = useState(() => savedFilters?.viewMode ?? 'grid'); // 'grid' | 'list'
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
-  const [trustModalTutor, setTrustModalTutor] = useState(null);
 
   // Goal seed application: each seed identity applies exactly once —
   // the filter set resets to defaults, then the goal's subject or
@@ -242,11 +240,11 @@ export default function TutorDirectory({
     saveDirectoryFilters({
       searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy, viewMode,
-      selectedAvailability,
+      selectedAvailability, selectedLanguage,
     }, directoryPage);
   }, [searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy,
-      viewMode, directoryPage, selectedAvailability]);
+      viewMode, directoryPage, selectedAvailability, selectedLanguage]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchQuery), 350);
@@ -276,7 +274,7 @@ export default function TutorDirectory({
   const directoryFilterKey = JSON.stringify([
     debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody,
     selectedExperience, selectedGrade, effectiveRateTier, debouncedMaxRate, sortBy,
-    selectedAvailability.join(','), viewerInternational
+    selectedAvailability.join(','), viewerInternational, selectedLanguage
   ]);
 
   useEffect(() => {
@@ -303,6 +301,7 @@ export default function TutorDirectory({
         if (selectedExamBody !== 'All') params.set('examBody', selectedExamBody);
         if (selectedMode !== 'all') params.set('mode', selectedMode);
         if (selectedCity !== 'All') params.set('city', selectedCity);
+        if (selectedLanguage !== 'All') params.set('language', selectedLanguage);
         if (selectedStage !== 'All') params.set('stage', selectedStage);
         if (selectedExperience !== 'All') params.set('experience', selectedExperience);
         if (selectedGrade !== 'All') params.set('grade', selectedGrade);
@@ -431,6 +430,18 @@ export default function TutorDirectory({
   }, [availableSubjects]);
 
   // Filtering and Sorting Pipeline
+  // Language options: the distinct languages the listed teachers
+  // declare on their own records (never a hardcoded list — a language
+  // nobody teaches in must not appear).
+  const languageOptions = useMemo(() => {
+    const set = new Set();
+    (Array.isArray(teachers) ? teachers : []).forEach(t => {
+      const langs = Array.isArray(t?.languages) ? t.languages : (t?.languages ? [t.languages] : []);
+      langs.forEach(l => { const v = String(l || '').trim(); if (v) set.add(v); });
+    });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [teachers]);
+
   const filteredAndSortedTutors = useMemo(() => {
     // Server-paginated mode: the server already applied every filter and
     // the sort before slicing this page — render the page as delivered.
@@ -489,6 +500,17 @@ export default function TutorDirectory({
           return t.online !== false || cities.includes('online');
         }
         return true;
+      });
+    }
+
+    // 0.75. Filter by declared language (SabiTeach adoption, 9 Dec
+    // 2026): the record's own languages array, matched exactly
+    // (case-insensitive) — the same semantics the server applies.
+    if (selectedLanguage !== 'All') {
+      const wanted = selectedLanguage.trim().toLowerCase();
+      list = list.filter(t => {
+        const langs = Array.isArray(t.languages) ? t.languages : (t.languages ? [t.languages] : []);
+        return langs.some(l => String(l).trim().toLowerCase() === wanted);
       });
     }
 
@@ -620,7 +642,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, fx]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, selectedLanguage, fx]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -638,7 +660,7 @@ export default function TutorDirectory({
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExamBody !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0;
+  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExamBody !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0 || selectedLanguage !== 'All';
 
   return (
     <section id="directory" className={`${isNested ? '' : 'bg-white'} scroll-mt-24`}>
@@ -658,10 +680,10 @@ export default function TutorDirectory({
             DATABASE REGISTRY
           </span>
           <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
-            Tutor Directory — Grades in the Open
+            Tutor Directory
           </h2>
           <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
-            Other platforms say "verified". We show you the checklist: every tutor here completed the full application — the staged questions, a written interview answer and an intro video — and carries a public grade: Grade B, or Grade A for teachers who also completed the EduVistar Academy course. Every lesson is paid through escrow, released only after the lesson happens.
+            Every tutor here completed the full application — the staged questions, a written interview answer and an intro video. Every lesson is paid through escrow, released only after the lesson happens.
           </p>
         </div>
 
@@ -797,7 +819,7 @@ export default function TutorDirectory({
               onChange={(e) => setSortBy(e.target.value)}
               className="min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-3 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
             >
-              <option value="recommended">Recommended & Verified</option>
+              <option value="recommended">Recommended</option>
               <option value="rate_asc">Rate: Low to High</option>
               <option value="rate_desc">Rate: High to Low</option>
               <option value="rating">Highest Rated</option>
@@ -908,24 +930,12 @@ export default function TutorDirectory({
             </select>
           </div>
 
-          {/* 2b. Filter by Teacher Grade (shared grade module) */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5 text-concept-green" /> Teacher Grade
-            </label>
-            <select
-              value={selectedGrade}
-              onChange={(e) => setSelectedGrade(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
-            >
-              <option value="All">All Grades</option>
-              {GRADE_EXPLAINER.map(e => (
-                <option key={e.grade} value={e.grade}>
-                  {e.grade === 'Grade A' ? '★' : e.grade === 'Grade B' ? '✓' : '◐'} {e.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* No parent-facing grade filter (Emmanuel, 9 Dec 2026):
+              the grading machinery is not parent content. Every tutor
+              listed already completed the full application, so there
+              is nothing to filter by — the selectedGrade plumbing
+              stays at its 'All' default and the derivation is
+              untouched for admin/teacher surfaces. */}
 
           {/* 3. Filter by Hourly Rate Tier */}
           <div className="space-y-1.5">
@@ -973,6 +983,29 @@ export default function TutorDirectory({
               <option value="Online">Online Only (Worldwide)</option>
             </select>
           </div>
+
+          {/* 4b. Filter by Language (SabiTeach adoption, 9 Dec 2026):
+              options are the languages the currently listed teachers
+              actually declare — the filter renders only when at least
+              one listed teacher declares a language, so it can never
+              be an empty control. */}
+          {languageOptions.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
+                <Languages className="w-3.5 h-3.5 text-concept-green" /> Language
+              </label>
+              <select
+                value={selectedLanguage}
+                onChange={(e) => setSelectedLanguage(e.target.value)}
+                className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
+              >
+                <option value="All">All Languages</option>
+                {languageOptions.map(lang => (
+                  <option key={lang} value={lang}>{lang}</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Availability facets (Phase 6): evenings / weekends, read from
@@ -1225,7 +1258,6 @@ export default function TutorDirectory({
               onBookClick={onBookClick}
               onTeacherSelect={onTeacherSelect}
               onWatchVideo={onWatchVideo}
-              onTrustClick={setTrustModalTutor}
               viewerInternational={viewerInternational}
             />
           ))}
@@ -1265,9 +1297,10 @@ export default function TutorDirectory({
                       >
                         {tutor.name}
                       </h4>
-                      {tutor.verified && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Identity Verified & Vetted" />
-                      )}
+                      {/* No "Identity Verified & Vetted" icon (9 Dec
+                          2026): the platform runs no identity/document
+                          checks — documents were retired — so the icon
+                          overclaimed as well as cluttered. */}
                       <span className="font-mono text-2xs text-brand-charcoal/40 hidden sm:inline">
                         @{tutor.username || 'tutor'}
                       </span>
@@ -1300,6 +1333,12 @@ export default function TutorDirectory({
                           <span>{tutor.completedSessionsCount} lesson{tutor.completedSessionsCount === 1 ? '' : 's'} taught</span>
                         </>
                       )}
+                      {(tutor.studentsTaught || 0) > 0 && (
+                        <>
+                          <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
+                          <span>{tutor.studentsTaught} student{tutor.studentsTaught === 1 ? '' : 's'} taught</span>
+                        </>
+                      )}
                       {exp && (
                         <>
                           <span aria-hidden="true" className="text-brand-charcoal/30">·</span>
@@ -1310,22 +1349,16 @@ export default function TutorDirectory({
                       <span className="text-brand-charcoal/60 truncate">{tutor.location || 'Nigeria'}</span>
                     </div>
 
-                    {/* Delivery & Trust Shield Strip */}
+                    {/* Delivery modes strip. The Trust Shield chip
+                        and its audit modal were removed from parent
+                        surfaces 9 Dec 2026 — verification machinery is
+                        not parent-facing content. */}
                     <div className="flex items-center gap-1.5 flex-wrap mb-2 font-sans">
                       <span className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-concept-mist text-brand-charcoal font-bold border border-black/5 flex items-center gap-1">
                         {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? '🏡 Home' : ''}
                         {Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') && (tutor.lessonModes?.includes('online') || tutor.online !== false) ? ' + ' : ''}
                         {(tutor.lessonModes?.includes('online') || tutor.online !== false || !Array.isArray(tutor.lessonModes) || !tutor.lessonModes.includes('home')) ? '💻 Online' : ''}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setTrustModalTutor(tutor)}
-                        className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 flex items-center gap-1 hover:bg-emerald-100 transition-colors cursor-pointer"
-                        title="Click to view security audit"
-                      >
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                        <span>{Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home') ? 'Trust Shield 4/4' : 'Trust Shield 3/3'}</span>
-                      </button>
                     </div>
 
                     {/* Bio snippet */}
@@ -1473,22 +1506,11 @@ export default function TutorDirectory({
           tutor grid as their own card type. */}
       <GroupClassesSection onBookGroupClass={onBookGroupClass} />
 
-      {/* EduVista Trust Shield Modal */}
-      {/* How grades work — visible to every parent browsing. Suppressed
-          where the host page already renders the same canonical explainer
-          (the public homepage's Teacher Grade section renders
-          GRADE_EXPLAINER directly), so a page never shows it twice. */}
-      {showGradesExplainer && (
-        <div className="mt-8"><HowGradesWork /></div>
-      )}
-
-      {trustModalTutor && (
-        <TrustShieldModal
-          isOpen={!!trustModalTutor}
-          onClose={() => setTrustModalTutor(null)}
-          tutor={trustModalTutor}
-        />
-      )}
+      {/* No verification machinery renders here (Emmanuel, 9 Dec
+          2026): no grade badges or explainers, no Trust Shield chip
+          or audit modal — parents simply meet tutors who completed
+          the full application. Grades and trust facts remain derived
+          and visible on teacher/admin surfaces only. */}
 
     </div>
     </section>
@@ -1523,7 +1545,6 @@ export function TeacherCard({
   onBookClick,
   onTeacherSelect,
   onWatchVideo,
-  onTrustClick,
   // Dual pricing: for an international viewer, a teacher who set a USD
   // rate headlines THAT rate (a real price, not a conversion); the ₦
   // amount they will actually be charged rides beneath it.
@@ -1557,19 +1578,9 @@ export function TeacherCard({
   // back it — an unrated teacher shows "No reviews yet", never a
   // default 5.0.
   const hasReviews = (tutor.reviewsCount || 0) > 0 && tutor.rating != null;
-  // Trust Shield: derived from the record's own trustShield facts —
-  // the checks that apply to this teacher (home-lesson clearance only
-  // applies to teachers who offer home lessons), counted as met. The
-  // same facts the profile page and the Trust Shield modal render.
-  const shield = tutor.trustShield || {};
-  const offersHome = Array.isArray(tutor.lessonModes) && tutor.lessonModes.includes('home');
-  const shieldChecks = [
-    shield.identityVerified,
-    shield.credentialsVerified,
-    shield.interviewPassed,
-    ...(offersHome ? [shield.homeLessonCleared] : [])
-  ];
-  const shieldMet = shieldChecks.filter((v) => v === true).length;
+  // No Trust Shield count on the card (9 Dec 2026): the trust facts
+  // stay derived on the record for teacher/admin surfaces, but the
+  // parent-facing card carries no verification score.
   const convertedRate = safeConvertMinor(Number(tutor.rate) || 400000, selectedCurrency);
   const intlUsdRate = viewerInternational ? teacherRateUsdMinor(tutor) : null;
   const intlChargedNgn = intlUsdRate !== null ? usdMinorToNgnMinor(intlUsdRate, fx?.usdPerNgn) : null;
@@ -1638,7 +1649,7 @@ export function TeacherCard({
             {hasReviews ? (
               <>
                 <span className="flex items-center justify-end gap-1 text-[15px] font-bold leading-5 text-stone-800">
-                  <Star className="h-4 w-4 fill-concept-gold text-concept-gold" />
+                  <Star className="h-4 w-4 fill-concept-green text-concept-green" />
                   {Number(tutor.rating).toFixed(1)}
                 </span>
                 <span className="block text-[11px] leading-5 text-stone-400">
@@ -1651,6 +1662,25 @@ export function TeacherCard({
           </div>
         </div>
 
+        {/* Real teaching record (SabiTeach adoption, 9 Dec 2026):
+            completed lessons and distinct students taught, both
+            derived server-side from real sessions and rendered ONLY
+            when above zero — a new teacher shows neither, never a
+            fabricated "0 lessons". */}
+        {((tutor.completedSessionsCount || 0) > 0 || (tutor.studentsTaught || 0) > 0) && (
+          <p className="text-[11px] leading-5 text-stone-500">
+            {(tutor.completedSessionsCount || 0) > 0 && (
+              <span>{tutor.completedSessionsCount} lesson{tutor.completedSessionsCount === 1 ? '' : 's'} taught</span>
+            )}
+            {(tutor.completedSessionsCount || 0) > 0 && (tutor.studentsTaught || 0) > 0 && (
+              <span aria-hidden="true"> · </span>
+            )}
+            {(tutor.studentsTaught || 0) > 0 && (
+              <span>{tutor.studentsTaught} student{tutor.studentsTaught === 1 ? '' : 's'} taught</span>
+            )}
+          </p>
+        )}
+
         {/* Name — clamped at two lines, slot always two lines tall. */}
         <div className="flex items-start gap-1.5">
           <h4
@@ -1660,19 +1690,16 @@ export function TeacherCard({
           >
             {tutor.name}
           </h4>
-          {tutor.verified && (
-            <CheckCircle2 className="mt-[7px] h-4 w-4 shrink-0 text-concept-green" title="Identity Verified & Vetted" />
-          )}
+          {/* No "Identity Verified & Vetted" icon beside the name
+              (9 Dec 2026) — see the list card note: no identity or
+              document checks exist to back the claim. */}
         </div>
 
-        {/* Grade — derived from the record, never assigned: Grade B
-            shows as Grade B; a relisted teacher whose application is
-            incomplete shows "Application Incomplete" with no grade.
-            The WHY checklist overlays the card (TeacherGradeBadge
-            `overlay`) so opening it never stretches the row. */}
-        <div className="relative mt-1.5 min-h-[1.75rem]">
-          <TeacherGradeBadge teacher={tutor} overlay />
-        </div>
+        {/* No grade badge on parent-facing cards (Emmanuel, 9 Dec
+            2026): parents see none of the grading machinery — the
+            grade stays derived on the record and visible in admin
+            and teacher surfaces only. The slot the badge occupied
+            is gone; the card simply starts with the teacher. */}
 
         {/* Qualification — one fixed line, the record's own words. */}
         <p
@@ -1694,8 +1721,7 @@ export function TeacherCard({
 
         {/* Card Actions Footer — pinned to the card's foot (mt-auto):
             the real rate and Book Lesson sit at the same height on
-            every card in the row, with View Profile and the derived
-            Trust Shield count beneath. The price block reserves its
+            every card in the row, with View Profile beneath. The price block reserves its
             third line (FX equivalent / charged-in-₦ honesty line) so
             its height never varies either. */}
         <div className="mt-auto pt-4">
@@ -1756,17 +1782,6 @@ export function TeacherCard({
               View Profile
             </button>
 
-            {onTrustClick && (
-              <button
-                type="button"
-                onClick={() => onTrustClick(tutor)}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-[11px] font-semibold text-stone-500 transition-colors hover:text-concept-green"
-                title="Click to view security audit"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-concept-green" />
-                <span>Trust Shield {shieldMet}/{shieldChecks.length}</span>
-              </button>
-            )}
           </div>
         </div>
       </div>

@@ -1131,6 +1131,20 @@ export default function App() {
   // landing handleViewAllTutors performs. Each click carries a fresh
   // `at` identity so the seed applies exactly once per click.
   const [directorySeed, setDirectorySeed] = useState(null);
+  // Subject tile counts (SabiTeach adoption, 9 Dec 2026): live counts
+  // of publicly displayed teachers per subject, computed from the
+  // same pool the directory shows — the teachers state is the
+  // GET /api/teachers list, which returns only publicly displayed
+  // teachers (complete + approved + not hidden) — using the
+  // directory's own matching rule: exact subject name,
+  // case-insensitive. A subject with no displayed teacher gets NO
+  // count entry, so its tile renders no count — never a zero.
+  const subjectTeacherCounts = {};
+  for (const subject of SCHOOL_SUBJECT_CARDS) {
+    const wanted = subject.toLowerCase();
+    const n = teachers.filter(t => Array.isArray(t.subjects) && t.subjects.some(s => String(s).toLowerCase() === wanted)).length;
+    if (n > 0) subjectTeacherCounts[subject] = n;
+  }
   const handleBrowseDirectory = (seed) => {
     setDirectorySeed({ ...seed, at: Date.now() });
     setCurrentView('tutors');
@@ -2716,7 +2730,14 @@ export default function App() {
                 onClick={() => handleBrowseDirectory({ subject })}
                 className="group min-h-[56px] bg-white border border-black/10 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left shadow-sm hover:border-kid-violet/50 hover:shadow-md transition-all cursor-pointer"
               >
-                <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{subject}</span>
+                <span className="flex flex-col">
+                  <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{subject}</span>
+                  {subjectTeacherCounts[subject] > 0 && (
+                    <span className="font-sans text-[11px] font-medium text-kid-sky-deep mt-0.5">
+                      {subjectTeacherCounts[subject]} tutor{subjectTeacherCounts[subject] === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </span>
                 <ArrowRight className="w-4 h-4 text-kid-violet shrink-0 transition-transform group-hover:translate-x-1" />
               </button>
             ))}
@@ -2814,19 +2835,19 @@ export default function App() {
             <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
               <li className="flex items-start gap-3">
                 <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                  <CheckCircle2 className="h-5 w-5 text-white" />
                 </span>
                 <span>Exam preparation across WAEC, NECO, JAMB, Common Entrance, IGCSE and Cambridge Checkpoint</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                  <CheckCircle2 className="h-5 w-5 text-white" />
                 </span>
                 <span>One-hour live lessons, one-to-one with a tutor you choose</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-kid-gold" />
+                  <CheckCircle2 className="h-5 w-5 text-white" />
                 </span>
                 <span>After the lesson, your tutor can leave a written report of what was covered</span>
               </li>
@@ -2908,15 +2929,15 @@ export default function App() {
                 <div className="w-12 h-12 rounded-full bg-kid-violet text-white flex items-center justify-center mb-5">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Approved tutors, honestly labelled</h3>
+                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Approved tutors, fully checked</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar, and their profile states exactly where they stand. Grade B means the full application — the staged questions, a written interview answer and a short intro video (a YouTube link or an uploaded video file) — is complete; Grade A means the tutor has also completed the EduVistar Academy. A tutor still completing their application is labelled Application Incomplete, with no grade, until they finish.
+                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar and has completed the full application — the staged questions, a written interview answer and a short intro video (a YouTube link or an uploaded video file). A tutor who has not finished the application is not listed at all.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={120} className="h-full">
               <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-kid-sky text-white flex items-center justify-center mb-5">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center mb-5">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Your money is held in escrow</h3>
@@ -2927,7 +2948,7 @@ export default function App() {
             </Reveal>
             <Reveal delay={240} className="h-full">
               <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-kid-coral text-white flex items-center justify-center mb-5">
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center mb-5">
                   <Star className="w-6 h-6" />
                 </div>
                 <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Reviews come from real lessons</h3>
@@ -2978,7 +2999,7 @@ export default function App() {
             </Reveal>
             <Reveal delay={120} className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-kid-sky text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">2</div>
                 <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Pay into escrow</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Top up your wallet by card or bank transfer and book the lesson. That lesson&apos;s fee is held in escrow — it is not handed to the tutor upfront.
@@ -2996,7 +3017,7 @@ export default function App() {
             </Reveal>
             <Reveal delay={360} className="h-full">
               <div className="h-full bg-white border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-kid-coral text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
+                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center font-heading font-extrabold text-sm mb-5">4</div>
                 <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Confirm the lesson</h3>
                 <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
                   Sign off the lesson in your dashboard and the payment is released to the tutor. Then leave a review, so the next parent books with real information.
@@ -3017,7 +3038,7 @@ export default function App() {
           one line, one link into the same Request a Tutor flow (which
           asks curriculum + timezone). The pillar copy stays in i18n
           for the surfaces that still use it. */}
-      <section id="beyond-classroom" className="bg-kid-sky text-white px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
+      <section id="beyond-classroom" className="bg-kid-sky text-kid-ink px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
         <Reveal>
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           {/* Supporting photo (licensed, CREDITS.md): learning at a
@@ -3033,8 +3054,8 @@ export default function App() {
             imgClassName="absolute inset-0 h-full w-full object-cover"
           />
           <div className="text-center sm:text-left sm:flex-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-kid-sun font-bold block mb-2">{t('intlEyebrow')}</span>
-            <p className="font-heading font-bold text-xl sm:text-2xl text-white leading-snug">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-kid-ink/70 font-bold block mb-2">{t('intlEyebrow')}</span>
+            <p className="font-heading font-bold text-xl sm:text-2xl text-kid-ink leading-snug">
               {t('intlTitleFirst')} {t('intlTitleSecond')}
             </p>
           </div>
@@ -3202,12 +3223,12 @@ export default function App() {
           the teacher signup flow and the tutor grid. */}
       <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-kid-sky text-white rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-sky/25">
-            <span className="font-sans text-sm font-bold text-kid-sun block mb-4">For Exceptional Educators</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-white tracking-tight leading-tight">
+          <div className="bg-kid-sky text-kid-ink rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-sky/25">
+            <span className="font-sans text-sm font-bold text-kid-ink/70 block mb-4">For Exceptional Educators</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight leading-tight">
               Great Teachers Should Never Be Limited by Geography.
             </h2>
-            <p className="font-sans text-white/85 mt-5 text-sm sm:text-base leading-relaxed">
+            <p className="font-sans text-kid-ink/80 mt-5 text-sm sm:text-base leading-relaxed">
               Complete Eduvistar Academy, showcase your 1-minute introduction video, set your own hourly rates, and teach children across Africa. Keep 85% of every lesson fee — EduVistar&apos;s commission is 15% — and your earnings land in your EduVistar wallet once the parent confirms the lesson.
             </p>
             <button

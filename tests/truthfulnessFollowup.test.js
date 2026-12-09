@@ -148,24 +148,19 @@ test('sublabel e2e: a brand-new teacher with several gaps stays generic', () => 
   assert.ok(!/Vetted|Verified/.test(t.credentialsLabel));
 });
 
-// ---------- profile: VERIFIED pill must be grade-gated (source scan) ----------
-test('profile: badge pills derive from the grade, never straight from the raw record', () => {
+// ---------- profile: NO badge pills at all (9 Dec 2026) ----------
+test('profile: no badge pills or trophy cabinet render on the public profile', () => {
+  // REWRITTEN 9 Dec 2026 (Emmanuel): parents see none of the
+  // grading/verification machinery — the header badge pills and the
+  // Trophy Cabinet are removed entirely, so there is nothing left
+  // to grade-gate. The stored badges data stays on the record for
+  // teacher/admin surfaces. (This replaces the pin that required
+  // the grade-derived displayBadges rendering.)
   const profile = readSrc('src/components/TeacherPublicProfile.jsx');
-  assert.ok(profile.includes('displayBadges'), 'profile must render the grade-derived displayBadges list');
-  assert.ok(
-    /badge === 'badge-verified' && !trust\.verified \? 'badge-provisional'/.test(profile),
-    "a stale 'badge-verified' must be downgraded to 'badge-provisional' when the grade is not verified"
-  );
-  assert.ok(profile.includes("badge === 'badge-provisional'"), 'a neutral provisional pill style must exist');
-  assert.equal(
-    (profile.match(/displayBadges\.map/g) || []).length,
-    2,
-    'both badge render sites (header pills + trophy cabinet) must use displayBadges'
-  );
-  assert.ok(
-    !profile.includes('{(teacher.badges'),
-    'badges must not be rendered straight from the raw record anywhere'
-  );
+  assert.ok(!profile.includes('displayBadges'), 'the displayBadges derivation must not return');
+  assert.ok(!profile.includes('Trophy Cabinet'), 'the trophy cabinet must not return');
+  assert.ok(!profile.includes('teacher.badges'), 'badges must not be read from the record on the public profile at all');
+  assert.ok(!profile.includes('getTrustDisplay'), 'trust wording derivation must not render on the public profile');
 });
 
 // ---------- marketplace: no blanket verified claims (source scan) ----------
@@ -187,11 +182,19 @@ test('marketplace: no blanket verified claims about all educators remain', () =>
     mkt.includes('SHOWING {filteredTeachers.length} EDUCATORS'),
     'counter must count educators, not "verified educators"'
   );
-  assert.ok(mkt.includes('publicly graded'), 'subheading must describe the public grading system');
-  assert.ok(mkt.includes('getTrustDisplay'), 'per-teacher trust wording must derive from the grade module');
+  // 9 Dec 2026 (Emmanuel): the Marketplace carries no grading
+  // machinery either — the subheading states the completion truth
+  // and the escrow mechanism instead of the public grading system,
+  // per-teacher trust wording no longer renders, and the VERIFIED
+  // pill renders nothing. (These assertions replace the pins that
+  // required the grading framing.)
+  assert.ok(!mkt.includes('publicly graded'), 'subheading must not describe a public grading system');
+  assert.ok(mkt.includes('Every educator here completed the full EduVistar application'), 'subheading must state the completion truth');
+  assert.ok(!mkt.includes('getTrustDisplay'), 'per-teacher trust wording must not render in the Marketplace');
+  assert.ok(!mkt.includes('educatorLabel'), 'the educator label must not render in the Marketplace');
   assert.ok(
-    mkt.includes("badge === 'badge-verified' && trust.verified"),
-    "the VERIFIED pill must be gated on that teacher's own grade"
+    !mkt.includes('<ShieldCheck className="w-2.5 h-2.5" /> VERIFIED'),
+    'the VERIFIED pill must not render'
   );
   // Re-pinned 5 Dec 2026: superseded by the verification redesign (two
   // grades, application-based) — see VERIFICATION_PROCESS_SPEC.md. The

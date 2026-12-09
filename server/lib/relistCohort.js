@@ -14,8 +14,11 @@
 // WHAT THIS DOES NOT DO: it never touches application data. Completeness
 // stays DERIVED from the stored stage data (src/utils/teacherApplication.js)
 // and grades stay derived from facts (src/utils/teacherGrade.js): a
-// relisted teacher whose application is incomplete holds NO grade, and
-// every public surface says so ("Application Incomplete"). The relist
+// relisted teacher whose application is incomplete holds NO grade.
+// (While the override lived, public surfaces labelled such teachers
+// "Application Incomplete"; Emmanuel retired the override on 9 Dec
+// 2026 — incomplete applications are simply not displayed publicly,
+// and isPubliclyListable below no longer honours the flag.) The relist
 // writes ONLY four bookkeeping fields on each planned record —
 // `relisted`, `relistedAt`, and the `featured`/`unfeaturedAt` pair the
 // purge flipped (restored exactly as the application save paths restore
@@ -97,12 +100,19 @@ export function passesPublicBasics(teacher) {
   return { ok: true };
 }
 
-// Would this record be publicly listed under the post-override rule?
+// Would this record be publicly listed? (Gate reversal, Emmanuel
+// 9 Dec 2026: the 7 Dec relist override is retired — public display
+// follows the derived grade alone, so the relist flag no longer lists
+// anyone. The flag and the cohort remain on the record as history and
+// admin tooling; only the public gate changed.)
 export function isPubliclyListable(teacher) {
   const t = teacher || {};
   if (!passesPublicBasics(t).ok) return false;
   if (t.featured === false) return false;
-  return isRegistrationComplete(t) || isRelistedTeacher(t);
+  // Admin manual hide (9 Dec 2026) vetoes listing even for a complete
+  // teacher; it lives in its own flag so teacher saves can't undo it.
+  if (t.hiddenByAdmin === true) return false;
+  return isRegistrationComplete(t);
 }
 
 // Per-teacher data gaps, derived from the record as stored — the working
@@ -125,6 +135,16 @@ export function teacherDataGaps(teacher) {
     subjectsCount: Array.isArray(t.subjects) ? t.subjects.length : 0,
     location: t.location || null,
   };
+}
+
+// The relist operation's own bookkeeping predicate: who counts as
+// "already relisted" when a plan classifies records. This is NOT the
+// public gate (isPubliclyListable above) — since the 9 Dec 2026
+// reversal the public gate no longer honours the flag at all, but a
+// re-run of the plan must still recognise a record carrying it so the
+// operation stays idempotent.
+function isRelistApplied(teacher) {
+  return isRegistrationComplete(teacher) || isRelistedTeacher(teacher);
 }
 
 export function planRelistCohort(teachers, { sessions = [], wallets = [] } = {}) {
@@ -158,8 +178,8 @@ export function planRelistCohort(teachers, { sessions = [], wallets = [] } = {})
       walletEscrow: wallet ? (Number(wallet.escrow) || 0) : null,
       gaps: teacherDataGaps(teacher),
     };
-    if (isPubliclyListable(teacher)) {
-      // Listed already: either complete (nothing to do — the ordinary
+    if (isRelistApplied(teacher)) {
+      // Settled already: either complete (nothing to do — the ordinary
       // gate carries them) or relisted by an earlier apply (idempotent).
       if (isRegistrationComplete(teacher)) alreadyListed.push(entry);
       else alreadyRelisted.push(entry);

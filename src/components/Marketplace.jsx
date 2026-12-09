@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Star, ShieldCheck, CheckCircle2, Award, Zap, HelpCircle, Play, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, getTeacherCardCover } from '../utils/avatar';
-import { TeacherGradeBadge } from './TeacherGradeBadge';
 import ScrollSliderRow from './ScrollSliderRow';
 import { isBioValid } from '../utils/bioRule';
-import { getTrustDisplay, hasPlayableIntroVideo } from '../utils/teacherGrade';
+import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 
 // The standard-subjects list behind the 'Others' bucket: a teacher
@@ -179,7 +178,7 @@ export default function Marketplace({
           Find Your Perfect Instructor
         </h2>
         <p className="font-sans text-sm text-brand-charcoal/70 mt-3 max-w-xl mx-auto">
-          Every educator here completed the full EduVistar application and is publicly graded — Grade B, or Grade A for those who also completed the Academy course — and the checklist behind the grade is visible on each profile, so you can see exactly what stands behind it before you book.
+          Every educator here completed the full EduVistar application — the staged questions, a written interview answer and an intro video — before they could be listed. Every lesson is paid through escrow, released only after the lesson happens.
         </p>
       </div>
 
@@ -225,7 +224,7 @@ export default function Marketplace({
                   </button>
                 </div>
               )}
-              <span className="bg-[#FEF3C7] text-[#92400E] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#FDE68A] text-center shadow-xs">
+              <span className="bg-[#EAF6FC] text-[#0B5E94] font-mono text-[10px] uppercase tracking-wider font-bold py-1.5 px-3 rounded-full border border-[#BFE6F7] text-center shadow-xs">
                 ★ Top Global Showcase
               </span>
             </div>
@@ -235,7 +234,6 @@ export default function Marketplace({
             {currentFeaturedBatch.map((teacher, idx) => {
               const teacherId = teacher.username || teacher.uid || teacher.id;
               const displayRank = teacher.rank || (idx + 1);
-              const trust = getTrustDisplay(teacher);
               return (
                 <div 
                   key={teacher.id || teacher.uid || idx}
@@ -256,7 +254,7 @@ export default function Marketplace({
                   <div className="z-10 min-w-0 flex-1">
                     <h4 className="font-heading font-bold text-lg text-white flex items-center gap-1.5 truncate">
                       <span className="truncate">{teacher.name || 'Elite Tutor'}</span>
-                      {trust.verified && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                      {/* No verified icon beside the name (9 Dec 2026). */}
                     </h4>
                     {teacher.reviews && teacher.reviews.length > 0 ? (
                       <div className="flex items-center text-brand-clay mt-1">
@@ -266,11 +264,11 @@ export default function Marketplace({
                         )}
                         <span className="text-xs text-brand-cream/60 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                       </div>
-                    ) : (
-                      <div className={`flex items-center mt-1 ${trust.verified ? 'text-emerald-300' : 'text-amber-300'}`}>
-                        <span className="font-sans text-[11px] font-medium text-white/80">{trust.educatorLabel}</span>
-                      </div>
-                    )}
+                    ) : null}
+                    {/* The educator label that rendered here carried
+                        the teacher's verification/application status:
+                        grading machinery, removed from parent
+                        surfaces 9 Dec 2026. */}
                     {teacher.subjects && teacher.subjects.length > 0 && (
                       <div className="text-[10px] text-brand-cream/60 truncate mt-1">
                         {teacher.subjects.slice(0, 2).join(' · ')}
@@ -464,7 +462,6 @@ export default function Marketplace({
           const convertedStandardRate = convertMinor(standardRateVal, selectedCurrency);
           const formattedStandardRate = formatCurrency(convertedStandardRate, selectedCurrency);
           const teacherId = teacher.username || teacher.uid || teacher.id;
-          const trust = getTrustDisplay(teacher);
           const cover = getTeacherCardCover(teacher);
 
           return (
@@ -531,24 +528,22 @@ export default function Marketplace({
                       {(teacher.badges || []).map(badge => {
                         if (badge === 'badge-top-rated') {
                           return (
-                            <span key={badge} className="bg-[#FEF3C7] text-[#92400E] font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-[#FDE68A] shadow-sm whitespace-nowrap">
+                            <span key={badge} className="bg-[#EAF6FC] text-[#0B5E94] font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-[#BFE6F7] shadow-sm whitespace-nowrap">
                               ★ TOP RATED
                             </span>
                           );
                         }
                         if (badge === 'badge-ai-cert') {
-                          return (
-                            <span key={badge} className="bg-emerald-50 text-emerald-800 font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-emerald-200 shadow-sm whitespace-nowrap">
-                              ELITE CERTIFIED
-                            </span>
-                          );
+                          // 'ELITE CERTIFIED' renders NOTHING (9 Dec
+                          // 2026): it is the Academy grade by another
+                          // name, and grading machinery no longer
+                          // renders on parent surfaces.
+                          return null;
                         }
-                        if (badge === 'badge-verified' && trust.verified) {
-                          return (
-                            <span key={badge} className="bg-blue-50 text-blue-800 font-mono text-[8px] uppercase tracking-wider font-bold py-0.5 px-2 rounded-full border border-blue-200 shadow-sm flex items-center gap-1 whitespace-nowrap">
-                              <ShieldCheck className="w-2.5 h-2.5" /> VERIFIED
-                            </span>
-                          );
+                        if (badge === 'badge-verified') {
+                          // 'VERIFIED' renders NOTHING (9 Dec 2026):
+                          // verification display is not parent content.
+                          return null;
                         }
                         // 'badge-bg-checked' renders NOTHING (5 Dec 2026):
                         // document review and background screening were
@@ -579,7 +574,7 @@ export default function Marketplace({
                       className="font-heading font-bold text-lg text-brand-moss flex items-center gap-1.5 cursor-pointer hover:underline"
                     >
                       {teacher.name || 'EduVistar Educator'}
-                      {trust.verified && <CheckCircle2 className="w-4 h-4 text-emerald-600 fill-emerald-50" />}
+                      {/* No verified icon beside the name (9 Dec 2026). */}
                     </h3>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       {teacher.reviews && teacher.reviews.length > 0 ? (
@@ -590,11 +585,7 @@ export default function Marketplace({
                           )}
                           <span className="text-xs text-brand-charcoal/50 ml-1">({teacher.reviews.length} {teacher.reviews.length === 1 ? 'review' : 'reviews'})</span>
                         </div>
-                      ) : (
-                        <div className={`flex items-center ${trust.verified ? 'text-emerald-700' : 'text-amber-700'}`}>
-                          <span className="text-xs font-sans font-medium text-brand-moss/80">{trust.educatorLabel}</span>
-                        </div>
-                      )}
+                      ) : null}
                       {hasPlayableIntroVideo(teacher) && (
                         <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider font-bold text-brand-clay bg-brand-clay/10 px-2 py-0.5 rounded-full">
                           <Play className="w-2.5 h-2.5 fill-current" /> Video
@@ -639,7 +630,7 @@ export default function Marketplace({
                   </div>
                 </div>
 
-                <div className="mb-3"><TeacherGradeBadge teacher={teacher} /></div>
+                {/* No grade badge on parent surfaces (9 Dec 2026). */}
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"

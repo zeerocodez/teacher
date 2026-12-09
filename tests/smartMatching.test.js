@@ -126,20 +126,23 @@ test('provisional matches are flagged with an honest reason', () => {
   assert.equal(out[0].gradeLabel, 'Application Incomplete');
 });
 
-test('a relisted provisional match is NOT claimed to be unfeatured (7 Dec 2026)', () => {
-  // Added 7 Dec 2026: Emmanuel's relist override publicly lists the
-  // re-registration cohort while their applications are incomplete, so
-  // the provisional reason must track the real gate — a relisted
-  // teacher (cohort uid + relist flag on the record) is described as
-  // listed, never as "not featured publicly".
+test('a relisted provisional match is described as not featured (9 Dec 2026 reversal)', () => {
+  // Rewritten 9 Dec 2026: Emmanuel retired the 7 Dec relist override —
+  // public display follows the derived grade alone, so a relisted
+  // teacher whose application is incomplete is NOT featured publicly,
+  // and the provisional reason must say so. (This replaces the 7 Dec
+  // test that pinned the "listed publicly" wording while the override
+  // lived.) The reason still tracks the real gate via
+  // isPubliclyListable, so it can never claim a listing the gate does
+  // not grant.
   const out = matchTutorsForRequest(homeRequest, [mkTeacher({
     uid: '01FgVp2ka9S8Kx556FWToI0Jcv23', username: 'teachermckendra', relisted: true,
     avatar: '', photoStandardMet: false,
   })]);
   assert.equal(out.length, 1);
   assert.equal(out[0].provisional, true);
-  assert.ok(out[0].reasons.some(r => /listed publicly as Application Incomplete, review before assigning/.test(r)), `expected the listed wording, got: ${JSON.stringify(out[0].reasons)}`);
-  assert.ok(!out[0].reasons.some(r => /not featured publicly/.test(r)), 'must not claim a relisted teacher is unfeatured');
+  assert.ok(out[0].reasons.some(r => /not featured publicly, review before assigning/.test(r)), `expected the not-featured wording, got: ${JSON.stringify(out[0].reasons)}`);
+  assert.ok(!out[0].reasons.some(r => /listed publicly/.test(r)), 'must not claim a relisted incomplete teacher is listed');
 });
 
 // ── Unit: subject filter + synonym expansion ────────────────────────────────
