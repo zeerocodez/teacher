@@ -2590,7 +2590,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('marketplace')}
-                className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-kid-sun text-kid-ink hover:bg-white px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/20"
+                className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-kid-flame text-kid-ink hover:bg-white px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/20"
               >
                 <span>Find an Extraordinary Online Tutor</span>
               </button>

@@ -25,32 +25,37 @@ const stats = readSrc('src/components/HomeStatsBand.jsx');
 const tailwind = readSrc('tailwind.config.js');
 const { SUBJECT_GROUPS } = await import('../src/utils/subjectCatalogue.js');
 
-test('design replacement: ALL palette families carry the unified two-colour values (9 Dec 2026)', () => {
-  // REWRITTEN 9 Dec 2026 (site unification, Emmanuel — two-colour
-  // discipline modelled on edx.org): the kid, concept and brand token
-  // families all resolve to the logo's own colours — black + sky
-  // blue #33A8DC on clean light neutrals. This replaces the 8 Dec
-  // pins (kid palette values; concept tokens "untouched") — the
-  // unification deliberately moves every family, dashboards
-  // included, through the shared token layer.
+test('design replacement: ALL palette families carry the SabiTeach-setting values (9 Dec 2026)', () => {
+  // REWRITTEN 9 Dec 2026, twice in one morning: first for the edX
+  // two-colour unification, then superseded by Emmanuel's final
+  // word — "Use the same colour setting for us using our template":
+  // SabiTeach's colour SETTING (blue family in two depths, one
+  // sparing warm accent, white/grey surfaces, near-black text,
+  // green/red functional only) mapped onto EduVistar's logo
+  // colours. Bright blue #33A8DC (logo) + DEEP BLUE #104760 derived
+  // from it (hue 198.5°, sat 70.7%, lightness 22%) + its 15% sibling
+  // #0B3141 + black + #DC6733 reinstated as the single sparing
+  // secondary accent.
   for (const token of [
-    "violet: '#111418'", // hero panel — now black
-    "sun: '#33A8DC'", // primary CTA — logo blue (dark text)
+    "violet: '#111418'", // hero panel — logo black
+    "sun: '#33A8DC'", // bright blue — highlights/CTAs with dark text
     "sky: '#33A8DC'", // tutor banner — logo blue
-    "leaf: '#0F6CA8'", // exam-prep panel — AA blue for white text
+    "leaf: '#104760'", // exam-prep panel — deep blue (white text 10.04:1)
     "coral: '#33A8DC'", // accents — logo blue
     "plum: '#10161B'", // dark sections — near-black
     "cream: '#F5F9FB'", // pale blue-grey canvas
     "gold: '#33A8DC'", // ticks on dark — logo blue
     "ink: '#1A1A1A'", // ink on light
+    "flame: '#DC6733'", // the ONE warm secondary accent, sparing only
   ]) {
     assert.ok(tailwind.includes(token), `kid palette token missing from tailwind config: ${token}`);
   }
-  assert.ok(tailwind.includes("green: '#0F6CA8'"), 'concept green must carry the unified AA blue');
-  assert.ok(tailwind.includes("deep: '#10161B'"), 'concept deep must carry the unified near-black');
+  assert.ok(tailwind.includes("green: '#104760'"), 'concept green must carry the deep blue');
+  assert.ok(tailwind.includes("deep: '#0B3141'"), 'concept deep must carry the deeper blue');
+  assert.ok(tailwind.includes("clay: '#104760'"), 'brand clay must carry the deep blue');
   // The retired palettes must not return: no kid rainbow, no concept
-  // green, no green/terracotta brand family, no burnt orange.
-  for (const retired of ['#6D28F2', '#FFD600', '#2E9BFF', '#1FA84A', '#FF6B5E', '#3B1D5E', '#FFF9F0', '#FFB800', '#2A2140', '#0B6B4F', '#063F2E', '#2E4036', '#CC5833', '#DC6733']) {
+  // green, no green/terracotta brand family, no interim AA shade.
+  for (const retired of ['#6D28F2', '#FFD600', '#2E9BFF', '#1FA84A', '#FF6B5E', '#3B1D5E', '#FFF9F0', '#FFB800', '#2A2140', '#0B6B4F', '#063F2E', '#2E4036', '#CC5833', '#0F6CA8', '#0B5E94']) {
     assert.ok(!tailwind.includes(retired), `retired palette value back in tailwind config: ${retired}`);
   }
 });
@@ -59,7 +64,10 @@ test('design replacement: hero is the violet panel with the homepage\u2019s own 
   assert.ok(appJsx.includes('from-kid-violet to-kid-violet-deep'), 'hero violet panel missing');
   assert.ok(appJsx.includes('Learn how it works'), 'hero learn-how-it-works link missing');
   assert.ok(appJsx.includes("scrollToHomeSection('how-it-works')"), 'learn link must land on the steps');
-  assert.ok(appJsx.includes('bg-kid-sun text-kid-ink'), 'hero CTA must be the sunny pill');
+  // 9 Dec 2026 (SabiTeach setting): the hero's primary CTA is the
+  // ONE warm-accent moment on the page — flame fill, near-black
+  // text (5.00:1; white on #DC6733 is only 3.48:1).
+  assert.ok(appJsx.includes('bg-kid-flame text-kid-ink'), 'hero CTA must be the flame pill');
   // The concept's eyebrow claimed a trust in words the platform has
   // not earned; it is not carried over (the hero-copy pins in
   // homepageClaims keep the headline and CTA verbatim).

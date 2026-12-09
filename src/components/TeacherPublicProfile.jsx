@@ -835,7 +835,7 @@ export default function TeacherPublicProfile({
                     {slots.length > 0 ? (
                       <span className="flex flex-wrap gap-1">
                         {slots.map(slot => (
-                          <span key={slot} className="font-sans text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF6FC] text-[#0B5E94]">{slot}</span>
+                          <span key={slot} className="font-sans text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF6FC] text-[#104760]">{slot}</span>
                         ))}
                       </span>
                     ) : (

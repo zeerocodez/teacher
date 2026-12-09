@@ -92,7 +92,7 @@
 @layer base {
   :root {
     --color-primary: #111418;     /* The logo black */
-    --color-accent: #0F6CA8;      /* The brand blue's AA shade (deepened #33A8DC for WCAG AA text contrast) */
+    --color-accent: #104760;      /* The brand blue's AA shade (deepened #33A8DC for WCAG AA text contrast) */
     --color-background: #F5F9FB;  /* Pale blue-grey canvas */
     --color-dark: #1A1A1A;        /* Charcoal */
 
@@ -150,7 +150,7 @@ html {
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0F6CA8;
+  background: #104760;
 }
 
 /* Magnetic Micro-Interactions */
@@ -208,13 +208,14 @@ html {
 
 /* ── Premium polish layer (28 Nov 2026) ─────────────────────────────────────
    Consistent focus, depth and motion across the app, on the existing
-   brand palette — since the 9 Dec 2026 two-colour unification:
-   the logo black + sky blue #33A8DC (AA shade #0F6CA8) on the pale
-   canvas #F5F9FB. */
+   brand palette — since 9 Dec 2026, the SabiTeach colour setting
+   mapped to the logo colours: bright blue #33A8DC, deep blue
+   #104760 (its 22%-lightness derivation), black, the sparing warm
+   accent #DC6733, on the pale canvas #F5F9FB. */
 
 /* Visible keyboard focus everywhere — premium and accessible. */
 :focus-visible {
-  outline: 2px solid #0F6CA8;
+  outline: 2px solid #104760;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -225,7 +226,7 @@ html {
 
 /* Grade tokens (shared with TeacherGradeBadge). */
 .grade-gold {
-  background: linear-gradient(135deg, #33A8DC 0%, #5BBCE8 55%, #0F6CA8 100%);
+  background: linear-gradient(135deg, #33A8DC 0%, #5BBCE8 55%, #104760 100%);
   color: #111418;
   box-shadow: 0 4px 14px rgba(51, 168, 220, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
@@ -328,7 +329,7 @@ html {
 
 /* ── Form pattern (Emmanuel, 9 Dec 2026) ─────────────────────────────
    The unified form language, from the owner's fintech reference,
-   inside the two-colour system (black + logo blue #33A8DC):
+   inside the unified colour setting (black + blues from the logo):
    - forms sit in a white card on the pale canvas (#F5F9FB);
    - field labels are bold black (.field-label in components), helper
      text small grey (#5A7184 — 5.08:1 on white);
@@ -336,7 +337,7 @@ html {
      12px, comfortable height (≥52px);
    - choice pills: pale fill unselected; SELECTED = solid black fill,
      white text, and the logo-blue indicator dot below;
-   - the required mark is the blue asterisk (.req-star, #0F6CA8 —
+   - the required mark is the blue asterisk (.req-star, #104760 —
      the AA shade of the logo blue).                          */
 .pill-dot-on::before {
   content: "";
@@ -348,6 +349,6 @@ html {
   background: #33A8DC;
 }
 .req-star {
-  color: #0F6CA8;
+  color: #104760;
   font-weight: 700;
 }
