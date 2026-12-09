@@ -27,7 +27,7 @@ export default function SubjectGroupPicker({ selected, onToggle, idPrefix = 'sub
       type="button"
       onClick={() => onToggle(s)}
       aria-label={`Remove ${s}`}
-      className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl border border-concept-green bg-concept-gold/5 text-concept-ink font-sans text-xs font-bold transition-all"
+      className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl border border-[#111418] bg-[#111418] text-white font-sans text-xs font-bold transition-all"
     >
       {s}
       <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -117,7 +117,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           onClick={() => setLearnerType('child')}
           className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
             learnerType === 'child'
-              ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+              ? 'border-[#111418] bg-[#111418] text-white'
               : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
@@ -128,7 +128,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           onClick={() => setLearnerType('self')}
           className={`py-2.5 px-3 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
             learnerType === 'self'
-              ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+              ? 'border-[#111418] bg-[#111418] text-white'
               : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
@@ -750,7 +750,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   onClick={() => setRole('Parent')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Parent'
-                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      ? 'border-[#111418] bg-[#111418] text-white'
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
@@ -761,7 +761,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   onClick={() => setRole('Teacher')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Teacher'
-                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      ? 'border-[#111418] bg-[#111418] text-white'
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
@@ -772,7 +772,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   onClick={() => setRole('Student')}
                   className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                     role === 'Student'
-                      ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                      ? 'border-[#111418] bg-[#111418] text-white'
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
@@ -1171,7 +1171,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     onClick={() => { setRole('Parent'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Parent'
-                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        ? 'border-[#111418] bg-[#111418] text-white'
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
@@ -1182,7 +1182,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     onClick={() => { setRole('Teacher'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Teacher'
-                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        ? 'border-[#111418] bg-[#111418] text-white'
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
@@ -1193,7 +1193,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     onClick={() => { setRole('Student'); setSignupStep(1); }}
                     className={`py-2 rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex flex-col items-center justify-center gap-1 ${
                       role === 'Student'
-                        ? 'border-concept-green bg-concept-green/5 text-brand-charcoal'
+                        ? 'border-[#111418] bg-[#111418] text-white'
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
