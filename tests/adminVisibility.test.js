@@ -116,6 +116,13 @@ test('baseline: the complete + approved teacher is public; the incomplete one is
   assert.ok(!list.some(t => t.username === `${RUN}-incomplete`), 'incomplete teacher is never listed (9 Dec gate)');
   const profile = await api('GET', `/api/teachers/by-username/${RUN}-complete`);
   assert.equal(profile.status, 200);
+  // SabiTeach telemetry (9 Dec 2026): the profile payload carries the
+  // real teaching stats (zero for a teacher with no sessions — the
+  // fields are present; the UI hides zero values) and the declared
+  // availability flag the weekly strip reads.
+  assert.equal(profile.json.completedSessionsCount, 0);
+  assert.equal(profile.json.studentsTaught, 0);
+  assert.equal(profile.json.availabilityDeclared, true);
   const incProfile = await api('GET', `/api/teachers/by-username/${RUN}-incomplete`);
   assert.equal(incProfile.status, 404, 'incomplete profile does not resolve publicly');
 });

@@ -3001,6 +3001,23 @@ app.get('/api/teachers/bank-account', authenticateToken, requireRole(['Teacher']
   res.json({ hasBankAccount: Boolean(view), bankAccount: view });
 });
 
+// Real teaching telemetry for a single teacher record — the same
+// derivation buildPublicTeacherRecord applies on the list path
+// (completed lessons; distinct students across them, keyed by
+// studentId else parent+name). The single-record profile handlers
+// use this so the profile's lessons/students lines render from the
+// same real numbers the cards show.
+function teacherTeachingStats(teacher) {
+  const sessions = db.find('sessions', s => s.teacherId === teacher.uid || (teacher.id && teacher.id !== teacher.uid && s.teacherId === teacher.id));
+  const completed = sessions.filter(s => s.status === 'Completed');
+  const studentKeys = new Set();
+  for (const s of completed) {
+    if (s.studentId) studentKeys.add(`id:${s.studentId}`);
+    else if (s.parentId) studentKeys.add(`pn:${s.parentId}:${String(s.studentName || '').trim().toLowerCase()}`);
+  }
+  return { completedSessionsCount: completed.length, studentsTaught: studentKeys.size };
+}
+
 app.get('/api/teachers/:uid', (req, res) => {
   const { uid } = req.params;
   let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
@@ -3030,6 +3047,7 @@ app.get('/api/teachers/:uid', (req, res) => {
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
+    ...teacherTeachingStats(teacher),
     // The public profile's weekly availability strip reads this flag:
     // it renders ONLY a grid the teacher actually declared, never
     // the display default substituted below (9 Dec 2026).
@@ -5096,6 +5114,7 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
     lessonModes: Array.isArray(teacher.lessonModes) && teacher.lessonModes.length > 0 ? teacher.lessonModes : ['online'],
+    ...teacherTeachingStats(teacher),
     // The public profile's weekly availability strip reads this flag:
     // it renders ONLY a grid the teacher actually declared, never
     // the display default substituted below (9 Dec 2026).
