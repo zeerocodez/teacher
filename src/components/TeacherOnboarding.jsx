@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
-import { ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, GraduationCap } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, GraduationCap, Lock } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
 import { uploadFileHosted } from '../utils/upload';
 import { checkPhotoDimensions, probeImageDimensions, applyPhotoEdit, probeVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
 import PhotoConfirmModal from './PhotoConfirmModal';
@@ -18,6 +18,7 @@ import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
 import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, validateIntroVideoUpload, validateIntroVideoDuration, getApplicationProgress } from '../utils/teacherApplication';
+import { TOTAL_APPLICATION_STEPS, getApplicationStepGating, isStepReachable, lockedStepReason } from '../utils/applicationSteps';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { isNonNigerianCountry } from '../utils/teacherCountries';
 
@@ -34,8 +35,13 @@ import { isNonNigerianCountry } from '../utils/teacherCountries';
 // — the progress shown here is computed with the very same derivation,
 // from the form's current values, so what the teacher sees is what the
 // server will derive on save.
-const TOTAL_STEPS = 7;
-const STEP_LABELS = ['Personal', 'Location', 'Qualifications', 'Profile', 'Subjects', 'Interview', 'Course'];
+// The steps are SEQUENTIAL (Emmanuel, 10 Dec 2026): a step opens
+// only when every step before it is complete — utils/applicationSteps.js
+// is the one place that decides completeness, reachability and where
+// a returning teacher lands. Saved progress is never wiped by the
+// gating: an out-of-order completed step keeps its data and passes
+// once the earlier gaps are filled.
+const TOTAL_STEPS = TOTAL_APPLICATION_STEPS;
 
 const parseList = (text) => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 
@@ -459,9 +465,16 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Live application progress, computed with the SAME derivation the
   // server applies to the saved record (utils/teacherApplication.js),
   // over the form's current values — the Tuteria-style "% complete".
-  const formProgress = getApplicationProgress({
+  // The same values feed the sequential step gating
+  // (utils/applicationSteps.js), plus the form-only fields the
+  // derivation does not read (username, social links, the USD rate
+  // as typed, the video-guidelines declaration).
+  const formRecord = {
     name,
+    username,
     whatsapp,
+    linkedin,
+    socialLinks,
     languages,
     location,
     cities: parseList(citiesText),
@@ -475,6 +488,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     subjectQualifications,
     bio,
     rate: Math.round((Number(rate) || 0) * 100),
+    rateUsd,
     availability,
     subjects: selectedSubjects,
     curricula: selectedCurricula,
@@ -482,7 +496,45 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     introVideoYoutubeUrl,
     introVideoUploadUrl,
     introVideoUploadDurationSeconds,
-  });
+    videoStandardDeclared,
+  };
+  const formProgress = getApplicationProgress(formRecord);
+  const stepGating = getApplicationStepGating(formRecord);
+
+  // Landing position (Emmanuel, 10 Dec 2026): once the saved record
+  // and the continuity draft have both been applied, a returning
+  // teacher lands on their FIRST INCOMPLETE step — never ahead of a
+  // gap, wherever an earlier session left them. Runs once, when the
+  // record load settles; it only moves the position, it never
+  // touches a single saved or drafted value.
+  const landedRef = useRef(false);
+  const firstIncompleteStep = stepGating.firstIncompleteStep;
+  useEffect(() => {
+    if (!recordLoaded || landedRef.current) return;
+    landedRef.current = true;
+    setStep(firstIncompleteStep);
+  }, [recordLoaded, firstIncompleteStep]);
+
+  // A new step starts at the top of the card: on a phone the card
+  // scrolls internally, and without this the teacher taps Next at
+  // the footer and the next section opens already scrolled past
+  // its heading.
+  const cardRef = useRef(null);
+  useEffect(() => {
+    cardRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+
+  // Step-indicator navigation under the sequential rule: a reachable
+  // step opens; a locked step explains itself instead of opening.
+  const goToStep = (target) => {
+    if (target === step) return;
+    if (isStepReachable(stepGating, target)) {
+      setError('');
+      setStep(target);
+    } else {
+      setError(lockedStepReason(stepGating, target));
+    }
+  };
 
   const youtubeVerdict = introVideoYoutubeUrl.trim() ? validateYouTubeIntroUrl(introVideoYoutubeUrl) : null;
   const youtubeInvalid = Boolean(youtubeVerdict && !youtubeVerdict.ok);
@@ -495,9 +547,24 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
   const handleNext = () => {
     setError('');
+    // Sequential rule (Emmanuel, 10 Dec 2026): nobody advances past
+    // an incomplete step. If an earlier step is incomplete — an
+    // out-of-order record, or an earlier step edited back into a
+    // gap — Continue routes to that first incomplete step instead
+    // of moving forward. Nothing already filled in is lost.
+    if (stepGating.firstIncompleteStep < step) {
+      const first = stepGating.steps[stepGating.firstIncompleteStep - 1];
+      setError(`Complete "${first.label}" first — the steps must be finished in order. Nothing you have already filled in is lost.`);
+      setStep(stepGating.firstIncompleteStep);
+      return;
+    }
     if (step === 1) {
-      if (!name) {
-        setError('Please fill out your display name.');
+      // The same facts the derivation's personal stage reads, so
+      // Continue and the step gating can never disagree: a name of
+      // at least 3 characters, a real profile photo, and where the
+      // teacher is based (or the cities they cover).
+      if (String(name).trim().length < 3) {
+        setError('Please fill out your full display name.');
         return;
       }
       if (!username) {
@@ -516,8 +583,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Please select at least one language you teach in.');
         return;
       }
-      if (!avatar) {
-        setError('Please add a clear profile photo — parents see it on your profile.');
+      if (!location.trim() && parseList(citiesText).length === 0) {
+        setError('Please tell us where you are based — your city and country.');
+        return;
+      }
+      if (!isRealTeacherAvatar(avatar)) {
+        setError('Please add a clear profile photo of yourself — parents see it on your profile.');
         return;
       }
       const socialCheck = validateSocialLinks({ ...socialLinks, ...(linkedin ? { linkedin } : {}) });
@@ -791,7 +862,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>
       )}
-      <div className="bg-white border border-concept-deep/10 rounded-[2.5rem] w-full max-w-2xl p-8 md:p-12 shadow-2xl relative overflow-y-auto max-h-[85vh]">
+      <div ref={cardRef} className="bg-white border border-concept-deep/10 rounded-[2.5rem] w-full max-w-2xl p-8 md:p-12 shadow-2xl relative overflow-y-auto max-h-[85vh]">
 
         {/* Application progress — the Tuteria shape: stages + % complete,
             computed with the server's own derivation. */}
@@ -803,21 +874,42 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           <div className="w-full bg-concept-green/10 rounded-full h-2 overflow-hidden">
             <div className="bg-concept-green h-2 rounded-full transition-all duration-500" style={{ width: `${formProgress.percent}%` }} />
           </div>
+          {/* Sequential steps (Emmanuel, 10 Dec 2026): a step opens
+              only when every step before it is complete. Completed
+              steps carry a tick, the first incomplete step is where
+              the teacher is working, and later steps show a lock —
+              tapping one explains why instead of opening it. */}
           <div className="flex justify-between items-start mt-5">
-            {STEP_LABELS.map((label, i) => {
-              const s = i + 1;
+            {stepGating.steps.map(({ step: s, label, complete, locked }) => {
+              const isCurrent = step === s;
               return (
                 <div key={label} className="flex items-center gap-2">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
-                    step === s
-                      ? 'bg-concept-green text-white shadow-md'
-                      : step > s
-                      ? 'bg-concept-deep text-white'
-                      : 'bg-concept-green/5 border border-concept-deep/10 text-concept-deep/40'
-                  }`}>
-                    {s}
-                  </div>
-                  <span className={`hidden lg:inline font-mono text-[9px] uppercase tracking-wider ${step === s ? 'text-concept-deep font-bold' : 'text-concept-deep/45'}`}>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(s)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    aria-disabled={locked || undefined}
+                    aria-label={locked
+                      ? `Step ${s}: ${label} — locked. Complete the steps before this one first.`
+                      : `Step ${s}: ${label}${complete ? ' — complete' : ''}`}
+                    title={locked ? 'Complete the steps before this one first' : label}
+                    className={`w-9 h-9 min-w-[36px] rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
+                      isCurrent
+                        ? 'bg-concept-green text-white shadow-md'
+                        : locked
+                        ? 'bg-concept-green/5 border border-concept-deep/10 text-concept-deep/30 cursor-not-allowed'
+                        : complete
+                        ? 'bg-concept-deep text-white hover:bg-concept-green'
+                        : 'bg-concept-green/5 border border-concept-deep/20 text-concept-deep/60 hover:border-concept-green hover:text-concept-deep'
+                    }`}
+                  >
+                    {locked
+                      ? <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      : complete && !isCurrent
+                      ? <span aria-hidden="true">✓</span>
+                      : s}
+                  </button>
+                  <span className={`hidden lg:inline font-mono text-[9px] uppercase tracking-wider ${isCurrent ? 'text-concept-deep font-bold' : locked ? 'text-concept-deep/30' : 'text-concept-deep/45'}`}>
                     {label}
                   </span>
                   {s < TOTAL_STEPS && <div className="hidden lg:block w-4 h-px bg-concept-green/10" />}
