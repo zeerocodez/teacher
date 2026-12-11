@@ -39,7 +39,8 @@ import { maybeRunLessonReminders } from './lib/lessonReminders.js';
 import { maybeRunClassLinkNudgeSweep, PLACEHOLDER_CLASS_LINK } from './lib/classLinkNudge.js';
 import { honestTeacherRating, recomputeTeacherRating } from './lib/reviews.js';
 import { maybeRunReviewNudge } from './lib/reviewNudge.js';
-import { resolveMoneyPeriod, computeAdminMoney, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
+import { resolveMoneyPeriod, computeAdminMoney, buildTaggedPaymentsCsv, MONEY_TIMEZONE, MONEY_COLLECTIONS } from './lib/adminMoney.js';
+import { paymentTag, paystackTagMetadata, newEvReference, transferReason } from './lib/paymentTags.js';
 import { computeAdminReconciliation, createReconcilePaystackClient, RECONCILE_COLLECTIONS } from './lib/adminReconcile.js';
 import { computeAdminPulse } from './lib/adminPulse.js';
 import { teacherNoShowEligibility, computeNoShowSummary, NO_SHOW_STATUS, NO_SHOW_STRIKE_LIMIT } from './lib/noShow.js';
@@ -3805,6 +3806,38 @@ app.get('/api/admin/money', authenticateToken, requireRole(['Admin']), async (re
   }
 });
 
+// GET Tagged payments CSV (Admin) — the accounting export for the
+// payment-tagging split (Emmanuel, 11 Dec 2026): every EduVistar money
+// record in the selected Lagos period with its product/entity/purpose
+// tag (stored, legacy-classified, or UNCLASSIFIED), so Morichcare
+// funds are separable from DSS/CloseCraft inside the shared Zeerocodes
+// Paystack business. Read-only, same freshness discipline as the
+// Money view; a blind source refuses (503) rather than exporting a
+// partial ledger as if it were complete.
+app.get('/api/admin/money/export.csv', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const resolved = resolveMoneyPeriod({ period: req.query.period, from: req.query.from, to: req.query.to });
+    if (resolved.error) {
+      return res.status(400).json({ error: resolved.error });
+    }
+    const blind = await forceRefreshMoneyCollections(MONEY_COLLECTIONS);
+    if (blind.length > 0) {
+      return res.status(503).json({
+        error: 'The accounting export is temporarily unavailable: a money collection could not be read, and a partial export must never pass as complete.',
+        unavailableCollections: blind,
+      });
+    }
+    const csv = buildTaggedPaymentsCsv(db, { startMs: resolved.startMs, endMs: resolved.endMs });
+    const stamp = new Date(resolved.startMs).toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="eduvistar-payments-${resolved.kind}-${stamp}.csv"`);
+    return res.send(csv);
+  } catch (err) {
+    console.error('Error exporting tagged payments CSV:', err);
+    return res.status(500).json({ error: 'Failed to export the payments CSV.' });
+  }
+});
+
 // GET Single Reconciliation Point (Admin) — Emmanuel, 7 Dec 2026:
 // "Let's have a single point to reconcile accounts." READ-ONLY: this
 // endpoint never moves money and never writes a record. It lines the
@@ -4159,6 +4192,7 @@ app.post('/api/admin/wallets/reset-all', authenticateToken, requireRole(['Admin'
         toUserId: 'system',
         amount: -previousBalance,
         type: 'admin_balance_reset',
+        paymentTag: paymentTag('admin_adjustment', { payerRef: ownerUid, payeeRef: 'system' }),
         previousBalance,
         adminUid: req.user.uid,
         batchId,
@@ -5610,6 +5644,7 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
     await db.insert('transactions', {
       fromUserId: 'system', toUserId: parentId, amount: amountMinor,
       type: 'wallet_topup', paymentProcessor: 'paystack', paymentReference: ref,
+      paymentTag: paymentTag('wallet_topup', { payerRef: parentId, payeeRef: parentId }),
       date: new Date().toISOString()
     });
     // Exactly once per payment reference, shared with the webhook /
@@ -6070,6 +6105,8 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
         sessionId: lastSession.id,
         ...(seriesId ? { seriesId } : {}),
         paymentProcessor: "escrow",
+        paymentReference: newEvReference('escrow_hold'),
+        paymentTag: paymentTag('escrow_hold', { payerRef: parentId, payeeRef: teacherId, bookingRef: lastSession.id }),
         payoutStatus: "locked"
       });
     }
@@ -6254,6 +6291,8 @@ async function refundPendingBooking(session, { newStatus, reason }) {
       paymentProcessor: "escrow",
       payoutStatus: "refunded",
       refundReason: reason,
+      paymentReference: newEvReference('refund'),
+      paymentTag: paymentTag('refund', { payerRef: fresh.teacherId, payeeRef: fresh.parentId, bookingRef: fresh.id }),
       date: new Date().toISOString()
     });
     return { refunded: true, session: updated };
@@ -6393,6 +6432,8 @@ async function executeTeacherNoShow(session, { reporterUid }) {
       paymentProcessor: "escrow",
       payoutStatus: "refunded",
       refundReason: 'teacher_no_show',
+      paymentReference: newEvReference('refund'),
+      paymentTag: paymentTag('refund', { payerRef: fresh.teacherId, payeeRef: fresh.parentId, bookingRef: fresh.id }),
       date: reportedAt
     });
 
@@ -6546,6 +6587,8 @@ async function refundGroupSeat(session, { newStatus, reason }) {
       paymentProcessor: "escrow",
       payoutStatus: "refunded",
       refundReason: reason,
+      paymentReference: newEvReference('refund'),
+      paymentTag: paymentTag('refund', { payerRef: fresh.teacherId, payeeRef: fresh.parentId, bookingRef: fresh.id }),
       date: new Date().toISOString()
     });
     return { refunded: true, session: updated };
@@ -7013,6 +7056,8 @@ async function bookGroupSeats({ req, occurrences, studentId, studentName, shape,
       sessionId: createdSeats[0].id,
       groupRunId: first.groupRunId || first.id,
       paymentProcessor: "escrow",
+      paymentReference: newEvReference('escrow_hold'),
+      paymentTag: paymentTag('escrow_hold', { payerRef: parentId, payeeRef: first.teacherId, bookingRef: createdSeats[0].id }),
       payoutStatus: "locked"
     });
 
@@ -8074,6 +8119,8 @@ async function releaseSessionEscrowClaimed(session, reason = 'auto_release_24h')
     sessionId: session.id,
     releaseReason: reason,
     paymentProcessor: "payout",
+    paymentReference: newEvReference('escrow_release'),
+    paymentTag: paymentTag('escrow_release', { payerRef: session.parentId, payeeRef: session.teacherId, bookingRef: session.id }),
     payoutStatus: "completed",
     date: new Date().toISOString()
   });
@@ -9157,6 +9204,7 @@ async function handleDisputeResolve(req, res) {
         sessionId: session ? session.id : dispute.sessionId,
         amount,
         type: "Refund",
+        paymentTag: paymentTag('refund', { payerRef: dispute.teacherId, payeeRef: dispute.parentId, bookingRef: session ? session.id : dispute.sessionId }),
         status: "completed",
         date: new Date().toISOString(),
         description: `Full refund for disputed session #${dispute.sessionId}`
@@ -9962,7 +10010,7 @@ app.get('/api/admin/paystack-balance', authenticateToken, requireRole(['Admin'])
   res.json({ availableBalanceMinor });
 });
 
-async function executePaystackTransfer(amountMinor, recipient) {
+async function executePaystackTransfer(amountMinor, recipient, { reference = newEvReference('teacher_payout') } = {}) {
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
   const looksTest = !secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.startsWith('sk_test');
   if (looksTest) {
@@ -9971,7 +10019,7 @@ async function executePaystackTransfer(amountMinor, recipient) {
       return { status: 'failed', error: 'Paystack live key is not configured. Payout cannot be processed.' };
     }
     console.log(`[PAYSTACK TRANSFER] Sandbox Simulation Mode (non-production only): transfer of ₦${(amountMinor / 100).toLocaleString()} to ${recipient.name}`);
-    return { status: 'success', reference: `trsf_${Date.now()}`, sandbox: true };
+    return { status: 'success', reference, sandbox: true };
   }
 
   try {
@@ -10007,7 +10055,11 @@ async function executePaystackTransfer(amountMinor, recipient) {
         source: 'balance',
         amount: Math.round(amountMinor),
         recipient: recipientCode,
-        reason: 'EduVista Payout Withdrawal'
+        // Payment tagging (11 Dec 2026): EV-PAYOUT merchant reference
+        // + product/entity reason, so the transfer is attributable to
+        // EduVistar/Morichcare from Paystack's own history alone.
+        reference,
+        reason: transferReason('teacher_payout')
       })
     });
 
@@ -10018,7 +10070,7 @@ async function executePaystackTransfer(amountMinor, recipient) {
 
     return {
       status: transferData.data.status,
-      reference: transferData.data.reference
+      reference: transferData.data.reference || reference
     };
   } catch (err) {
     console.error("[PAYSTACK TRANSFER] API Error:", err.message);
@@ -10133,6 +10185,7 @@ app.post('/api/payout/request', authenticateToken, requireRole(['Teacher', 'Admi
 
   const payoutReq = await db.insert('payout_requests', {
     teacherId: req.user.uid,
+    paymentTag: paymentTag('teacher_payout', { payerRef: 'platform', payeeRef: req.user.uid }),
     amount: Number(amount),
     payoutMethod: payoutMethod || 'Wise Bank Direct',
     bankDetails: bankDetails || null,
@@ -10290,7 +10343,7 @@ app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admi
         accountNumber: bankDetails.accountNumber,
         bankCode: bankDetails.bankCode,
         bankName: bankDetails.bankName
-      });
+      }, { reference: newEvReference('teacher_payout') });
     } catch (transferErr) {
       console.error("[PAYOUT] Paystack Transfer failed:", transferErr.message);
       await refundPayoutToWallet(payoutReq);
@@ -10752,6 +10805,7 @@ app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, r
           fromUserId: teacherUid, toUserId: 'system', amount: walletPortion,
           type: ACADEMY_PAYMENT_LEDGER_TYPE, status: 'completed', method: 'wallet',
           paymentProcessor: 'wallet', paymentReference: record.reference,
+          paymentTag: paymentTag('academy_enrollment', { payerRef: teacherUid, bookingRef: record.reference }),
           date: new Date().toISOString(),
         });
         await grantAcademyEnrollment(db, { record, teacher, audit: { trigger: 'academy_checkout', actorUid: req.user.uid } });
@@ -10786,6 +10840,7 @@ app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, r
           fromUserId: teacherUid, toUserId: 'system', amount: walletPortion,
           type: ACADEMY_PAYMENT_LEDGER_TYPE, status: 'reserved', method: 'split',
           paymentProcessor: 'wallet', paymentReference: record.reference,
+          paymentTag: paymentTag('academy_enrollment', { payerRef: teacherUid, bookingRef: record.reference }),
           date: new Date().toISOString(),
         });
       }
@@ -10826,6 +10881,7 @@ app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, r
           reference: record.reference,
           callback_url: `${appBase}/#dashboard`,
           metadata: {
+            ...paystackTagMetadata('academy_enrollment', { payerRef: teacherUid, bookingRef: record.reference }),
             paymentType: ACADEMY_PAYMENT_TYPE,
             teacherId: teacherUid,
             parentId: teacherUid,

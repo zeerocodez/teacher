@@ -14,6 +14,7 @@ import { verifyStripeSignature, generateArrivalPin, isApprovedTeacherRecord, SES
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational } from '../lib/dualPricing.js';
 import { getFxRates } from '../lib/fxRates.js';
 import { provisionVirtualAccount } from '../lib/paystackDva.js';
+import { paymentTag, paystackTagMetadata, newEvReference } from '../lib/paymentTags.js';
 import { issueBookingInvoice } from '../lib/bookingInvoice.js';
 import { resolveStudentLevelSnapshot } from '../lib/studentLevel.js';
 import { notifyWhatsApp } from '../lib/whatsapp/notify.js';
@@ -81,6 +82,7 @@ async function recordPendingTopup({ reference, parentId, amountMinor, currency, 
       currency,
       amountNgnMinor,
       status: 'initialised',
+      paymentTag: paymentTag('wallet_topup', { payerRef: parentId, payeeRef: parentId }),
       createdAt: new Date().toISOString(),
     });
   } catch (err) {
@@ -167,6 +169,13 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
       const appBase = (process.env.APP_URL || process.env.CLIENT_ORIGIN || 'https://eduvistar.com').replace(/\/$/, '');
       const callbackUrl = `${appBase}/#dashboard`;
 
+      // Payment tagging (11 Dec 2026): every charge carries an
+      // EV-prefixed merchant reference and product/entity/purpose
+      // metadata, so EduVistar (Morichcare) money is separable inside
+      // the shared Zeerocodes Paystack business. In-flight legacy
+      // references are untouched — the webhook matches exact references.
+      const checkoutPurpose = (req.body.paymentType || 'wallet_topup') === 'wallet_topup' ? 'wallet_topup' : 'other_payment';
+      const checkoutReference = newEvReference(checkoutPurpose);
       console.log(`[PAYMENTS] Initializing live Paystack checkout for ${email}, amount: ${paystackAmount} ${currency}`);
 
       const response = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -179,8 +188,10 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
           email,
           amount: paystackAmount,
           currency: currency === 'NGN' ? 'NGN' : currency,
+          reference: checkoutReference,
           callback_url: callbackUrl,
           metadata: {
+            ...paystackTagMetadata(checkoutPurpose, { payerRef: parentId, payeeRef: parentId }),
             parentId,
             paymentType: req.body.paymentType || 'wallet_topup',
             // Server-computed charge amount only — a client-supplied
@@ -230,7 +241,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   }
 
   // Development sandbox fallback only
-  const sandboxReference = crypto.randomUUID();
+  const sandboxReference = newEvReference((req.body.paymentType || 'wallet_topup') === 'wallet_topup' ? 'wallet_topup' : 'other_payment');
   const checkoutUrl = `https://mock-${provider || 'paystack'}.com/checkout/${sandboxReference}`;
   if ((req.body.paymentType || 'wallet_topup') === 'wallet_topup') {
     await recordPendingTopup({
@@ -340,6 +351,7 @@ async function processAcademyEnrollmentCharge({ reference, amountNgnMinor, audit
         ...(audit ? { trigger: audit.trigger, actorUid: audit.actorUid } : {}),
         paymentProcessor: 'paystack',
         paymentReference: reference,
+        paymentTag: paymentTag('academy_enrollment', { payerRef: teacherId || 'unknown', bookingRef: reference }),
         date: new Date().toISOString(),
       });
     }
@@ -461,6 +473,14 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
     throw err;
   }
   const dataMetadata = metadata;
+  // Paystack's own fee on the verified charge, when the caller carries
+  // it (webhook payload). Stamped on the ledger row for the tagged
+  // purpose split; absent on paths that never saw the charge payload —
+  // reported as unknown there, never estimated.
+  const paystackFeeMinor = Number.isFinite(Number(payload?.data?.fees)) && payload?.data?.fees !== null && payload?.data?.fees !== undefined
+    ? Math.round(Number(payload.data.fees))
+    : null;
+  const feeStamp = paystackFeeMinor !== null ? { paystackFeeMinor } : {};
     // Resolve the paying parent's record ONCE, by any identifier form:
     // the metadata parentId as a record uid, then as a record id, then —
     // inside this signature-verified provider event — the customer email
@@ -529,6 +549,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           status: 'flagged_self_booking',
           paymentProcessor: 'paystack',
           paymentReference: reference,
+          ...feeStamp,
+          paymentTag: paymentTag('escrow_hold', { payerRef: effectiveParentId, payeeRef: teacherId }),
           date: new Date().toISOString()
         });
         return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: a user cannot book a session with themselves. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_self_booking', reason: 'self_booking' } };
@@ -543,6 +565,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           status: 'flagged_unapproved_teacher',
           paymentProcessor: 'paystack',
           paymentReference: reference,
+          ...feeStamp,
+          paymentTag: paymentTag('escrow_hold', { payerRef: effectiveParentId, payeeRef: teacherId }),
           date: new Date().toISOString()
         });
         return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: teacher is not approved. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unapproved_teacher', reason: 'teacher_not_approved' } };
@@ -580,6 +604,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           status: 'flagged_slot_conflict',
           paymentProcessor: 'paystack',
           paymentReference: reference,
+          ...feeStamp,
+          paymentTag: paymentTag('escrow_hold', { payerRef: effectiveParentId, payeeRef: teacherId }),
           date: new Date().toISOString()
         });
         return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_slot_conflict', reason: 'slot_conflict' } };
@@ -696,6 +722,11 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         type: 'session_booking',
         paymentProcessor: 'paystack',
         paymentReference: reference,
+        ...feeStamp,
+        paymentTag: paymentTag('escrow_hold', {
+          payerRef: effectiveParentId, payeeRef: teacherId,
+          bookingRef: createdCardSessions[0]?.id || null,
+        }),
         date: new Date().toISOString()
       });
 
@@ -706,6 +737,10 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         type: 'commission',
         paymentProcessor: 'virtual',
         paymentReference: `comm_${reference}`,
+        paymentTag: paymentTag('commission', {
+          payerRef: teacherId, payeeRef: adminUser.uid,
+          bookingRef: createdCardSessions[0]?.id || null,
+        }),
         date: new Date().toISOString()
       });
 
@@ -836,6 +871,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
             ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
             paymentProcessor: 'paystack',
             paymentReference: reference,
+            ...feeStamp,
+            paymentTag: paymentTag('wallet_topup', { payerRef: rawKey, payeeRef: rawKey }),
             date: new Date().toISOString()
           });
         }
@@ -873,6 +910,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
               ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
               paymentProcessor: 'paystack',
               paymentReference: reference,
+              ...feeStamp,
+              paymentTag: paymentTag('wallet_topup', { payerRef: canonicalParentId, payeeRef: canonicalParentId }),
               date: new Date().toISOString()
             });
           }
@@ -909,6 +948,8 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
         ...(audit ? { trigger: audit.trigger, adminUid: audit.adminUid } : {}),
         paymentProcessor: 'paystack',
         paymentReference: reference,
+        ...feeStamp,
+        paymentTag: paymentTag('wallet_topup', { payerRef: canonicalParentId, payeeRef: canonicalParentId }),
         date: new Date().toISOString()
       });
 
@@ -1088,6 +1129,10 @@ router.post('/webhook', async (req, res) => {
       senderName: dvaAuthorization.sender_name || '',
       senderBank: dvaAuthorization.sender_bank || '',
       receiverAccountNumber: receiverAccountNumber || dvaParent.virtualAccount?.accountNumber || '',
+      ...(Number.isFinite(Number(payload.data?.fees)) && payload.data?.fees !== null && payload.data?.fees !== undefined
+        ? { paystackFeeMinor: Math.round(Number(payload.data.fees)) }
+        : {}),
+      paymentTag: paymentTag('wallet_topup', { payerRef: dvaParentId, payeeRef: dvaParentId }),
       date: new Date().toISOString()
     });
 

@@ -38,6 +38,8 @@
 // Env-gated like the Dojah adapter: active only when PAYSTACK_SECRET_KEY
 // holds a real key (the same live-mode test the checkout route uses).
 
+import { paystackTagMetadata } from './paymentTags.js';
+
 const BASE_URL = 'https://api.paystack.co';
 const DEFAULT_TIMEOUT_MS = 20_000;
 
@@ -87,7 +89,7 @@ function looksLikeValidationRequired(message) {
 // customer (e.g. an earlier attempt created the customer but the DVA step
 // failed), recover that customer code instead of erroring — provisioning
 // must be safely retryable.
-export async function createOrFetchCustomer({ email, firstName, lastName, phone }) {
+export async function createOrFetchCustomer({ email, firstName, lastName, phone, payerRef = null }) {
   const created = await paystackRequest('/customer', {
     method: 'POST',
     body: {
@@ -95,6 +97,10 @@ export async function createOrFetchCustomer({ email, firstName, lastName, phone 
       first_name: firstName || undefined,
       last_name: lastName || undefined,
       phone: phone || undefined,
+      // Payment tagging (11 Dec 2026): the DVA customer itself is
+      // labelled EduVistar/Morichcare/wallet_topup on Paystack, so its
+      // deposits are attributable inside the shared business.
+      metadata: paystackTagMetadata('wallet_topup', { payerRef, payeeRef: payerRef }),
     },
   });
   if (created.httpOk && created.data?.status && created.data?.data?.customer_code) {
@@ -162,6 +168,7 @@ export async function provisionVirtualAccount(user) {
       firstName,
       lastName,
       phone: user.phone || '',
+      payerRef: user.uid || user.id || null,
     });
     if (!customer.ok) return customer;
     return await createDedicatedAccount(customer.customerCode);

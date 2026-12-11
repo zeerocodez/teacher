@@ -47,6 +47,7 @@
 // automatic merge.
 
 import { findWalletForUid } from './moneyGuard.js';
+import { paymentTag } from './paymentTags.js';
 
 const round = (n) => Math.round(Number(n) || 0);
 
@@ -162,6 +163,7 @@ export async function reconcileSessionEscrow(db, { sessionId, adminUid = null, n
       toUserId,
       currency: 'NGN',
       paymentProcessor: 'reconciliation',
+      paymentTag: paymentTag('escrow_release', { payerRef: fromUserId, payeeRef: toUserId, bookingRef: session.id }),
       reconciledBy: adminUid,
       detail,
       date: nowIso,
@@ -222,6 +224,7 @@ export async function reconcileSessionEscrow(db, { sessionId, adminUid = null, n
       sessionId: session.id,
       releaseReason: 'audited_reconciliation',
       paymentProcessor: 'payout',
+      paymentTag: paymentTag('escrow_release', { payerRef: session.parentId, payeeRef: session.teacherId, bookingRef: session.id }),
       payoutStatus: 'completed',
       reconciledBy: adminUid,
       date: nowIso,

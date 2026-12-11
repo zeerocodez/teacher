@@ -99,9 +99,10 @@
 
 import crypto from 'crypto';
 import { withLock } from './security.js';
+import { paymentTag, transferReason } from './paymentTags.js';
 
 export const COMMISSION_SWEEPS_COLLECTION = 'commission_sweeps';
-export const SWEEP_TRANSFER_REASON = 'EduVistar daily commission sweep';
+export const SWEEP_TRANSFER_REASON = transferReason('commission_sweep');
 
 const NON_FINAL_STATUSES = new Set(['initiated', 'pending']);
 const PAYSTACK_BASE_URL = 'https://api.paystack.co';
@@ -659,7 +660,7 @@ export async function runCommissionSweep({ db, paystack, env = process.env, now 
     // 4. Lock the batch into a sweep record BEFORE transferring. The
     //    Paystack transfer reference IS this record's id.
     const dateKey = now.toISOString().slice(0, 10);
-    const sweepId = `cmsweep_${dateKey.replace(/-/g, '')}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const sweepId = `EV-SWEEP-${dateKey.replace(/-/g, '')}-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const sweep = await db.insert(COMMISSION_SWEEPS_COLLECTION, {
       id: sweepId,
       reference: sweepId,
@@ -670,6 +671,10 @@ export async function runCommissionSweep({ db, paystack, env = process.env, now 
       currency: 'NGN',
       bankCode: config.bankCode,
       accountNumber: config.accountNumber,
+      paymentTag: paymentTag('commission_sweep', {
+        payerRef: 'platform_commission',
+        payeeRef: `bank:${config.bankCode}:****${String(config.accountNumber).slice(-4)}`,
+      }),
       status: 'initiated',
       simulated: client.simulated === true,
     });

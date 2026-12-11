@@ -55,9 +55,10 @@
 import { isActiveBookingStatus } from './security.js';
 import { isValidSeriesDateString } from './recurringSeries.js';
 import { sumUnsweptCommission } from './commissionSweep.js';
+import { classifyRecordTag, PAYMENT_PRODUCT, PAYMENT_ENTITY, PAYMENT_ENTITY_RC } from './paymentTags.js';
 
 export const MONEY_TIMEZONE = 'Africa/Lagos';
-export const MONEY_COLLECTIONS = ['wallets', 'users', 'transactions', 'sessions', 'payout_requests', 'platform_config'];
+export const MONEY_COLLECTIONS = ['wallets', 'users', 'transactions', 'sessions', 'payout_requests', 'platform_config', 'commission_sweeps'];
 
 const DAY_MS = 86_400_000;
 
@@ -241,6 +242,88 @@ export function computeAdminMoney(db, { startMs, endMs, nowMs, blindSet = new Se
   const activeSeriesCount = new Set(remainingSeriesSessions.map((s) => s.seriesId)).size;
   const bookedRecurringValue = sumBy(remainingSeriesSessions, (s) => s.cost);
 
+  // ── Tagged purpose split (Emmanuel, 11 Dec 2026) ──
+  // Every EduVistar payment tagged product/entity/purpose (see
+  // server/lib/paymentTags.js); this split is the on-paper separation
+  // of EduVistar (Morichcare) money inside the shared Zeerocodes
+  // Paystack business. It reads ONLY this platform's own collections —
+  // DSS/CloseCraft records live in a different system/database and
+  // cannot enter these sums by construction. Legacy untagged records
+  // are classified from their provable shape at read time; records
+  // that prove nothing are counted as UNCLASSIFIED, never allocated.
+  //
+  // Definitions (period = the selected Lagos window; minor units):
+  //   collected        credited wallet top-ups (card + DVA) + Academy
+  //                    card payments completed. The Academy WALLET leg
+  //                    is excluded: that money was already collected
+  //                    when it entered the wallet.
+  //   heldInEscrow     current escrow balance across wallets (a stock,
+  //                    not a period flow — same figure as totals).
+  //   escrowReleased   settled escrow_release amount in period, with
+  //                    its teacher share (payout) alongside.
+  //   commissionEarned settled commission in period.
+  //   commissionRetained  unswept settled commission right now (stock).
+  //   commissionSwept  successful commission sweeps in period.
+  //   payouts          approved teacher payouts in period.
+  //   refunds          booking refunds back to parent wallets in
+  //                    period (internal: the money stays on-platform).
+  //   fees             Paystack fees STAMPED on collected charges in
+  //                    period (paystackFeeMinor, recorded from the
+  //                    verified charge since tagging shipped). Older
+  //                    charges carry no fee stamp: feesUnknownCount
+  //                    says how many, and net is then an upper bound,
+  //                    never presented as exact.
+  //   netExternal      collected − known fees − payouts − swept: the
+  //                    period's net movement against the Paystack
+  //                    balance. Refunds do not leave that balance.
+  const sweeps = db.find('commission_sweeps') || [];
+  const txInPeriod = transactions.filter((t) => inWindow(tsOf(t, ['date', 'createdAt']), startMs, endMs));
+  const academyCardCollected = txInPeriod.filter((t) =>
+    t.type === 'academy_payment' && t.paymentProcessor === 'paystack' && t.status === 'completed');
+  const collectedRows = [
+    ...txInPeriod.filter((t) => isCreditedTopup(t)),
+    ...academyCardCollected,
+  ];
+  const collected = sumBy(collectedRows, (t) => t.amount);
+  const feesKnownRows = collectedRows.filter((t) => Number.isFinite(Number(t.paystackFeeMinor)) && t.paystackFeeMinor !== null && t.paystackFeeMinor !== undefined);
+  const fees = sumBy(feesKnownRows, (t) => t.paystackFeeMinor);
+  const feesUnknownCount = collectedRows.length - feesKnownRows.length;
+  const commissionSwept = sumBy(
+    sweeps.filter((s) => s.status === 'success' && inWindow(tsOf(s, ['createdAt', 'date']), startMs, endMs)),
+    (s) => s.totalMinor,
+  );
+  const refunds = sumBy(
+    txInPeriod.filter((t) => t.type === 'booking_refund' || t.type === 'Refund'),
+    (t) => t.amount,
+  );
+  const teacherShareReleased = sumBy(releasesIn(startMs, endMs), (t) => t.payout);
+  const classifiedTx = txInPeriod.map((t) => classifyRecordTag(t, 'transactions'));
+  const unclassifiedRows = txInPeriod.filter((t, i) => classifiedTx[i].classification === 'unclassified');
+  const taggedSplit = {
+    product: PAYMENT_PRODUCT,
+    entity: PAYMENT_ENTITY,
+    entityRc: PAYMENT_ENTITY_RC,
+    collected: fig(['transactions'], collected),
+    heldInEscrow: fig(['wallets'], heldInEscrow),
+    escrowReleased: fig(['transactions'], escrowReleased),
+    teacherShareReleased: fig(['transactions'], teacherShareReleased),
+    commissionEarned: fig(['transactions'], commissionEarned),
+    commissionRetained: fig(['transactions'], commissionBalance),
+    commissionSwept: fig(['commission_sweeps'], commissionSwept),
+    payouts: fig(['payout_requests'], payoutsDisbursed),
+    refunds: fig(['transactions'], refunds),
+    fees: fig(['transactions'], fees),
+    feesUnknownCount: fig(['transactions'], feesUnknownCount),
+    feesComplete: feesUnknownCount === 0,
+    netExternal: fig(['transactions', 'payout_requests', 'commission_sweeps'],
+      collected - fees - payoutsDisbursed - commissionSwept),
+    recordsInPeriod: fig(['transactions'], txInPeriod.length),
+    taggedCount: fig(['transactions'], classifiedTx.filter((c) => c.classification === 'tagged').length),
+    legacyClassifiedCount: fig(['transactions'], classifiedTx.filter((c) => c.classification === 'legacy_classified').length),
+    unclassifiedCount: fig(['transactions'], unclassifiedRows.length),
+    unclassifiedAmount: fig(['transactions'], sumBy(unclassifiedRows, (t) => Math.abs(Number(t.amount) || 0))),
+  };
+
   return {
     totals: {
       parentWalletBalances: fig(['wallets', 'users'], parentWalletBalances),
@@ -260,5 +343,93 @@ export function computeAdminMoney(db, { startMs, endMs, nowMs, blindSet = new Se
       activeSeriesCount: fig(['sessions'], activeSeriesCount),
       bookedRecurringValue: fig(['sessions'], bookedRecurringValue),
     },
+    taggedSplit,
   };
+}
+
+// ── Accounting CSV export ───────────────────────────────────────────────
+// One row per money record in the period: every ledger transaction,
+// every payout request and every commission sweep, each carrying its
+// product/entity/purpose tag (stored tag, legacy classification, or
+// UNCLASSIFIED — see paymentTags.js). This is the file accounting uses
+// to separate Morichcare/EduVistar money inside the shared Paystack
+// business. Read-only; amounts in minor units AND naira.
+const CSV_COLUMNS = [
+  'date', 'product', 'entity', 'entity_rc', 'purpose', 'classification',
+  'reference', 'payer_ref', 'payee_ref', 'booking_ref',
+  'amount_minor', 'amount_ngn', 'commission_minor', 'payout_minor',
+  'paystack_fee_minor', 'status', 'record_type', 'processor', 'source_collection',
+];
+
+function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  const s = String(value);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function buildTaggedPaymentsCsv(db, { startMs, endMs }) {
+  const rows = [];
+  const push = (collection, rec, { dateFields, amount, reference, recordType, processor }) => {
+    const ts = tsOf(rec, dateFields);
+    if (!inWindow(ts, startMs, endMs)) return;
+    const tag = classifyRecordTag(rec, collection);
+    const amountMinor = Math.round(Number(amount) || 0);
+    rows.push({
+      ts,
+      cells: [
+        new Date(ts).toISOString(),
+        tag.product,
+        tag.entity,
+        tag.entityRc || '',
+        tag.purpose,
+        tag.classification,
+        reference || '',
+        tag.payerRef || '',
+        tag.payeeRef || '',
+        tag.bookingRef || '',
+        amountMinor,
+        (amountMinor / 100).toFixed(2),
+        rec.commission !== undefined && rec.commission !== null ? Math.round(Number(rec.commission) || 0) : '',
+        rec.payout !== undefined && rec.payout !== null ? Math.round(Number(rec.payout) || 0) : '',
+        rec.paystackFeeMinor !== undefined && rec.paystackFeeMinor !== null ? Math.round(Number(rec.paystackFeeMinor) || 0) : '',
+        rec.status || '',
+        recordType || '',
+        processor || '',
+        collection,
+      ],
+    });
+  };
+
+  for (const t of db.find('transactions') || []) {
+    push('transactions', t, {
+      dateFields: ['date', 'createdAt'],
+      amount: t.amount,
+      reference: t.paymentReference || t.id,
+      recordType: t.type || '',
+      processor: t.paymentProcessor || '',
+    });
+  }
+  for (const p of db.find('payout_requests') || []) {
+    push('payout_requests', p, {
+      dateFields: ['processedAt', 'requestedAt', 'createdAt'],
+      amount: p.amount,
+      reference: p.transferReference || p.id,
+      recordType: 'payout_request',
+      processor: 'paystack',
+    });
+  }
+  for (const s of db.find('commission_sweeps') || []) {
+    push('commission_sweeps', s, {
+      dateFields: ['createdAt', 'date'],
+      amount: s.totalMinor,
+      reference: s.reference || s.id,
+      recordType: 'commission_sweep',
+      processor: 'paystack',
+    });
+  }
+
+  rows.sort((a, b) => a.ts - b.ts);
+  const lines = [CSV_COLUMNS.join(',')];
+  for (const row of rows) lines.push(row.cells.map(csvCell).join(','));
+  return `${lines.join('\n')}\n`;
 }

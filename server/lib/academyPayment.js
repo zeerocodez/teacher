@@ -36,6 +36,7 @@
 import crypto from 'crypto';
 import { sendTransactionalEmail } from '../services/email.js';
 import { notifyWhatsApp } from './whatsapp/notify.js';
+import { paymentTag } from './paymentTags.js';
 
 // The one Academy price: ₦50,000 in minor units (kobo). Server-side
 // only — the client displays the price the status endpoint serves.
@@ -144,6 +145,7 @@ export async function createAcademyPaymentRecord(db, {
     cardPortionMinor: Math.round(Number(cardPortionMinor || 0)),
     method,
     status,
+    paymentTag: paymentTag('academy_enrollment', { payerRef: teacherUid, bookingRef: reference }),
     walletId,
     checkoutUrl: null,
     ...(audit ? { trigger: audit.trigger, actorUid: audit.actorUid } : {}),
@@ -198,6 +200,7 @@ export async function grantAcademyEnrollment(db, { record, teacher, audit = null
         ...(audit ? { trigger: audit.trigger, actorUid: audit.actorUid } : {}),
         paymentProcessor: 'paystack',
         paymentReference: record.reference,
+        paymentTag: paymentTag('academy_enrollment', { payerRef: teacherUid, bookingRef: record.reference }),
         date: now,
       });
     }

@@ -1222,6 +1222,38 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     }
   };
 
+  // Tagged payments CSV (GET /api/admin/money/export.csv): the
+  // accounting export separating EduVistar/Morichcare money inside the
+  // shared Paystack business, for the currently selected period.
+  const downloadTaggedPaymentsCsv = async () => {
+    try {
+      const params = new URLSearchParams({ period: moneyPeriod });
+      if (moneyPeriod === 'custom') {
+        if (moneyFrom) params.set('from', moneyFrom);
+        if (moneyTo) params.set('to', moneyTo);
+      }
+      const res = await fetch(`${API_BASE}/admin/money/export.csv?${params.toString()}`, { headers: getAuthHeaders() });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (expireSessionIfRejected(res.status, errData)) return;
+        setMoneyError(errData.error || 'The payments CSV could not be exported.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `eduvistar-payments-${moneyPeriod}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.warn('Failed to export tagged payments CSV:', e);
+      setMoneyError('The payments CSV could not be exported.');
+    }
+  };
+
   // Auto-load on entering Money and on preset-period changes
   // (same inline-fetch shape as the announcement-count effect above;
   // the custom range loads only through its Apply button).
@@ -2747,6 +2779,45 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                       <MoneyFigureCard label="Active Term Series" value={moneyData?.revenue?.activeSeriesCount} fmt={fmt} isCount unavailable={srcDown('sessions')} note="Series with lessons still to run" />
                       <MoneyFigureCard label="Booked Recurring Value" value={moneyData?.revenue?.bookedRecurringValue} fmt={fmt} unavailable={srcDown('sessions')} note="Remaining unreleased series lessons" />
                     </div>
+                  </div>
+
+                  {/* TAGGED PURPOSE SPLIT (11 Dec 2026): every payment
+                      tagged EDUVISTAR / Morichcare Educational
+                      Enterprise / purpose, so this money is separable
+                      from DSS/CloseCraft inside the shared Paystack
+                      business. Legacy records are classified from
+                      their shape; unclassifiable ones are counted
+                      honestly, never allocated. */}
+                  <div>
+                    <div className="flex flex-wrap items-end justify-between gap-3 mb-2">
+                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/40 block">
+                        Tagged split — EduVistar · Morichcare Educational Enterprise (RC 2819279){periodLabel ? ` — ${periodLabel}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={downloadTaggedPaymentsCsv}
+                        className="min-h-[44px] px-5 rounded-xl border border-concept-deep/15 bg-white text-xs font-bold text-concept-ink hover:border-concept-green/40 transition-all"
+                      >
+                        Download payments CSV
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                      <MoneyFigureCard label="Collected" value={moneyData?.taggedSplit?.collected} fmt={fmt} unavailable={srcDown('transactions')} note="Credited top-ups + Academy card payments" />
+                      <MoneyFigureCard label="Held in Escrow (now)" value={moneyData?.taggedSplit?.heldInEscrow} fmt={fmt} unavailable={srcDown('wallets')} note="Locked for booked lessons, right now" />
+                      <MoneyFigureCard label="Escrow Released" value={moneyData?.taggedSplit?.escrowReleased} fmt={fmt} unavailable={srcDown('transactions')} note="Settled lessons in period" />
+                      <MoneyFigureCard label="Commission Retained (now)" value={moneyData?.taggedSplit?.commissionRetained} fmt={fmt} unavailable={srcDown('transactions')} note="Earned, not yet swept to bank" />
+                      <MoneyFigureCard label="Commission Swept" value={moneyData?.taggedSplit?.commissionSwept} fmt={fmt} unavailable={srcDown('commission_sweeps')} note="Successful sweeps in period" />
+                      <MoneyFigureCard label="Teacher Payouts" value={moneyData?.taggedSplit?.payouts} fmt={fmt} unavailable={srcDown('payout_requests')} note="Approved payouts in period" />
+                      <MoneyFigureCard label="Refunds to Wallets" value={moneyData?.taggedSplit?.refunds} fmt={fmt} unavailable={srcDown('transactions')} note="Booking refunds — stays on-platform" />
+                      <MoneyFigureCard label="Paystack Fees (known)" value={moneyData?.taggedSplit?.fees} fmt={fmt} unavailable={srcDown('transactions')} note={moneyData?.taggedSplit?.feesComplete ? 'Stamped on every collected charge' : `${moneyData?.taggedSplit?.feesUnknownCount ?? '—'} collected charge(s) predate fee stamping`} />
+                      <MoneyFigureCard label="Net vs Paystack Balance" value={moneyData?.taggedSplit?.netExternal} fmt={fmt} unavailable={srcDown('transactions', 'payout_requests', 'commission_sweeps')} note={moneyData?.taggedSplit?.feesComplete ? 'Collected − fees − payouts − swept' : 'Collected − known fees − payouts − swept (upper bound)'} accent />
+                      <MoneyFigureCard label="Unclassified Records" value={moneyData?.taggedSplit?.unclassifiedCount} fmt={fmt} isCount unavailable={srcDown('transactions')} note="Ledger rows in period that prove no purpose" />
+                    </div>
+                    <p className="font-sans text-[11px] text-concept-ink/55 leading-relaxed mt-3">
+                      {moneyData?.taggedSplit
+                        ? `${moneyData.taggedSplit.taggedCount ?? '—'} tagged + ${moneyData.taggedSplit.legacyClassifiedCount ?? '—'} legacy-classified of ${moneyData.taggedSplit.recordsInPeriod ?? '—'} ledger records in this period. The CSV carries every record with its product, entity, purpose and reference.`
+                        : 'Loading the tagged split…'}
+                    </p>
                   </div>
                 </>
               );
