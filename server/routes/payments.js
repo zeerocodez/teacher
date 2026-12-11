@@ -119,6 +119,16 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     });
   }
 
+  // paymentType allowlist: this endpoint initializes wallet top-ups ONLY.
+  // A client-chosen type rode into Paystack metadata verbatim, so a payer
+  // could mint charges labelled as other products (academy_enrollment,
+  // session_booking variants, anything) and present the reference to
+  // other crediting paths. Academy has its own checkout; bookings are
+  // wallet-only. Anything else is refused before any charge exists.
+  if (req.body.paymentType !== undefined && req.body.paymentType !== 'wallet_topup') {
+    return res.status(400).json({ error: "Unsupported payment type for this checkout." });
+  }
+
   // Canonical payer identity comes from the authenticated token, NEVER
   // from a client-supplied id. The old flow trusted body.parentId and
   // 403'd when it differed from req.user.uid — but the client, the token
@@ -456,7 +466,19 @@ async function processAcademyEnrollmentCharge({ reference, amountNgnMinor, audit
 // 'already_processed' | 'booked' | 'flagged' | 'error') onto its own
 // response. `audit` ({ trigger, adminUid }) is set only by the admin
 // tool and is stamped onto the wallet-topup ledger rows it produces.
-export async function processSuccessfulCharge({ reference, parentId, paymentType, amountNgnMinor, customerEmail = '', metadata = {}, payload = {}, audit = null }) {
+export async function processSuccessfulCharge(args) {
+  // Exactly-once under CONCURRENT delivery: the dedupe checks inside are
+  // check-then-credit across several awaits, so two simultaneous copies
+  // of the same webhook (Paystack retry + sweeper + browser return) could
+  // both pass the check and credit twice. Serialise per reference; the
+  // wallet top-up return path takes the same lock key. (In-process lock:
+  // cross-instance duplicates still rely on the ledger dedupe — see the
+  // hardening report's residual risks.)
+  if (!args?.reference) return processSuccessfulChargeInner(args);
+  return withLock(`payment-reference:${args.reference}`, () => processSuccessfulChargeInner(args));
+}
+
+async function processSuccessfulChargeInner({ reference, parentId, paymentType, amountNgnMinor, customerEmail = '', metadata = {}, payload = {}, audit = null }) {
   // Money guard (5 Dec 2026): this function credits wallets and
   // creates funded bookings from verified charges. On an instance
   // that fell back to the local JSON store or whose money collections
@@ -501,6 +523,11 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
     // value (sandbox/direct payloads and not-yet-registered payers keep
     // their historical behaviour, tracked by the flagged trail below).
     const effectiveParentId = canonicalParentId || parentId;
+
+    if (!Number.isFinite(amountNgnMinor) || amountNgnMinor <= 0) {
+      console.error(`[PAYMENTS] Charge FLAGGED: non-positive amount ${amountNgnMinor} for reference ${reference}.`);
+      return { httpStatus: 400, body: { error: "Invalid charge amount." }, outcome: 'error', details: {} };
+    }
 
     if (paymentType === ACADEMY_PAYMENT_TYPE) {
       // Academy enrolment: the payer is a TEACHER buying certification,
@@ -609,6 +636,35 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
           date: new Date().toISOString()
         });
         return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the requested time slot is no longer available. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_slot_conflict', reason: 'slot_conflict' } };
+      }
+
+      // Underpayment guard: the verified paid amount must cover the
+      // SERVER price for the requested slots. Session cost is stamped
+      // from the teacher's rate, and escrow release pays on that cost —
+      // a charge for less than the price must never create full-price
+      // sessions. (Legacy card charges only; checkout no longer
+      // initializes session_booking, but fulfilment stays armed.)
+      if (Array.isArray(slots) && slots.length > 0) {
+        const pricingCheck = computeBookingPricing(gateTeacher, slots, {
+          international: parentIsInternational(parentRecord),
+          fx: parentIsInternational(parentRecord) ? await getFxRates(db) : null,
+        });
+        if (pricingCheck && amountNgnMinor < pricingCheck.totalCost) {
+          console.error(`[PAYMENTS] Webhook session_booking FLAGGED: paid ${amountNgnMinor} < server price ${pricingCheck.totalCost} for teacher ${teacherId}. Reference ${reference} requires manual reconciliation.`);
+          await db.insert('transactions', {
+            fromUserId: effectiveParentId,
+            toUserId: teacherId,
+            amount: amountNgnMinor,
+            type: 'session_booking',
+            status: 'flagged_underpaid_booking',
+            paymentProcessor: 'paystack',
+            paymentReference: reference,
+            ...feeStamp,
+            paymentTag: paymentTag('escrow_hold', { payerRef: effectiveParentId, payeeRef: teacherId }),
+            date: new Date().toISOString()
+          });
+          return { httpStatus: 200, body: { success: false, flagged: true, message: "Booking flagged: the amount paid does not cover the lesson price. Payment requires manual reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_underpaid_booking', reason: 'underpaid_booking' } };
+        }
       }
 
       const commission = Math.round(amountNgnMinor * 0.15);
@@ -979,6 +1035,95 @@ export async function processSuccessfulCharge({ reference, parentId, paymentType
     }
 }
 
+
+// Dedicated virtual account deposit crediting (see the webhook handler
+// for the full rationale). Returns { httpStatus, body }.
+async function handleDvaDeposit({ reference, amountNgnMinor, payload, dvaAuthorization }) {
+    // Money guard (5 Dec 2026): a DVA deposit credits a wallet. On an
+    // instance that cannot prove it sees the real store, refuse with
+    // a 503 — Paystack retries the webhook against a healthy
+    // instance, and the deposit is never marked processed here.
+    try {
+      assertMoneyPathSafe({ fellBack: didBackendFallback(), loadState: getCollectionLoadState() }, 'DVA deposit crediting');
+    } catch (err) {
+      if (isMoneyGuardError(err)) {
+        return { httpStatus: 503, body: { error: err.safeMessage, code: err.code } };
+      }
+      throw err;
+    }
+    if (reference) {
+      const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
+      if (existingTx) {
+        console.log(`[PAYMENTS] DVA webhook reference ${reference} already processed.`);
+        return { httpStatus: 200, body: { success: true, message: "Webhook already processed." } };
+      }
+    }
+    const customerCode = payload.data.customer?.customer_code || '';
+    const receiverAccountNumber = dvaAuthorization.receiver_bank_account_number || '';
+    const dvaParent = (customerCode && db.findOne('users', u => u.virtualAccount?.paystackCustomerCode === customerCode))
+      || (receiverAccountNumber && db.findOne('users', u => u.virtualAccount?.accountNumber === String(receiverAccountNumber)))
+      || null;
+    if (!dvaParent) {
+      // Acknowledge so Paystack stops retrying; the deposit is reconcilable
+      // later via Paystack's dedicated-account requery, which re-sends the
+      // webhook once the account is provisioned/stored.
+      console.error(`[PAYMENTS] DVA deposit could not be matched to a parent. Reference: ${reference}, customer: ${customerCode || 'n/a'}, account: ${receiverAccountNumber || 'n/a'}.`);
+      return { httpStatus: 200, body: { success: true, ignored: true, message: "Deposit received but not matched to a wallet." } };
+    }
+    if (!amountNgnMinor || amountNgnMinor <= 0) {
+      console.error(`[PAYMENTS] DVA deposit with non-positive amount ignored. Reference: ${reference}, amount: ${amountNgnMinor}.`);
+      return { httpStatus: 200, body: { success: true, ignored: true, message: "Deposit received with no creditable amount." } };
+    }
+    const dvaParentId = canonicalUid(dvaParent);
+
+    let dvaWallet = db.findOne('wallets', w => w.uid === dvaParentId);
+    if (!dvaWallet) {
+      dvaWallet = await db.insert('wallets', {
+        uid: dvaParentId,
+        balance: amountNgnMinor,
+        escrow: 0
+      });
+    } else {
+      await db.update('wallets', dvaWallet.id, {
+        balance: Number(dvaWallet.balance) + amountNgnMinor
+      });
+    }
+
+    await db.insert('transactions', {
+      fromUserId: 'system',
+      toUserId: dvaParentId,
+      amount: amountNgnMinor,
+      type: 'bank_transfer_topup',
+      paymentProcessor: 'paystack',
+      paymentReference: reference,
+      senderName: dvaAuthorization.sender_name || '',
+      senderBank: dvaAuthorization.sender_bank || '',
+      receiverAccountNumber: receiverAccountNumber || dvaParent.virtualAccount?.accountNumber || '',
+      ...(Number.isFinite(Number(payload.data?.fees)) && payload.data?.fees !== null && payload.data?.fees !== undefined
+        ? { paystackFeeMinor: Math.round(Number(payload.data.fees)) }
+        : {}),
+      paymentTag: paymentTag('wallet_topup', { payerRef: dvaParentId, payeeRef: dvaParentId }),
+      date: new Date().toISOString()
+    });
+
+    await insertNotificationOnce(db, {
+      userId: dvaParentId,
+      type: 'wallet_topup',
+      title: 'Wallet Top-up Successful',
+      body: `Your bank transfer of ₦${(amountNgnMinor / 100).toLocaleString()} has been credited to your wallet.`,
+      dedupeKey: dedupeKeyFor('wallet_topup', reference),
+    });
+
+    sendTransactionalEmail(dvaParent.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {
+      displayName: dvaParent.displayName,
+      formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
+      reference: reference || 'N/A',
+      paymentProcessor: 'Bank Transfer'
+    });
+
+    return { httpStatus: 200, body: { success: true, message: "Wallet credited from bank transfer." } };
+}
+
 /**
  * Simulate Webhook Confirmation (Top-up Wallet)
  */
@@ -1017,6 +1162,12 @@ router.post('/webhook', async (req, res) => {
 
   const payload = req.body;
   const isPaystackEvent = payload.event && payload.data;
+  // Only a successful CHARGE credits anything. Other signed events
+  // (transfer.*, refund.*, subscription.*) share the data.status field
+  // shape and must never fall into the crediting path below.
+  if (isPaystackEvent && payload.event !== 'charge.success') {
+    return res.json({ success: true, ignored: true, message: "Event acknowledged." });
+  }
   
   // Extract values based on whether it is a Paystack event or fallback/sandbox direct webhook call
   const eventStatus = isPaystackEvent ? payload.data.status : (payload.status || 'success');
@@ -1068,90 +1219,12 @@ router.post('/webhook', async (req, res) => {
     && payload.event === 'charge.success'
     && eventStatus === 'success'
     && dvaAuthorization.channel === 'dedicated_nuban';
+  // Serialised per reference (same lock key as processSuccessfulCharge):
+  // concurrent duplicate deliveries must credit exactly once.
   if (isDvaDeposit) {
-    // Money guard (5 Dec 2026): a DVA deposit credits a wallet. On an
-    // instance that cannot prove it sees the real store, refuse with
-    // a 503 — Paystack retries the webhook against a healthy
-    // instance, and the deposit is never marked processed here.
-    try {
-      assertMoneyPathSafe({ fellBack: didBackendFallback(), loadState: getCollectionLoadState() }, 'DVA deposit crediting');
-    } catch (err) {
-      if (isMoneyGuardError(err)) {
-        return res.status(503).json({ error: err.safeMessage, code: err.code });
-      }
-      throw err;
-    }
-    if (reference) {
-      const existingTx = db.findOne('transactions', t => t.paymentReference === reference || t.id === reference);
-      if (existingTx) {
-        console.log(`[PAYMENTS] DVA webhook reference ${reference} already processed.`);
-        return res.json({ success: true, message: "Webhook already processed." });
-      }
-    }
-    const customerCode = payload.data.customer?.customer_code || '';
-    const receiverAccountNumber = dvaAuthorization.receiver_bank_account_number || '';
-    const dvaParent = (customerCode && db.findOne('users', u => u.virtualAccount?.paystackCustomerCode === customerCode))
-      || (receiverAccountNumber && db.findOne('users', u => u.virtualAccount?.accountNumber === String(receiverAccountNumber)))
-      || null;
-    if (!dvaParent) {
-      // Acknowledge so Paystack stops retrying; the deposit is reconcilable
-      // later via Paystack's dedicated-account requery, which re-sends the
-      // webhook once the account is provisioned/stored.
-      console.error(`[PAYMENTS] DVA deposit could not be matched to a parent. Reference: ${reference}, customer: ${customerCode || 'n/a'}, account: ${receiverAccountNumber || 'n/a'}.`);
-      return res.json({ success: true, ignored: true, message: "Deposit received but not matched to a wallet." });
-    }
-    if (!amountNgnMinor || amountNgnMinor <= 0) {
-      console.error(`[PAYMENTS] DVA deposit with non-positive amount ignored. Reference: ${reference}, amount: ${amountNgnMinor}.`);
-      return res.json({ success: true, ignored: true, message: "Deposit received with no creditable amount." });
-    }
-    const dvaParentId = canonicalUid(dvaParent);
-
-    let dvaWallet = db.findOne('wallets', w => w.uid === dvaParentId);
-    if (!dvaWallet) {
-      dvaWallet = await db.insert('wallets', {
-        uid: dvaParentId,
-        balance: amountNgnMinor,
-        escrow: 0
-      });
-    } else {
-      await db.update('wallets', dvaWallet.id, {
-        balance: Number(dvaWallet.balance) + amountNgnMinor
-      });
-    }
-
-    await db.insert('transactions', {
-      fromUserId: 'system',
-      toUserId: dvaParentId,
-      amount: amountNgnMinor,
-      type: 'bank_transfer_topup',
-      paymentProcessor: 'paystack',
-      paymentReference: reference,
-      senderName: dvaAuthorization.sender_name || '',
-      senderBank: dvaAuthorization.sender_bank || '',
-      receiverAccountNumber: receiverAccountNumber || dvaParent.virtualAccount?.accountNumber || '',
-      ...(Number.isFinite(Number(payload.data?.fees)) && payload.data?.fees !== null && payload.data?.fees !== undefined
-        ? { paystackFeeMinor: Math.round(Number(payload.data.fees)) }
-        : {}),
-      paymentTag: paymentTag('wallet_topup', { payerRef: dvaParentId, payeeRef: dvaParentId }),
-      date: new Date().toISOString()
-    });
-
-    await insertNotificationOnce(db, {
-      userId: dvaParentId,
-      type: 'wallet_topup',
-      title: 'Wallet Top-up Successful',
-      body: `Your bank transfer of ₦${(amountNgnMinor / 100).toLocaleString()} has been credited to your wallet.`,
-      dedupeKey: dedupeKeyFor('wallet_topup', reference),
-    });
-
-    sendTransactionalEmail(dvaParent.email, "EduVista: Wallet Deposit Confirmed", "wallet_topup", {
-      displayName: dvaParent.displayName,
-      formattedAmount: `₦${(amountNgnMinor / 100).toLocaleString()}`,
-      reference: reference || 'N/A',
-      paymentProcessor: 'Bank Transfer'
-    });
-
-    return res.json({ success: true, message: "Wallet credited from bank transfer." });
+    const dvaOutcome = await withLock(`payment-reference:${reference}`,
+      () => handleDvaDeposit({ reference, amountNgnMinor, payload, dvaAuthorization }));
+    return res.status(dvaOutcome.httpStatus).json(dvaOutcome.body);
   }
 
   if (eventStatus === 'success') {

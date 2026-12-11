@@ -98,36 +98,36 @@ after(async () => {
 test('unit: validateRecurrence enforces bounds and real dates', () => {
   assert.equal(SERIES_MIN_LESSONS, 4);
   assert.equal(SERIES_MAX_LESSONS, 16);
-  assert.ok(validateRecurrence({ startDate: '2026-03-02', time: '9:00 AM', lessons: 4 }).startDate);
-  assert.ok(validateRecurrence({ startDate: '2026-03-02', time: '9:00 AM', lessons: 16 }).startDate);
-  assert.match(validateRecurrence({ startDate: '2026-03-02', time: '9:00 AM', lessons: 3 }).error, /4 to 16/);
-  assert.match(validateRecurrence({ startDate: '2026-03-02', time: '9:00 AM', lessons: 17 }).error, /4 to 16/);
-  assert.match(validateRecurrence({ startDate: '2026-03-02', time: '9:00 AM', lessons: 5.5 }).error, /4 to 16/);
-  assert.ok(validateRecurrence({ startDate: '2026-02-30', time: '9:00 AM', lessons: 6 }).error, 'Feb 30 is not a real date');
+  assert.ok(validateRecurrence({ startDate: '2027-03-01', time: '9:00 AM', lessons: 4 }).startDate);
+  assert.ok(validateRecurrence({ startDate: '2027-03-01', time: '9:00 AM', lessons: 16 }).startDate);
+  assert.match(validateRecurrence({ startDate: '2027-03-01', time: '9:00 AM', lessons: 3 }).error, /4 to 16/);
+  assert.match(validateRecurrence({ startDate: '2027-03-01', time: '9:00 AM', lessons: 17 }).error, /4 to 16/);
+  assert.match(validateRecurrence({ startDate: '2027-03-01', time: '9:00 AM', lessons: 5.5 }).error, /4 to 16/);
+  assert.ok(validateRecurrence({ startDate: '2027-02-30', time: '9:00 AM', lessons: 6 }).error, 'Feb 30 is not a real date');
   assert.ok(validateRecurrence({ startDate: '02/03/2026', time: '9:00 AM', lessons: 6 }).error, 'wrong format rejected');
-  assert.ok(validateRecurrence({ startDate: '2026-03-02', time: '25:00', lessons: 6 }).error, 'bad time rejected');
+  assert.ok(validateRecurrence({ startDate: '2027-03-01', time: '25:00', lessons: 6 }).error, 'bad time rejected');
   assert.ok(validateRecurrence(null).error);
   assert.ok(validateRecurrence({}).error);
 });
 
 test('unit: expandWeeklySeries steps 7 days in the teacher wall-clock pattern', () => {
-  const slots = expandWeeklySeries({ startDate: '2026-01-26', time: '2:00 PM', lessons: 4 });
-  assert.deepEqual(slots.map(s => s.dateString), ['2026-01-26', '2026-02-02', '2026-02-09', '2026-02-16'], 'crosses the month boundary');
+  const slots = expandWeeklySeries({ startDate: '2027-01-25', time: '2:00 PM', lessons: 4 });
+  assert.deepEqual(slots.map(s => s.dateString), ['2027-01-25', '2027-02-01', '2027-02-08', '2027-02-15'], 'crosses the month boundary');
   assert.ok(slots.every(s => s.time === '2:00 PM' && s.durationMinutes === 60));
-  assert.equal(slots[0].day, 'Mon, Jan 26, 2026');
-  assert.equal(slots[1].day, 'Mon, Feb 2, 2026');
+  assert.equal(slots[0].day, 'Mon, Jan 25, 2027');
+  assert.equal(slots[1].day, 'Mon, Feb 1, 2027');
 });
 
 test('unit: findAllSlotConflicts reports every clash, not just the first', () => {
   const existing = [
-    { id: 'x1', teacherId: 't1', status: 'Scheduled', slot: { day: 'Mon, Mar 9, 2026', dateString: '2026-03-09', time: '10:00 AM' } },
-    { id: 'x2', teacherId: 't1', status: 'Pending Confirmation', slot: { day: 'Mon, Mar 23, 2026', dateString: '2026-03-23', time: '10:00 AM' } },
-    { id: 'x3', teacherId: 't1', status: 'Rejected', slot: { day: 'Mon, Mar 16, 2026', dateString: '2026-03-16', time: '10:00 AM' } },
+    { id: 'x1', teacherId: 't1', status: 'Scheduled', slot: { day: 'Mon, Mar 8, 2027', dateString: '2027-03-08', time: '10:00 AM' } },
+    { id: 'x2', teacherId: 't1', status: 'Pending Confirmation', slot: { day: 'Mon, Mar 22, 2027', dateString: '2027-03-22', time: '10:00 AM' } },
+    { id: 'x3', teacherId: 't1', status: 'Rejected', slot: { day: 'Mon, Mar 15, 2027', dateString: '2027-03-15', time: '10:00 AM' } },
   ];
-  const slots = expandWeeklySeries({ startDate: '2026-03-02', time: '10:00 AM', lessons: 4 });
+  const slots = expandWeeklySeries({ startDate: '2027-03-01', time: '10:00 AM', lessons: 4 });
   const conflicts = findAllSlotConflicts(existing, 't1', slots);
   assert.equal(conflicts.length, 2, 'the rejected booking frees its slot; the other two clash');
-  assert.deepEqual(conflicts.map(c => c.slot.dateString), ['2026-03-09', '2026-03-23']);
+  assert.deepEqual(conflicts.map(c => c.slot.dateString), ['2027-03-08', '2027-03-22']);
   assert.equal(findAllSlotConflicts(existing, 'someone_else', slots).length, 0);
 });
 
@@ -136,7 +136,7 @@ let seriesIdA;
 test('series booking creates N ordinary sessions, one escrow hold each, total = rate × N', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(TEACHER_A, PARENT, { startDate: '2026-03-02', time: '9:00 AM', lessons: 4 }),
+    body: seriesBody(TEACHER_A, PARENT, { startDate: '2027-03-01', time: '9:00 AM', lessons: 4 }),
   });
   assert.equal(res.status, 200, res.text);
   seriesIdA = res.json.seriesId;
@@ -145,7 +145,7 @@ test('series booking creates N ordinary sessions, one escrow hold each, total = 
 
   const sessions = sessionsOf(PARENT, TEACHER_A);
   assert.equal(sessions.length, 4);
-  assert.deepEqual(sessions.map(s => s.slot.dateString).sort(), ['2026-03-02', '2026-03-09', '2026-03-16', '2026-03-23']);
+  assert.deepEqual(sessions.map(s => s.slot.dateString).sort(), ['2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22']);
   for (const s of sessions) {
     assert.equal(s.seriesId, seriesIdA);
     assert.equal(s.seriesCount, 4);
@@ -178,7 +178,7 @@ test('insufficient wallet for the TOTAL creates zero sessions and moves no money
   const beforeWallet = { ...walletOf(PARENT_POOR) };
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_POOR, 'Parent'),
-    body: seriesBody(TEACHER_A, PARENT_POOR, { startDate: '2026-05-04', time: '9:00 AM', lessons: 4 }),
+    body: seriesBody(TEACHER_A, PARENT_POOR, { startDate: '2027-05-03', time: '9:00 AM', lessons: 4 }),
   });
   assert.equal(res.status, 400, res.text);
   assert.match(res.json.error, /Insufficient wallet balance for the full 4-lesson series/);
@@ -190,7 +190,7 @@ test('insufficient wallet for the TOTAL creates zero sessions and moves no money
 
 test('a conflict on ANY occurrence refuses the whole series and names every clashing date', async () => {
   // Two single bookings already occupy occurrences 2 and 4 of the pattern.
-  for (const dateString of ['2026-06-08', '2026-06-22']) {
+  for (const dateString of ['2027-06-07', '2027-06-21']) {
     const single = await api('POST', '/api/sessions/book', {
       token: tokenFor(PARENT, 'Parent'),
       body: {
@@ -205,11 +205,11 @@ test('a conflict on ANY occurrence refuses the whole series and names every clas
 
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(TEACHER_B, PARENT, { startDate: '2026-06-01', time: '10:00 AM', lessons: 4 }),
+    body: seriesBody(TEACHER_B, PARENT, { startDate: '2027-05-31', time: '10:00 AM', lessons: 4 }),
   });
   assert.equal(res.status, 409, res.text);
-  assert.match(res.json.error, /Jun 8, 2026/, 'first clashing date is named');
-  assert.match(res.json.error, /Jun 22, 2026/, 'second clashing date is named');
+  assert.match(res.json.error, /Jun 7, 2027/, 'first clashing date is named');
+  assert.match(res.json.error, /Jun 21, 2027/, 'second clashing date is named');
   assert.match(res.json.error, /No lessons were booked/);
 
   const seriesSessions = db.find('sessions', s => s.parentId === PARENT && s.teacherId === TEACHER_B && s.seriesId);
@@ -221,14 +221,14 @@ test('a conflict on ANY occurrence refuses the whole series and names every clas
 test('series validation errors and the approval gate are inherited unchanged', async () => {
   const bad = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(TEACHER_A, PARENT, { startDate: '2026-03-02', time: '9:00 AM', lessons: 3 }),
+    body: seriesBody(TEACHER_A, PARENT, { startDate: '2027-03-01', time: '9:00 AM', lessons: 3 }),
   });
   assert.equal(bad.status, 400);
   assert.match(bad.json.error, /4 to 16/);
 
   const unapproved = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(UNAPPROVED, PARENT, { startDate: '2026-03-02', time: '9:00 AM', lessons: 4 }),
+    body: seriesBody(UNAPPROVED, PARENT, { startDate: '2027-03-01', time: '9:00 AM', lessons: 4 }),
   });
   assert.equal(unapproved.status, 403, 'an unapproved teacher cannot take a series');
   assert.equal(sessionsOf(PARENT, UNAPPROVED).length, 0);
@@ -260,7 +260,7 @@ test('accept-all confirms every pending lesson; a second accept-all is refused',
 test('accept-all is the series teacher’s alone', async () => {
   const created = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(TEACHER_B, PARENT, { startDate: '2026-07-06', time: '2:00 PM', lessons: 4 }),
+    body: seriesBody(TEACHER_B, PARENT, { startDate: '2027-07-05', time: '2:00 PM', lessons: 4 }),
   });
   assert.equal(created.status, 200, created.text);
   const sid = created.json.seriesId;
@@ -281,7 +281,7 @@ test('accept-all is the series teacher’s alone', async () => {
 test('declining ONE lesson refunds just that lesson; the rest of the series is untouched', async () => {
   const created = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: seriesBody(TEACHER_B, PARENT, { startDate: '2026-08-03', time: '4:00 PM', lessons: 4 }),
+    body: seriesBody(TEACHER_B, PARENT, { startDate: '2027-08-02', time: '4:00 PM', lessons: 4 }),
   });
   assert.equal(created.status, 200, created.text);
   const sid = created.json.seriesId;

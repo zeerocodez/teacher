@@ -276,6 +276,6 @@ test('booking: App resolves the self learner and BookingModal drops sibling fram
 });
 
 test('server: booking role gate and Student role are untouched by this build', () => {
-  assert.ok(serverSource.includes("app.post('/api/sessions/book', authenticateToken, requireRole(['Parent'])"), 'booking remains Parent-role only — self-learners book AS Parent accounts');
+  assert.ok(serverSource.includes("app.post('/api/sessions/book', authenticateToken, bookingRateLimiter, requireRole(['Parent'])"), 'booking remains Parent-role only — self-learners book AS Parent accounts');
   assert.ok(serverSource.includes('ensureSelfLearner'), 'single creation path for self profiles');
 });

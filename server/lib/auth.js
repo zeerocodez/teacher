@@ -49,8 +49,24 @@ export function createAuthenticateToken(jwtSecret) {
     if (!token) return res.status(401).json({ error: "Access token required." });
 
     const finishWithJwt = () => {
-      jwt.verify(token, jwtSecret, (err, user) => {
+      // Pin the algorithm: our tokens are HS256 only. Accepting whatever
+      // alg a presented token claims invites alg-confusion attacks.
+      jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }, (err, user) => {
         if (err) return res.status(403).json({ error: "Invalid or expired token." });
+        // A JWT lives 7 days; the account behind it may not. When the
+        // record still resolves, ITS role/capabilities/status govern —
+        // a demoted or suspended account must not keep yesterday's
+        // powers until token expiry. (A token whose record does not
+        // resolve is the pre-registration completion token; it keeps
+        // its payload, which never carries Admin.)
+        const record = resolveUserRecord(db, { uid: user.uid, email: user.email });
+        if (record) {
+          if (['suspended', 'disabled', 'banned', 'deleted'].includes(String(record.status || '').toLowerCase())) {
+            return res.status(403).json({ error: "This account is not active. Please contact EduVistar support." });
+          }
+          req.user = { uid: record.uid, role: record.role, roles: capabilitiesFor(record), email: record.email, displayName: record.displayName };
+          return next();
+        }
         // Normalise capabilities onto the payload: tokens signed before
         // capabilities existed carry only `role`, and capabilitiesFor
         // derives the set from it — old sessions keep working unchanged.
@@ -69,11 +85,16 @@ export function createAuthenticateToken(jwtSecret) {
           // uid-keyed lookup (wallets, checkout, ownership checks) miss
           // the record. When the record resolves, req.user carries the
           // record's canonical uid, exactly like the JWT path below.
-          const user = resolveUserRecord(db, { uid: decodedToken.uid, email: decodedToken.email });
+          // The email fallback is ONLY for a VERIFIED email. A Firebase
+          // email/password account can carry anyone's address unverified;
+          // resolving by it would hand the victim's record (role, wallet,
+          // children) to whoever registered that address first.
+          const verifiedEmail = decodedToken.email_verified === true ? decodedToken.email : null;
+          const user = resolveUserRecord(db, { uid: decodedToken.uid, email: verifiedEmail });
           if (user) {
             req.user = { uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email, displayName: user.displayName };
           } else {
-            req.user = { uid: decodedToken.uid, role: decodedToken.role || 'Parent', email: decodedToken.email };
+            req.user = { uid: decodedToken.uid, role: 'Parent', email: verifiedEmail || undefined };
           }
           next();
         })

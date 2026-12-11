@@ -85,7 +85,7 @@ function getHtmlWrapper(title, contentHtml) {
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${title}</title>
+        <title>${String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</title>
         <style>
           body { font-family: 'Plus Jakarta Sans', Arial, sans-serif; background-color: #F2F0E9; color: #1A1A1A; margin: 0; padding: 20px; }
           .container { max-width: 600px; background-color: #ffffff; border: 1px solid rgba(46,64,54,0.1); border-radius: 24px; overflow: hidden; margin: 0 auto; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
@@ -173,7 +173,24 @@ async function sendViaZeptomailAPI(to, subject, textBody, htmlBody) {
  * in the database-backed audit log ('sentEmails' collection), and sending
  * via SMTP or Zeptomail REST API.
  */
-export function sendTransactionalEmail(to, subject, templateName, templateData) {
+// Every template interpolates templateData into HTML. Names, subjects,
+// reasons and messages in it are user-controlled, so escape the whole
+// structure once, centrally — an unescaped displayName was a phishing
+// injection into official EduVistar mail. (& < > " only: apostrophes
+// stay readable in the plain-text body, which shares these strings.)
+function escapeTemplateData(value) {
+  if (typeof value === 'string') {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  if (Array.isArray(value)) return value.map(escapeTemplateData);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, escapeTemplateData(v)]));
+  }
+  return value;
+}
+
+export function sendTransactionalEmail(to, subject, templateName, rawTemplateData) {
+  const templateData = escapeTemplateData(rawTemplateData || {});
   const emailId = `email_${crypto.randomUUID()}`;
   const sentAt = new Date().toISOString();
 
@@ -625,7 +642,7 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const bodyHtml = announcementBody
       .split(/\n{2,}/)
-      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`)
       .join('\n');
     body = announcementBody;
     htmlBody = getHtmlWrapper(subject, `
@@ -638,7 +655,7 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
       <div style="text-align: center;">
         <a class="button" href="${templateData.pageUrl}">View Your Page</a>
       </div>
-      <p style="margin-top: 16px; font-size: 13px; text-align: center;">${escapeHtml(templateData.pageUrl)}</p>` : ''}
+      <p style="margin-top: 16px; font-size: 13px; text-align: center;">${templateData.pageUrl}</p>` : ''}
     `);
   } else if (templateName === 'admin_direct_email') {
     // Direct admin → one teacher email (POST /api/admin/teachers/:id/email).
@@ -649,7 +666,7 @@ export function sendTransactionalEmail(to, subject, templateName, templateData) 
     const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const bodyHtml = directBody
       .split(/\n{2,}/)
-      .map((para) => `<p>${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+      .map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`)
       .join('\n');
     body = directBody;
     htmlBody = getHtmlWrapper(subject, `

@@ -14,7 +14,8 @@ export function isApprovedTeacherRecord(t) {
     t.status !== 'pending_approval' &&
     t.status !== 'onboarding' &&
     t.status !== 'rejected' &&
-    t.status !== 'needs_revision';
+    t.status !== 'needs_revision' &&
+    t.status !== 'suspended';
 }
 
 export function generateArrivalPin() {
@@ -480,4 +481,75 @@ export function claimIdempotencyKey(key, ttlMs = 10 * 60 * 1000) {
   if (seen && now - seen < ttlMs) return false;
   seenIdempotencyKeys.set(key, now);
   return true;
+}
+
+
+// ── Request-body key hygiene ─────────────────────────────────────────────
+// JSON bodies are stored (wholly or in nested fields) and later spread /
+// merged into records. Keys that mutate prototypes or read as Mongo
+// operators must never reach the store: `__proto__` / `constructor` /
+// `prototype` (prototype pollution through later merges) and `$`-prefixed
+// keys (NoSQL operator smuggling into replaceOne documents). Returns the
+// offending key or null. Depth/count bounded so the check itself cannot
+// be turned into a CPU sink by a deeply nested body.
+export function findDangerousKey(value, depth = 0, budget = { n: 5000 }) {
+  if (!value || typeof value !== 'object' || depth > 8 || budget.n-- <= 0) return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = findDangerousKey(item, depth + 1, budget);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  for (const key of Object.keys(value)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype' || key.startsWith('$')) return key;
+    const hit = findDangerousKey(value[key], depth + 1, budget);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// ── Upload content sniffing ──────────────────────────────────────────────
+// Extension + declared MIME are client claims; the bytes must agree.
+// Returns true only when the buffer's magic bytes match the extension
+// for every format /api/upload accepts (txt: no NUL bytes — binary
+// payloads dressed as text are refused).
+export function uploadMagicOk(ext, buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) return false;
+  const head = (n) => buffer.subarray(0, n);
+  switch (ext) {
+    case '.pdf': return head(4).toString('latin1') === '%PDF';
+    case '.png': return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    case '.jpg':
+    case '.jpeg': return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    case '.webp': return head(4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP';
+    case '.gif': return ['GIF87a', 'GIF89a'].includes(head(6).toString('latin1'));
+    case '.mp4':
+    case '.mov': return buffer.length >= 12 && buffer.subarray(4, 8).toString('latin1') === 'ftyp';
+    case '.webm': return buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3;
+    case '.docx': return buffer[0] === 0x50 && buffer[1] === 0x4b && (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07);
+    case '.doc': return buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0;
+    case '.txt': return !buffer.includes(0);
+    default: return false;
+  }
+}
+
+// ── Per-resource serialisation middleware ────────────────────────────────
+// Wraps a whole route handler in withLock(key) — for handlers whose
+// check-then-act sequence spans several awaits (e.g. admin payout
+// approval: read status → fire transfer → write status), where two
+// concurrent calls must not both pass the check. The lock releases when
+// the response finishes or the connection closes.
+export function lockMiddleware(keyFn) {
+  return (req, res, next) => {
+    const key = keyFn(req);
+    if (!key) return next();
+    withLock(key, () => new Promise((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      res.once('finish', done);
+      res.once('close', done);
+      next();
+    })).catch(next);
+  };
 }

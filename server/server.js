@@ -20,7 +20,7 @@ import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails } from './services/email.js';
-import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
+import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, findDangerousKey, uploadMagicOk, lockMiddleware, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normalizeRateUsdMinorInput, normalizeRateUsdMajorInput } from './lib/dualPricing.js';
 import { getFxRates } from './lib/fxRates.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
@@ -189,7 +189,11 @@ const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
 const extraOrigins = (process.env.CORS_EXTRA_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-  if (origin === clientOrigin || extraOrigins.includes(origin)) return true;
+  // CLIENT_ORIGIN defaults to localhost for dev; honouring it in
+  // production would credential-allow any local page on a visitor's
+  // machine. In production only real configured origins count.
+  const clientOriginIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(clientOrigin);
+  if ((origin === clientOrigin && !(clientOriginIsLocal && process.env.NODE_ENV === 'production')) || extraOrigins.includes(origin)) return true;
   try {
     const u = new URL(origin);
     const host = u.hostname.toLowerCase();
@@ -224,6 +228,17 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+
+// Prototype-pollution / NoSQL-operator guard: no request body may carry
+// __proto__/constructor/prototype or $-prefixed keys at any depth —
+// bodies are merged into stored records and persisted to MongoDB.
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object') {
+    const bad = findDangerousKey(req.body);
+    if (bad) return res.status(400).json({ error: "Invalid request body." });
+  }
+  next();
+});
 
 // Input handling: values are stored RAW. React escapes output at render,
 // and fields are validated per-route. (The previous global HTML-entity
@@ -405,6 +420,30 @@ const globalRateLimiter = rateLimit({
   message: { error: "Too many overall requests from this IP, please try again after 15 minutes." },
   standardHeaders: true,
   legacyHeaders: false,
+});
+
+// Uploads: 20 MB bodies to disk/Blob — a tight per-IP budget stops
+// storage/CPU flooding by one authenticated account.
+const uploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 30,
+  keyGenerator: (req) => req.user?.uid || ipKeyGenerator(req.ip),
+  message: { error: "Too many uploads, please try again after 15 minutes." },
+  standardHeaders: true, legacyHeaders: false,
+});
+// AI-backed endpoints cost money per call — cap them per IP.
+const aiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 30,
+  keyGenerator: (req) => req.user?.uid || ipKeyGenerator(req.ip),
+  message: { error: "Too many AI requests, please try again after 15 minutes." },
+  standardHeaders: true, legacyHeaders: false,
+});
+// Booking debits wallets and reserves teacher time; legitimate parents
+// book a handful of times per quarter-hour at most.
+const bookingRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 60,
+  keyGenerator: (req) => req.user?.uid || ipKeyGenerator(req.ip),
+  message: { error: "Too many booking attempts, please try again after 15 minutes." },
+  standardHeaders: true, legacyHeaders: false,
 });
 
 app.use(globalRateLimiter);
@@ -879,6 +918,14 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     if (!email || !displayName || !role) {
       return res.status(400).json({ error: "Email, display name, and role are required." });
     }
+    // Type/shape validation: object-typed fields ({"$ne":...} and friends)
+    // must die here, not as a 500 or a stored record. Length caps keep
+    // PBKDF2 and the store safe from megabyte "passwords"/names.
+    if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      || typeof displayName !== 'string' || displayName.trim().length < 2 || displayName.length > 120
+      || (password !== undefined && password !== '' && (typeof password !== 'string' || password.length > 256))) {
+      return res.status(400).json({ error: "Please provide a valid email, your name, and a password of at most 256 characters." });
+    }
 
     const sanitizedEmail = sanitizeText(email);
     const sanitizedDisplayName = sanitizeText(displayName);
@@ -918,7 +965,11 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       if (idToken && getApps().length > 0) {
         try {
           const decoded = await getAuth().verifyIdToken(idToken);
-          if (decoded.uid === clientUid) {
+          // The proven uid must belong to the SAME verified email being
+          // registered — otherwise a token for one account could squat
+          // another address (or claim a passwordless account for it).
+          if (decoded.uid === clientUid && decoded.email_verified === true
+            && String(decoded.email || '').trim().toLowerCase() === sanitizedEmail.trim().toLowerCase()) {
             uid = clientUid;
             uidProvenByFirebase = true;
           }
@@ -1180,6 +1231,9 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: "Email and password are required." });
     }
+    if (typeof email !== 'string' || typeof password !== 'string' || email.length > 254 || password.length > 256) {
+      return res.status(400).json({ error: "Email and password are required." });
+    }
 
     // Guarded email resolution (see guardedUserByEmail): "Account not
     // found" is only concluded from a users cache that actually
@@ -1374,7 +1428,14 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     if (getApps().length > 0 && idToken && !idToken.startsWith('mock_')) {
       try {
         const decoded = await getAuth().verifyIdToken(idToken);
-        verifiedEmail = decoded.email ? decoded.email.trim().toLowerCase() : null;
+        // An unverified Firebase email proves nothing about ownership:
+        // anyone can register a Firebase account bearing a victim's
+        // address. Only a verified email may resolve/create an account
+        // here (Google sign-in always carries a verified email).
+        if (!decoded.email || decoded.email_verified !== true) {
+          return res.status(401).json({ error: "Google sign-in requires a verified email address." });
+        }
+        verifiedEmail = decoded.email.trim().toLowerCase();
         verifiedUid = decoded.uid;
         verifiedName = decoded.name || decoded.displayName || (verifiedEmail ? verifiedEmail.split('@')[0] : 'User');
         verifiedPicture = decoded.picture || decoded.photoURL || null;
@@ -1577,9 +1638,13 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
 // POST support agent chatbot message using Gemini AI
 app.post('/api/support/message', supportRateLimiter, async (req, res) => {
   const { message, history } = req.body;
-  if (!message) {
+  if (!message || typeof message !== 'string' || message.length > 2000) {
     return res.status(400).json({ error: "Message is required." });
   }
+  // Bounded history: an unbounded transcript is a token-cost amplifier.
+  const boundedHistory = Array.isArray(history)
+    ? history.slice(-10).filter(h => h && typeof h.text === 'string').map(h => ({ sender: h.sender, text: h.text.slice(0, 2000) }))
+    : [];
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -1605,8 +1670,8 @@ app.post('/api/support/message', supportRateLimiter, async (req, res) => {
     
     // Map history to Gemini API format
     const contents = [];
-    if (history && Array.isArray(history)) {
-      history.forEach(h => {
+    if (boundedHistory.length > 0) {
+      boundedHistory.forEach(h => {
         contents.push({
           role: h.sender === 'user' ? 'user' : 'model',
           parts: [{ text: h.text }]
@@ -1655,6 +1720,56 @@ app.get('/api/users/:uid', authenticateToken, requireOwnerOrAdmin, (req, res) =>
 
 // --- 2. TEACHER ENDPOINTS ---
 
+// ── Teacher-field sanitizers (mass-assignment / stored-XSS hygiene) ─────
+// Profile/onboard writes are explicit-field already (status/featured/
+// hiddenByAdmin can never be client-set), but the VALUES were unbounded:
+// arbitrary nested objects in subjects/socialLinks/availability, negative
+// or astronomical rates, javascript: links rendered as hrefs. These
+// helpers bound every stored shape.
+function cleanStringArray(value, maxItems = 30, maxLen = 80) {
+  if (!Array.isArray(value)) return null;
+  return [...new Set(value.filter(v => typeof v === 'string').map(v => v.trim().slice(0, maxLen)).filter(Boolean))].slice(0, maxItems);
+}
+const SOCIAL_LINK_KEYS = ['linkedin', 'instagram', 'x', 'facebook', 'tiktok', 'youtube'];
+function cleanSocialLinks(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const key of SOCIAL_LINK_KEYS) {
+    const v = value[key];
+    if (typeof v === 'string' && v.trim()) {
+      const trimmed = v.trim().slice(0, 300);
+      // Handles (@name) and https URLs only — never javascript:/data:.
+      if (/^(https:\/\/|@?[A-Za-z0-9._-]+$)/.test(trimmed)) out[key] = trimmed;
+    }
+  }
+  return out;
+}
+function cleanAvailability(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const [day, times] of Object.entries(value).slice(0, 10)) {
+    if (typeof day !== 'string' || day.length > 20 || !Array.isArray(times)) continue;
+    out[day] = times.filter(t => typeof t === 'string' && /^\d{1,2}:\d{2}\s*(AM|PM)?$/i.test(t.trim())).slice(0, 24);
+  }
+  return out;
+}
+// A stored link that will be rendered as an href: http(s) or a bare
+// domain/handle is fine; script-bearing schemes never are.
+function isSafeLinkValue(value) {
+  if (typeof value !== 'string') return false;
+  const v = value.trim();
+  if (!v) return true;
+  if (/^(javascript|data|blob|vbscript|file):/i.test(v)) return false;
+  return v.length <= 500;
+}
+// Teacher hourly rate in minor units: ₦0–₦1,000,000/hr. Returns the
+// integer or null when the submitted value is unusable.
+function cleanRateMinor(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 100_000_000) return null;
+  return Math.round(n);
+}
+
 function sanitizePublicTeacher(t, extra = {}) {
   if (!t) return null;
   const {
@@ -1694,6 +1809,25 @@ function sanitizePublicTeacher(t, extra = {}) {
     // data — the teacher sees it in their own dashboard response and
     // admins see the raw record; public callers never do.
     previousUsernames,
+    // Admin/moderation bookkeeping is never public data: whether a
+    // teacher is hidden, featured, suspended-pending or paused, and
+    // the internal notes/reasons behind those states.
+    hiddenByAdmin,
+    hiddenByAdminAt,
+    featured,
+    unfeaturedAt,
+    relisted,
+    relistedAt,
+    rejectionReason,
+    revisionNotes,
+    internalNotes,
+    bookingsPaused,
+    bookingsReinstatedAt,
+    bookingsReinstatedBy,
+    noShowCount,
+    noShowStrikes,
+    academyPaymentReference,
+    bankAccount,
     ...publicFields
   } = t;
   const result = {
@@ -1723,7 +1857,8 @@ function isApprovedTeacher(t) {
     t.status !== 'pending_approval' &&
     t.status !== 'onboarding' &&
     t.status !== 'rejected' &&
-    t.status !== 'needs_revision';
+    t.status !== 'needs_revision' &&
+    t.status !== 'suspended';
 }
 
 // ── Read-path collection guard (collection integrity) ──────────────────
@@ -1928,7 +2063,8 @@ function getPublicTeacherPool() {
                        t.status !== 'pending_approval' &&
                        t.status !== 'onboarding' &&
                        t.status !== 'rejected' &&
-                       t.status !== 'needs_revision';
+                       t.status !== 'needs_revision' &&
+                       t.status !== 'suspended';
     if (!isApproved) return false;
     const hasName = t.name && t.name.trim().length >= 3;
     const hasBio = t.bio && t.bio.trim().length >= 25 && t.bio.trim().toLowerCase() !== 'move';
@@ -3067,7 +3203,7 @@ app.get('/api/teachers/:uid', (req, res) => {
 });
 
 // POST optimize bio using Gemini AI
-app.post('/api/teachers/optimize-bio', authenticateToken, requireRole(['Teacher']), async (req, res) => {
+app.post('/api/teachers/optimize-bio', authenticateToken, aiRateLimiter, requireRole(['Teacher']), async (req, res) => {
   const { bio } = req.body;
   if (!bio) {
     return res.status(400).json({ error: "Bio content is required." });
@@ -3127,6 +3263,14 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
   if (rateUsdInput.error) {
     return res.status(400).json({ error: rateUsdInput.error });
   }
+  if (rate !== undefined && cleanRateMinor(rate) === null) {
+    return res.status(400).json({ error: "Please enter a valid hourly rate." });
+  }
+  for (const linkValue of [classroomLink, avatar, videoUrl]) {
+    if (linkValue !== undefined && !isSafeLinkValue(linkValue)) {
+      return res.status(400).json({ error: "One of the links provided is not a valid web link." });
+    }
+  }
   // Bio maximum (Emmanuel, 4 Dec 2026): a submitted bio over the cap is
   // refused with a clear error — never silently truncated. A teacher
   // whose STORED bio predates the cap is therefore held to it on their
@@ -3169,9 +3313,9 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       name: name ? sanitizeText(name) : (user?.displayName || 'Educator'),
       username: username ? normalizeUsername(username) : (user?.username || ''),
       location: location ? sanitizeText(location) : 'Nigeria',
-      rate: rate ? parseInt(rate, 10) : 400000,
+      rate: rate !== undefined ? cleanRateMinor(rate) : 400000,
       rateUsd: rateUsdInput.provided ? rateUsdInput.value : 0,
-      subjects: Array.isArray(subjects) ? subjects : [],
+      subjects: cleanStringArray(subjects) ?? [],
       // Canonical curricula only (src/utils/curricula.js): the profile
       // pickers offer the canonical list, and anything else submitted
       // is dropped here — never stored, never displayed as a claim.
@@ -3179,7 +3323,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       // Per-class declaration (src/utils/homeLevels.js): only the
       // known class ids ('early', '1'–'12') are ever stored.
       gradeLevels: sanitizeGradeLevels(gradeLevels) ?? [],
-      languages: Array.isArray(languages) ? languages : ['English'],
+      languages: cleanStringArray(languages, 20, 40) ?? ['English'],
       bio: bio ? decodeBioEntities(sanitizeText(bio)) : '',
       avatar: avatar !== undefined ? avatar : (user?.avatar || ''),
       // The application fields (5 Dec 2026), sanitized via the shared
@@ -3193,7 +3337,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : ''),
       classroomLink: classroomLink !== undefined ? classroomLink : '',
       recordingTool: recordingTool !== undefined ? recordingTool : 'recordly.site',
-      availability: availability || {},
+      availability: cleanAvailability(availability) ?? {},
       ...(submittedYears !== null ? { yearsExperience: submittedYears } : {}),
       // A profile save must NEVER self-verify a teacher. New records created
       // here start as pending_approval until an admin vets them.
@@ -3242,9 +3386,9 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     username: cleanUsername || teacher.username,
     ...(renamedPreviousUsernames !== undefined ? { previousUsernames: renamedPreviousUsernames } : {}),
     location: location ? sanitizeText(location) : teacher.location,
-    rate: rate !== undefined ? parseInt(rate, 10) : teacher.rate,
+    rate: rate !== undefined ? cleanRateMinor(rate) : teacher.rate,
     rateUsd: rateUsdInput.provided ? rateUsdInput.value : (teacher.rateUsd || 0),
-    subjects: Array.isArray(subjects) ? subjects : teacher.subjects,
+    subjects: cleanStringArray(subjects) ?? teacher.subjects,
     // Canonical curricula only (src/utils/curricula.js): a submitted
     // array is stored as its canonical subset; a non-array submission
     // keeps the value already on record.
@@ -3254,7 +3398,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     // (an empty array is a deliberate un-declaration); a non-array
     // submission keeps the declaration already on record.
     gradeLevels: sanitizeGradeLevels(gradeLevels) ?? teacher.gradeLevels,
-    languages: Array.isArray(languages) ? languages : teacher.languages,
+    languages: cleanStringArray(languages, 20, 40) ?? teacher.languages,
     bio: bio !== undefined ? decodeBioEntities(sanitizeText(bio)) : teacher.bio,
     avatar: avatar !== undefined ? avatar : teacher.avatar,
     // The application fields (5 Dec 2026): an absent field keeps the
@@ -3270,8 +3414,8 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl),
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
     recordingTool: recordingTool !== undefined ? recordingTool : teacher.recordingTool,
-    availability: availability !== undefined ? availability : teacher.availability,
-    socialLinks: socialLinks !== undefined ? socialLinks : teacher.socialLinks,
+    availability: availability !== undefined ? (cleanAvailability(availability) ?? teacher.availability) : teacher.availability,
+    socialLinks: socialLinks !== undefined ? (cleanSocialLinks(socialLinks) ?? teacher.socialLinks) : teacher.socialLinks,
     videoStandardMet: videoStandardMet !== undefined ? videoStandardMet === true : teacher.videoStandardMet,
     photoStandardMet: photoStandardMet !== undefined ? photoStandardMet === true : teacher.photoStandardMet,
     // Onboarding documents persist (Emmanuel, 4 Dec 2026): for the
@@ -3358,6 +3502,14 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   const onboardRateUsd = normalizeRateUsdMinorInput(rateUsd);
   if (onboardRateUsd.error) {
     return res.status(400).json({ error: onboardRateUsd.error });
+  }
+  if (rate !== undefined && rate !== null && rate !== '' && cleanRateMinor(rate) === null) {
+    return res.status(400).json({ error: "Please enter a valid hourly rate." });
+  }
+  for (const linkValue of [classroomLink, avatar, videoUrl, linkedin]) {
+    if (linkValue !== undefined && linkValue !== null && !isSafeLinkValue(linkValue)) {
+      return res.status(400).json({ error: "One of the links provided is not a valid web link." });
+    }
   }
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
@@ -3513,17 +3665,17 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     location: location ? sanitizeText(location) : "Nigeria",
     whatsapp: whatsapp ? sanitizeText(whatsapp) : "",
     linkedin: linkedin ? sanitizeText(linkedin) : (socialLinks?.linkedin || ""),
-    socialLinks: (socialLinks && typeof socialLinks === 'object') ? socialLinks : {},
+    socialLinks: cleanSocialLinks(socialLinks) ?? {},
     videoStandardMet: videoStandardMet === true,
     photoStandardMet: photoStandardMet === true,
     currency: currency ? sanitizeText(currency) : "NGN",
     timezone: timezone ? sanitizeText(timezone) : "Africa/Lagos",
     classroomLink: classroomLink ? sanitizeText(classroomLink) : "",
     recordingTool: recordingTool ? sanitizeText(recordingTool) : "",
-    rate: rate ? parseInt(rate, 10) : 0,
+    rate: rate ? cleanRateMinor(rate) : 0,
     rateUsd: onboardRateUsd.provided ? onboardRateUsd.value : (teacher.rateUsd || 0),
     bio: bio ? decodeBioEntities(sanitizeText(bio)) : "",
-    subjects: subjects || [],
+    subjects: cleanStringArray(subjects) ?? [],
     // Canonical curricula only (src/utils/curricula.js): free-text
     // values submitted by older clients are dropped, never stored.
     curricula: sanitizeTeacherCurricula(curricula) ?? [],
@@ -3533,8 +3685,8 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     // optional, and a client that does not offer the picker yet must
     // not erase a teacher's classes on an unrelated re-onboard.
     gradeLevels: sanitizeGradeLevels(gradeLevels) ?? (teacher.gradeLevels || []),
-    languages: Array.isArray(languages) && languages.length > 0 ? languages : (teacher.languages || []),
-    availability: availability || {},
+    languages: (cleanStringArray(languages, 20, 40)?.length ? cleanStringArray(languages, 20, 40) : (teacher.languages || [])),
+    availability: cleanAvailability(availability) ?? {},
     // The application fields (5 Dec 2026): sanitized through the
     // shared module, stored only in their clean forms. A field the
     // client did not submit (undefined → sanitizer null) keeps the
@@ -3565,8 +3717,8 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     degreeUrl: degreeUrl ? sanitizeText(degreeUrl) : (teacher.degreeUrl || ""),
     cvUrl: cvUrl ? sanitizeText(cvUrl) : (teacher.cvUrl || ""),
     lessonModes: safeLessonModes,
-    cities: Array.isArray(cities) && cities.length > 0 ? cities : (location ? [location.split(',')[0].trim()] : ['Online']),
-    neighborhoods: Array.isArray(neighborhoods) ? neighborhoods : [],
+    cities: (cleanStringArray(cities, 10, 60)?.length ? cleanStringArray(cities, 10, 60) : (location ? [location.split(',')[0].trim()] : ['Online'])),
+    neighborhoods: cleanStringArray(neighborhoods, 20, 60) ?? [],
     ...(resolvedYears !== null ? { yearsExperience: resolvedYears } : {}),
     // Only a Paystack-verified account is written (verified above, before
     // any write); an absent field keeps the account already on record.
@@ -5384,7 +5536,9 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
   }));
 
   // Return dynamic student leaderboard sorted by XP
-  const allStudents = db.find('students');
+  // Only learners who opted IN appear, capped — the toggle existed in
+  // the UI but the server listed every child by full name regardless.
+  const allStudents = db.find('students', st => st.leaderboardOptIn !== false || st.uid === student.uid);
   const leaderboard = allStudents
     .map((s, idx) => ({
       rank: idx + 1, // Will be computed after sorting
@@ -5393,6 +5547,7 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
       active: s.uid === student.uid
     }))
     .sort((a, b) => b.xp - a.xp)
+    .slice(0, 20)
     .map((s, idx) => ({ ...s, rank: idx + 1 }));
 
   res.json({
@@ -5605,7 +5760,25 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
       } else if (Math.round(Number(tx.amount)) !== amountMinor) {
         return res.status(400).json({ error: "Paid amount does not match the requested top-up amount. No funds were credited." });
       }
-      const metaParent = tx.metadata?.parentId;
+      // The charge must BE a wallet top-up. Without this, a reference
+      // paid for something else (Academy enrolment, a legacy booking)
+      // could ALSO credit the wallet here — one payment, two values.
+      let txMetadata = tx.metadata || {};
+      if (typeof txMetadata === 'string') { try { txMetadata = JSON.parse(txMetadata); } catch { txMetadata = {}; } }
+      if (txMetadata.paymentType && txMetadata.paymentType !== 'wallet_topup') {
+        return res.status(400).json({ error: "This payment was not a wallet top-up. No funds were credited." });
+      }
+      const metaParent = txMetadata.parentId;
+      if (!metaParent) {
+        // No metadata parent (e.g. a dedicated-account transfer): the
+        // verified customer email must be the caller's own, or anyone
+        // who learns a reference could claim the deposit.
+        const customerEmail = String(tx.customer?.email || '').trim().toLowerCase();
+        const callerEmail = String(payerRecord?.email || req.user.email || '').trim().toLowerCase();
+        if (!customerEmail || customerEmail !== callerEmail) {
+          return res.status(400).json({ error: "Payment reference belongs to a different account. No funds were credited." });
+        }
+      }
       if (metaParent) {
         // Compare canonical-to-canonical: checkout metadata written
         // before the identity fix may carry any identifier form of the
@@ -5628,11 +5801,15 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
     // balance from an unverifiable figure.
     return res.status(400).json({ error: "Invalid topup amount." });
   }
-  // Idempotency: a verified reference can only credit once.
+  // Idempotency: a verified reference can only credit once. The check
+  // and the credit run inside the per-reference lock the webhook also
+  // takes — previously the check sat OUTSIDE the wallet lock, so two
+  // concurrent calls with the same reference both credited.
+  const topupOutcome = await withLock(`payment-reference:${ref}`, async () => {
   const existingTx = db.findOne('transactions', t => t.paymentReference === ref);
   if (existingTx) {
     const w = db.findOne('wallets', w => w.uid === parentId);
-    return res.json({ success: true, duplicate: true, walletBalance: w?.balance ?? 0, escrowBalance: w?.escrow ?? 0 });
+    return { duplicate: true, walletBalance: w?.balance ?? 0, escrowBalance: w?.escrow ?? 0 };
   }
   const result = await withLock(`wallet:${parentId}`, async () => {
     let wallet = db.findOne('wallets', w => w.uid === parentId);
@@ -5657,7 +5834,9 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
     });
     return wallet;
   });
-  res.json({ success: true, walletBalance: result.balance, escrowBalance: result.escrow });
+  return { duplicate: false, walletBalance: result.balance, escrowBalance: result.escrow };
+  });
+  res.json({ success: true, ...(topupOutcome.duplicate ? { duplicate: true } : {}), walletBalance: topupOutcome.walletBalance, escrowBalance: topupOutcome.escrowBalance });
 });
 
 // POST submit assignments score
@@ -5676,10 +5855,14 @@ app.post('/api/assignments/grade', authenticateToken, requireRole(['Teacher']), 
     }
   }
 
+  const numericScore = Number(score);
+  if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > 100) {
+    return res.status(400).json({ error: "Score must be between 0 and 100." });
+  }
   const updated = await db.update('assignments', id, {
     status: "Graded",
     grade: {
-      score: parseInt(score, 10),
+      score: Math.round(numericScore),
       feedback: feedback ? sanitizeText(feedback) : "",
       date: "Just now"
     }
@@ -5822,7 +6005,7 @@ app.post('/api/assignments/submit', authenticateToken, async (req, res) => {
 // --- 4. SESSION BOOKINGS & ESCROW ---
 
 // POST Book a session
-app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requireOwnerOrAdmin, async (req, res) => {
+app.post('/api/sessions/book', authenticateToken, bookingRateLimiter, requireRole(['Parent']), requireOwnerOrAdmin, async (req, res) => {
   // Money guard: booking debits the parent's wallet into escrow — it
   // must never run on an instance that cannot prove it sees the real
   // store (5 Dec 2026).
@@ -5868,6 +6051,27 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   if (!bookingSlots || !Array.isArray(bookingSlots) || bookingSlots.length === 0) {
     return res.status(400).json({ error: "No slots selected." });
   }
+  if (bookingSlots.length > 64) {
+    return res.status(400).json({ error: "Too many lesson slots in one booking." });
+  }
+  // A dated slot that has already ended is not a lesson anyone can
+  // teach — booking it only manufactures a completable escrow hold.
+  // (Undated legacy slot labels cannot be placed and keep old behaviour.)
+  for (const slot of bookingSlots) {
+    const interval = slotIntervalMs(slot);
+    if (interval && interval.end <= Date.now()) {
+      return res.status(400).json({ error: "One of the selected lesson times is in the past. Please pick a future time." });
+    }
+  }
+  // The learner must be the caller's own: a studentId belonging to
+  // another family must never be stamped onto this booking (it would
+  // leak the lesson into that family's records and passport).
+  if (studentId) {
+    const learner = db.findOne('students', st => st.uid === studentId || st.id === studentId);
+    if (learner && learner.parentUid && learner.parentUid !== parentId && req.user.role !== 'Admin') {
+      return res.status(403).json({ error: "Access forbidden. That learner does not belong to your account." });
+    }
+  }
 
   // Monthly bundle (retainer) tiers — the BookingModal has presented
   // Starter 8 / Standard 12 (5% off) / Intensive 16 (10% off) for as
@@ -5898,7 +6102,11 @@ app.post('/api/sessions/book', authenticateToken, requireRole(['Parent']), requi
   // sibling classes) rides on single and bundle bookings; a series is
   // priced at the full rate, so the flag is ignored there — the modal
   // clears it in series mode too.
-  const siblingBundleApplied = isSiblingBundle === true && !seriesId;
+  // The sibling discount is verified, not self-declared: the account
+  // must actually hold 2+ child learners. (The checkbox alone was a
+  // 10%-off coupon for every booking.)
+  const childLearnerCount = db.find('students', st => st.parentUid === parentId && st.isSelf !== true).length;
+  const siblingBundleApplied = isSiblingBundle === true && !seriesId && childLearnerCount >= 2;
 
   // Fixed duration: every lesson is exactly one hour. A client-supplied
   // duration that says otherwise is rejected, never honoured.
@@ -7088,7 +7296,7 @@ async function bookGroupSeats({ req, occurrences, studentId, studentName, shape,
 }
 
 // POST Book ONE seat in an occurrence (Parent)
-app.post('/api/group-classes/:id/book-seat', authenticateToken, requireRole(['Parent']), async (req, res) => {
+app.post('/api/group-classes/:id/book-seat', authenticateToken, bookingRateLimiter, requireRole(['Parent']), async (req, res) => {
   if (!guardMoneyOr503(res, 'group seat booking wallet debit')) return;
   const gc = db.findOne('group_classes', g => g.id === req.params.id);
   if (!gc) {
@@ -7120,7 +7328,7 @@ app.post('/api/group-classes/:id/book-seat', authenticateToken, requireRole(['Pa
 // shape (the tier's count of consecutive occurrences from the chosen
 // start, at the tier's per-seat price). Refused whole when the run
 // cannot supply the shape — never partially booked.
-app.post('/api/group-classes/book-run', authenticateToken, requireRole(['Parent']), async (req, res) => {
+app.post('/api/group-classes/book-run', authenticateToken, bookingRateLimiter, requireRole(['Parent']), async (req, res) => {
   if (!guardMoneyOr503(res, 'group seat booking wallet debit')) return;
   const { runId, startOccurrenceId, shape, tier: tierId, studentId, studentName } = req.body || {};
   if (!runId || !startOccurrenceId) {
@@ -7516,14 +7724,33 @@ app.post('/api/messages', authenticateToken, async (req, res) => {
     return res.status(403).json({ error: "Access forbidden. You are not a participant of this class." });
   }
 
-  const resolvedSenderName = senderName ? sanitizeText(senderName) : (req.user.displayName || req.user.name || 'User');
+  if (text !== undefined && (typeof text !== 'string' || text.length > 5000)) {
+    return res.status(400).json({ error: "Message text is too long." });
+  }
+  // Attachment is rendered as a link for the other participant: only a
+  // persistable http(s)/uploads URL with bounded labels may be stored.
+  let safeAttachment = null;
+  if (attachment) {
+    const fileUrl = typeof attachment.fileUrl === 'string' ? attachment.fileUrl.trim() : '';
+    if (!isPersistableUrl(fileUrl)) {
+      return res.status(400).json({ error: "Attachment link is not valid." });
+    }
+    safeAttachment = {
+      fileUrl,
+      fileName: typeof attachment.fileName === 'string' ? attachment.fileName.slice(0, 200) : 'Attachment',
+      fileType: typeof attachment.fileType === 'string' ? attachment.fileType.slice(0, 100) : '',
+      fileSize: Number.isFinite(Number(attachment.fileSize)) ? Number(attachment.fileSize) : null,
+    };
+  }
+  const senderRecord = db.findOne('users', u => u.uid === req.user.uid);
+  const resolvedSenderName = senderRecord?.displayName || req.user.displayName || req.user.name || 'User';
   const newMessage = await db.insert('messages', {
     id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
     sessionId,
     senderId: req.user.uid,
     senderName: resolvedSenderName,
     text: text ? sanitizeText(text) : '',
-    attachment: attachment || null,
+    attachment: safeAttachment,
     createdAt: new Date().toISOString()
   });
 
@@ -7534,7 +7761,7 @@ app.post('/api/messages', authenticateToken, async (req, res) => {
       recipientId,
       "message_received",
       `New Message from ${resolvedSenderName}`,
-      attachment ? `[Shared ${attachment.fileName || 'Attachment'}] ${text || ''}` : (text.length > 50 ? `${text.substring(0, 50)}...` : text)
+      safeAttachment ? `[Shared ${safeAttachment.fileName}] ${text || ''}` : (text.length > 50 ? `${text.substring(0, 50)}...` : text)
     );
   }
 
@@ -7557,8 +7784,14 @@ app.post('/api/sessions/clock', authenticateToken, async (req, res) => {
     return res.status(403).json({ error: "Access forbidden. Not a participant." });
   }
 
-  const clockLog = session.clockLog || [];
-  clockLog.push({ event: eventType, timestamp: timestamp || new Date().toISOString() });
+  const CLOCK_EVENTS = ['start', 'pause', 'resume', 'end', 'clock_in', 'clock_out', 'lesson_started', 'lesson_ended', 'heartbeat', 'joined', 'left'];
+  if (typeof eventType !== 'string' || !CLOCK_EVENTS.includes(eventType)) {
+    return res.status(400).json({ error: "Unknown clock event." });
+  }
+  const clockLog = Array.isArray(session.clockLog) ? session.clockLog.slice(-199) : [];
+  // Server clock only: a client-supplied timestamp could backdate
+  // attendance evidence.
+  clockLog.push({ event: eventType, timestamp: new Date().toISOString(), actorUid: req.user.uid });
 
   const updated = await db.update('sessions', sessionId, { clockLog });
   res.json({ success: true, clockLog: updated.clockLog });
@@ -7985,6 +8218,9 @@ app.post('/api/sessions/link', authenticateToken, requireRole(['Teacher']), asyn
     return res.status(403).json({ error: "Access forbidden. Not your session." });
   }
 
+  if (typeof classLink !== 'string' || !isPersistableUrl(classLink.trim())) {
+    return res.status(400).json({ error: "Please paste a valid meeting link (https://…)." });
+  }
   const cleanLink = sanitizeText(classLink).trim();
   // The platform placeholder is not a meeting room (usable-link
   // semantics, Commission 8): never let it be saved as a lesson's link.
@@ -8899,7 +9135,7 @@ app.post('/api/sessions/:id/no-show/report', authenticateToken, async (req, res)
   // Create an automated priority dispute ticket for admin investigation
   const ticketRef = `EDU-DISP-${Date.now().toString().slice(-6)}`;
   const dispute = await db.insert('disputes', {
-    id: `disp_${Date.now()}`,
+    id: `disp_${crypto.randomUUID()}`,
     ticketRef,
     sessionId: session.id,
     category: isParent ? 'tutor_no_show' : 'student_no_show',
@@ -8969,6 +9205,16 @@ app.post('/api/disputes/create', authenticateToken, requireRole(['Parent']), asy
   if (!session) return res.status(404).json({ error: "Session not found." });
   if (session.parentId !== req.user.uid) return res.status(403).json({ error: "Access forbidden." });
   if (session.escrowReleased) return res.status(400).json({ error: "Escrow already released for this session. Contact admin support." });
+  // Only a session still holding escrow can be disputed, and only once:
+  // a second dispute on the same lesson (or one on an already-refunded
+  // lesson) is a second refund waiting for an admin to approve it.
+  if (['Cancelled', 'Rejected', 'Refunded', 'Expired', 'No Show'].includes(session.status)) {
+    return res.status(400).json({ error: "This lesson is already closed and its payment settled, so it cannot be disputed. Contact admin support if you need help." });
+  }
+  const openDispute = db.findOne('disputes', d => d.sessionId === session.id && !String(d.status || '').startsWith('Resolved'));
+  if (openDispute) {
+    return res.status(409).json({ error: "A dispute is already open for this lesson.", disputeId: openDispute.id, ticketRef: openDispute.ticketRef });
+  }
 
   const parentUser = db.findOne('users', u => u.uid === req.user.uid);
   const teacherUser = db.findOne('users', u => u.uid === session.teacherId);
@@ -9787,11 +10033,14 @@ app.post('/api/admin/escrow/auto-release', authenticateToken, requireRole(['Admi
 // --- CHAT MESSAGING & FILE ATTACHMENTS API ---
 
 // POST File Upload Endpoint for Homework, Worksheets, PDFs, and Past Papers
-app.post('/api/upload', authenticateToken, async (req, res) => {
+app.post('/api/upload', authenticateToken, uploadRateLimiter, async (req, res) => {
   try {
     const { fileData, fileName, fileType } = req.body;
-    if (!fileData) {
+    if (!fileData || typeof fileData !== 'string') {
       return res.status(400).json({ error: "No file data provided." });
+    }
+    if ((fileName !== undefined && typeof fileName !== 'string') || (fileType !== undefined && typeof fileType !== 'string')) {
+      return res.status(400).json({ error: "Invalid file metadata." });
     }
     const ALLOWED = {
       '.pdf': ['application/pdf'],
@@ -9810,18 +10059,20 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: "File type does not match its extension." });
     }
     const base64Clean = String(fileData).replace(/^data:[^;]+;base64,/, '');
+    // Reject oversize BEFORE decoding (base64 inflates ~4/3).
+    if (base64Clean.length > Math.ceil(20 * 1024 * 1024 * 4 / 3) + 1024) {
+      return res.status(400).json({ error: "File exceeds 20MB limit." });
+    }
     const buffer = Buffer.from(base64Clean, 'base64');
+    if (buffer.length === 0) {
+      return res.status(400).json({ error: "File is empty." });
+    }
     if (buffer.length > 20 * 1024 * 1024) {
       return res.status(400).json({ error: "File exceeds 20MB limit." });
     }
-    // Magic-byte sanity for the most abused formats.
-    const magicOk =
-      ext === '.pdf' ? buffer.subarray(0, 4).toString() === '%PDF' :
-      ext === '.png' ? buffer[0] === 0x89 && buffer[1] === 0x50 :
-      (ext === '.jpg' || ext === '.jpeg') ? buffer[0] === 0xff && buffer[1] === 0xd8 :
-      ext === '.webp' ? buffer.subarray(0, 4).toString() === 'RIFF' :
-      true;
-    if (!magicOk) {
+    // Magic bytes for EVERY accepted format (server/lib/security.js):
+    // extension + declared MIME are client claims, the bytes must agree.
+    if (!uploadMagicOk(ext, buffer)) {
       return res.status(400).json({ error: "File contents do not match its type. Upload rejected." });
     }
     const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -9829,9 +10080,12 @@ app.post('/api/upload', authenticateToken, async (req, res) => {
     // purpose: 'document') get an owner-bound protected name; the serving
     // guard below only releases such files to the owner or an Admin (F-08).
     const isDocumentUpload = req.body.purpose === 'document';
+    // Random suffix: timestamp+name collided (and overwrote another
+    // user's file) for same-millisecond same-name uploads.
+    const uniqueSuffix = crypto.randomBytes(6).toString('hex');
     const safeName = isDocumentUpload
-      ? `doc-${req.user.uid}-${Date.now()}-${cleanBaseName}`
-      : `${Date.now()}_${cleanBaseName}`;
+      ? `doc-${req.user.uid}-${Date.now()}-${uniqueSuffix}-${cleanBaseName}`
+      : `${Date.now()}_${uniqueSuffix}_${cleanBaseName}`;
     // Durable document storage: when Vercel Blob is configured
     // (BLOB_READ_WRITE_TOKEN set), identity documents are stored in the
     // private Blob store and the client persists the returned Blob URL on
@@ -10149,13 +10403,16 @@ app.post('/api/teachers/bank-account', authenticateToken, paymentRateLimiter, re
 // --- PAYOUT ENDPOINTS ---
 
 // POST Request Payout (Teacher & Admin)
-app.post('/api/payout/request', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+app.post('/api/payout/request', authenticateToken, paymentRateLimiter, requireRole(['Teacher', 'Admin']), lockMiddleware((req) => `wallet:${req.user?.uid}`), async (req, res) => {
   // Money guard: a payout request deducts the wallet immediately —
   // never on an instance that cannot prove it sees the real store.
   if (!guardMoneyOr503(res, 'payout request')) return;
   const { amount } = req.body;
   let { payoutMethod, bankDetails } = req.body;
-  if (!amount || amount <= 0) {
+  // Integer minor units only, bounded — and the whole handler runs
+  // under the per-wallet lock (route middleware), so concurrent
+  // requests cannot both spend the same balance.
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 100_000_000_00) {
     return res.status(400).json({ error: "Valid amount is required." });
   }
 
@@ -10303,7 +10560,7 @@ async function sendPayoutSentNotifications(payoutReq) {
 }
 
 // POST Approve/Reject Payout (Admin)
-app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admin']), async (req, res) => {
+app.post('/api/admin/payouts/:id/respond', authenticateToken, requireRole(['Admin']), lockMiddleware((req) => `payout-respond:${req.params.id}`), async (req, res) => {
   // Money guard: approval fires a real bank transfer and rejection
   // refunds the wallet — never on an instance that cannot prove it
   // sees the real store.
@@ -10588,15 +10845,11 @@ app.post('/api/admin/payouts/reconcile-recovery', authenticateToken, requireRole
 
 // GET /api/leaderboard (Full pool of verified elite tutors for dynamic 1-minute rotation)
 app.get('/api/leaderboard', (req, res) => {
-  let teachers = db.find('teachers');
-  // Filter strictly for active/verified teachers
-  teachers = teachers.filter(t =>
-    (t.status === 'verified' || t.status === 'active' || t.verified === true) &&
-    t.status !== 'pending_approval' &&
-    t.status !== 'onboarding' &&
-    t.status !== 'rejected' &&
-    t.status !== 'needs_revision'
-  );
+  // The SAME public pool as the directory (complete + approved + not
+  // admin-hidden): the leaderboard previously filtered on approval
+  // alone, so incomplete and admin-hidden teachers were publicly
+  // listed here — a side door around the 9 Dec display gate.
+  let teachers = getPublicTeacherPool();
   
   // Dynamic Score logic: Higher rating, higher reviewsCount, and platform achievements/badges.
   // The rating fed into the score — and returned on the record — is the
@@ -11453,14 +11706,16 @@ app.post('/api/academy/roleplay', authenticateToken, academyLaunchGate, requireR
 app.get('/api/academy/forum', (req, res) => {
   const posts = db.find('academy_forum');
   posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json(posts);
+  const mp = parsePagination(req.query, 50, 100);
+  res.json(posts.slice(mp.offset, mp.offset + mp.limit));
 });
 
 // POST create forum post or comment
-app.post('/api/academy/forum', authenticateToken, academyLaunchGate, async (req, res) => {
+app.post('/api/academy/forum', authenticateToken, publicActionRateLimiter, academyLaunchGate, async (req, res) => {
   const { title, content, parentId } = req.body;
-  if (!content) {
-    return res.status(400).json({ error: "Content is required." });
+  if (!content || typeof content !== 'string' || content.length > 5000
+    || (title !== undefined && (typeof title !== 'string' || title.length > 200))) {
+    return res.status(400).json({ error: "Content is required (at most 5000 characters)." });
   }
 
   if (parentId) {
@@ -12118,7 +12373,7 @@ app.post('/api/sessions/:id/report', authenticateToken, requireRole(['Teacher'])
 // The draft is returned to the entry form only — it is NEVER saved or sent
 // here. The teacher edits it and saves through the existing save routes,
 // which is also what clears the entry's placeholder flag.
-app.post('/api/ai/commbook-draft', authenticateToken, requireRole(['Teacher', 'Admin']), async (req, res) => {
+app.post('/api/ai/commbook-draft', authenticateToken, aiRateLimiter, requireRole(['Teacher', 'Admin']), async (req, res) => {
   const { sessionId, entryId } = req.body || {};
   let session = null;
   if (entryId) {
@@ -12160,23 +12415,35 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
     return res.status(400).json({ error: "teacherId and rating (1-5) are required." });
   }
 
+  if (!Number.isFinite(Number(rating)) || (comment !== undefined && (typeof comment !== 'string' || comment.length > 2000))) {
+    return res.status(400).json({ error: "Please provide a rating from 1 to 5 and a comment of at most 2000 characters." });
+  }
   const numRating = Math.min(5, Math.max(1, Number(rating)));
   const safeComment = comment ? sanitizeText(comment) : "";
 
-  // One review per parent per lesson (Phase 3): when the review is tied
-  // to a session, the session must be the caller's own, and a second
-  // review for the same lesson is refused — the public average must
-  // never be moveable by reviewing one lesson twice.
-  let reviewedSession = null;
-  if (sessionId) {
-    reviewedSession = db.findOne('sessions', s => s.id === sessionId);
-    if (reviewedSession && reviewedSession.parentId !== req.user.uid) {
-      return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
-    }
-    const existing = db.findOne('reviews', r => r.sessionId === sessionId && r.parentId === req.user.uid);
-    if (existing) {
-      return res.status(409).json({ error: "You have already reviewed this lesson." });
-    }
+  // A review exists ONLY for a real, completed, own lesson. The
+  // sessionId used to be optional, so any parent account could post
+  // unlimited reviews for any teacher without ever booking — the
+  // public average was freely moveable.
+  if (!sessionId) {
+    return res.status(400).json({ error: "Reviews are tied to a completed lesson — please review from your lesson history." });
+  }
+  const reviewedSession = db.findOne('sessions', s => s.id === sessionId);
+  if (!reviewedSession) {
+    return res.status(404).json({ error: "Lesson not found." });
+  }
+  if (reviewedSession.parentId !== req.user.uid) {
+    return res.status(403).json({ error: "Access denied. Not the parent on this booking." });
+  }
+  if (reviewedSession.teacherId !== teacherId) {
+    return res.status(400).json({ error: "That lesson was with a different tutor." });
+  }
+  if (reviewedSession.status !== 'Completed') {
+    return res.status(409).json({ error: "You can review this lesson once it is completed." });
+  }
+  const existing = db.findOne('reviews', r => r.sessionId === sessionId && r.parentId === req.user.uid);
+  if (existing) {
+    return res.status(409).json({ error: "You have already reviewed this lesson." });
   }
 
   const parentUser = db.findOne('users', u => u.uid === req.user.uid);
@@ -12224,21 +12491,31 @@ app.post('/api/reviews', authenticateToken, requireRole(['Parent']), async (req,
 // GET Fetch Reviews for Teacher (authentic reviews only, no fabricated data)
 app.get('/api/teachers/:teacherId/reviews', async (req, res) => {
   const { teacherId } = req.params;
+  // Same display gate as the profile: reviews of an incomplete or
+  // admin-hidden teacher are not a public surface.
+  const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
+  if (!teacher || !isApprovedTeacher(teacher) || !isRegistrationComplete(teacher)
+    || teacher.featured === false || teacher.hiddenByAdmin === true) {
+    return res.json({ success: true, reviews: [] });
+  }
   const reviews = db.find('reviews', r => r.teacherId === teacherId)
-    .map(r => {
-      // Public payload: never expose the parent's account uid.
-      const { parentId, ...publicReview } = r;
-      return {
-        ...publicReview,
-        parentName: r.parentName || 'Verified Parent'
-      };
-    })
+    .map(r => ({
+      // Allowlist, not denylist: only these fields are public.
+      id: r.id,
+      teacherId: r.teacherId,
+      rating: r.rating ?? r.overallRating ?? null,
+      comment: r.comment || '',
+      reply: r.reply || null,
+      parentName: r.parentName || 'Verified Parent',
+      date: r.date || r.createdAt || null,
+      createdAt: r.createdAt || r.date || null,
+    }))
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   res.json({ success: true, reviews });
 });
 
 // POST Generate AI Progress Report
-app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
+app.post('/api/ai/progress-report', authenticateToken, aiRateLimiter, async (req, res) => {
   const { studentName, teacherNotes } = req.body;
   if (!studentName) {
     return res.status(400).json({ error: "studentName is required." });
@@ -12343,7 +12620,7 @@ app.post('/api/ai/progress-report', authenticateToken, async (req, res) => {
 });
 
 // GET generate AI cognitive report
-app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, requireOwnerOrAdmin, async (req, res) => {
+app.get('/api/parents/dashboard/:uid/ai-insight', authenticateToken, aiRateLimiter, requireOwnerOrAdmin, async (req, res) => {
   const { uid } = req.params;
   const { studentName } = req.query;
 

@@ -102,21 +102,21 @@ const book = (teacherId, dateString) => api('POST', '/api/sessions/book', {
 });
 
 test('a teacher whose stored link is the placeholder books a session with classLink EMPTY', async () => {
-  const res = await book(T_PLACEHOLDER, '2026-03-02');
+  const res = await book(T_PLACEHOLDER, '2027-03-02');
   assert.equal(res.status, 200, res.text);
   const session = db.findOne('sessions', (s) => s.teacherId === T_PLACEHOLDER);
   assert.equal(session.classLink, '', 'the placeholder is never stored on a session');
 });
 
 test('a teacher with a real link books a session seeded with that link verbatim', async () => {
-  const res = await book(T_REAL, '2026-03-03');
+  const res = await book(T_REAL, '2027-03-03');
   assert.equal(res.status, 200, res.text);
   const session = db.findOne('sessions', (s) => s.teacherId === T_REAL);
   assert.equal(session.classLink, REAL_LINK);
 });
 
 test('a teacher with no link books a session with classLink EMPTY', async () => {
-  const res = await book(T_NONE, '2026-03-04');
+  const res = await book(T_NONE, '2027-03-04');
   assert.equal(res.status, 200, res.text);
   const session = db.findOne('sessions', (s) => s.teacherId === T_NONE);
   assert.equal(session.classLink, '');

@@ -192,7 +192,7 @@ test('unit: getAcademyReadiness computation is unchanged (certification input)',
 test('inactive: wallet booking for a zero-progress teacher succeeds (pre-gate behaviour preserved)', async () => {
   setAcademyInactive();
   const escrowBefore = walletOf(PARENT).escrow;
-  const res = await bookWallet(T_NO_PROGRESS, '2026-05-01');
+  const res = await bookWallet(T_NO_PROGRESS, '2027-05-01');
   assert.equal(res.status, 200, res.text);
   assert.equal(walletOf(PARENT).escrow, escrowBefore + RATE);
 });
@@ -201,7 +201,7 @@ test('active + zero progress + approved after activation: wallet booking succeed
   setAcademyActive();
   const escrowBefore = walletOf(PARENT).escrow;
   const countBefore = sessionsOf(T_NO_PROGRESS).length;
-  const res = await bookWallet(T_NO_PROGRESS, '2026-05-02');
+  const res = await bookWallet(T_NO_PROGRESS, '2027-05-02');
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.code, undefined, 'no readiness code on a successful booking');
   assert.equal(sessionsOf(T_NO_PROGRESS).length, countBefore + 1, 'session created');
@@ -210,19 +210,19 @@ test('active + zero progress + approved after activation: wallet booking succeed
 
 test('active + approved before activation + old window long closed: wallet booking succeeds', async () => {
   setAcademyActive();
-  const res = await bookWallet(T_OLD_APPROVED, '2026-05-03');
+  const res = await bookWallet(T_OLD_APPROVED, '2027-05-03');
   assert.equal(res.status, 200, res.text);
 });
 
 test('active + dual-mode teacher whose Home track is incomplete: wallet booking succeeds', async () => {
   setAcademyActive();
-  const res = await bookWallet(T_DUAL_PARTIAL, '2026-05-04');
+  const res = await bookWallet(T_DUAL_PARTIAL, '2027-05-04');
   assert.equal(res.status, 200, res.text);
 });
 
 test('active: a booking created now can be confirmed by the teacher (respond flow untouched)', async () => {
   setAcademyActive();
-  const session = db.findOne('sessions', s => s.teacherId === T_NO_PROGRESS && s.slot.dateString === '2026-05-02');
+  const session = db.findOne('sessions', s => s.teacherId === T_NO_PROGRESS && s.slot.dateString === '2027-05-02');
   assert.ok(session);
   assert.equal(session.status, 'Pending Confirmation');
   const res = await api('POST', '/api/sessions/respond', {
@@ -242,7 +242,7 @@ test('active: a booking created now can be confirmed by the teacher (respond flo
 // webhook fulfilment test below.
 test('active + zero progress: booking checkout is refused wallet-only (no charge initialized)', async () => {
   setAcademyActive();
-  const res = await checkout(T_NO_PROGRESS, '2026-05-05');
+  const res = await checkout(T_NO_PROGRESS, '2027-05-05');
   assert.equal(res.status, 403, res.text);
   assert.equal(res.json.code, 'WALLET_ONLY_BOOKING');
 });
@@ -256,7 +256,7 @@ test('active + zero progress: Paystack webhook creates the session, splits escro
       reference: `${RUN}_card`, status: 'success', parentId: PARENT,
       paymentType: 'session_booking', teacherId: T_NO_PROGRESS, teacherName: 'No Progress',
       studentName: 'Kid', amount: RATE,
-      slots: [slot('2026-05-06', '2:00 PM')],
+      slots: [slot('2027-05-06', '2:00 PM')],
     },
   });
   assert.equal(res.status, 200, res.text);
@@ -288,7 +288,7 @@ test('status payload still reports readiness tracks and certification (informati
 test('active: an UNAPPROVED teacher is still refused — Academy freedom is not approval freedom', async () => {
   setAcademyActive();
   const escrowBefore = walletOf(PARENT).escrow;
-  const res = await bookWallet(T_PENDING, '2026-05-07');
+  const res = await bookWallet(T_PENDING, '2027-05-07');
   assert.equal(res.status, 403, res.text);
   assert.match(res.json.error, /not currently approved for bookings/);
   assert.equal(walletOf(PARENT).escrow, escrowBefore, 'no escrow locked');

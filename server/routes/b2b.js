@@ -1,7 +1,8 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { db } from '../db.js';
-import { apiKeyMatches } from '../lib/security.js';
+import { apiKeyMatches, isApprovedTeacherRecord } from '../lib/security.js';
+import { isRegistrationComplete } from '../../src/utils/teacherApplication.js';
 
 const b2bRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 60,
@@ -39,11 +40,16 @@ function authenticateB2BSchool(req, res, next) {
  * URL: http://localhost:5000/api/b2b/schools/tutors
  */
 router.get('/tutors', b2bRateLimiter, authenticateB2BSchool, (req, res) => {
-  const { subject, maxRate } = req.query;
-  let teachers = db.find('teachers', t => t.verified && t.status === 'verified');
+  const subject = typeof req.query.subject === 'string' ? req.query.subject : '';
+  const maxRate = req.query.maxRate;
+  // The SAME public-display gate as the directory (9 Dec 2026): complete
+  // application + approved + not admin-hidden. A B2B key must not become
+  // a side door around the gate.
+  let teachers = db.find('teachers', t =>
+    isApprovedTeacherRecord(t) && isRegistrationComplete(t) && t.featured !== false && t.hiddenByAdmin !== true);
 
   if (subject) {
-    teachers = teachers.filter(t => t.subjects.some(s => s.toLowerCase() === subject.toLowerCase()));
+    teachers = teachers.filter(t => Array.isArray(t.subjects) && t.subjects.some(s => typeof s === 'string' && s.toLowerCase() === subject.toLowerCase()));
   }
   if (maxRate) {
     const rateLimit = parseInt(maxRate, 10);
@@ -93,9 +99,9 @@ router.post('/register-bulk-students', b2bRateLimiter, authenticateB2BSchool, as
     const studentRecord = await db.insert('students', {
       parentUid: schoolId,
       schoolId,
-      name: s.name.trim(),
-      dob: s.dob || "2013-01-01",
-      subjects: s.subjects || [],
+      name: s.name.trim().slice(0, 120),
+      dob: typeof s.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.dob) ? s.dob : "2013-01-01",
+      subjects: (s.subjects || []).filter(x => typeof x === 'string').slice(0, 20).map(x => x.slice(0, 80)),
       xp: 0,
       badges: ["B2B Enrolled"],
       schoolB2B: req.school.name

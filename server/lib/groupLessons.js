@@ -140,7 +140,10 @@ export function publicGroupClassView(occurrence, seats, teacherSlim) {
     seatsBooked: active.length,
     seatsLeft: Math.max(0, occurrence.maxSeats - active.length),
     status: occurrence.status,
-    classLink: occurrence.classLink || '',
+    // NO classLink here: the public view is unauthenticated, and the
+    // meeting link is the key to a room with children in it. Booked
+    // parents read it from their own seat session; the teacher reads
+    // it from teacherGroupClassView below.
     createdAt: occurrence.createdAt || null,
   };
 }
@@ -150,6 +153,7 @@ export function publicGroupClassView(occurrence, seats, teacherSlim) {
 // and each seat's state.
 export function teacherGroupClassView(occurrence, seats, teacherSlim) {
   const view = publicGroupClassView(occurrence, seats, teacherSlim);
+  view.classLink = occurrence.classLink || '';
   // A converted occurrence's lone seat has detached (groupClassId
   // cleared) but stays on the teacher's roster via its provenance
   // stamp, so the teacher can still see who the lesson became.

@@ -92,21 +92,21 @@ test('unit: time parsing and the overlap matrix', () => {
   assert.equal(parseSlotTimeToMinutes('14:00'), 840);
   assert.equal(parseSlotTimeToMinutes('not a time'), null);
 
-  const d = '2026-03-02';
+  const d = '2027-03-02';
   assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot(d, '9:00 AM')), true, 'same slot');
   assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot(d, '9:30 AM')), true, 'partial overlap after');
   assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot(d, '8:30 AM')), true, 'partial overlap before');
   assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot(d, '10:00 AM')), false, 'back-to-back after is allowed');
   assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot(d, '8:00 AM')), false, 'back-to-back before is allowed');
-  assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot('2026-03-03', '9:00 AM')), false, 'different day');
+  assert.equal(slotsOverlap(slot(d, '9:00 AM'), slot('2027-03-03', '9:00 AM')), false, 'different day');
 });
 
 test('unit: duration validation and conflict statuses', () => {
-  assert.equal(slotDurationError(slot('2026-03-02', '9:00 AM')), null);
-  assert.equal(slotDurationError(slot('2026-03-02', '9:00 AM', { durationMinutes: 60 })), null);
-  assert.match(slotDurationError(slot('2026-03-02', '9:00 AM', { durationMinutes: 120 })), /60 minutes/);
-  assert.match(slotDurationError(slot('2026-03-02', '9:00 AM', { endTime: '11:00 AM' })), /60 minutes/);
-  assert.equal(slotDurationError(slot('2026-03-02', '9:00 AM', { endTime: '10:00 AM' })), null);
+  assert.equal(slotDurationError(slot('2027-03-02', '9:00 AM')), null);
+  assert.equal(slotDurationError(slot('2027-03-02', '9:00 AM', { durationMinutes: 60 })), null);
+  assert.match(slotDurationError(slot('2027-03-02', '9:00 AM', { durationMinutes: 120 })), /60 minutes/);
+  assert.match(slotDurationError(slot('2027-03-02', '9:00 AM', { endTime: '11:00 AM' })), /60 minutes/);
+  assert.equal(slotDurationError(slot('2027-03-02', '9:00 AM', { endTime: '10:00 AM' })), null);
 
   assert.equal(isActiveBookingStatus('Pending Confirmation'), true);
   assert.equal(isActiveBookingStatus('Scheduled'), true);
@@ -115,11 +115,11 @@ test('unit: duration validation and conflict statuses', () => {
   assert.equal(isActiveBookingStatus('Cancelled'), false);
   assert.equal(isActiveBookingStatus('SomeFutureStatus'), true, 'unknown statuses fail closed');
 
-  const existing = [{ id: 's1', teacherId: 't1', status: 'Rejected', slot: slot('2026-03-02', '9:00 AM') }];
-  assert.equal(findSlotConflict(existing, 't1', [slot('2026-03-02', '9:00 AM')]), null, 'rejected frees the slot');
+  const existing = [{ id: 's1', teacherId: 't1', status: 'Rejected', slot: slot('2027-03-02', '9:00 AM') }];
+  assert.equal(findSlotConflict(existing, 't1', [slot('2027-03-02', '9:00 AM')]), null, 'rejected frees the slot');
   existing[0].status = 'Scheduled';
-  assert.ok(findSlotConflict(existing, 't1', [slot('2026-03-02', '9:00 AM')]), 'scheduled blocks');
-  assert.ok(findSlotConflict([], 't1', [slot('2026-03-02', '9:00 AM'), slot('2026-03-02', '9:00 AM')])?.duplicate, 'intra-request duplicate');
+  assert.ok(findSlotConflict(existing, 't1', [slot('2027-03-02', '9:00 AM')]), 'scheduled blocks');
+  assert.ok(findSlotConflict([], 't1', [slot('2027-03-02', '9:00 AM'), slot('2027-03-02', '9:00 AM')])?.duplicate, 'intra-request duplicate');
 });
 
 // ---------- wallet path ----------
@@ -127,7 +127,7 @@ let firstBookingId;
 test('wallet: first booking succeeds as a 60-minute pending booking', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT, [slot('2026-03-02', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT, [slot('2027-03-02', '9:00 AM')]),
   });
   assert.equal(res.status, 200, res.text);
   const session = db.findOne('sessions', s => s.teacherId === TEACHER_A && s.parentId === PARENT);
@@ -142,7 +142,7 @@ test('wallet: first booking succeeds as a 60-minute pending booking', async () =
 test('wallet: the same slot cannot be booked again — by anyone', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT2, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT2, [slot('2026-03-02', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT2, [slot('2027-03-02', '9:00 AM')]),
   });
   assert.equal(res.status, 409, res.text);
   assert.match(res.json.error, /just booked/);
@@ -153,14 +153,14 @@ test('wallet: partial overlaps are rejected, back-to-back slots are allowed', as
   for (const time of ['9:30 AM', '8:30 AM']) {
     const res = await api('POST', '/api/sessions/book', {
       token: tokenFor(PARENT2, 'Parent'),
-      body: bookBody(TEACHER_A, PARENT2, [slot('2026-03-02', time)]),
+      body: bookBody(TEACHER_A, PARENT2, [slot('2027-03-02', time)]),
     });
     assert.equal(res.status, 409, `${time} should conflict: ${res.text}`);
   }
   for (const time of ['10:00 AM', '8:00 AM']) {
     const res = await api('POST', '/api/sessions/book', {
       token: tokenFor(PARENT2, 'Parent'),
-      body: bookBody(TEACHER_A, PARENT2, [slot('2026-03-02', time)]),
+      body: bookBody(TEACHER_A, PARENT2, [slot('2027-03-02', time)]),
     });
     assert.equal(res.status, 200, `${time} should be free: ${res.text}`);
   }
@@ -169,12 +169,12 @@ test('wallet: partial overlaps are rejected, back-to-back slots are allowed', as
 test('wallet: another teacher at the same time, and more bookings on other days, are allowed', async () => {
   const other = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_B, PARENT, [slot('2026-03-02', '9:00 AM')]),
+    body: bookBody(TEACHER_B, PARENT, [slot('2027-03-02', '9:00 AM')]),
   });
   assert.equal(other.status, 200, other.text);
   const anotherDay = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT, [slot('2026-03-09', '9:00 AM'), slot('2026-03-09', '11:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT, [slot('2027-03-09', '9:00 AM'), slot('2027-03-09', '11:00 AM')]),
   });
   assert.equal(anotherDay.status, 200, anotherDay.text);
   assert.equal(anotherDay.json.sessions.length, 2, 'multi-slot booking in one request');
@@ -183,12 +183,12 @@ test('wallet: another teacher at the same time, and more bookings on other days,
 test('wallet: duplicate slot inside one request, and non-60-minute durations, are rejected', async () => {
   const dup = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT, [slot('2026-03-16', '9:00 AM'), slot('2026-03-16', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT, [slot('2027-03-16', '9:00 AM'), slot('2027-03-16', '9:00 AM')]),
   });
   assert.equal(dup.status, 409, dup.text);
   const long = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT, [slot('2026-03-16', '2:00 PM', { durationMinutes: 120 })]),
+    body: bookBody(TEACHER_A, PARENT, [slot('2027-03-16', '2:00 PM', { durationMinutes: 120 })]),
   });
   assert.equal(long.status, 400, long.text);
   assert.match(long.json.error, /60 minutes/);
@@ -197,13 +197,13 @@ test('wallet: duplicate slot inside one request, and non-60-minute durations, ar
 test('regressions: self-booking stays 400 and unapproved teachers stay 403', async () => {
   const self = await api('POST', '/api/sessions/book', {
     token: tokenFor(TEACHER_A, 'Teacher'),
-    body: bookBody(TEACHER_A, TEACHER_A, [slot('2026-03-17', '9:00 AM')]),
+    body: bookBody(TEACHER_A, TEACHER_A, [slot('2027-03-17', '9:00 AM')]),
   });
   assert.equal(self.status, 400, self.text);
   assert.match(self.json.error, /yourself/);
   const unapproved = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(UNAPPROVED, PARENT, [slot('2026-03-17', '9:00 AM')]),
+    body: bookBody(UNAPPROVED, PARENT, [slot('2027-03-17', '9:00 AM')]),
   });
   assert.equal(unapproved.status, 403, unapproved.text);
 });
@@ -225,7 +225,7 @@ test('decline: full refund to the parent wallet, slot freed immediately', async 
 
   const rebook = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT2, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT2, [slot('2026-03-02', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT2, [slot('2027-03-02', '9:00 AM')]),
   });
   assert.equal(rebook.status, 200, `declined slot must be rebookable: ${rebook.text}`);
 });
@@ -257,7 +257,7 @@ test('checkout: session_booking is refused wallet-only before any charge', async
     token: tokenFor(PARENT, 'Parent'),
     body: {
       parentId: PARENT, paymentType: 'session_booking', teacherId: TEACHER_A,
-      slots: [slot('2026-03-02', '10:00 AM')], amount: RATE, currency: 'NGN', provider: 'paystack',
+      slots: [slot('2027-03-02', '10:00 AM')], amount: RATE, currency: 'NGN', provider: 'paystack',
     },
   });
   assert.equal(res.status, 403, res.text);
@@ -272,12 +272,12 @@ test('webhook: card booking lands in Pending Confirmation with the escrow split 
       reference: `${RUN}_card_ref_1`, status: 'success', parentId: PARENT2,
       paymentType: 'session_booking', teacherId: TEACHER_B, teacherName: 'Bola Teacher',
       studentName: 'Kid', amount: RATE,
-      slots: [slot('2026-03-04', '2:00 PM')],
+      slots: [slot('2027-03-04', '2:00 PM')],
     },
   });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.success, true);
-  const session = db.findOne('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2026-03-04');
+  const session = db.findOne('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2027-03-04');
   assert.ok(session);
   cardSessionId = session.id;
   assert.equal(session.status, 'Pending Confirmation', 'card bookings now await teacher confirmation');
@@ -288,18 +288,18 @@ test('webhook: card booking lands in Pending Confirmation with the escrow split 
 
 test('webhook: a second payment for the same slot is flagged, creates nothing, moves nothing', async () => {
   const teacherEscrowBefore = walletOf(TEACHER_B).escrow;
-  const sessionsBefore = db.find('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2026-03-04').length;
+  const sessionsBefore = db.find('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2027-03-04').length;
   const res = await api('POST', '/api/payments/webhook', {
     body: {
       reference: `${RUN}_card_ref_2`, status: 'success', parentId: PARENT,
       paymentType: 'session_booking', teacherId: TEACHER_B, teacherName: 'Bola Teacher',
       studentName: 'Kid', amount: RATE,
-      slots: [slot('2026-03-04', '2:00 PM')],
+      slots: [slot('2027-03-04', '2:00 PM')],
     },
   });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.flagged, true);
-  assert.equal(db.find('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2026-03-04').length, sessionsBefore);
+  assert.equal(db.find('sessions', s => s.teacherId === TEACHER_B && s.slot.dateString === '2027-03-04').length, sessionsBefore);
   assert.equal(walletOf(TEACHER_B).escrow, teacherEscrowBefore);
   const flagged = db.findOne('transactions', t => t.paymentReference === `${RUN}_card_ref_2`);
   assert.equal(flagged.status, 'flagged_slot_conflict');
@@ -319,7 +319,7 @@ test('decline of a card booking: parent credited in full, teacher escrow reverse
 
   const rebook = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_B, PARENT, [slot('2026-03-04', '2:00 PM')]),
+    body: bookBody(TEACHER_B, PARENT, [slot('2027-03-04', '2:00 PM')]),
   });
   assert.equal(rebook.status, 200, `declined card slot must be rebookable: ${rebook.text}`);
 });
@@ -328,10 +328,10 @@ test('decline of a card booking: parent credited in full, teacher escrow reverse
 test('expiry: an unanswered booking older than 24h is refunded in full by the daily cron', async () => {
   const booked = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT, [slot('2026-03-05', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT, [slot('2027-03-05', '9:00 AM')]),
   });
   assert.equal(booked.status, 200, booked.text);
-  const session = db.findOne('sessions', s => s.teacherId === TEACHER_A && s.slot.dateString === '2026-03-05');
+  const session = db.findOne('sessions', s => s.teacherId === TEACHER_A && s.slot.dateString === '2027-03-05');
   await db.update('sessions', session.id, { createdAt: new Date(Date.now() - 25 * 3600 * 1000).toISOString() });
 
   const balanceBefore = walletOf(PARENT).balance;
@@ -347,7 +347,7 @@ test('expiry: an unanswered booking older than 24h is refunded in full by the da
 
   const rebook = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT2, 'Parent'),
-    body: bookBody(TEACHER_A, PARENT2, [slot('2026-03-05', '9:00 AM')]),
+    body: bookBody(TEACHER_A, PARENT2, [slot('2027-03-05', '9:00 AM')]),
   });
   assert.equal(rebook.status, 200, `expired slot must be rebookable: ${rebook.text}`);
 });

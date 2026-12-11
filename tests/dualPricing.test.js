@@ -158,7 +158,7 @@ test('unit: classification — stated non-Nigeria only; absent stays local', () 
 });
 
 test('unit: pricing — USD rate only for international parents of USD-rate teachers', () => {
-  const slots = [slot('2026-04-01', '9:00 AM'), slot('2026-04-01', '11:00 AM')];
+  const slots = [slot('2027-04-01', '9:00 AM'), slot('2027-04-01', '11:00 AM')];
   const usdTeacher = { rate: NGN_RATE, rateUsd: USD_RATE };
   const intl = computeBookingPricing(usdTeacher, slots, { international: true });
   assert.equal(intl.priceCurrency, 'USD');
@@ -212,7 +212,7 @@ test('booking: international parent pays the USD rate, converted once, stamped',
   const balBefore = walletOf(PARENT_INTL).balance;
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2026-04-06', '9:00 AM')]),
+    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2027-04-06', '9:00 AM')]),
   });
   assert.equal(res.status, 200, res.text);
   usdBookingId = res.json.sessions[0].id;
@@ -228,7 +228,7 @@ test('booking: international parent pays the USD rate, converted once, stamped',
 test('booking: local parent pays the ₦ rate on the same teacher, unstamped', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_NG, 'Parent'),
-    body: bookBody(TEACHER_USD, PARENT_NG, [slot('2026-04-06', '11:00 AM')]),
+    body: bookBody(TEACHER_USD, PARENT_NG, [slot('2027-04-06', '11:00 AM')]),
   });
   assert.equal(res.status, 200, res.text);
   const s = sessionOf(res.json.sessions[0].id);
@@ -240,7 +240,7 @@ test('booking: local parent pays the ₦ rate on the same teacher, unstamped', a
 test('booking: a parent with NO country on record defaults to local pricing', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_NOCOUNTRY, 'Parent'),
-    body: bookBody(TEACHER_USD, PARENT_NOCOUNTRY, [slot('2026-04-06', '1:00 PM')]),
+    body: bookBody(TEACHER_USD, PARENT_NOCOUNTRY, [slot('2027-04-06', '1:00 PM')]),
   });
   assert.equal(res.status, 200, res.text);
   const s = sessionOf(res.json.sessions[0].id);
@@ -251,7 +251,7 @@ test('booking: a parent with NO country on record defaults to local pricing', as
 test('booking: international parent of a no-USD-rate teacher pays the ₦ rate (fallback)', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: bookBody(TEACHER_NGN, PARENT_INTL, [slot('2026-04-07', '9:00 AM')]),
+    body: bookBody(TEACHER_NGN, PARENT_INTL, [slot('2027-04-07', '9:00 AM')]),
   });
   assert.equal(res.status, 200, res.text);
   const s = sessionOf(res.json.sessions[0].id);
@@ -264,7 +264,7 @@ test('booking: multi-slot USD booking totals the converted rate per lesson', asy
   const escBefore = walletOf(PARENT_INTL).escrow;
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2026-04-08', '9:00 AM'), slot('2026-04-08', '11:00 AM')]),
+    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2027-04-08', '9:00 AM'), slot('2027-04-08', '11:00 AM')]),
   });
   assert.equal(res.status, 200, res.text);
   assert.equal(res.json.sessions.length, 2);
@@ -288,7 +288,7 @@ test('refund: declining a USD-priced booking returns exactly the ₦ held', asyn
 test('commission: release of a USD-priced lesson splits the converted ₦ 85/15', async () => {
   const book = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2026-04-09', '9:00 AM')]),
+    body: bookBody(TEACHER_USD, PARENT_INTL, [slot('2027-04-09', '9:00 AM')]),
   });
   assert.equal(book.status, 200, book.text);
   const sid = book.json.sessions[0].id;

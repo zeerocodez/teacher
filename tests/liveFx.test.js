@@ -304,7 +304,7 @@ test('api: GET /api/fx serves the resolved live rate with its provenance', async
 test('api: an international booking converts at the live rate and stamps source + fetched-at', async () => {
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: { teacherId: TEACHER_USD, teacherName: 'Teacher', parentId: PARENT_INTL, studentName: 'Kid', slots: [{ day: 'Some Day', dateString: '2026-04-06', time: '9:00 AM' }] },
+    body: { teacherId: TEACHER_USD, teacherName: 'Teacher', parentId: PARENT_INTL, studentName: 'Kid', slots: [{ day: 'Some Day', dateString: '2027-04-06', time: '9:00 AM' }] },
   });
   assert.equal(res.status, 200, res.text);
   const s = sessionOf(res.json.sessions[0].id);
@@ -331,7 +331,7 @@ test('api: with the provider down a booking still lands — at the constant, sta
   __setFxProviderForTests(async () => { throw new Error('provider down'); });
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(PARENT_INTL, 'Parent'),
-    body: { teacherId: TEACHER_USD, teacherName: 'Teacher', parentId: PARENT_INTL, studentName: 'Kid', slots: [{ day: 'Some Day', dateString: '2026-04-07', time: '9:00 AM' }] },
+    body: { teacherId: TEACHER_USD, teacherName: 'Teacher', parentId: PARENT_INTL, studentName: 'Kid', slots: [{ day: 'Some Day', dateString: '2027-04-07', time: '9:00 AM' }] },
   });
   assert.equal(res.status, 200, res.text, 'an FX outage never blocks a booking');
   const s = sessionOf(res.json.sessions[0].id);

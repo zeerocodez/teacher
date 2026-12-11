@@ -152,18 +152,18 @@ test('card wallet top-up checkout still initializes normally', async () => {
   assert.equal(initializeCalls[0].metadata.paymentType, 'wallet_topup');
 });
 
-// ---------- the gate is scoped: non-booking types pass through ----------
-test('a non-booking payment type (academy_enrollment) is not refused by the gate', async () => {
-  // Academy certification has its own initialize routes; this pins
-  // that the /checkout gate refuses session_booking ONLY and leaves
-  // every other payment type on the generic path.
+// ---------- the gate is an allowlist: only wallet top-ups initialize here ----------
+test('a non-booking payment type (academy_enrollment) is refused by the gate', async () => {
+  // Academy certification has its own initialize routes. Since the
+  // 11 Dec 2026 hardening, /checkout initializes wallet top-ups ONLY:
+  // a client-chosen paymentType previously rode into Paystack metadata
+  // verbatim, letting a payer mint charges labelled as other products.
   const res = await api('POST', '/api/payments/checkout', {
     token: parentToken,
     body: { parentId: PARENT, amount: 5000000, currency: 'NGN', provider: 'paystack', paymentType: 'academy_enrollment' },
   });
-  assert.equal(res.status, 200, res.text);
-  assert.equal(initializeCalls.length, 2);
-  assert.equal(initializeCalls[1].metadata.paymentType, 'academy_enrollment');
+  assert.equal(res.status, 400, res.text);
+  assert.equal(initializeCalls.length, 1, 'no charge was initialized');
 });
 
 // ---------- client pins: no card-booking affordance ----------

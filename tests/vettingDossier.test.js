@@ -120,7 +120,7 @@ test('admin applications payload carries the onboarded documents, bio and video'
   teacherToken = reg.json.token;
 
   const pdfData = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 dossier').toString('base64');
-  const mp4Data = 'data:video/mp4;base64,' + Buffer.from('fake mp4 bytes').toString('base64');
+  const mp4Data = 'data:video/mp4;base64,' + Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.from('fake mp4 payload')]).toString('base64');
   const up = async (fileData, fileName, fileType, purpose) => {
     const r = await api('POST', '/api/upload', { token: teacherToken, body: { fileData, fileName, fileType, purpose } });
     assert.equal(r.status, 200, `${fileName}: ${r.text}`);

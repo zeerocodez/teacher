@@ -156,7 +156,7 @@ test('F-15: wallet booking rejects an unapproved teacher and locks no escrow', a
   const bookParent = `${RUN}_book_parent`;
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(bookParent, 'Parent'),
-    body: { teacherId: PENDING_TEACHER, teacherName: 'Pending Teacher', parentId: bookParent, studentName: 'Kid', slots: [{ day: 'Monday', time: '4:00 PM', dateString: '2026-01-05' }] },
+    body: { teacherId: PENDING_TEACHER, teacherName: 'Pending Teacher', parentId: bookParent, studentName: 'Kid', slots: [{ day: 'Monday', time: '4:00 PM', dateString: '2027-01-05' }] },
   });
   assert.equal(res.status, 403, res.text);
   const wallet = db.findOne('wallets', w => w.uid === bookParent);
@@ -170,7 +170,7 @@ test('F-15: wallet booking still works for an approved teacher', async () => {
   const bookParent = `${RUN}_book_parent`;
   const res = await api('POST', '/api/sessions/book', {
     token: tokenFor(bookParent, 'Parent'),
-    body: { teacherId: APPROVED_TEACHER, teacherName: 'Approved Teacher', parentId: bookParent, studentName: 'Kid', slots: [{ day: 'Tuesday', time: '5:00 PM', dateString: '2026-01-06' }] },
+    body: { teacherId: APPROVED_TEACHER, teacherName: 'Approved Teacher', parentId: bookParent, studentName: 'Kid', slots: [{ day: 'Tuesday', time: '5:00 PM', dateString: '2027-01-06' }] },
   });
   assert.equal(res.status, 200, res.text);
   const sessions = db.find('sessions', s => s.teacherId === APPROVED_TEACHER);
@@ -184,7 +184,7 @@ test('F-15: wallet booking still works for an approved teacher', async () => {
 test('F-15: Paystack checkout refuses an unapproved teacher before charging', async () => {
   const res = await api('POST', '/api/payments/checkout', {
     token: parentToken,
-    body: { parentId: PARENT, paymentType: 'session_booking', teacherId: PENDING_TEACHER, slots: [{ day: 'Monday', time: '4:00 PM', dateString: '2026-01-05' }], amount: 500000, currency: 'NGN', provider: 'paystack' },
+    body: { parentId: PARENT, paymentType: 'session_booking', teacherId: PENDING_TEACHER, slots: [{ day: 'Monday', time: '4:00 PM', dateString: '2027-01-05' }], amount: 500000, currency: 'NGN', provider: 'paystack' },
   });
   assert.equal(res.status, 403, res.text);
   // Wallet-only booking (Emmanuel, 3 Dec 2026): the refusal is now the
@@ -338,6 +338,21 @@ test('F-14: parents/clear needs the confirm phrase and only removes test-pattern
 // ---------- public reviews: no parent uid ----------
 test('public teacher reviews do not expose the parent account uid', async () => {
   const tid = `${RUN}_reviewed_teacher`;
+  await db.insert('teachers', {
+    uid: tid, name: 'Reviewed Teacher', username: tid, location: 'Lagos, Nigeria',
+    subjects: ['Mathematics'],
+    subjectQualifications: { Mathematics: 'Degree in Mathematics and years teaching it' },
+    whatsapp: '08030000000', cities: ['Lagos'], lessonModes: ['online'],
+    yearsExperience: 6, qualification: 'B.Sc Mathematics',
+    qualificationInstitution: 'University of Lagos',
+    availability: { Monday: ['9:00 AM'] },
+    interviewAnswer: 'I started tutoring after helping a struggling student find confidence in mathematics through patient, story-based lessons. That experience taught me to meet every learner where they are, build from what interests them, and keep going until the idea truly clicks for them.',
+    examBodies: ['WAEC'],
+    introVideoYoutubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    photoStandardMet: true, curricula: ['WAEC'], rate: 400000,
+    bio: 'A qualified mathematics teacher with years of classroom experience.',
+    languages: ['English'], verified: true, status: 'verified',
+  });
   await db.insert('reviews', { teacherId: tid, parentId: `${RUN}_secret_parent_uid`, parentName: 'Mrs A', overallRating: 5, comment: 'Great tutor', createdAt: new Date().toISOString() });
   const res = await api('GET', `/api/teachers/${tid}/reviews`);
   assert.equal(res.status, 200);

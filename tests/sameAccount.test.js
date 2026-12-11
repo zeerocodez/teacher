@@ -166,10 +166,12 @@ test('onboard: a Parent can complete teacher onboarding — profile created, cap
   // The fresh token passes a Teacher gate immediately…
   const academy = await api('GET', `/api/academy/status/${PARENT}`, { token: res.json.authToken });
   assert.equal(academy.status, 200, academy.text);
-  // …while the pre-grant token (payload: Parent only) still does not —
-  // capability freshness on the JWT path comes from the newest token.
+  // …and since the 11 Dec 2026 hardening the pre-grant token passes
+  // too: role/capabilities refresh from the live record on every
+  // request, so grants (and demotions/suspensions) apply immediately
+  // instead of at token expiry.
   const stale = await api('GET', `/api/academy/status/${PARENT}`, { token: tokenFor(PARENT, 'Parent') });
-  assert.equal(stale.status, 403, stale.text);
+  assert.equal(stale.status, 200, stale.text);
 });
 
 test('onboard: a Student still cannot onboard as a teacher', async () => {
@@ -206,7 +208,7 @@ test('teacher as parent: can book ANOTHER teacher — escrow moves in their one 
     body: {
       teacherId: TEACHER2, teacherName: 'Tayo Teacher', parentId: TEACHER,
       studentName: `${RUN} Kid`,
-      slots: [{ day: 'Wednesday', time: '3:00 PM', dateString: '2026-02-04' }],
+      slots: [{ day: 'Wednesday', time: '3:00 PM', dateString: '2027-02-04' }],
     },
   });
   assert.equal(res.status, 200, res.text);
@@ -233,7 +235,7 @@ test('self-booking: wallet booking path rejects booking your own profile and mov
     body: {
       teacherId: TEACHER, teacherName: 'Tess Teacher', parentId: TEACHER,
       studentName: `${RUN} Kid`,
-      slots: [{ day: 'Thursday', time: '4:00 PM', dateString: '2026-02-05' }],
+      slots: [{ day: 'Thursday', time: '4:00 PM', dateString: '2027-02-05' }],
     },
   });
   assert.equal(res.status, 400, res.text);
@@ -249,7 +251,7 @@ test('self-booking: Paystack checkout path rejects before any charge', async () 
     token: tokenFor(TEACHER, 'Teacher'),
     body: {
       parentId: TEACHER, paymentType: 'session_booking', teacherId: TEACHER,
-      slots: [{ day: 'Friday', time: '5:00 PM', dateString: '2026-02-06' }],
+      slots: [{ day: 'Friday', time: '5:00 PM', dateString: '2027-02-06' }],
       amount: 500000, currency: 'NGN', provider: 'paystack',
     },
   });

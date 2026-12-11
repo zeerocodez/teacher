@@ -646,6 +646,10 @@ test('one-to-one monthly bundle (the gap this build closed): tier price charged,
   assert.equal(await walletOf(PARENT_B), balBeforeBad);
 
   // Sibling discount: 10% off a single lesson booked as a sibling bundle.
+  // Since 11 Dec 2026 the discount is verified server-side (the account
+  // must hold 2+ child learners), so give PARENT_C a second child first.
+  await db.insert('students', { uid: STUDENT_C, parentUid: PARENT_C, name: 'Learner C' });
+  await db.insert('students', { uid: `${STUDENT_C}_sibling`, parentUid: PARENT_C, name: 'Learner C2' });
   const balBeforeSib = await walletOf(PARENT_C);
   const sib = await api('POST', '/api/sessions/book', {
     token: parentToken(PARENT_C),

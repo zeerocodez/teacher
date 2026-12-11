@@ -520,7 +520,7 @@ test('C: dashboard data and actions behave identically for pending and approved 
     const session = await db.insert('sessions', {
       teacherId: uid, teacherName: dash.json.teacher.name, parentId: C_PARENT,
       studentName: 'Kid', cost: C_RATE, status: 'Pending Confirmation',
-      slot: { day: 'Monday', dateString: '2026-03-02', time: '9:00 AM' },
+      slot: { day: 'Monday', dateString: '2027-03-02', time: '9:00 AM' },
     });
     const respond = await cApi('POST', '/api/sessions/respond', { token, body: { sessionId: session.id, action: 'Confirm' } });
     assert.equal(respond.status, 200, `booking respond for ${expectedStatus}: ${respond.text}`);
@@ -538,11 +538,11 @@ test('C: the public bookability boundary is unchanged — pending stays unbookab
     },
   });
 
-  const pendingAttempt = await book(C_PENDING, '2026-03-09');
+  const pendingAttempt = await book(C_PENDING, '2027-03-09');
   assert.equal(pendingAttempt.status, 403, pendingAttempt.text);
   assert.match(pendingAttempt.json.error, /not currently approved for bookings/);
 
-  const approvedAttempt = await book(C_APPROVED, '2026-03-09');
+  const approvedAttempt = await book(C_APPROVED, '2027-03-09');
   assert.equal(approvedAttempt.status, 200, approvedAttempt.text);
   const created = db.findOne('sessions', (s) => s.teacherId === C_APPROVED && s.parentId === C_PARENT && s.fundingSource === 'wallet');
   assert.ok(created, 'approved teacher booking created a session');

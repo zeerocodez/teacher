@@ -363,7 +363,12 @@ const CSV_COLUMNS = [
 
 function csvCell(value) {
   if (value === null || value === undefined) return '';
-  const s = String(value);
+  let s = String(value);
+  // Spreadsheet formula injection: a cell starting = + - @ (or tab/CR
+  // then one of those) executes as a formula when the export is opened.
+  // References/ids in this export are partly attacker-influenced, so
+  // neutralise with a leading apostrophe.
+  if (/^[\t\r ]*[=+\-@]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
