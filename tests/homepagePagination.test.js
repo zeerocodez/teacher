@@ -60,6 +60,29 @@ test('unit: level filter matches the HOME_LEVELS buckets over curricula + subjec
   assert.deepEqual(pick({}), ['prim', 'exam', 'adult', 'none'], 'no level param = no level filtering');
 });
 
+// ── Unit: declared classes decide stage buckets (12 Dec 2026 audit) ──
+// Joshua Praise Oginni's live record shape: gradeLevels 2–12 declared,
+// curricula naming boards (incl. Montessori), examBodies declared —
+// yet level=primary returned 0 and level=early wrongly included him.
+test('unit: gradeLevels declaration + examBodies feed level and stage filters', () => {
+  const joshua = {
+    uid: 'praise-eng',
+    subjects: ['English Language', 'English Phonics', 'Literature-in-English'],
+    curricula: ['Nigerian (NERDC)', 'British (Cambridge)', 'Montessori'],
+    gradeLevels: ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
+    examBodies: ['WAEC', 'NECO', 'JAMB', 'BECE', 'Common Entrance', 'IGCSE'],
+  };
+  const seniorOnly = { uid: 'senior', subjects: ['Physics'], curricula: ['Primary School Curriculum'], gradeLevels: ['10', '11', '12'] };
+  const pool = [joshua, seniorOnly];
+  const pick = (q) => filterDirectoryTeachers(pool, q).map(t => t.uid);
+  assert.deepEqual(pick({ level: 'primary' }), ['praise-eng'], 'declared Grade Levels 2–6 are Primary; a senior-only declaration is not widened by a Primary curriculum string');
+  assert.deepEqual(pick({ level: 'secondary' }), ['praise-eng', 'senior']);
+  assert.deepEqual(pick({ level: 'early' }), [], 'no early class declared — Montessori board alone must not widen');
+  assert.deepEqual(pick({ level: 'exams' }), ['praise-eng'], 'declared examBodies are exams evidence');
+  assert.deepEqual(pick({ stage: 'Primary' }), ['praise-eng']);
+  assert.deepEqual(pick({ stage: 'WAEC_JAMB' }), ['praise-eng']);
+});
+
 // ── API behaviour against the seeded database ───────────────────────
 const BIO = 'Dedicated tutor with a long record of helping students excel in class and in external examinations.';
 const INTERVIEW_ANSWER = 'When I was in secondary school a teacher stayed after class to help me understand mathematics using examples from everyday life, and that patience changed how I saw learning. I have carried that lesson into my own tutoring: when a student loses interest, I connect the topic to their world, break it into small wins, and build confidence step by step until curiosity returns.';
@@ -124,8 +147,11 @@ test('api: level pages at the grid page size — total is the level-filtered set
   assert.equal(uids.size, 15, 'pages must not overlap or drop records');
 
   const exams = await api(`/api/teachers?q=${RUN}lv&level=exams&page=1&pageSize=12`);
-  assert.equal(exams.json.total, 3);
-  assert.ok(exams.json.teachers.every(t => (t.curricula || []).includes('WAEC')));
+  // Re-pinned 12 Dec 2026: declared examBodies are exams evidence, and
+  // every seeded fixture declares WAEC — so all 18 match, not only the
+  // 3 whose curricula string says WAEC.
+  assert.equal(exams.json.total, 18);
+  assert.ok(exams.json.teachers.every(t => (t.examBodies || []).includes('WAEC')));
 });
 
 test('api: level composes with subject and the price-tier range params', async () => {

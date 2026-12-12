@@ -15,12 +15,38 @@ export const HOME_LEVELS = [
 
 export function matchesHomeLevel(teacher, level) {
   if (!level || level === 'All') return true;
-  const terms = [...(teacher.curricula || []), ...(teacher.subjects || [])]
+  // Declaration precedence (12 Dec 2026 audit): a teacher who declared
+  // their exact classes (gradeLevels, shipped 4 Dec) matches the
+  // school-stage buckets those classes fall in — and only those.
+  // Joshua Praise Oginni declared Grade Levels 2–12, yet Primary
+  // (6–11) returned 0 because this matcher read only curricula +
+  // subjects strings, where his record carries curriculum boards
+  // (Nigerian/British/Montessori), never the word "primary"; the same
+  // blind spot put him in Early Years via "Montessori" although he
+  // declared no early class. The declaration is the teacher's own
+  // word: it is never widened by implied bands (the matchesGradeLevel
+  // rule, applied to buckets). Exams/adult are not class statements,
+  // so they keep reading terms below.
+  const declared = declaredGradeLevels(teacher);
+  if (declared && (level === 'early' || level === 'primary' || level === 'secondary')) {
+    if (level === 'early') return declared.includes('early');
+    const nums = declared.filter(id => id !== 'early').map(id => parseInt(id, 10));
+    if (level === 'primary') return nums.some(n => n >= 1 && n <= 6);
+    return nums.some(n => n >= 7 && n <= 12);
+  }
+  const terms = [...(teacher.curricula || []), ...(teacher.subjects || []), ...(teacher.examBodies || [])]
     .map(x => String(x).toLowerCase());
   const has = (...needles) => terms.some(x => needles.some(n => x.includes(n)));
-  if (level === 'early') return has('nursery', 'eyfs', 'early years', 'montessori');
-  if (level === 'primary') return has('primary');
-  if (level === 'secondary') return has('middle school', 'high school', 'secondary');
+  // No declaration: the same stage-band derivation the Grade Level
+  // filter uses (stageBandsOf below), so a level bucket and the class
+  // select can never disagree about an undeclared record — e.g.
+  // English Phonics / Basic Science carry the primary band there.
+  if (level === 'early') return stageBandsOf(teacher).has('early');
+  if (level === 'primary') return stageBandsOf(teacher).has('primary');
+  if (level === 'secondary') {
+    const bands = stageBandsOf(teacher);
+    return bands.has('junior') || bands.has('senior');
+  }
   if (level === 'exams') return has('waec', 'jamb', 'neco', 'igcse', 'sat', 'ielts');
   if (level === 'adult') return has('professional', 'university', 'vocational', 'adult');
   return true;

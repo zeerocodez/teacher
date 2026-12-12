@@ -533,9 +533,15 @@ export default function TutorDirectory({
       list = list.filter(t => {
         const curricula = Array.isArray(t.curricula) ? t.curricula : [];
         const subjects = Array.isArray(t.subjects) ? t.subjects : [];
-        const terms = [...curricula, ...subjects].map(x => String(x).toLowerCase());
+        const examBodies = Array.isArray(t.examBodies) ? t.examBodies : [];
+        const terms = [...curricula, ...subjects, ...examBodies].map(x => String(x).toLowerCase());
         if (selectedStage === 'Primary') {
-          return terms.some(x => x.includes('primary') || x.includes('eyfs') || x.includes('common entrance') || x.includes('numeracy'));
+          // Declaration precedence (12 Dec 2026 audit, mirrors the
+          // server matchesStageFilter): declared Grade Levels 1–6
+          // decide the Primary pill; curricula may name boards only.
+          const declared = Array.isArray(t.gradeLevels) ? t.gradeLevels.filter(id => id === 'early' || /^[1-9]$|^1[0-2]$/.test(String(id))) : [];
+          if (declared.length > 0) return declared.some(id => id !== 'early' && parseInt(id, 10) <= 6);
+          return terms.some(x => x.includes('primary') || x.includes('eyfs') || x.includes('common entrance') || x.includes('numeracy') || x.includes('phonics'));
         }
         if (selectedStage === 'WAEC_JAMB') {
           return terms.some(x => x.includes('waec') || x.includes('jamb') || x.includes('neco') || x.includes('high school') || x.includes('igcse'));

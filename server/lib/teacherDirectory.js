@@ -20,7 +20,7 @@ import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
 import { EXAM_BODIES } from '../../src/utils/teacherApplication.js';
 import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
-import { matchesHomeLevel, matchesGradeLevel } from '../../src/utils/homeLevels.js';
+import { matchesHomeLevel, matchesGradeLevel, declaredGradeLevels } from '../../src/utils/homeLevels.js';
 import { effectiveRateUsdMinor } from './dualPricing.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
@@ -286,8 +286,17 @@ export function matchesStageFilter(teacher, stage) {
   const curricula = Array.isArray(teacher.curricula) ? teacher.curricula
     : (Array.isArray(teacher.curriculums) ? teacher.curriculums : []);
   const subjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
-  const terms = [...curricula, ...subjects].map((x) => String(x).toLowerCase());
-  if (stage === 'Primary') return terms.some((x) => x.includes('primary') || x.includes('eyfs') || x.includes('common entrance') || x.includes('numeracy'));
+  const examBodies = Array.isArray(teacher.examBodies) ? teacher.examBodies : [];
+  const terms = [...curricula, ...subjects, ...examBodies].map((x) => String(x).toLowerCase());
+  // Declaration precedence (12 Dec 2026 audit, mirrors matchesHomeLevel):
+  // a per-class declaration (gradeLevels) decides the Primary pill —
+  // Joshua Praise Oginni declared Grade Levels 2–12 while his curricula
+  // name boards, not stages, so the term scan alone returned 0.
+  const declared = declaredGradeLevels(teacher);
+  if (stage === 'Primary') {
+    if (declared) return declared.some((id) => id !== 'early' && parseInt(id, 10) <= 6);
+    return terms.some((x) => x.includes('primary') || x.includes('eyfs') || x.includes('common entrance') || x.includes('numeracy') || x.includes('phonics'));
+  }
   if (stage === 'WAEC_JAMB') return terms.some((x) => x.includes('waec') || x.includes('jamb') || x.includes('neco') || x.includes('high school') || x.includes('igcse'));
   if (stage === 'Phonics') return terms.some((x) => x.includes('phonics') || x.includes('reading') || x.includes('literacy') || x.includes('diction'));
   if (stage === 'STEM') return terms.some((x) => x.includes('physics') || x.includes('chemistry') || x.includes('biology') || x.includes('science') || x.includes('coding') || x.includes('robotics') || x.includes('mathematics'));
@@ -345,6 +354,11 @@ export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn }
   if (query.level) list = list.filter((t) => matchesHomeLevel({
     curricula: Array.isArray(t.curricula) ? t.curricula : (Array.isArray(t.curriculums) ? t.curriculums : []),
     subjects: Array.isArray(t.subjects) ? t.subjects : [],
+    // The declaration + exam bodies are level evidence too (12 Dec
+    // 2026 audit): without them a teacher who declared Grade Levels
+    // 2–12 matched no Primary bucket.
+    gradeLevels: Array.isArray(t.gradeLevels) ? t.gradeLevels : [],
+    examBodies: Array.isArray(t.examBodies) ? t.examBodies : [],
   }, query.level));
   // Grade Level filter (4 Dec 2026, Emmanuel: "The children class"):
   // the homepage grid's class select — Early Years + Grade Level
@@ -455,6 +469,10 @@ export function parseDirectoryPagination(query = {}) {
 export const SLIM_TEACHER_FIELDS = [
   'id', 'uid', 'username', 'name',
   'subjects', 'curricula',
+  // Declared classes + exam bodies (12 Dec 2026 audit): the client
+  // stage filter reads the same declaration the server level filter
+  // does, so a slim card record must carry both or the two disagree.
+  'gradeLevels', 'examBodies',
   'languages',
   'cities', 'location',
   'rate', 'rateUsd', 'rating', 'reviewsCount', 'completedSessionsCount', 'studentsTaught',
