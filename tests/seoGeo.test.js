@@ -37,7 +37,9 @@ const { buildTeacherMeta, injectTeacherMeta, isRealHostedPhoto, DEFAULT_OG_IMAGE
 // "a report after every lesson" — the Communication Book report is
 // not a live feature, so the description now ends on the escrow
 // fact instead ("released after the lesson").
-const SITE_DESCRIPTION = 'Vetted tutors for 1-on-1 live online lessons — home lessons where offered. Public tutor grades, pay per lesson into escrow, released after the lesson.';
+// RE-PINNED 12 Dec 2026 (link-preview cards): "Public tutor grades" was
+// retired with the 9 Dec display gate — grades are not parent-facing.
+const SITE_DESCRIPTION = 'Private tutors for 1-on-1 live online lessons — home lessons where offered. Pay per lesson; the fee is released only after the lesson happens.';
 
 // A username mashed out of an email address (local part + provider +
 // TLD with the separators stripped) must never be listed for indexing.
@@ -94,14 +96,17 @@ test('seo: llms.txt states the corrected payment, no-show and clock-in facts', (
 });
 
 // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
-test('seo: sitemap has no fragment URLs and lists only the homepage', () => {
+test('seo: sitemap has no fragment URLs and lists homepage + directory', () => {
   const sitemap = readRepo('public/sitemap.xml');
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
   // Under the new model only registration-complete teachers are
   // featured, and no current teacher has completed the new staged
   // application yet — every teacher URL would 404, so the sitemap
-  // lists the homepage alone until teachers re-register.
-  assert.equal(locs.length, 1, `expected homepage only, got ${locs.length} URLs`);
+  // lists the homepage alone until teachers re-register. The /tutors
+  // directory joined 12 Dec 2026 when it became a real URL with its
+  // own preview card.
+  assert.equal(locs.length, 2, `expected homepage + /tutors, got ${locs.length} URLs`);
+  assert.ok(locs.includes('https://eduvistar.com/tutors'), 'directory must be listed');
   for (const loc of locs) {
     assert.ok(!loc.includes('#'), `sitemap URL must not contain a fragment: ${loc}`);
   }
@@ -135,17 +140,17 @@ test('seo: meta, OG and Twitter descriptions are the one ≤160-char site descri
   assert.ok(SITE_DESCRIPTION.length <= 160, `site description must fit 160 chars, got ${SITE_DESCRIPTION.length}`);
   assert.ok(html.includes(`name="description" content="${SITE_DESCRIPTION}"`), 'meta description must be the site description');
   assert.ok(html.includes(`property="og:description" content="${SITE_DESCRIPTION}"`), 'og:description must be the site description');
-  assert.ok(html.includes(`property="twitter:description" content="${SITE_DESCRIPTION}"`), 'twitter:description must be the site description');
+  assert.ok(html.includes(`name="twitter:description" content="${SITE_DESCRIPTION}"`), 'twitter:description must be the site description');
 });
 
 test('seo: og:image resolves to a real JPEG shipped in public/assets', () => {
   const html = readRepo('index.html');
-  assert.ok(html.includes('property="og:image" content="https://eduvistar.com/assets/og-image.jpg"'));
-  const imgPath = path.join(root, 'public/assets/og-image.jpg');
-  assert.ok(fs.existsSync(imgPath), 'public/assets/og-image.jpg must exist');
+  assert.ok(html.includes('property="og:image" content="https://eduvistar.com/assets/og-card.jpg"'));
+  const imgPath = path.join(root, 'public/assets/og-card.jpg');
+  assert.ok(fs.existsSync(imgPath), 'public/assets/og-card.jpg must exist');
   const bytes = fs.readFileSync(imgPath);
-  assert.equal(bytes[0], 0xff, 'og-image must be a JPEG (0xFFD8 magic)');
-  assert.equal(bytes[1], 0xd8, 'og-image must be a JPEG (0xFFD8 magic)');
+  assert.equal(bytes[0], 0xff, 'og-card must be a JPEG (0xFFD8 magic)');
+  assert.equal(bytes[1], 0xd8, 'og-card must be a JPEG (0xFFD8 magic)');
   assert.ok(html.includes('property="og:image:type" content="image/jpeg"'));
 });
 

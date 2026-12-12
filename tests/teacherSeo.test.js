@@ -105,7 +105,7 @@ test('teacherSeo: homepage strings mirror index.html exactly', () => {
   assert.ok(html.includes(`<title>${HOMEPAGE_TITLE}</title>`), 'index.html title matches HOMEPAGE_TITLE');
   assert.ok(html.includes(`name="description" content="${HOMEPAGE_DESCRIPTION}"`));
   assert.ok(html.includes(`property="og:description" content="${HOMEPAGE_DESCRIPTION}"`));
-  assert.ok(html.includes(`property="twitter:description" content="${HOMEPAGE_DESCRIPTION}"`));
+  assert.ok(html.includes(`name="twitter:description" content="${HOMEPAGE_DESCRIPTION}"`));
 });
 
 test('teacherSeo: the profile page composes title/description from the shared helper', () => {

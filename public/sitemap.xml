@@ -11,4 +11,10 @@
        featured, and no current teacher has completed the new staged
        application yet, so every listed profile would 404. Teacher
        URLs return here as teachers complete the application. -->
+  <url>
+    <loc>https://eduvistar.com/tutors</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
 </urlset>

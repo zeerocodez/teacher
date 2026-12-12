@@ -263,6 +263,7 @@ export default function App() {
     const path = window.location.pathname;
     const match = path.match(/\/teacher\/([^/]+)/);
     if (match) return 'teacher_profile';
+    if (path === '/tutors') return 'tutors';
     const hash = window.location.hash;
     if (hash === '#dashboard') return 'dashboard';
     // Session continuity (Emmanuel, 2 Dec 2026): explicit URL signals
@@ -1115,6 +1116,9 @@ export default function App() {
   // this view instead.
   const handleViewAllTutors = (e) => {
     if (e) e.preventDefault();
+    // The directory has a real URL (/tutors) so its link carries its own
+    // preview card; keep the address bar on it.
+    if (window.location.pathname !== '/tutors') window.history.pushState({}, '', '/tutors');
     setCurrentView('tutors');
     setIsMobileMenuOpen(false);
     setTimeout(() => {

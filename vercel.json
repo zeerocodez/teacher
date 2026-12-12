@@ -38,6 +38,10 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/tutors",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

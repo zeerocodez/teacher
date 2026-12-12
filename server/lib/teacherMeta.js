@@ -23,7 +23,12 @@ import { getTeacherGrade } from '../../src/utils/teacherGrade.js';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription } from '../../src/utils/teacherSeo.js';
 
 export const SITE_ORIGIN = 'https://eduvistar.com';
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/og-image.jpg`;
+// Branded 1200x630 link-preview card (12 Dec 2026): true logo (black
+// disc, sky-blue S-curve) on deep blue. New filename on purpose — the
+// old og-image.jpg carried the retired green/terracotta recolour and
+// preview caches key on URL, so reusing the name would keep serving it.
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/og-card.jpg`;
+export const DEFAULT_OG_IMAGE_ALT = 'EduVistar Africa — exceptional private tutors, live online';
 
 export function escapeHtmlText(value) {
   return String(value ?? '')
@@ -60,7 +65,11 @@ export function buildTeacherMeta(teacher) {
 
   const photo = [t.avatar, t.photoURL, t.photo].find(isRealHostedPhoto) || null;
 
-  return { name, username, url, title, description, gradeLabel, image: photo || DEFAULT_OG_IMAGE };
+  return {
+    name, username, url, title, description, gradeLabel, type: 'profile',
+    image: photo || DEFAULT_OG_IMAGE,
+    imageAlt: photo ? `${name} — private tutor on EduVistar` : DEFAULT_OG_IMAGE_ALT
+  };
 }
 
 // Replace the content of the first <title>…</title>.
@@ -88,18 +97,32 @@ function setMetaContent(html, needle, content) {
   });
 }
 
-export function injectTeacherMeta(html, meta) {
+// Tutor directory (/tutors) preview meta — same card, directory copy.
+export function buildDirectoryMeta() {
+  return {
+    url: `${SITE_ORIGIN}/tutors`,
+    title: 'Find a Private Tutor | EduVistar',
+    description: 'Browse private tutors for 1-on-1 live online lessons — home lessons where offered. Pay per lesson; the fee is released only after the lesson happens.',
+    type: 'website',
+    image: DEFAULT_OG_IMAGE,
+    imageAlt: DEFAULT_OG_IMAGE_ALT
+  };
+}
+
+export function injectPageMeta(html, meta) {
   let out = String(html);
   out = replaceTitle(out, meta.title);
   out = setMetaContent(out, 'name="description"', meta.description);
   out = replaceTag(out, 'rel="canonical"', () =>
     `<link rel="canonical" href="${escapeHtmlAttr(meta.url)}" />`);
-  out = setMetaContent(out, 'property="og:type"', 'profile');
+  out = setMetaContent(out, 'property="og:type"', meta.type || 'website');
   out = setMetaContent(out, 'property="og:url"', meta.url);
   out = setMetaContent(out, 'property="og:title"', meta.title);
   out = setMetaContent(out, 'property="og:description"', meta.description);
   out = setMetaContent(out, 'property="og:image"', meta.image);
-  // The homepage og:image dimension tags describe the default image only;
+  out = setMetaContent(out, 'property="og:image:secure_url"', meta.image);
+  out = setMetaContent(out, 'property="og:image:alt"', meta.imageAlt || DEFAULT_OG_IMAGE_ALT);
+  // The homepage og:image dimension tags describe the default card only;
   // a teacher photo has different dimensions, so drop them when the image
   // is the teacher's own photo rather than state wrong dimensions.
   if (meta.image !== DEFAULT_OG_IMAGE) {
@@ -107,9 +130,14 @@ export function injectTeacherMeta(html, meta) {
     out = replaceTag(out, 'property="og:image:height"', () => null);
     out = replaceTag(out, 'property="og:image:type"', () => null);
   }
-  out = setMetaContent(out, 'property="twitter:url"', meta.url);
-  out = setMetaContent(out, 'property="twitter:title"', meta.title);
-  out = setMetaContent(out, 'property="twitter:description"', meta.description);
-  out = setMetaContent(out, 'property="twitter:image"', meta.image);
+  out = setMetaContent(out, 'name="twitter:url"', meta.url);
+  out = setMetaContent(out, 'name="twitter:title"', meta.title);
+  out = setMetaContent(out, 'name="twitter:description"', meta.description);
+  out = setMetaContent(out, 'name="twitter:image"', meta.image);
+  out = setMetaContent(out, 'name="twitter:image:alt"', meta.imageAlt || DEFAULT_OG_IMAGE_ALT);
   return out;
+}
+
+export function injectTeacherMeta(html, meta) {
+  return injectPageMeta(html, meta);
 }

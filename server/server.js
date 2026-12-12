@@ -69,7 +69,7 @@ import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './l
 import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
-import { buildTeacherMeta, injectTeacherMeta } from './lib/teacherMeta.js';
+import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, injectPageMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
@@ -213,7 +213,7 @@ app.use(cors({
 // not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/')) {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/') && req.url !== '/tutors') {
       req.url = '/api' + req.url;
     }
     next();
@@ -5190,7 +5190,24 @@ function readSpaTemplate() {
   return null;
 }
 
-app.get('/teacher/:username', (req, res, next) => {
+// The one public-display gate (9 Dec 2026) for preview meta: approved,
+// staged application complete, not unfeatured, not admin-hidden. A
+// teacher outside it must not leak name/subjects/photo into a link
+// preview — their URL answers 404 like an unknown one.
+function isPublicTeacher(t) {
+  return !!t && isApprovedTeacher(t) && isRegistrationComplete(t) &&
+    t.featured !== false && t.hiddenByAdmin !== true;
+}
+
+// GET /tutors — tutor directory page with its own preview meta.
+app.get('/tutors', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  return res.send(injectPageMeta(template, buildDirectoryMeta()));
+});
+
+app.get('/teacher/:username', async (req, res, next) => {
   const template = readSpaTemplate();
   if (!template) return next();
   res.type('html');
@@ -5204,7 +5221,7 @@ app.get('/teacher/:username', (req, res, next) => {
     const nameHit = byName.teacher ? byName : findTeacherByUsername(SEED_TEACHERS, clean);
     if (nameHit.teacher && nameHit.viaAlias) {
       const canonical = nameHit.teacher.username ? normalizeUsername(nameHit.teacher.username) : '';
-      if (canonical && canonical !== clean && isApprovedTeacher(nameHit.teacher)) {
+      if (canonical && canonical !== clean && isPublicTeacher(nameHit.teacher)) {
         return res.redirect(301, `/teacher/${encodeURIComponent(canonical)}`);
       }
     }
@@ -5214,8 +5231,15 @@ app.get('/teacher/:username', (req, res, next) => {
       (t.id && String(t.id).toLowerCase() === clean) ||
       (t.name && t.name.toLowerCase() === clean);
     const teacher = nameHit.teacher || db.findOne('teachers', matches) || SEED_TEACHERS.find(matches);
-    if (!teacher || !isApprovedTeacher(teacher) || !teacher.username) {
-      return res.send(template);
+    if (!teacher) {
+      // A miss against a blind cache proves nothing (see by-username):
+      // serve the shell with homepage meta rather than a false 404.
+      const blind = await ensureCollectionsReadable(['teachers']);
+      if (blind.length > 0) return res.send(template);
+      return res.status(404).send(template);
+    }
+    if (!isPublicTeacher(teacher) || !teacher.username) {
+      return res.status(404).send(template);
     }
     const meta = buildTeacherMeta(sanitizePublicTeacher(teacher));
     return res.send(injectTeacherMeta(template, meta));
