@@ -11,20 +11,13 @@ import { buildRateCardModel } from '../utils/teacherRateCard';
 //   - the rate is the record's stored `rate` in MINOR units (kobo),
 //     formatted here through the profile page's own currency helpers so
 //     the card and the booking panel always agree;
-//   - the grade badge follows the model's wording — Grade A/B carry the
-//     "verified" wording, a Freemium / Provisional teacher's badge NEVER
-//     does (the PR #59 rule);
+//   - NO grade/verified badge is rendered: grades stay on admin/teacher
+//     surfaces only (9 Dec 2026 public-display gate);
 //   - the "why parents choose" points are emitted by the model ONLY from
 //     signals true on the record.
 // Nothing else is claimed: no scores, no counts, no invented history.
 // The dashboard canvas generator is untouched — the PNG remains the
 // teacher's WhatsApp share artefact; this panel is the on-page sibling.
-
-const BADGE_CLASSES = {
-  gold: 'bg-[#C9A227] text-[#231A02] border border-[#C9A227]',
-  emerald: 'bg-concept-green text-white border border-concept-green',
-  neutral: 'bg-concept-ink/90 text-white border border-concept-ink/60',
-};
 
 export default function PublicRateCard({ teacher, activeCurrency, formatCurrency, convertMinor, onBook }) {
   const model = useMemo(() => buildRateCardModel(teacher || {}), [teacher]);
@@ -45,32 +38,33 @@ export default function PublicRateCard({ teacher, activeCurrency, formatCurrency
       aria-label={`Rate card for ${model.name}`}
       className="bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] shadow-lg overflow-hidden"
     >
-      {/* Photo hero — the teacher's real photo, or the monogram treatment
-          when the record has none (never a stock stand-in). */}
-      <div className="relative h-44 sm:h-56 bg-gradient-to-br from-concept-deep via-concept-green to-concept-green/80">
-        {model.hasRealPhoto && (
-          <img
-            src={model.photoSrc}
-            alt={model.name}
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{ objectPosition: 'center 22%' }}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-brand-charcoal/40 via-transparent to-brand-charcoal/70" />
-        {!model.hasRealPhoto && (
-          <div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-white/15 border border-white/50 flex items-center justify-center">
-            <span className="text-white font-heading font-extrabold text-3xl">{model.initials}</span>
+      {/* Photo hero — split layout, never a wide banner crop: a portrait
+          photo stretched across a wide banner cuts the forehead/chin off
+          (Joshua praise-eng, 13 Dec 2026). Text sits left on the brand
+          gradient; the photo gets its own portrait column on the right
+          with object-top so the full face stays visible for every
+          teacher. No grade/verified badge here — grades are admin/
+          teacher surfaces only (9 Dec 2026 public-display gate). */}
+      <div className="relative flex min-h-56 sm:min-h-64 bg-gradient-to-br from-concept-deep via-concept-green to-concept-green/80">
+        <div className="relative flex-1 min-w-0 p-5 sm:p-6 flex flex-col justify-between gap-6">
+          <div className="flex items-baseline gap-2">
+            <span className="text-white font-heading font-extrabold text-lg drop-shadow">EduVistar</span>
+            <span className="text-concept-gold font-mono font-bold text-[9px] tracking-[0.22em] drop-shadow">RATE CARD</span>
           </div>
-        )}
-        <div className="absolute top-4 left-5 flex items-baseline gap-2">
-          <span className="text-white font-heading font-extrabold text-lg drop-shadow">EduVistar</span>
-          <span className="text-concept-gold font-mono font-bold text-[9px] tracking-[0.22em] drop-shadow">RATE CARD</span>
+          <p className="text-white font-heading font-bold text-2xl sm:text-3xl leading-tight drop-shadow line-clamp-3">{model.name}</p>
         </div>
-        <div className="absolute left-5 right-5 bottom-4">
-          <p className="text-white font-heading font-bold text-2xl sm:text-3xl leading-tight drop-shadow line-clamp-2">{model.name}</p>
-          <span className={`inline-block mt-1.5 px-3 py-1 rounded-full font-mono text-[9px] font-bold tracking-wider ${BADGE_CLASSES[model.badgeKind] || BADGE_CLASSES.neutral}`}>
-            {model.badgeText}
-          </span>
+        <div className="relative w-36 sm:w-52 shrink-0 overflow-hidden">
+          {model.hasRealPhoto ? (
+            <img
+              src={model.photoSrc}
+              alt={model.name}
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-white/10">
+              <span className="w-20 h-20 rounded-full bg-white/15 border border-white/50 flex items-center justify-center text-white font-heading font-extrabold text-3xl">{model.initials}</span>
+            </div>
+          )}
         </div>
       </div>
 
