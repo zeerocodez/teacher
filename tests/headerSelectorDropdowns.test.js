@@ -66,7 +66,7 @@ test('header dropdowns: currency is a compact dropdown button, long label droppe
   assert.ok(btnWrap.includes('<button'), 'currency control must be a button');
   assert.ok(!btnWrap.includes('<select'), 'desktop currency control must not be the wide native select');
   assert.ok(btnWrap.includes('aria-haspopup="menu"'), 'currency button must declare a menu');
-  assert.ok(btnWrap.includes('aria-expanded={isCurrencyMenuOpen}'), 'currency button must expose expanded state');
+  assert.ok(btnWrap.includes('aria-expanded={open}'), 'currency button must expose expanded state');
   assert.ok(btnWrap.includes('min-h-[44px]'), 'currency button tap target must be at least 44px');
 
   // Every currency the old selector offered is still offered, with its
@@ -75,15 +75,16 @@ test('header dropdowns: currency is a compact dropdown button, long label droppe
     assert.ok(appJsx.includes(`label: '${label}'`), `currency option ${label} missing`);
   }
   assert.ok(
-    appJsx.includes('handleCurrencyChange(curr.code); setIsCurrencyMenuOpen(false);'),
-    'currency selection must apply via handleCurrencyChange and close the menu'
+    appJsx.includes('onChange(curr.code); setOpen(false);'),
+    'currency selection must apply via onChange and close the menu'
   );
-  assert.ok(appJsx.includes("if (e.key === 'Escape') setIsCurrencyMenuOpen(false);"), 'currency menu must close on Esc');
-  assert.ok(appJsx.includes('onClick={() => setIsCurrencyMenuOpen(false)}'), 'currency menu must close on outside click');
+  assert.ok(appJsx.includes('onChange={handleCurrencyChange}'), 'currency switcher must wire handleCurrencyChange');
+  assert.ok(appJsx.includes("if (e.key === 'Escape') setOpen(false);"), 'currency menu must close on Esc');
+  assert.ok(appJsx.includes('onClick={() => setOpen(false)}'), 'currency menu must close on outside click');
 
   // Opening one menu closes the other.
   assert.ok(appJsx.includes('onOpen={() => setIsCurrencyMenuOpen(false)}'), 'opening language must close currency');
-  assert.ok(appJsx.includes('setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false);'), 'opening currency must close language');
+  assert.ok(appJsx.includes('onOpen={() => setIsLangMenuOpen(false)}'), 'opening currency must close language');
 });
 
 test('header dropdowns: LOGOUT and BACK TO PUBLIC SITE stay in the bar; row cannot overflow', () => {
@@ -158,64 +159,32 @@ test('header dropdowns: drawer selectors carry visible full-word labels (7 Dec 2
     'the old abbreviated micro-label must not come back'
   );
   assert.ok(
-    drawer.includes('text-[11px] font-semibold text-brand-charcoal/70">Language'),
+    drawer.includes('text-sm font-semibold text-brand-charcoal/80">Language'),
     'drawer language label must carry the visible label styling'
   );
   assert.ok(
-    drawer.includes('text-[11px] font-semibold text-brand-charcoal/70">Currency'),
+    drawer.includes('text-sm font-semibold text-brand-charcoal/80">Currency'),
     'drawer currency label must carry the visible label styling'
   );
 });
 
-test('header dropdowns: both selectors are visible in the mobile header itself (7 Dec 2026)', () => {
-  // Emmanuel, 7 Dec 2026: "can the currency selector not be hidden?"
-  // The pair is mounted twice for small screens, toggling the same
-  // menus/state as the desktop pair: in the bar from 540px to lg,
-  // and on a slim always-visible row under the bar below 540px.
-  // (The desktop pair remains the FIRST occurrence of each
-  // aria-label in the file — the two tests above pin it there.)
-  const barIdx = appJsx.indexOf('Mobile selector cluster');
-  assert.notEqual(barIdx, -1, 'mobile bar selector cluster missing');
-  const bar = appJsx.slice(barIdx, appJsx.indexOf('Mobile selector row'));
-  assert.ok(
-    bar.includes('hidden min-[540px]:flex xl:hidden'),
-    'bar cluster must render in-bar from 540px to lg only'
-  );
-
-  const rowIdx = appJsx.indexOf('Mobile selector row');
-  assert.notEqual(rowIdx, -1, 'mobile selector row missing');
-  const row = appJsx.slice(rowIdx, appJsx.indexOf('Mobile menu drawer'));
-  assert.ok(
-    row.includes('min-[540px]:hidden'),
-    'selector row must render only below 540px'
-  );
-
-  for (const [mountName, mount] of [['bar cluster', bar], ['selector row', row]]) {
-    assert.ok(mount.includes('<LanguageSwitcher'), `${mountName}: language dropdown missing`);
-    assert.ok(mount.includes('aria-label="Preferred Currency"'), `${mountName}: currency dropdown missing`);
-    assert.ok(
-      mount.includes('onOpen={() => setIsCurrencyMenuOpen(false)}'),
-      `${mountName}: language toggle must open its menu and close currency`
-    );
-    assert.ok(
-      mount.includes('setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false);'),
-      `${mountName}: currency toggle must open its menu and close language`
-    );
-    assert.ok(
-      mount.includes('handleCurrencyChange(curr.code); setIsCurrencyMenuOpen(false);'),
-      `${mountName}: currency selection must apply via handleCurrencyChange and close the menu`
-    );
-    assert.ok(
-      mount.includes('onChange={handleLangChange}'),
-      `${mountName}: language selection must apply and close the menu`
-    );
-    // Both buttons keep the 44px target (two buttons per mount).
-    assert.ok(
-      (mount.match(/min-h-\[44px\] px-3 rounded-full/g) || []).length >= 1,
-      `${mountName}: both selector buttons must keep 44px targets`
-    );
-    for (const label of ['₦ NGN', '€ EUR']) {
-      assert.ok(mount.includes(`label: '${label}'`), `${mountName}: currency option ${label} missing`);
-    }
-  }
+test('header dropdowns: no second header row; globe in bar, selectors drawer-top + footer (13 Dec 2026)', () => {
+  // Emmanuel, 13 Dec 2026: EN/currency dropdowns "not properly
+  // placed" — the slim second row under the header wasted space.
+  // Placement now: desktop xl+ compact pair in the bar; mobile a
+  // compact globe button in the bar from 430px (below that the bar
+  // is full), both selectors at the TOP of the hamburger drawer,
+  // and both again in the footer.
+  assert.ok(!appJsx.includes('Mobile selector row'), 'second header row must stay removed');
+  assert.ok(!appJsx.includes('Mobile selector cluster'), 'mobile bar selector pair must stay removed');
+  assert.ok(appJsx.includes('hidden min-[430px]:block xl:hidden'), 'mobile globe mount missing');
+  assert.ok(appJsx.includes('<LanguageSwitcher iconOnly'), 'mobile globe must be icon-only language switcher');
+  const drawerIdx = appJsx.indexOf('Mobile menu drawer');
+  const drawer = appJsx.slice(drawerIdx, appJsx.indexOf('Find a Tutor', drawerIdx));
+  assert.ok(drawer.includes('aria-label="Language"'), 'drawer-top language selector missing');
+  assert.ok(drawer.includes('aria-label="Currency"'), 'drawer-top currency selector missing');
+  const footerIdx = appJsx.indexOf('Universal Footer');
+  const footer = appJsx.slice(footerIdx);
+  assert.ok(footer.includes('aria-label="Language"'), 'footer language selector missing');
+  assert.ok(footer.includes('aria-label="Currency"'), 'footer currency selector missing');
 });
