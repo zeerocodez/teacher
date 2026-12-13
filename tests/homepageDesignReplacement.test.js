@@ -140,8 +140,8 @@ test('design replacement: closing panels re-skinned, corrected copy verbatim', (
   // #33A8DC measures 2.70:1 and fails WCAG AA; #1A1A1A on it is
   // 6.44:1. The panel is still the sky banner; only its text colour
   // moved with the two-colour unification.
-  assert.ok(appJsx.includes('bg-kid-sky text-kid-ink rounded-[2rem]'), 'teacher panel must be the sky banner');
-  assert.ok(appJsx.includes('bg-kid-plum text-white rounded-[2rem]'), 'parent panel must be the plum panel');
+  assert.ok(appJsx.includes('Make a living by teaching learners across the world'), 'become tutor DNG flow 13 Dec');
+  assert.ok(appJsx.includes('Create a tutor profile now'), 'become tutor CTA');
   assert.ok(appJsx.includes('85% of every lesson fee'), 'teacher panel must keep the real 85% share');
   assert.ok(!appJsx.includes('90% earnings'), 'concept earnings share carried over');
   assert.ok(!appJsx.includes('earn 90%'), 'concept earnings claim carried over');

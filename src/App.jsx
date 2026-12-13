@@ -3050,43 +3050,57 @@ export default function App() {
           nothing here promises pay "directly after" a lesson.
           Buttons keep the destinations the replaced blocks used:
           the teacher signup flow and the tutor grid. */}
-      <section id="for-teachers" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-kid-sky text-kid-ink rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-sky/25">
-            <span className="font-sans text-sm font-bold text-kid-ink/70 block mb-4">For Exceptional Educators</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight leading-tight">
-              Great Teachers Should Never Be Limited by Geography.
-            </h2>
-            <p className="font-sans text-kid-ink/80 mt-5 text-sm sm:text-base leading-relaxed">
-              Complete Eduvistar Academy, showcase your 1-minute introduction video, set your own hourly rates, and teach children across Africa. Keep 85% of every lesson fee — EduVistar&apos;s commission is 15% — and your earnings land in your EduVistar wallet once the parent confirms the lesson.
-            </p>
-            <button
-              type="button"
-              onClick={handleOpenTeacherSignup}
-              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-white text-kid-sky-deep hover:bg-kid-cream px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
-            >
-              <span>Become an Eduvistar Tutor</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
+      <section id="for-teachers" className="py-14 sm:py-20 px-5 sm:px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
+        <div className="max-w-3xl mx-auto">
+          <h2 className="font-heading font-extrabold text-[38px] leading-[1.08] sm:text-5xl text-kid-ink tracking-tight">
+            Make a living by teaching learners across the world
+          </h2>
+          <p className="font-sans text-base sm:text-lg text-brand-charcoal/75 mt-5 leading-relaxed">
+            Teach children and learners worldwide, set your own hourly rate, and complete your EduVistar application. Keep 85% of every lesson fee — EduVistar&apos;s commission is 15%.
+          </p>
+          <div className="grid grid-cols-3 gap-4 sm:gap-8 mt-10">
+            {[
+              ['1', 'Sign up', 'to create your tutor profile'],
+              ['2', 'Get approved', 'once your full application is complete'],
+              ['3', 'Start earning', 'by teaching students across the world'],
+            ].map(([n, title, body]) => (
+              <div key={n} className="min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#104760] text-white flex items-center justify-center font-heading font-extrabold text-base mb-3">{n}</div>
+                <h3 className="font-heading font-bold text-base sm:text-lg text-kid-ink leading-snug">{title}</h3>
+                <p className="font-sans text-sm text-brand-charcoal/70 leading-relaxed mt-1">{body}</p>
+              </div>
+            ))}
           </div>
-
-          <div className="bg-kid-plum text-white rounded-[2rem] p-8 sm:p-10 shadow-lg shadow-kid-plum/25">
-            <span className="font-sans text-sm font-bold text-kid-gold block mb-4">Start Learning Today</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight leading-tight text-white">
-              Give Your Child the Learning Experience They Deserve.
-            </h2>
-            <p className="font-sans text-white/85 mt-5 text-sm sm:text-base leading-relaxed">
-              Your child is not ordinary. Their learning experience shouldn&apos;t be either. Find the teacher who sees your child&apos;s potential today.
-            </p>
-            <button
-              type="button"
-              onClick={() => scrollToHomeSection('marketplace')}
-              className="btn-magnetic min-h-[52px] mt-8 font-sans font-bold text-sm bg-kid-sun text-kid-ink hover:bg-white px-7 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-black/15"
-            >
-              <Search className="w-4 h-4" />
-              <span>Explore Extraordinary Tutors</span>
+          <button
+            type="button"
+            onClick={handleOpenTeacherSignup}
+            className="btn-magnetic w-full min-h-[56px] mt-10 font-sans font-bold text-base bg-[#104760] hover:bg-[#0B3141] text-white px-7 py-4 rounded-2xl inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-[#104760]/25"
+          >
+            <span>Create a tutor profile now</span>
+            <ChevronRight className="w-5 h-5" />
+          </button>
+          <p className="font-sans text-sm text-brand-charcoal/75 mt-4">
+            Already have an EduVistar tutor account?{' '}
+            <button type="button" onClick={() => { setAuthTab('login'); setAuthRole('Teacher'); setIsAuthOpen(true); }} className="font-bold text-[#104760] underline underline-offset-2 cursor-pointer py-2 -my-2">
+              Sign in to your portal
             </button>
+          </p>
+          <div className="mt-10 overflow-hidden rounded-[1.5rem]">
+            <HomePhoto
+              base="diaspora-online-lesson"
+              widths={[800, 1200]}
+              alt="A young pupil at her desk in a video lesson, her tutor smiling on the laptop screen"
+              sizes="(min-width: 768px) 768px, 100vw"
+              imgClassName="h-56 sm:h-72 w-full object-cover"
+            />
           </div>
+          <button
+            type="button"
+            onClick={() => scrollToHomeSection('marketplace')}
+            className="mt-8 font-sans font-bold text-sm text-[#104760] underline underline-offset-4 cursor-pointer py-2"
+          >
+            Explore Extraordinary Tutors
+          </button>
         </div>
       </section>
 

@@ -136,8 +136,8 @@ test('italki homepage: structure order — hero, grid, trust, how it works, revi
   // anchor is the parent panel's headline in the concept's own
   // title case. Order is unchanged: pitch panel before parent panel,
   // both after the testimonials, closing the page.
-  const pitch = appJsx.indexOf('For Exceptional Educators');
-  const cta = appJsx.indexOf('Give Your Child the Learning Experience They Deserve');
+  const pitch = appJsx.indexOf('Make a living by teaching learners across the world');
+  const cta = appJsx.indexOf('Create a tutor profile now');
   for (const [name, idx] of Object.entries({ hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, voices, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
