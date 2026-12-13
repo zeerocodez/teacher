@@ -22,7 +22,6 @@ import {
   HelpCircle,
   Mail,
   User,
-  Play,
   Search,
   Menu,
   LogOut,
@@ -2533,7 +2532,7 @@ export default function App() {
           AI Studio concept's hero panel, re-skinned in his
           child-friendly palette): a bright violet panel — gold
           eyebrow, the headline in white, the sunny-yellow pill CTA,
-          a "Learn how it works" link into the steps, the real
+          the real
           search bar, and the hero photo as a rounded card at the
           panel's foot. EVERY line of copy is the homepage's own,
           unchanged: the headline is Emmanuel's sentence of 7 Dec
@@ -2565,10 +2564,6 @@ export default function App() {
               <div className="hero-fade mt-8 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                 <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[60px] font-sans font-bold text-base sm:text-sm uppercase tracking-wide sm:tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
                   <span>Find an Extraordinary Online Tutor</span>
-                </button>
-                <button type="button" onClick={() => scrollToHomeSection('how-it-works')} className="min-h-[48px] font-sans font-bold text-sm text-[#1A1A1A] inline-flex items-center justify-center sm:justify-start gap-2.5 cursor-pointer py-2">
-                  <span className="w-10 h-10 rounded-full border-2 border-[#33A8DC] text-[#104760] flex items-center justify-center shrink-0"><Play className="w-4 h-4 fill-current" /></span>
-                  <span className="underline underline-offset-4">Learn how it works</span>
                 </button>
               </div>
               <p className="hero-fade font-sans text-xs text-brand-charcoal/65 mt-6 leading-relaxed">

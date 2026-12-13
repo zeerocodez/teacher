@@ -62,8 +62,8 @@ test('design replacement: ALL palette families carry the SabiTeach-setting value
 
 test('design replacement: hero is the violet panel with the homepage\u2019s own copy', () => {
   assert.ok(appJsx.includes('bg-white text-[#1A1A1A]'), 'light hero canvas missing (DNG style, 13 Dec)'); assert.ok(!appJsx.includes('from-kid-violet to-kid-violet-deep'), 'dark hero band must not return');
-  assert.ok(appJsx.includes('Learn how it works'), 'hero learn-how-it-works link missing');
-  assert.ok(appJsx.includes("scrollToHomeSection('how-it-works')"), 'learn link must land on the steps');
+  // Emmanuel, 13 Dec 2026: "Remove learn how it works" — hero link gone.
+  assert.ok(!appJsx.includes('Learn how it works'), 'hero learn-how-it-works link must stay removed');
   // 9 Dec 2026 (SabiTeach setting): the hero's primary CTA is the
   // ONE warm-accent moment on the page — flame fill, near-black
   // text (5.00:1; white on #DC6733 is only 3.48:1).
