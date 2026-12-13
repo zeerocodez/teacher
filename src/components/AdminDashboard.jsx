@@ -248,6 +248,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
   const [selectedApp, setSelectedApp] = useState(null);
   const [rejectReason, setRejectReason] = useState('Blurry ID document');
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [moderateTeacher, setModerateTeacher] = useState(null);
+  const [moderateField, setModerateField] = useState('introVideo');
+  const [moderateReason, setModerateReason] = useState('');
   const [loading, setLoading] = useState(false);
 
 
@@ -1761,6 +1764,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       console.error('Visibility toggle error:', err);
       triggerToast('Could not update visibility — please try again.');
     }
+  };
+
+  // Admin moderation (Emmanuel, 13 Dec 2026): remove any teacher
+  // detail below standard, with reason. Stage reopens incomplete.
+  const handleModerate = async () => {
+    if (!moderateTeacher || moderateReason.trim().length < 5) {
+      triggerToast('Give a reason (at least 5 characters) — the teacher is told why.');
+      return;
+    }
+    const teacherId = moderateTeacher.uid || moderateTeacher.id;
+    try {
+      const res = await fetch(`${API_BASE}/admin/teachers/${teacherId}/moderate`, {
+        method: 'POST', headers: getAuthHeaders(),
+        body: JSON.stringify({ field: moderateField, reason: moderateReason.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { triggerToast(`Failed: ${data.error || 'Could not remove detail'}`); return; }
+      if (data.teacher) setApplications(prev => prev.map(a => ((a.uid === teacherId || a.id === teacherId) ? { ...a, ...data.teacher } : a)));
+      triggerToast(`${data.label} removed from ${moderateTeacher.name}. Teacher notified${data.emailSent ? ' by email' : ''}; application stage reopened.`);
+      setModerateTeacher(null); setModerateReason('');
+    } catch { triggerToast('Could not remove detail — please try again.'); }
   };
 
   const handleRespond = async (teacherUid, action, notes = '') => {
@@ -4335,6 +4359,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               </button>
                             </div>
 
+                            <button
+                              onClick={() => { setModerateTeacher(teacher); setModerateField('introVideo'); setModerateReason(''); }}
+                              className="w-full py-1.5 rounded-lg font-mono text-[9px] uppercase font-bold tracking-wider border border-rose-200 text-rose-600 hover:bg-rose-50"
+                            >
+                              Remove Detail Below Standard
+                            </button>
+
                             {/* No-show record (Emmanuel, 4 Dec 2026): the
                                 strike count is permanent; the pause it
                                 triggers at 2 strikes is cleared ONLY
@@ -4361,6 +4392,36 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                   </div>
                 );
               })()}
+            </div>
+          )}
+
+          {moderateTeacher && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <div className="absolute inset-0 bg-concept-ink/60 backdrop-blur-sm" onClick={() => setModerateTeacher(null)} />
+              <div className="relative bg-white border border-concept-deep/20 rounded-[2.5rem] w-full max-w-md p-8 shadow-2xl z-10 font-sans text-xs">
+                <h3 className="font-heading font-bold text-base text-concept-deep mb-2">Remove detail — {moderateTeacher.name}</h3>
+                <p className="text-concept-ink/70 mb-4 leading-relaxed">The detail is deleted, that application stage reopens incomplete, and the teacher is notified with your reason. Their profile stays hidden from parents until they redo it.</p>
+                <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Detail to remove</label>
+                <select value={moderateField} onChange={(e) => setModerateField(e.target.value)} className="w-full border border-concept-deep/20 rounded-xl px-3 py-2 mb-4 bg-white">
+                  <option value="introVideo">Intro video</option>
+                  <option value="photo">Profile photo</option>
+                  <option value="bio">Bio</option>
+                  <option value="subjects">Subjects</option>
+                  <option value="curricula">Curricula</option>
+                  <option value="interviewAnswer">Interview answer</option>
+                  <option value="qualifications">Qualifications</option>
+                  <option value="languages">Languages</option>
+                  <option value="location">Tutoring location</option>
+                  <option value="availability">Availability</option>
+                  <option value="rate">Hourly rate</option>
+                </select>
+                <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-1">Reason (sent to teacher)</label>
+                <textarea value={moderateReason} onChange={(e) => setModerateReason(e.target.value)} rows={3} placeholder="e.g. Video is over 2 minutes and face is not clearly visible" className="w-full border border-concept-deep/20 rounded-xl px-3 py-2 mb-4" />
+                <div className="flex gap-2">
+                  <button onClick={() => setModerateTeacher(null)} className="flex-1 py-2 rounded-xl border border-concept-deep/20 font-mono text-[10px] uppercase font-bold">Cancel</button>
+                  <button onClick={handleModerate} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-mono text-[10px] uppercase font-bold">Remove Detail</button>
+                </div>
+              </div>
             </div>
           )}
 

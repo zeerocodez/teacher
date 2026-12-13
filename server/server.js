@@ -65,6 +65,7 @@ import {
 } from './lib/academyPayment.js';
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
+import { planModerationRemoval } from './lib/adminModeration.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
 import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
@@ -5163,6 +5164,48 @@ app.post('/api/admin/teachers/:id/visibility', authenticateToken, requireRole(['
   } catch (err) {
     console.error("Admin teacher visibility error:", err);
     return res.status(500).json({ error: "Failed to update teacher visibility." });
+  }
+});
+
+// POST /api/admin/teachers/:id/moderate - Admin removes a teacher
+// detail that does not meet standard (Emmanuel, 13 Dec 2026): intro
+// video, photo, bio, subjects, etc. Reason required. Clearing the
+// fields reopens the derived application stage, so the public gate
+// hides the teacher until they redo it. Audit-logged; teacher gets
+// an in-app notification + email with the reason.
+app.post('/api/admin/teachers/:id/moderate', authenticateToken, requireRole(['Admin']), async (req, res) => {
+  try {
+    const plan = planModerationRemoval(req.body?.field, req.body?.reason);
+    if (!plan.ok) return res.status(400).json({ error: plan.error });
+    const teacher = db.findOne('teachers', t => t.uid === req.params.id || t.id === req.params.id);
+    if (!teacher) return res.status(404).json({ error: "Teacher profile not found." });
+    const now = new Date().toISOString();
+    const updated = await db.update('teachers', teacher.id, {
+      ...plan.updates, applicationStages: null, registrationComplete: null,
+      moderationLog: [...(Array.isArray(teacher.moderationLog) ? teacher.moderationLog : []),
+        { field: plan.field, label: plan.label, reason: plan.reason, adminUid: req.user.uid, at: now }],
+      updatedAt: now,
+    });
+    const record = updated || { ...teacher, ...plan.updates };
+    await db.insert('admin_audit', {
+      action: 'teacher_detail_removed', teacherId: teacher.uid || teacher.id,
+      field: plan.field, reason: plan.reason, adminUid: req.user.uid, date: now,
+    });
+    const msg = `Your ${plan.label.toLowerCase()} was removed by the EduVistar team because it does not meet our standard: ${plan.reason}. Please complete that step of your application again — your profile stays hidden from parents until it is done.`;
+    await createNotification(teacher.uid || teacher.id, 'moderation', `${plan.label} removed — action needed`, msg);
+    let emailSent = false;
+    try {
+      const r = await sendAdminTeacherEmail({ db, teacherId: teacher.uid || teacher.id, subject: `EduVistar: your ${plan.label.toLowerCase()} needs redoing`, message: msg });
+      emailSent = Boolean(r.record) && r.record.status !== 'not_sent_no_provider';
+    } catch { /* no email on file — in-app notification still stands */ }
+    return res.json({
+      success: true, field: plan.field, label: plan.label, stage: plan.stage,
+      registrationComplete: isRegistrationComplete({ ...record, applicationStages: undefined, registrationComplete: undefined }),
+      publiclyListed: isPubliclyListable({ ...record, applicationStages: undefined, registrationComplete: undefined }), emailSent, teacher: record,
+    });
+  } catch (err) {
+    console.error("Admin moderation error:", err);
+    return res.status(500).json({ error: "Failed to remove teacher detail." });
   }
 });
 
