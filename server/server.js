@@ -5689,7 +5689,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
     // decode it here too, so a legacy-encoded bio shows (and re-saves)
     // as the real characters instead of re-storing the entities.
     // The intro-video URL gets the same treatment for the same reason.
-    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: decodeVideoUrl(teacher.videoUrl), bankAccount: bankAccountView(teacher) },
+    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: decodeVideoUrl(teacher.videoUrl), bankAccount: bankAccountView(teacher), applicationStages: applicationStageBooleans(teacher), registrationComplete: isRegistrationComplete(teacher) },
     walletBalance: wallet.balance,
     escrowBalance,
     escrowCount,

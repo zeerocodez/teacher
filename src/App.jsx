@@ -57,6 +57,7 @@ import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionE
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
 import { ALL_SUBJECTS, SUBJECT_GROUPS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
+import { isRegistrationComplete } from './utils/teacherApplication';
 
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -364,6 +365,13 @@ export default function App() {
   });
   const [pendingBooking, setPendingBooking] = useState(null);
   const [isTutorOnboarding, setIsTutorOnboarding] = useState(false);
+  // Onboarding gate (Emmanuel, 13 Dec 2026): an incomplete teacher
+  // application means NO teacher dashboard — the teacher is redirected
+  // into application completion (all 7 stages, resumable) until the
+  // derived registration is complete. Verdict is cached per uid so a
+  // complete teacher never waits on a spinner re-entering, and is
+  // revalidated in the background on every dashboard entry.
+  const [teacherGate, setTeacherGate] = useState(null); // { uid, status: 'checking'|'complete'|'incomplete'|'error' }
   // Dual-capability view toggle: which experience a both-functions account
   // is looking at ('Parent' | 'Teacher'). null = their primary role's view.
   const [activeView, setActiveView] = useState(null);
@@ -571,6 +579,54 @@ export default function App() {
     };
   };
 
+  const teacherGateApplies = !!currentUser && currentUser.role !== 'Admin'
+    && hasCapability(currentUser, 'Teacher') && effectiveRole === 'Teacher'
+    && currentView === 'dashboard';
+
+  const checkTeacherGate = async (uid) => {
+    try {
+      const res = await fetch(`${API_BASE}/teachers/dashboard/${uid}`, { headers: getAuthHeaders() });
+      if (res.status === 404) {
+        // No teacher record yet — application not started, so incomplete.
+        setTeacherGate({ uid, status: 'incomplete' });
+        return;
+      }
+      if (!res.ok) throw new Error(`gate check ${res.status}`);
+      const data = await res.json();
+      setTeacherGate({ uid, status: isRegistrationComplete(data.teacher) ? 'complete' : 'incomplete' });
+    } catch {
+      // Fail closed but never a dead end: the error panel offers retry,
+      // home and sign-out. A cached verdict for this uid stands.
+      setTeacherGate(prev => (prev && prev.uid === uid && prev.status !== 'checking' ? prev : { uid, status: 'error' }));
+    }
+  };
+
+  useEffect(() => {
+    if (!teacherGateApplies) return;
+    const uid = currentUser.uid;
+    setTeacherGate(prev => (prev && prev.uid === uid && prev.status !== 'error' ? prev : { uid, status: 'checking' }));
+    checkTeacherGate(uid);
+    // Revalidate on every entry to the teacher dashboard view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teacherGateApplies, currentUser?.uid]);
+
+  const handleOnboardingComplete = (profile) => {
+    if (profile && profile.user) {
+      const freshToken = profile.authToken || localStorage.getItem('eduvista_token') || currentUser.token;
+      const refreshed = { ...profile.user, token: freshToken };
+      setCurrentUser(refreshed);
+      if (freshToken) localStorage.setItem('eduvista_token', freshToken);
+      localStorage.setItem('eduvista_user', JSON.stringify(refreshed));
+      setActiveView('Teacher');
+      setTeacherGate({ uid: refreshed.uid, status: 'complete' });
+    } else if (currentUser) {
+      setTeacherGate({ uid: currentUser.uid, status: 'complete' });
+    }
+    setIsTutorOnboarding(false);
+    fetchInitialData();
+    alert("Application submitted successfully! Your account status is now Pending Approval.");
+  };
+
   const fetchInitialData = async () => {
     try {
       const teachersRes = await fetch(`${API_BASE}/teachers`, {
@@ -638,12 +694,11 @@ export default function App() {
         }
       }
 
-      // Destination rule (Emmanuel, 1 Dec 2026): a signed-in teacher
-      // lands on their dashboard — this background refetch must never
-      // auto-route them into (or out of) onboarding based on their
-      // record's status. Onboarding opens only by deliberate action:
-      // "Become a Tutor" / "Register as a Tutor", or the dashboard's
-      // "Complete Your Application". The flag is reset here only when
+      // Destination rule (Emmanuel, 13 Dec 2026, superseding 1 Dec):
+      // an incomplete application means no teacher dashboard — the
+      // gate above redirects into application completion. This
+      // background refetch still never toggles the deliberate
+      // onboarding flag; the flag is reset here only when
       // nobody with the Parent capability is signed in (signed out,
       // Admin, Student), so a stale onboarding view can never leak
       // into the next session — and a signed-in parent's deliberate
@@ -1273,12 +1328,12 @@ export default function App() {
     }
 
     if (cleanUser.role === 'Teacher') {
-      // Emmanuel's rule (1 Dec 2026): once a teacher signs up — and
-      // likewise when they sign back in — they land on their teacher
-      // dashboard. Finishing the application (documents, intro video)
-      // happens from the dashboard via "Complete Your Application",
-      // not as an imposed first screen.
+      // Emmanuel's rule (13 Dec 2026): signup/login lands on the
+      // dashboard view, where the onboarding gate sends an incomplete
+      // application straight into completion (all 7 stages) and a
+      // complete teacher straight to their dashboard.
       setIsTutorOnboarding(false);
+      setTeacherGate(null);
     }
     // Emmanuel's rule (4 Dec 2026): after ANY successful login or
     // registration — email or Google, every role (Admin, Teacher, Parent,
@@ -2358,23 +2413,7 @@ export default function App() {
             <Suspense fallback={<LoadingFallback />}>
               <TeacherOnboarding 
                 currentUser={currentUser}
-                onComplete={(profile) => {
-                  // If onboarding granted this account the Teacher
-                  // capability, the server returns the refreshed user —
-                  // adopt it in place so both views unlock without a
-                  // re-login.
-                  if (profile && profile.user) {
-                    const freshToken = profile.authToken || localStorage.getItem('eduvista_token') || currentUser.token;
-                    const refreshed = { ...profile.user, token: freshToken };
-                    setCurrentUser(refreshed);
-                    if (freshToken) localStorage.setItem('eduvista_token', freshToken);
-                    localStorage.setItem('eduvista_user', JSON.stringify(refreshed));
-                    setActiveView('Teacher');
-                  }
-                  setIsTutorOnboarding(false);
-                  fetchInitialData();
-                  alert("Application submitted successfully! Your account status is now Pending Approval.");
-                }}
+                onComplete={handleOnboardingComplete}
                 onBack={() => setCurrentView('home')}
               />
             </Suspense>
@@ -2411,6 +2450,24 @@ export default function App() {
                       onBack={() => setCurrentView('home')}
                     />
                   ) : effectiveRole === 'Teacher' ? (
+                    !teacherGate || teacherGate.uid !== currentUser.uid || teacherGate.status === 'checking' ? (
+                      <LoadingFallback />
+                    ) : teacherGate.status === 'error' ? (
+                      <div className="max-w-md mx-auto text-center bg-white border border-concept-deep/10 rounded-3xl p-8 shadow-sm">
+                        <h2 className="font-heading font-bold text-lg text-concept-deep mb-2">We could not check your application</h2>
+                        <p className="font-sans text-sm text-concept-ink/70 mb-6">Your teacher dashboard opens once your application is complete. Check your connection and try again — your saved progress is safe.</p>
+                        <div className="flex flex-wrap justify-center gap-3">
+                          <button type="button" onClick={() => { setTeacherGate({ uid: currentUser.uid, status: 'checking' }); checkTeacherGate(currentUser.uid); }} className="min-h-[48px] px-6 rounded-full bg-[#104760] text-white font-sans font-bold text-sm cursor-pointer">Try again</button>
+                          <button type="button" onClick={() => setCurrentView('home')} className="min-h-[48px] px-6 rounded-full bg-[#EEF4F8] text-concept-deep font-sans font-bold text-sm cursor-pointer">Back to Home</button>
+                        </div>
+                      </div>
+                    ) : teacherGate.status === 'incomplete' ? (
+                      <TeacherOnboarding
+                        currentUser={currentUser}
+                        onComplete={handleOnboardingComplete}
+                        onBack={() => setCurrentView('home')}
+                      />
+                    ) : (
                     <TeacherDashboard
                       currentUser={currentUser}
                       selectedCurrency={selectedCurrency}
@@ -2422,6 +2479,7 @@ export default function App() {
                       gradesLog={gradesLog}
                       onBack={() => setCurrentView('home')}
                     />
+                    )
                   ) : currentUser.role === 'Student' ? (
                     <StudentPortal
                       currentUser={currentUser}
