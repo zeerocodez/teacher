@@ -46,9 +46,9 @@ test('pending booking still takes precedence over the dashboard landing', () => 
   assert.match(body, /setIsBookingOpen\(true\);\s*\n\s*return;/);
 });
 
-test('teacher auth still clears the forced-onboarding flag (1 Dec rule kept)', () => {
+test('teacher auth clears onboarding flag and gate verdict (13 Dec gate rule)', () => {
   const body = authSuccessBody(readSrc('src/App.jsx'));
-  assert.match(body, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(1 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);/);
+  assert.match(body, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(13 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);[\s\S]*?setTeacherGate\(null\);/);
 });
 
 test('all AuthModal success paths (email + Google) funnel into handleAuthSuccess', () => {

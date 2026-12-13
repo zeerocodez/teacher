@@ -613,7 +613,6 @@ export default function App() {
     setTeacherGate(prev => (prev && prev.uid === uid && prev.status !== 'error' ? prev : { uid, status: 'checking' }));
     checkTeacherGate(uid);
     // Revalidate on every entry to the teacher dashboard view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teacherGateApplies, currentUser?.uid]);
 
   const handleOnboardingComplete = (profile) => {

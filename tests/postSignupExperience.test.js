@@ -307,7 +307,7 @@ test('A2: a lazy import resolving to a real module still returns its default exp
 
 // ── Part B: routing pins ───────────────────────────────────────────────────
 
-test('B: auth success no longer force-routes teachers into onboarding', () => {
+test('B: auth success lands on dashboard view where the 13 Dec gate routes incomplete applications into completion', () => {
   const app = readSrc('src/App.jsx');
   // The two old forcing conditions are gone: the auth-success heuristic
   // (user object status / no-subjects) and the background status fetch.
@@ -319,7 +319,7 @@ test('B: auth success no longer force-routes teachers into onboarding', () => {
   // the flag is still cleared in the branch and the unconditional
   // setCurrentView('dashboard') now follows it in handleAuthSuccess.
   // Behaviour unchanged for teachers; see loginLandsOnDashboard.test.js.)
-  assert.match(app, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(1 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);/);
+  assert.match(app, /cleanUser\.role === 'Teacher'\) \{\s*\n\s*\/\/ Emmanuel's rule \(13 Dec 2026\)[\s\S]*?setIsTutorOnboarding\(false\);[\s\S]*?setTeacherGate\(null\);/);
   assert.match(app, /\/\/ Emmanuel's rule \(4 Dec 2026\): after ANY successful login or\s*\n\s*\/\/ registration[\s\S]*?setCurrentView\('dashboard'\);\s*\n\s*\};/);
 });
 
