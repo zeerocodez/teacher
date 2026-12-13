@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Layers,
   Globe,
-  Calendar,
   Cpu,
   CheckCircle2,
   Sparkles,
@@ -1733,7 +1732,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('beyond-classroom')}
+                onClick={() => scrollToHomeSection('practical-skills')}
                 className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
                 Beyond Classroom
@@ -1751,20 +1750,6 @@ export default function App() {
                 className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
                 For Teachers
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentUser?.role === 'Admin') {
-                    setCurrentView(currentView === 'dashboard' ? 'home' : 'dashboard');
-                  } else {
-                    setAuthTab('login');
-                    setIsAuthOpen(true);
-                  }
-                }}
-                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
-              >
-                Admin
               </button>
             </div>
 
@@ -2231,7 +2216,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('beyond-classroom')}
+                onClick={() => scrollToHomeSection('practical-skills')}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
                 Beyond Classroom
@@ -2544,33 +2529,6 @@ export default function App() {
           </div>
         )}
         <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' ? 'hidden' : ''}>
-          {/* December holiday banner (homepage redesign, 7 Dec 2026,
-              modelled on the reference concept's top strip): one line,
-              one true offer — holiday bookings are open. The reference
-              advertised invented "skills camp" packages with invented
-              prices; this banner promotes only what is real (booking
-              the live tutors below for the holiday weeks) and routes
-              into the grid. Seasonal copy: retire it when the January
-              term starts. */}
-          <div className="bg-kid-plum text-white px-6 py-3.5">
-            <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center">
-              <p className="font-sans text-xs sm:text-sm leading-relaxed flex items-center justify-center gap-2">
-                <Calendar className="w-4 h-4 text-kid-gold shrink-0" />
-                <span>
-                  <strong className="font-heading font-bold text-kid-gold">December holiday bookings are open.</strong>{' '}
-                  Schools break up this month — line up your child&apos;s holiday tutor now.
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={() => scrollToHomeSection('marketplace')}
-                className="shrink-0 font-sans font-bold text-xs sm:text-sm text-kid-sun underline underline-offset-4 hover:text-white transition-colors cursor-pointer py-1"
-              >
-                Find a tutor
-              </button>
-            </div>
-          </div>
-
           {/* Hero — design replacement (Emmanuel, 8 Dec 2026: the new
           AI Studio concept's hero panel, re-skinned in his
           child-friendly palette): a bright violet panel — gold
@@ -2768,7 +2726,7 @@ export default function App() {
           lands on the directory's honest empty state and its
           Request a Tutor routing — presented as requestable,
           never as staffed availability. */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5">
+      <section id="practical-skills" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="font-mono text-xs uppercase tracking-widest text-kid-sky-deep font-bold block mb-3">PRACTICAL SKILLS</span>

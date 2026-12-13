@@ -1,4 +1,5 @@
 import React from 'react';
+import { goToSection } from '../utils/deepLink';
 
 // Bird's-eye summary band (Emmanuel, 4 Dec 2026): a compact strip of
 // stat/action cards at the top of a dashboard's landing view, computed
@@ -45,14 +46,12 @@ export default function BirdsEyeBand({ cards, onNavigate, ariaLabel = 'At a glan
 export function navigateBirdsEye(target, { setActiveTab } = {}) {
   if (!target) return;
   if (target.kind === 'tab') {
-    if (setActiveTab) setActiveTab(target.tab);
+    // Land on the section that completes the action, not the tab top.
+    const anchors = { earnings: 'teacher-payout-bank', billing: 'parent-wallet-topup' };
+    goToSection({ setActiveTab, tab: target.tab, anchor: target.anchor || anchors[target.tab], focus: false });
     return;
   }
   if (target.kind === 'scroll') {
-    const scroll = () => {
-      const el = document.getElementById(target.anchor);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-    scroll();
+    goToSection({ anchor: target.anchor, focus: false });
   }
 }

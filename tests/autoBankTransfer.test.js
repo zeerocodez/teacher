@@ -281,11 +281,10 @@ test('webhook: a bad signature is rejected and credits nobody', async () => {
   assert.ok(!db.findOne('transactions', t => t.paymentReference === `${RUN}_dva_ref_badsig`), 'no ledger entry');
 });
 
-test('UI: dashboard renders the dedicated account when provisioned and keeps the manual fallback', () => {
+test('UI: wallet top-up is Paystack only — no Bank Direct Transfer option (13 Dec 2026)', () => {
   const src = fs.readFileSync(new URL('../src/components/ParentDashboard.jsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('/payments/virtual-account'), 'dashboard fetches the dedicated account endpoint');
-  assert.ok(src.includes('Your Personal Transfer Account'), 'provisioned panel heading exists');
-  assert.ok(src.includes('virtualAccount.accountNumber'), 'provisioned panel renders the account number');
-  assert.ok(src.includes('credited <strong>automatically</strong>'), 'provisioned panel carries the auto-credit copy');
-  assert.ok(src.includes('transfers are never auto-credited without confirmation'), 'manual instructions remain as the unprovisioned fallback');
+  assert.ok(!src.includes('Bank Direct Transfer'), 'bank direct transfer option removed');
+  assert.ok(!src.includes('Direct Bank Transfer'), 'direct bank transfer panel removed');
+  assert.ok(!src.includes('/payments/virtual-account'), 'dashboard no longer fetches a transfer account');
+  assert.ok(src.includes('Paystack Checkout'), 'Paystack checkout remains');
 });

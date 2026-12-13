@@ -113,3 +113,16 @@ test('public rate card: dashboard generator is untouched', () => {
   assert.match(dash, /drawRateCard/);
   assert.match(dash, /buildRateCardModel/);
 });
+
+test('public rate card: photo is a portrait column with object-top, never a wide banner crop', () => {
+  const src = readRepo('src/components/PublicRateCard.jsx');
+  assert.match(src, /object-cover object-top/, 'full face visible — top-anchored portrait crop');
+  assert.doesNotMatch(src, /objectPosition/, 'no centre-22% banner positioning that cut foreheads off');
+  assert.doesNotMatch(src, /h-44 sm:h-56/, 'the old wide short banner is gone');
+});
+
+test('public rate card: no grade/verified badge in the parent view (9 Dec gate)', () => {
+  const src = readRepo('src/components/PublicRateCard.jsx');
+  assert.doesNotMatch(src, /badgeText|badgeKind|BADGE_CLASSES/);
+  assert.doesNotMatch(src, /VERIFIED TEACHER|GRADE [AB]/);
+});

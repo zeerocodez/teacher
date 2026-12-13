@@ -50,6 +50,7 @@ import { fetchFreshTeacherRecord } from '../utils/freshTeacherRecord';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { parentBirdsEye, walletRunway } from '../utils/dashboardSummary';
 import { useDashboardPolling } from '../utils/useDashboardPolling';
+import { goToSection } from '../utils/deepLink';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -521,7 +522,7 @@ export default function ParentDashboard({
   // Wallet Top-up States
   const [topupAmount, setTopupAmount] = useState('10000'); // in raw base units (e.g. 10000 NGN)
   const [customAmount, setCustomAmount] = useState('');
-  const [topupMethod, setTopupMethod] = useState('paystack');
+  const topupMethod = 'paystack'; // Paystack only (13 Dec 2026)
   const [topupLoading, setTopupLoading] = useState(false);
   const [topupSuccess, setTopupSuccess] = useState('');
   const [topupCurrency, setTopupCurrency] = useState(selectedCurrency || 'NGN');
@@ -536,36 +537,6 @@ export default function ParentDashboard({
       ...extraHeaders,
       ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     };
-  };
-
-  // Dedicated bank-transfer account (Paystack DVA): null = not asked yet,
-  // { provisioned: true, bankName, accountNumber, accountName } once the
-  // server returns the parent's own account, { provisioned: false } when
-  // provisioning is unavailable (the manual support instructions remain).
-  const [virtualAccount, setVirtualAccount] = useState(null);
-  const [vaCopied, setVaCopied] = useState(false);
-
-  useEffect(() => {
-    if (topupMethod !== 'bank' || virtualAccount !== null) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE}/payments/virtual-account`, { headers: getAuthHeaders() });
-        const data = await res.json().catch(() => ({}));
-        if (!cancelled) setVirtualAccount(data && data.provisioned ? data : { provisioned: false });
-      } catch {
-        if (!cancelled) setVirtualAccount({ provisioned: false });
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [topupMethod, virtualAccount]);
-
-  const copyAccountNumber = async () => {
-    try {
-      await navigator.clipboard.writeText(virtualAccount.accountNumber);
-      setVaCopied(true);
-      setTimeout(() => setVaCopied(false), 2000);
-    } catch { /* clipboard unavailable — the number stays visible to copy by hand */ }
   };
 
   // Fetch Parent Dashboard details
@@ -838,13 +809,6 @@ export default function ParentDashboard({
   // Topup Submit Handler
   const handleTopupSubmit = async (e) => {
     e.preventDefault();
-    // Bank transfer to the parent's own dedicated account needs no
-    // checkout and no amount: the wallet is credited automatically when
-    // the transfer lands (Paystack webhook), so just point at the account.
-    if (topupMethod === 'bank' && virtualAccount?.provisioned) {
-      setTopupSuccess('🏦 Your personal transfer account is shown above — send any amount to it from your bank app and your wallet will be credited automatically as soon as the transfer lands.');
-      return;
-    }
     const rawVal = topupAmount === 'custom' ? customAmount : topupAmount;
     const amountNum = parseFloat(rawVal || 0);
     if (isNaN(amountNum) || amountNum <= 0) {
@@ -1100,9 +1064,9 @@ export default function ParentDashboard({
         openAddChild();
       }
     } else if (step.n === 2) {
-      setActiveTab('billing');
+      goToSection({ setActiveTab, tab: 'billing', anchor: 'parent-wallet-topup' });
     } else if (step.n === 3) {
-      setActiveTab('marketplace');
+      goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false });
     } else {
       goToMySessions();
     }
@@ -1347,11 +1311,11 @@ export default function ParentDashboard({
             {/* Wallet Escrow Chip -> Quick Jump to Billing */}
             <button 
               type="button"
-              onClick={() => setActiveTab('billing')}
+              onClick={() => goToSection({ setActiveTab, tab: 'billing', anchor: 'parent-wallet-topup' })}
               className={`bg-white border rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5 transition-all cursor-pointer hover-lift text-left ${
                 activeTab === 'billing' ? 'border-concept-green ring-2 ring-concept-green/20' : 'border-black/15 hover:border-concept-green/40'
               }`}
-              title="Click to view billing, bank transfer details & deposit"
+              title="Click to view billing & deposit"
             >
               <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-700 flex items-center justify-center shrink-0">
                 <Wallet className="w-5 h-5 text-emerald-600" />
@@ -1576,7 +1540,7 @@ export default function ParentDashboard({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('marketplace')}
+                    onClick={() => goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false })}
                     className="px-6 py-3 rounded-full bg-concept-green text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
                   >
                     Book Your First Lesson →
@@ -1914,7 +1878,7 @@ export default function ParentDashboard({
                             {session.communicationBook && (
                               <button
                                 type="button"
-                                onClick={() => setActiveTab('communication_book')}
+                                onClick={() => goToSection({ setActiveTab, tab: 'communication_book', anchor: 'parent-communication-book', focus: false })}
                                 className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-green bg-concept-green/10 border border-concept-green/20 hover:bg-concept-deep hover:text-white px-3.5 py-1.5 min-h-[44px] rounded-full transition-all flex items-center gap-1 cursor-pointer"
                                 title="View tutor's class review and homework note"
                               >
@@ -2591,7 +2555,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: COMMUNICATION BOOK & HOMEWORK DIARY */}
       {activeTab === 'communication_book' && (
-        <div className="space-y-8 animate-fade-up">
+        <div id="parent-communication-book" className="space-y-8 animate-fade-up scroll-mt-28">
           
           {/* Header Banner */}
           <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
@@ -2710,7 +2674,7 @@ export default function ParentDashboard({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab('marketplace')}
+                      onClick={() => goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false })}
                       className="py-2.5 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
                       Browse & Book Tutors
@@ -2834,7 +2798,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: TUTOR DIRECTORY & MARKETPLACE */}
       {activeTab === 'marketplace' && (
-        <div className="space-y-6 animate-fade-up">
+        <div id="parent-find-tutors" className="space-y-6 animate-fade-up scroll-mt-28">
           {/* My Tutor Requests — concierge requests this parent submitted,
               with an honest status derived from the request record:
               Received → Matching (smart shortlist found) → Tutor Assigned.
@@ -3013,7 +2977,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: BILLING & TOPUP */}
       {activeTab === 'billing' && (
-        <div className="space-y-8 animate-fade-up">
+        <div id="parent-wallet-topup" className="space-y-8 animate-fade-up scroll-mt-28">
           
           {/* Wallet Balance Strip & Top-up Card */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -3178,81 +3142,7 @@ export default function ParentDashboard({
                   </div>
                 )}
 
-                {/* Simulated Payment Methods */}
-                <div>
-                  <label className="font-heading font-bold uppercase tracking-wider text-concept-ink/50 text-[9px] block mb-3">Select Checkout Gateway</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {[
-                      { id: 'paystack', label: 'Paystack Checkout', icon: '💳' },
-                      { id: 'bank', label: 'Bank Direct Transfer', icon: '🏦' }
-                    ].map((method) => (
-                      <button
-                        key={method.id}
-                        type="button"
-                        onClick={() => setTopupMethod(method.id)}
-                        className={`py-3 max-sm:min-h-[44px] rounded-xl border font-heading font-bold text-[10px] uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 ${
-                          topupMethod === method.id
-                            ? 'border-concept-green bg-concept-green/5 text-concept-ink shadow-sm'
-                            : 'border-black/10 bg-white hover:border-black/45'
-                        }`}
-                      >
-                        <span>{method.icon}</span> {method.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Each parent gets their OWN dedicated account number
-                    (Paystack DVA), fetched from our server — never a
-                    hardcoded number. Transfers to it credit the wallet
-                    automatically via webhook. The support-issued manual
-                    path below remains only as the fallback for when an
-                    account could not be provisioned. */}
-                {topupMethod === 'bank' && (
-                  virtualAccount?.provisioned ? (
-                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Your Personal Transfer Account</span>
-                      <p className="text-concept-ink/70 leading-relaxed">
-                        Transfer any amount from any Nigerian bank to this account — it belongs to you alone, and your wallet is credited <strong>automatically</strong> as soon as the transfer lands. No receipts to send, no waiting for confirmation.
-                      </p>
-                      <div className="bg-white border border-black/10 rounded-xl p-3 space-y-1.5">
-                        <div className="flex justify-between gap-3">
-                          <span className="text-concept-ink/50">Bank</span>
-                          <strong className="text-concept-ink">{virtualAccount.bankName}</strong>
-                        </div>
-                        <div className="flex justify-between items-center gap-3">
-                          <span className="text-concept-ink/50">Account Number</span>
-                          <span className="flex items-center gap-2">
-                            <strong className="font-mono text-sm tracking-widest text-concept-ink">{virtualAccount.accountNumber}</strong>
-                            <button
-                              type="button"
-                              onClick={copyAccountNumber}
-                              className="font-mono text-[9px] uppercase tracking-wider font-bold text-concept-green border border-concept-green/30 rounded-lg px-2 py-1 hover:bg-concept-deep/5"
-                            >
-                              {vaCopied ? 'Copied ✓' : 'Copy'}
-                            </button>
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-concept-ink/50">Account Name</span>
-                          <strong className="text-concept-ink">{virtualAccount.accountName}</strong>
-                        </div>
-                      </div>
-                    </div>
-                  ) : virtualAccount === null ? (
-                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Direct Bank Transfer</span>
-                      <p className="text-concept-ink/70 leading-relaxed">Setting up your personal transfer account…</p>
-                    </div>
-                  ) : (
-                    <div className="bg-concept-green/5 border border-black/10 rounded-2xl p-4 animate-fade-in font-sans text-xs space-y-2">
-                      <span className="font-mono text-[9px] uppercase tracking-wider text-concept-green font-bold block">🏦 Direct Bank Transfer</span>
-                      <p className="text-concept-ink/70 leading-relaxed">
-                        For verified transfer details in <strong className="uppercase">{topupCurrency}</strong>, please contact EduVistar support on WhatsApp or by email and quote your parent ID <strong className="font-mono">{currentUser?.uid || currentUser?.id || 'EDU-PARENT'}</strong>. We will send the correct account for your currency and credit your wallet as soon as your transfer is confirmed — transfers are never auto-credited without confirmation, for your protection.
-                      </p>
-                    </div>
-                  )
-                )}
+                <p className="text-[11px] text-concept-ink/55 leading-relaxed">💳 Paystack Checkout — you'll pay on Paystack's secure page.</p>
 
                 {/* Action Submit */}
                 <button
@@ -3582,7 +3472,7 @@ export default function ParentDashboard({
             onEndLesson={handleEndLesson}
             onSignoff={(s) => { setLessonHomeSessionId(null); handleDepartureSignoff(s); }}
             onLeaveReview={(s) => { setLessonHomeSessionId(null); openReviewForSession(s); }}
-            onViewCommBook={() => { setLessonHomeSessionId(null); setActiveTab('communication_book'); }}
+            onViewCommBook={() => { setLessonHomeSessionId(null); goToSection({ setActiveTab, tab: 'communication_book', anchor: 'parent-communication-book', focus: false }); }}
           />
         );
       })()}
