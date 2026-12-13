@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 
 import { translations } from './locales/i18n';
+import { setSiteLanguage } from './locales/translateDom';
 import { auth } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import HomeReviews from './components/HomeReviews';
@@ -318,7 +319,12 @@ export default function App() {
       window.history.replaceState({}, '', url);
     } catch { /* storage unavailable */ }
   };
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    // Whole-content switch: every rendered string, every screen,
+    // instant in place (Emmanuel, 13 Dec 2026).
+    setSiteLanguage(lang);
+  }, [lang]);
 
   const [scrolled, setScrolled] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState(0);
