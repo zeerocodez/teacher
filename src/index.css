@@ -352,3 +352,12 @@ html {
   color: #104760;
   font-weight: 700;
 }
+
+/* Deep-link landing highlight (Emmanuel, 13 Dec 2026): a next-action
+   button scrolls to its section and flashes this ring so the eye
+   lands exactly where the action is completed. */
+.deep-link-highlight {
+  outline: 3px solid #33A8DC;
+  outline-offset: 4px;
+  transition: outline-color 0.4s ease;
+}

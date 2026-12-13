@@ -50,6 +50,7 @@ import { fetchFreshTeacherRecord } from '../utils/freshTeacherRecord';
 import BirdsEyeBand, { navigateBirdsEye } from './BirdsEyeBand';
 import { parentBirdsEye, walletRunway } from '../utils/dashboardSummary';
 import { useDashboardPolling } from '../utils/useDashboardPolling';
+import { goToSection } from '../utils/deepLink';
 
 // Communication Book entries auto-created when a session is marked complete
 // WITHOUT the teacher writing anything are system placeholders — they must
@@ -1100,9 +1101,9 @@ export default function ParentDashboard({
         openAddChild();
       }
     } else if (step.n === 2) {
-      setActiveTab('billing');
+      goToSection({ setActiveTab, tab: 'billing', anchor: 'parent-wallet-topup' });
     } else if (step.n === 3) {
-      setActiveTab('marketplace');
+      goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false });
     } else {
       goToMySessions();
     }
@@ -1347,7 +1348,7 @@ export default function ParentDashboard({
             {/* Wallet Escrow Chip -> Quick Jump to Billing */}
             <button 
               type="button"
-              onClick={() => setActiveTab('billing')}
+              onClick={() => goToSection({ setActiveTab, tab: 'billing', anchor: 'parent-wallet-topup' })}
               className={`bg-white border rounded-2xl p-2.5 px-3.5 max-sm:min-h-[64px] shadow-xs flex items-center gap-2.5 transition-all cursor-pointer hover-lift text-left ${
                 activeTab === 'billing' ? 'border-concept-green ring-2 ring-concept-green/20' : 'border-black/15 hover:border-concept-green/40'
               }`}
@@ -1576,7 +1577,7 @@ export default function ParentDashboard({
                   </p>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('marketplace')}
+                    onClick={() => goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false })}
                     className="px-6 py-3 rounded-full bg-concept-green text-white font-heading font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all"
                   >
                     Book Your First Lesson →
@@ -1914,7 +1915,7 @@ export default function ParentDashboard({
                             {session.communicationBook && (
                               <button
                                 type="button"
-                                onClick={() => setActiveTab('communication_book')}
+                                onClick={() => goToSection({ setActiveTab, tab: 'communication_book', anchor: 'parent-communication-book', focus: false })}
                                 className="font-heading font-bold text-2xs uppercase tracking-wider text-concept-green bg-concept-green/10 border border-concept-green/20 hover:bg-concept-deep hover:text-white px-3.5 py-1.5 min-h-[44px] rounded-full transition-all flex items-center gap-1 cursor-pointer"
                                 title="View tutor's class review and homework note"
                               >
@@ -2591,7 +2592,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: COMMUNICATION BOOK & HOMEWORK DIARY */}
       {activeTab === 'communication_book' && (
-        <div className="space-y-8 animate-fade-up">
+        <div id="parent-communication-book" className="space-y-8 animate-fade-up scroll-mt-28">
           
           {/* Header Banner */}
           <div className="bg-white border border-black/10 rounded-[2.5rem] p-6 md:p-8 shadow-sm">
@@ -2710,7 +2711,7 @@ export default function ParentDashboard({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab('marketplace')}
+                      onClick={() => goToSection({ setActiveTab, tab: 'marketplace', anchor: 'parent-find-tutors', focus: false })}
                       className="py-2.5 px-6 rounded-full bg-concept-green hover:bg-concept-deep text-white font-heading font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
                       Browse & Book Tutors
@@ -2834,7 +2835,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: TUTOR DIRECTORY & MARKETPLACE */}
       {activeTab === 'marketplace' && (
-        <div className="space-y-6 animate-fade-up">
+        <div id="parent-find-tutors" className="space-y-6 animate-fade-up scroll-mt-28">
           {/* My Tutor Requests — concierge requests this parent submitted,
               with an honest status derived from the request record:
               Received → Matching (smart shortlist found) → Tutor Assigned.
@@ -3013,7 +3014,7 @@ export default function ParentDashboard({
 
       {/* ACTIVE SECTION: BILLING & TOPUP */}
       {activeTab === 'billing' && (
-        <div className="space-y-8 animate-fade-up">
+        <div id="parent-wallet-topup" className="space-y-8 animate-fade-up scroll-mt-28">
           
           {/* Wallet Balance Strip & Top-up Card */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -3582,7 +3583,7 @@ export default function ParentDashboard({
             onEndLesson={handleEndLesson}
             onSignoff={(s) => { setLessonHomeSessionId(null); handleDepartureSignoff(s); }}
             onLeaveReview={(s) => { setLessonHomeSessionId(null); openReviewForSession(s); }}
-            onViewCommBook={() => { setLessonHomeSessionId(null); setActiveTab('communication_book'); }}
+            onViewCommBook={() => { setLessonHomeSessionId(null); goToSection({ setActiveTab, tab: 'communication_book', anchor: 'parent-communication-book', focus: false }); }}
           />
         );
       })()}
