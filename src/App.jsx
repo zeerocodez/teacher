@@ -1708,7 +1708,7 @@ export default function App() {
                 <BrandLogo className="h-11" />
               </span>
               <span className="block 2xl:hidden">
-                <BrandLogo compact className="h-9" />
+                <BrandLogo compact className="h-10 min-[430px]:h-12" />
               </span>
             </div>
 
@@ -2107,7 +2107,7 @@ export default function App() {
                       setAuthTab('login');
                       setIsAuthOpen(true);
                     }}
-                    className="flex xl:hidden items-center gap-1.5 min-h-[44px] px-4 rounded-full font-sans text-[11px] font-bold uppercase tracking-wider text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
+                    className="flex xl:hidden items-center gap-1.5 min-h-[48px] px-3.5 min-[430px]:px-5 rounded-full font-sans text-[13px] min-[430px]:text-sm font-bold uppercase tracking-wide text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
                   >
                     <User className="w-3.5 h-3.5 text-white" />
                     <span>Sign In</span>
@@ -2122,7 +2122,7 @@ export default function App() {
                 aria-label="Toggle Menu"
                 aria-expanded={isMobileMenuOpen}
               >
-                {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {isMobileMenuOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
               </button>
             </div>
           </div>
@@ -2552,18 +2552,18 @@ export default function App() {
           canvas, bold dark headline left, pill CTA, rounded photo
           right, in EduVistar blue (#33A8DC/#104760) — no dark hero
           band, no DNG purple/yellow. Copy/search/photo unchanged. */}
-      <section className="relative overflow-hidden bg-white text-[#1A1A1A] px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
+      <section className="relative overflow-hidden bg-white text-[#1A1A1A] px-5 sm:px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#EAF6FC]" />
         <div className="relative max-w-7xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="min-w-0">
-              <span className="hero-fade font-sans text-xs sm:text-sm font-bold uppercase tracking-widest text-[#104760] block mb-5">Live one-to-one online lessons</span>
+              <span className="hero-fade font-sans text-sm sm:text-base font-bold uppercase tracking-widest text-[#104760] block mb-5">Live one-to-one online lessons</span>
               <h1 className="font-heading font-extrabold tracking-tight flex flex-col gap-1">
-                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl text-[#1A1A1A]">{t('heroTitleFirst')}</span>
-                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl text-[#104760]">{t('heroTitleSecond')}</span>
+                <span className="hero-fade block leading-[1.05] tracking-tight text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl text-[#1A1A1A]">{t('heroTitleFirst')}</span>
+                <span className="hero-fade block leading-[1.05] tracking-tight text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl text-[#104760]">{t('heroTitleSecond')}</span>
               </h1>
               <div className="hero-fade mt-8 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-                <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
+                <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[60px] font-sans font-bold text-base sm:text-sm uppercase tracking-wide sm:tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
                   <span>Find an Extraordinary Online Tutor</span>
                 </button>
                 <button type="button" onClick={() => scrollToHomeSection('how-it-works')} className="min-h-[48px] font-sans font-bold text-sm text-[#1A1A1A] inline-flex items-center justify-center sm:justify-start gap-2.5 cursor-pointer py-2">

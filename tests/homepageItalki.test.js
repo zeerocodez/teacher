@@ -76,7 +76,7 @@ test('italki header: mobile account controls always render below lg with 44px ta
   assert.notEqual(mobileLoginIdx, -1, 'mobile in-bar Log In missing');
   const mobileLogin = appJsx.slice(mobileLoginIdx, mobileLoginIdx + 900);
   assert.ok(mobileLogin.includes('flex xl:hidden'), 'mobile Log In must render below xl');
-  assert.ok(mobileLogin.includes('min-h-[44px]'), 'mobile Log In tap target must be at least 44px');
+  assert.ok(mobileLogin.includes('min-h-[48px]'), 'mobile Log In tap target must be at least 44px');
 });
 
 test('italki header: slim public nav — Find a Tutor / How It Works / Become a Tutor', () => {

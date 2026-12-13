@@ -45,12 +45,13 @@ const appJsx = readSrc('src/App.jsx');
 const directory = readSrc('src/components/TutorDirectory.jsx');
 const profile = readSrc('src/components/TeacherPublicProfile.jsx');
 
-test('mobile-first hero: first headline line sets at phone size, settled scale from 480px', () => {
-  const span = appJsx.match(/<span className="hero-fade block leading-tight[^"]*">\{t\('heroTitleFirst'\)\}<\/span>/);
+test('mobile-first hero: big bold Preply-scale headline on phones (Emmanuel, 13 Dec 2026)', () => {
+  const span = appJsx.match(/<span className="hero-fade block leading-\[1\.05\][^"]*">\{t\('heroTitleFirst'\)\}<\/span>/);
   assert.ok(span, 'hero first line span must exist');
-  assert.ok(span[0].includes('text-[1.4375rem]'), 'phone size must be 23px so the restored headline line fits one line at 360px');
-  assert.ok(span[0].includes('min-[480px]:text-4xl'), 'settled text-4xl returns from 480px');
-  assert.ok(span[0].includes('sm:text-5xl') && span[0].includes('md:text-6xl'), 'desktop scale unchanged');
+  assert.ok(span[0].includes('text-[2.625rem]'), 'phone headline must be 42px, wrapping like Preply, not the old 23px');
+  assert.ok(span[0].includes('min-[480px]:text-5xl'), '48px from 480px');
+  assert.ok(span[0].includes('md:text-6xl'), 'desktop scale unchanged');
+  assert.ok(appJsx.includes('<BrandLogo compact className="h-10 min-[430px]:h-12"'), 'mobile logo enlarged');
 });
 
 test('mobile-first header: bell is a 44px target and its panel cannot clip off a phone screen', () => {
