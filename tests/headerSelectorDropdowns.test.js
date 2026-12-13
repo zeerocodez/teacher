@@ -91,7 +91,7 @@ test('header dropdowns: LOGOUT and BACK TO PUBLIC SITE stay in the bar; row cann
   const logoutIdx = appJsx.indexOf('onClick={handleLogout}');
   assert.notEqual(logoutIdx, -1, 'desktop Logout button missing');
   const logoutBtn = appJsx.slice(logoutIdx, logoutIdx + 500);
-  assert.ok(logoutBtn.includes('hidden lg:inline-block'), 'desktop Logout must render at lg+');
+  assert.ok(logoutBtn.includes('hidden xl:inline-block'), 'desktop Logout must render at xl+');
   assert.ok(logoutBtn.includes('Logout'), 'desktop Logout label missing');
 
   // The admin view toggle keeps both labels.
@@ -123,7 +123,7 @@ test('header dropdowns: LOGOUT and BACK TO PUBLIC SITE stay in the bar; row cann
   // The drawer keeps its selects, now with visible full-word labels
   // (pinned in the two tests below).
   assert.ok(
-    appJsx.includes('hidden lg:flex flex-1 items-center justify-center gap-5 xl:gap-9 min-w-0'),
+    appJsx.includes('hidden xl:flex flex-1 items-center justify-center gap-4 2xl:gap-9 min-w-0'),
     'desktop nav group must be shrinkable (min-w-0)'
   );
   const nameIdx = appJsx.indexOf('{currentUser.displayName}');
@@ -178,7 +178,7 @@ test('header dropdowns: both selectors are visible in the mobile header itself (
   assert.notEqual(barIdx, -1, 'mobile bar selector cluster missing');
   const bar = appJsx.slice(barIdx, appJsx.indexOf('Mobile selector row'));
   assert.ok(
-    bar.includes('hidden min-[540px]:flex lg:hidden'),
+    bar.includes('hidden min-[540px]:flex xl:hidden'),
     'bar cluster must render in-bar from 540px to lg only'
   );
 

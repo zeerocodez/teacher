@@ -1563,10 +1563,10 @@ export default function App() {
                   overflows small phones. Both mounts link home via
                   this wrapper's onClick, exactly as the wordmark
                   did. */}
-              <span className="hidden lg:block">
+              <span className="hidden 2xl:block">
                 <BrandLogo className="h-11" />
               </span>
-              <span className="block lg:hidden">
+              <span className="block 2xl:hidden">
                 <BrandLogo compact className="h-9" />
               </span>
             </div>
@@ -1581,7 +1581,7 @@ export default function App() {
                 pitch); Admin opens the admin dashboard for an admin
                 user and the sign-in modal for everyone else (admins
                 sign in there — never a dead link). */}
-            <div className="hidden lg:flex flex-1 items-center justify-center gap-5 xl:gap-9 min-w-0 font-sans font-medium text-sm xl:text-[15px] text-brand-charcoal/85">
+            <div className="hidden xl:flex flex-1 items-center justify-center gap-4 2xl:gap-9 min-w-0 overflow-hidden font-sans font-medium text-[13px] 2xl:text-[15px] text-brand-charcoal/85">
               <button
                 type="button"
                 onClick={handleViewAllTutors}
@@ -1751,7 +1751,7 @@ export default function App() {
                 pair renders on the slim header row under the bar
                 instead (next mount, after the bar). Desktop keeps
                 the xl+ pair above; lg is deliberately unchanged. */}
-            <div className="hidden min-[540px]:flex lg:hidden items-center gap-2">
+            <div className="hidden min-[540px]:flex xl:hidden items-center gap-2">
               {/* Language dropdown (mobile bar) */}
               <div
                 className="relative"
@@ -1918,8 +1918,8 @@ export default function App() {
                 </div>
 
                   {/* Desktop user cluster (unchanged controls) */}
-                  <div className="hidden lg:flex items-center gap-3">
-                <div className="hidden xl:flex flex-col text-right min-w-0">
+                  <div className="hidden xl:flex items-center gap-2 2xl:gap-3">
+                <div className="hidden 2xl:flex flex-col text-right min-w-0">
                   <span className="text-[10px] font-bold text-brand-charcoal max-w-[150px] truncate">
                     {currentUser.displayName}
                   </span>
@@ -1935,7 +1935,7 @@ export default function App() {
                       setIsTutorOnboarding(true);
                       setCurrentView('dashboard');
                     }}
-                    className="hidden lg:flex btn-magnetic bg-concept-green hover:bg-concept-deep text-white font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full items-center gap-1.5 shadow-md shadow-concept-green/20 cursor-pointer"
+                    className="hidden xl:flex btn-magnetic bg-concept-green hover:bg-concept-deep text-white font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full items-center gap-1.5 shadow-md shadow-concept-green/20 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                     Register as a Tutor
@@ -1946,7 +1946,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setCurrentView(currentView === 'dashboard' ? 'home' : 'dashboard')}
-                    className="hidden lg:flex btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-concept-green hover:bg-concept-deep text-white items-center gap-1.5 shadow-md shadow-concept-green/20 cursor-pointer"
+                    className="hidden xl:flex btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-3 2xl:px-4 rounded-full bg-concept-green hover:bg-concept-deep text-white items-center gap-1.5 whitespace-nowrap shadow-md shadow-concept-green/20 cursor-pointer"
                   >
                     <Shield className="w-3.5 h-3.5" />
                     {currentView === 'dashboard' ? 'Back to Public Site' : 'Admin Dashboard'}
@@ -1955,14 +1955,14 @@ export default function App() {
                   currentView === 'dashboard' ? (
                     <button
                       onClick={handleBackToHome}
-                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border border-concept-green text-concept-green hover:bg-concept-green hover:text-white"
+                      className="hidden xl:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border border-concept-green text-concept-green hover:bg-concept-green hover:text-white"
                     >
                       Back to Home
                     </button>
                   ) : (
                     <button
                       onClick={() => setCurrentView('dashboard')}
-                      className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-concept-green text-white hover:bg-concept-deep"
+                      className="hidden xl:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full bg-concept-green text-white hover:bg-concept-deep"
                     >
                       Go to Dashboard
                     </button>
@@ -1971,7 +1971,7 @@ export default function App() {
 
                 <button
                   onClick={handleLogout}
-                  className="hidden lg:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border bg-white border-black/15 text-brand-charcoal hover:bg-concept-green hover:border-concept-green hover:text-white"
+                  className="hidden xl:inline-block btn-magnetic font-sans text-[10px] uppercase tracking-wider font-bold py-2 px-4 rounded-full border bg-white border-black/15 text-brand-charcoal hover:bg-concept-green hover:border-concept-green hover:text-white"
                 >
                   Logout
                 </button>
@@ -1980,7 +1980,7 @@ export default function App() {
                   {/* Mobile account button — always rendered below lg:
                       avatar with the user's initials, opening a small
                       menu with Dashboard + Log out. */}
-                  <div className="relative lg:hidden">
+                  <div className="relative xl:hidden">
                     <button
                       type="button"
                       onClick={() => setIsAccountMenuOpen(!isAccountMenuOpen)}
@@ -2045,7 +2045,7 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  <div className="hidden lg:flex items-center gap-3">
+                  <div className="hidden xl:flex items-center gap-2 2xl:gap-3">
                     {/* Concept header (visual match, 7 Dec 2026): one
                         dark-green pill — Sign In. Registration stays
                         one tap away inside the auth modal's tabs and
@@ -2070,7 +2070,7 @@ export default function App() {
                       setAuthTab('login');
                       setIsAuthOpen(true);
                     }}
-                    className="flex lg:hidden items-center gap-1.5 min-h-[44px] px-4 rounded-full font-sans text-[11px] font-bold uppercase tracking-wider text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
+                    className="flex xl:hidden items-center gap-1.5 min-h-[44px] px-4 rounded-full font-sans text-[11px] font-bold uppercase tracking-wider text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
                   >
                     <User className="w-3.5 h-3.5 text-white" />
                     <span>Sign In</span>
@@ -2081,7 +2081,7 @@ export default function App() {
               {/* Mobile hamburger — always rendered below lg */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden min-w-[44px] min-h-[44px] p-2 rounded-full text-brand-charcoal hover:bg-concept-mist transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
+                className="xl:hidden min-w-[44px] min-h-[44px] p-2 rounded-full text-brand-charcoal hover:bg-concept-mist transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
                 aria-label="Toggle Menu"
                 aria-expanded={isMobileMenuOpen}
               >
@@ -2206,7 +2206,7 @@ export default function App() {
             signed out), then the visibly labelled language/currency
             row. Every row is a 44px+ tap target. */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-black/10 animate-slide-down bg-white">
+          <div className="xl:hidden border-t border-black/10 animate-slide-down bg-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-1">
               <button
                 type="button"

@@ -42,18 +42,18 @@ const grid = readSrc('src/components/HomeTutorGrid.jsx');
 const reviews = readSrc('src/components/HomeReviews.jsx');
 
 test('italki header: mobile account controls always render below lg with 44px targets', () => {
-  // Hamburger: rendered with lg:hidden (visible below lg), 44px box.
+  // Hamburger: rendered with xl:hidden (visible below xl), 44px box.
   const burgerIdx = appJsx.indexOf('aria-label="Toggle Menu"');
   assert.notEqual(burgerIdx, -1, 'mobile hamburger toggle missing');
   const burger = appJsx.slice(Math.max(0, burgerIdx - 400), burgerIdx);
-  assert.ok(burger.includes('lg:hidden'), 'hamburger must be visible below lg');
+  assert.ok(burger.includes('xl:hidden'), 'hamburger must be visible below xl');
   assert.ok(burger.includes('min-w-[44px]') && burger.includes('min-h-[44px]'), 'hamburger tap target must be at least 44px');
 
   // Logged-in avatar account button: same guarantees.
   const acctIdx = appJsx.indexOf('aria-label="Account menu"');
   assert.notEqual(acctIdx, -1, 'mobile account button missing');
   const acctWrap = appJsx.slice(Math.max(0, acctIdx - 500), acctIdx);
-  assert.ok(acctWrap.includes('relative lg:hidden'), 'account button wrapper must render below lg only');
+  assert.ok(acctWrap.includes('relative xl:hidden'), 'account button wrapper must render below xl only');
   const acctBtn = appJsx.slice(acctIdx - 500, acctIdx + 200);
   assert.ok(acctBtn.includes('min-h-[44px]'), 'account button tap target must be at least 44px');
 
@@ -75,7 +75,7 @@ test('italki header: mobile account controls always render below lg with 44px ta
   const mobileLoginIdx = appJsx.indexOf('Mobile Log In — visible in the bar');
   assert.notEqual(mobileLoginIdx, -1, 'mobile in-bar Log In missing');
   const mobileLogin = appJsx.slice(mobileLoginIdx, mobileLoginIdx + 900);
-  assert.ok(mobileLogin.includes('flex lg:hidden'), 'mobile Log In must render below lg');
+  assert.ok(mobileLogin.includes('flex xl:hidden'), 'mobile Log In must render below xl');
   assert.ok(mobileLogin.includes('min-h-[44px]'), 'mobile Log In tap target must be at least 44px');
 });
 
