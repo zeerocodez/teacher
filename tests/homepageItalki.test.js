@@ -87,7 +87,7 @@ test('italki header: slim public nav — Find a Tutor / How It Works / Become a 
   assert.ok(!appJsx.includes('isTutorMenuOpen'), 'removed Tutors dropdown state is back');
 });
 
-test('italki homepage: structure order — holiday banner, hero, grid, trust, how it works, reviews, banner, FAQ, parent voices, teacher pitch, final CTA', () => {
+test('italki homepage: structure order — hero, grid, trust, how it works, reviews, banner, FAQ, parent voices, teacher pitch, final CTA', () => {
   // UPDATED 4 Dec 2026 (homepage prune): the Browse by Subject
   // section that anchored "subjects" in this chain was removed at
   // Emmanuel's direction — the subject list rendered there a third
@@ -119,7 +119,8 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   // so the hero section-order anchor below now keys on the hero
   // headline itself instead of the deleted strapline render. The
   // ordering this test protects is unchanged.
-  const holiday = appJsx.indexOf('December holiday bookings are open');
+  assert.ok(!appJsx.includes('December holiday bookings are open'), 'December holiday banner removed 13 Dec 2026');
+  assert.ok(appJsx.includes("scrollToHomeSection('practical-skills')") && appJsx.includes('id="practical-skills"'), 'Beyond Classroom tab must anchor Practical Skills');
   const hero = appJsx.indexOf("t('heroTitleFirst')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
   const trust = appJsx.indexOf('WHY FAMILIES TRUST EDUVISTAR');
@@ -137,10 +138,10 @@ test('italki homepage: structure order — holiday banner, hero, grid, trust, ho
   // both after the testimonials, closing the page.
   const pitch = appJsx.indexOf('For Exceptional Educators');
   const cta = appJsx.indexOf('Give Your Child the Learning Experience They Deserve');
-  for (const [name, idx] of Object.entries({ holiday, hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, voices, pitch, cta })) {
+  for (const [name, idx] of Object.entries({ hero, grid: gridIdx, trust, how, reviews: rev, banner, faq, voices, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
-  assert.ok(holiday < hero && hero < gridIdx && gridIdx < trust && trust < how && how < rev && rev < banner && banner < faq && faq < voices && voices < pitch && pitch < cta,
+  assert.ok(hero < gridIdx && gridIdx < trust && trust < how && how < rev && rev < banner && banner < faq && faq < voices && voices < pitch && pitch < cta,
     'homepage sections out of order');
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });
