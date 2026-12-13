@@ -75,7 +75,7 @@ import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortD
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
 import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
-import { isPubliclyListable, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
+import { isPubliclyListable, isOwnerTestTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
 import { planPayoutReconcile, executePayoutReconcile } from './lib/payoutReconcile.js';
 import { validateUsername, normalizeUsername, USERNAME_ERRORS } from '../src/utils/teacherUsername.js';
@@ -2093,6 +2093,7 @@ function getPublicTeacherPool() {
     // flag so teacher profile saves (which re-feature automatically)
     // can never undo it.
     if (t.hiddenByAdmin === true) return false;
+    if (isOwnerTestTeacher(t)) return false;
     return true;
   });
 }
@@ -3175,7 +3176,7 @@ app.get('/api/teachers/:uid', (req, res) => {
   // application does not resolve publicly; the payload states the
   // DERIVED completeness, never a hardcoded true. An admin-hidden
   // teacher (hiddenByAdmin veto, 9 Dec 2026) answers the same 404.
-  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true) {
+  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true || isOwnerTestTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const uidProfileStages = applicationStageBooleans(teacher);
@@ -5196,7 +5197,7 @@ function readSpaTemplate() {
 // preview — their URL answers 404 like an unknown one.
 function isPublicTeacher(t) {
   return !!t && isApprovedTeacher(t) && isRegistrationComplete(t) &&
-    t.featured !== false && t.hiddenByAdmin !== true;
+    t.featured !== false && t.hiddenByAdmin !== true && !isOwnerTestTeacher(t);
 }
 
 // GET /tutors — tutor directory page with its own preview meta.
@@ -5315,7 +5316,7 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
   // derived grade alone (Grade B/A), and the payload states the
   // DERIVED completeness, never a hardcoded true. An admin-hidden
   // teacher (hiddenByAdmin veto, 9 Dec 2026) answers the same 404.
-  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true) {
+  if (!isRegistrationComplete(teacher) || teacher.featured === false || teacher.hiddenByAdmin === true || isOwnerTestTeacher(teacher)) {
     return res.status(404).json({ error: "Teacher profile not found." });
   }
   const profileStages = applicationStageBooleans(teacher);
@@ -6996,7 +6997,7 @@ function groupClassTeacherSlim(teacherId) {
 function isGroupClassTeacherPublic(teacherId) {
   const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
   if (!teacher) return false;
-  return isApprovedTeacher(teacher) && isRegistrationComplete(teacher) && teacher.featured !== false && teacher.hiddenByAdmin !== true;
+  return isApprovedTeacher(teacher) && isRegistrationComplete(teacher) && teacher.featured !== false && teacher.hiddenByAdmin !== true && !isOwnerTestTeacher(teacher);
 }
 
 // POST Create a group lesson (Teacher) — a single occurrence, or a
@@ -12519,7 +12520,7 @@ app.get('/api/teachers/:teacherId/reviews', async (req, res) => {
   // admin-hidden teacher are not a public surface.
   const teacher = db.findOne('teachers', t => t.uid === teacherId || t.id === teacherId);
   if (!teacher || !isApprovedTeacher(teacher) || !isRegistrationComplete(teacher)
-    || teacher.featured === false || teacher.hiddenByAdmin === true) {
+    || teacher.featured === false || teacher.hiddenByAdmin === true || isOwnerTestTeacher(teacher)) {
     return res.json({ success: true, reviews: [] });
   }
   const reviews = db.find('reviews', r => r.teacherId === teacherId)

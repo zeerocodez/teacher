@@ -105,6 +105,13 @@ export function passesPublicBasics(teacher) {
 // follows the derived grade alone, so the relist flag no longer lists
 // anyone. The flag and the cohort remain on the record as history and
 // admin tooling; only the public gate changed.)
+// Owner test teacher (Emmanuel, 13 Dec 2026): manny2 is Emmanuel's own
+// test account — never publicly displayed. Account/bookings/reviews
+// untouched; this is a display veto like hiddenByAdmin.
+export function isOwnerTestTeacher(t) {
+  return String(t?.username || '').trim().toLowerCase() === 'manny2';
+}
+
 export function isPubliclyListable(teacher) {
   const t = teacher || {};
   if (!passesPublicBasics(t).ok) return false;
@@ -112,6 +119,7 @@ export function isPubliclyListable(teacher) {
   // Admin manual hide (9 Dec 2026) vetoes listing even for a complete
   // teacher; it lives in its own flag so teacher saves can't undo it.
   if (t.hiddenByAdmin === true) return false;
+  if (isOwnerTestTeacher(t)) return false;
   return isRegistrationComplete(t);
 }
 
