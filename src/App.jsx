@@ -2431,7 +2431,6 @@ export default function App() {
         <div className="relative max-w-7xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="min-w-0">
-              <span className="hero-fade font-sans text-sm sm:text-base font-bold uppercase tracking-widest text-[#104760] block mb-5">Live one-to-one online lessons</span>
               <h1 className="hero-fade font-heading font-extrabold tracking-tight text-balance leading-[1.02] text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl">
                 <span className="text-[#1A1A1A]">{t('heroTitleFirst')}</span>{' '}
                 <span className="text-[#104760]">{t('heroTitleSecond')}</span>
@@ -2441,11 +2440,6 @@ export default function App() {
                   <span>Find an Extraordinary Online Tutor</span>
                 </button>
               </div>
-              <p className="hero-fade font-sans text-xs text-brand-charcoal/65 mt-6 leading-relaxed">
-                Booking for yourself, not a child? Adults learn on EduVistar too —{' '}
-                <button type="button" onClick={() => openRequestTutor()} className="font-semibold text-[#104760] underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3">request a tutor for yourself</button>
-                {' '}and the form starts by asking who the lessons are for.
-              </p>
             </div>
             <div className="hero-fade relative min-w-0">
               <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-[#104760]/15 ring-1 ring-black/5 aspect-[4/3]">

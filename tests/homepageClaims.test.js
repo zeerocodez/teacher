@@ -329,7 +329,11 @@ test('homepage: dual-audience copy — adults learning for themselves (Emmanuel,
   assert.ok(!appJsx.includes('Not every learner is a child.'), 'removed adult-learners section heading is back');
   assert.ok(!appJsx.includes('Things you can learn for yourself'), 'removed adult pursuits label is back');
   assert.ok(!appJsx.includes('Proof of your own progress'), 'removed adult report card is back');
-  assert.ok(appJsx.includes('request a tutor for yourself'), 'hero self-learner line missing');
+  // UPDATED 13 Dec 2026 (Emmanuel): hero eyebrow + self-learner line
+  // removed for a simpler hero. Adults still reach the flow via FAQ
+  // and the Request a Tutor who-is-it-for fork.
+  assert.ok(!appJsx.includes('request a tutor for yourself'), 'removed hero self-learner line is back');
+  assert.ok(!appJsx.includes('Live one-to-one online lessons'), 'removed hero eyebrow is back');
   const catalogue = readSrc('src/utils/subjectCatalogue.js');
   assert.ok(catalogue.includes('IELTS Preparation'), 'adult pursuit categories missing from the canonical catalogue');
   for (const q of [
