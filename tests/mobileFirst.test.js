@@ -46,8 +46,8 @@ const directory = readSrc('src/components/TutorDirectory.jsx');
 const profile = readSrc('src/components/TeacherPublicProfile.jsx');
 
 test('mobile-first hero: big bold Preply-scale headline on phones (Emmanuel, 13 Dec 2026)', () => {
-  const span = appJsx.match(/<span className="hero-fade block leading-\[1\.05\][^"]*">\{t\('heroTitleFirst'\)\}<\/span>/);
-  assert.ok(span, 'hero first line span must exist');
+  const span = appJsx.match(/<h1 className="hero-fade[^"]*text-balance leading-\[1\.02\][^"]*">/);
+  assert.ok(span, 'hero headline must be one balanced tight-leading block (no gap between than/they)');
   assert.ok(span[0].includes('text-[2.625rem]'), 'phone headline must be 42px, wrapping like Preply, not the old 23px');
   assert.ok(span[0].includes('min-[480px]:text-5xl'), '48px from 480px');
   assert.ok(span[0].includes('md:text-6xl'), 'desktop scale unchanged');

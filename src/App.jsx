@@ -2557,9 +2557,9 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="min-w-0">
               <span className="hero-fade font-sans text-sm sm:text-base font-bold uppercase tracking-widest text-[#104760] block mb-5">Live one-to-one online lessons</span>
-              <h1 className="font-heading font-extrabold tracking-tight flex flex-col gap-1">
-                <span className="hero-fade block leading-[1.05] tracking-tight text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl text-[#1A1A1A]">{t('heroTitleFirst')}</span>
-                <span className="hero-fade block leading-[1.05] tracking-tight text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl text-[#104760]">{t('heroTitleSecond')}</span>
+              <h1 className="hero-fade font-heading font-extrabold tracking-tight text-balance leading-[1.02] text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl">
+                <span className="text-[#1A1A1A]">{t('heroTitleFirst')}</span>{' '}
+                <span className="text-[#104760]">{t('heroTitleSecond')}</span>
               </h1>
               <div className="hero-fade mt-8 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                 <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[60px] font-sans font-bold text-base sm:text-sm uppercase tracking-wide sm:tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
