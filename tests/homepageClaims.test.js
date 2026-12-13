@@ -642,7 +642,7 @@ test('homepage redesign (7 Dec 2026): reference-concept sections carry only real
   // parent testimonials, an earnings share larger than the real
   // 85/15, non-Paystack payment rails, and unstaffed camp packages.
   assert.ok(!appJsx.includes('December holiday bookings are open'), 'holiday banner removed 13 Dec 2026');
-  assert.ok(appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust trio missing');
+  assert.ok(!appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust section removed 13 Dec 2026 (repeated below)');
   assert.ok(appJsx.includes('Four steps. No surprises.'), 'four-step journey missing');
   // — RE-PINNED 7 Dec 2026: 'Parent Voices' no longer appears in
   // this list. Emmanuel reversed his earlier position and directed

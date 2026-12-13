@@ -1786,7 +1786,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('for-parents')}
+                onClick={() => scrollToHomeSection('how-it-works')}
                 className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
                 For Parents
@@ -2130,7 +2130,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('for-parents')}
+                onClick={() => scrollToHomeSection('how-it-works')}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
                 For Parents
@@ -2720,69 +2720,6 @@ export default function App() {
           />
         </Suspense>
       </div>
-
-      {/* Why families trust EduVistar (homepage redesign, 7 Dec 2026,
-          modelled on the reference concept's trust trio): three
-          assurances, each one provable on the platform today —
-          (1) listing is earned through the full application and an
-          approval, never automatic, and the two grades are stated
-          exactly as the directory states them; (2) escrow is the
-          real Paystack-funded hold-and-release mechanism, with the
-          24-hour backstop and the no-lesson refund; (3) reviews
-          exist only where a completed, paid lesson produced one.
-          The reference's versions of these cards claimed Academy
-          completion for every tutor, a "Communication Book" report
-          product and Flutterwave/M-Pesa payments — none of that is
-          carried over. Division of labour with the steps below
-          (Emmanuel's no-repetitions rule): the steps say what the
-          parent DOES; these cards say why it is safe — the escrow
-          detail (24h backstop, no-lesson refund) lives here only. */}
-      <section id="for-parents" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">WHY FAMILIES TRUST EDUVISTAR</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              Checked tutors. Protected payments. Honest reviews.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Reveal className="h-full">
-              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-kid-violet text-white flex items-center justify-center mb-5">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Approved tutors, fully checked</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  No tutor appears in the directory automatically: every listed tutor is approved by EduVistar and has completed the full application — the staged questions, a written interview answer and a short intro video (a YouTube link or an uploaded video file). A tutor who has not finished the application is not listed at all.
-                </p>
-              </div>
-            </Reveal>
-            <Reveal delay={120} className="h-full">
-              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center mb-5">
-                  <ShieldCheck className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Your money is held in escrow</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  You pay by card or bank transfer through Paystack. When you book, that lesson&apos;s fee is held in escrow — it is released to the tutor only when you confirm the lesson happened, or automatically 24 hours later. If the lesson doesn&apos;t happen, the fee returns to your wallet.
-                </p>
-              </div>
-            </Reveal>
-            <Reveal delay={240} className="h-full">
-              <div className="h-full bg-kid-cream border border-black/5 rounded-[2rem] p-8 shadow-sm">
-                <div className="w-12 h-12 rounded-full bg-brand-moss text-white flex items-center justify-center mb-5">
-                  <Star className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-bold text-xl text-kid-ink mb-2">Reviews come from real lessons</h3>
-                <p className="font-sans text-brand-charcoal/70 text-sm leading-relaxed">
-                  A review can only be written after a completed, paid lesson — nobody can buy one, and we don&apos;t write them ourselves. A tutor with no reviews yet says &ldquo;No reviews yet&rdquo; on their profile, plainly.
-                </p>
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </section>
 
       {/* How It Works — exactly four steps */}
       <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5 scroll-mt-24">
