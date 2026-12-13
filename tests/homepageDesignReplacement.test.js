@@ -61,13 +61,13 @@ test('design replacement: ALL palette families carry the SabiTeach-setting value
 });
 
 test('design replacement: hero is the violet panel with the homepage\u2019s own copy', () => {
-  assert.ok(appJsx.includes('from-kid-violet to-kid-violet-deep'), 'hero violet panel missing');
+  assert.ok(appJsx.includes('bg-white text-[#1A1A1A]'), 'light hero canvas missing (DNG style, 13 Dec)'); assert.ok(!appJsx.includes('from-kid-violet to-kid-violet-deep'), 'dark hero band must not return');
   assert.ok(appJsx.includes('Learn how it works'), 'hero learn-how-it-works link missing');
   assert.ok(appJsx.includes("scrollToHomeSection('how-it-works')"), 'learn link must land on the steps');
   // 9 Dec 2026 (SabiTeach setting): the hero's primary CTA is the
   // ONE warm-accent moment on the page — flame fill, near-black
   // text (5.00:1; white on #DC6733 is only 3.48:1).
-  assert.ok(appJsx.includes('bg-kid-flame text-kid-ink'), 'hero CTA must be the flame pill');
+  assert.ok(appJsx.includes('bg-[#104760] text-white hover:bg-[#0B3141]'), 'hero CTA must be the deep-blue pill');
   // The concept's eyebrow claimed a trust in words the platform has
   // not earned; it is not carried over (the hero-copy pins in
   // homepageClaims keep the headline and CTA verbatim).

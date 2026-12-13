@@ -58,12 +58,12 @@ export default function HomeStatsBand() {
   ];
 
   return (
-    <section className="bg-kid-plum-deep text-white px-6 md:px-16 lg:px-24 py-10">
+    <section className="bg-[#F5F9FB] text-[#1A1A1A] border-b border-black/5 px-6 md:px-16 lg:px-24 py-10">
       <div className={`max-w-6xl mx-auto grid grid-cols-1 ${cells.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-8 text-center`}>
         {cells.map((cell) => (
           <div key={cell.label}>
-            <span className="font-heading font-extrabold text-4xl sm:text-5xl text-kid-sun block">{cell.value}</span>
-            <span className="font-sans text-xs sm:text-sm text-white/70 block mt-2 leading-relaxed">{cell.label}</span>
+            <span className="font-heading font-extrabold text-4xl sm:text-5xl text-[#104760] block">{cell.value}</span>
+            <span className="font-sans text-xs sm:text-sm text-brand-charcoal/65 block mt-2 leading-relaxed">{cell.label}</span>
           </div>
         ))}
       </div>

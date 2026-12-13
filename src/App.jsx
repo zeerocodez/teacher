@@ -91,7 +91,78 @@ gsap.registerPlugin(ScrollTrigger);
 // labels may shorten ("French"); the seeded filter value always
 // stays the canonical catalogue string.
 const SCHOOL_SUBJECT_CARDS = (SUBJECT_GROUPS.find(g => g.id === 'school')?.subjects ?? []).slice(0, 12);
-const EXAM_BODY_CARDS = ['Common Entrance', 'Cambridge Checkpoint', 'WAEC', 'NECO', 'JAMB', 'IGCSE'];
+
+// DNG Hub adoption (Emmanuel, 13 Dec 2026): patterns only — EduVistar
+// palette (#33A8DC / #104760), never DNG purple/yellow. Language pill:
+// native name + English gloss + where spoken, no flags, instant
+// in-place switch, persisted, localized aria-label, Escape closes.
+// Only languages with real translations in locales/i18n.js are listed.
+const LANGUAGE_OPTIONS = [
+  { code: 'en', label: 'EN', native: 'English', gloss: 'English', region: 'Nigeria, United Kingdom, United States', aria: 'Select site language' },
+  { code: 'fr', label: 'FR', native: 'Français', gloss: 'French', region: 'Senegal, Côte d’Ivoire, Cameroon, DR Congo', aria: 'Choisir la langue du site' },
+  { code: 'sw', label: 'SW', native: 'Kiswahili', gloss: 'Swahili', region: 'Kenya, Tanzania, Uganda', aria: 'Chagua lugha ya tovuti' },
+];
+const initialLang = () => {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('lang');
+    if (LANGUAGE_OPTIONS.some(o => o.code === fromUrl)) return fromUrl;
+    const saved = localStorage.getItem('eduvista_lang');
+    if (LANGUAGE_OPTIONS.some(o => o.code === saved)) return saved;
+  } catch { /* storage unavailable */ }
+  return 'en';
+};
+
+// Exam boards grouped by region (DNG pattern), built ONLY from the
+// real EXAM_BODIES teachers declare — no invented boards or coverage.
+const EXAM_REGIONS = [
+  { title: 'Nigeria & West Africa', bodies: ['WAEC', 'NECO', 'JAMB', 'BECE', 'NABTEB', 'Common Entrance'] },
+  { title: 'International Boards', bodies: ['IGCSE', 'IB', 'Cambridge Checkpoint', '11+'] },
+  { title: 'University & English Tests', bodies: ['SAT', 'IELTS', 'TOEFL'] },
+];
+
+function LanguageSwitcher({ lang, onChange, open, setOpen, onOpen }) {
+  const current = LANGUAGE_OPTIONS.find(o => o.code === lang) || LANGUAGE_OPTIONS[0];
+  return (
+    <div className="relative" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+      <button
+        type="button"
+        onClick={() => { setOpen(!open); onOpen?.(); }}
+        className="min-h-[44px] px-3 sm:px-4 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-[#33A8DC] flex items-center gap-1.5 font-sans text-[13px] font-semibold text-brand-charcoal cursor-pointer transition-all"
+        aria-label={current.aria}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <Globe className="w-4 h-4 text-[#104760]" />
+        <span className="hidden min-[640px]:inline">{current.native}</span>
+        <span className="min-[640px]:hidden">{current.label}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto bg-white border border-black/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label={current.aria}>
+            {LANGUAGE_OPTIONS.map(item => (
+              <button
+                key={item.code}
+                type="button"
+                role="menuitemradio"
+                aria-checked={lang === item.code}
+                onClick={() => { onChange(item.code); setOpen(false); }}
+                className={`w-full text-left px-3 py-2.5 min-h-[52px] rounded-xl font-sans cursor-pointer flex items-start gap-2.5 ${lang === item.code ? 'bg-[#EAF6FC] text-[#104760]' : 'text-brand-charcoal hover:bg-concept-mist'}`}
+              >
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold leading-snug">{item.native} <span className="font-normal text-brand-charcoal/60">({item.gloss})</span></span>
+                  <span className="block text-[11px] text-brand-charcoal/55 leading-snug mt-0.5">{item.region}</span>
+                </span>
+                {lang === item.code && <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-[#104760]" />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 const SKILL_CARDS = [
   { label: 'Coding & Programming', subject: 'Coding & Programming', Icon: Code2 },
   { label: 'Robotics', subject: 'Robotics', Icon: Bot },
@@ -235,8 +306,19 @@ function MobileFindTutorBar({ suppressed, onFind }) {
 }
 
 export default function App() {
-  const [lang, setLang] = useState('en');
+  const [lang, setLang] = useState(initialLang);
   const t = (key) => translations[lang]?.[key] || translations['en']?.[key] || key;
+  const handleLangChange = (code) => {
+    if (!LANGUAGE_OPTIONS.some(o => o.code === code)) return;
+    setLang(code);
+    try {
+      localStorage.setItem('eduvista_lang', code);
+      const url = new URL(window.location.href);
+      if (code === 'en') url.searchParams.delete('lang'); else url.searchParams.set('lang', code);
+      window.history.replaceState({}, '', url);
+    } catch { /* storage unavailable */ }
+  };
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const [scrolled, setScrolled] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState(0);
@@ -1541,7 +1623,7 @@ export default function App() {
           itself on mobile; Sign Up lives in the drawer. The logged-in
           cluster (bell, dashboard, logout) keeps every control it
           had, restyled into the same white/green language. */}
-      <nav className="w-full bg-white text-brand-charcoal border-b border-black/10 z-50 relative">
+      <nav className="w-full bg-white/95 backdrop-blur text-brand-charcoal border-b border-black/10 z-50 sticky top-0">
         <div className="max-w-7xl mx-auto px-4 max-[359px]:px-2 sm:px-6 lg:px-8 xl:px-12">
           <div className="relative flex items-center justify-between gap-3 max-[359px]:gap-1.5 min-h-[76px] py-3">
             <div
@@ -1642,52 +1724,7 @@ export default function App() {
                 the bar below 540px) — 7 Dec 2026, so the selectors
                 are never hidden behind a menu again. */}
             <div className="hidden xl:flex items-center gap-2">
-              {/* Language dropdown */}
-              <div
-                className="relative"
-                onKeyDown={(e) => { if (e.key === 'Escape') setIsLangMenuOpen(false); }}
-              >
-                <button
-                  type="button"
-                  onClick={() => { setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false); }}
-                  className="min-h-[44px] px-3 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-black/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-charcoal cursor-pointer transition-all"
-                  aria-label="Language"
-                  aria-haspopup="menu"
-                  aria-expanded={isLangMenuOpen}
-                >
-                  <Globe className="w-4 h-4 text-concept-green" />
-                  {[
-                    { code: 'en', label: 'EN' },
-                    { code: 'fr', label: 'FR' },
-                    { code: 'sw', label: 'SW' }
-                  ].find(item => item.code === lang)?.label || 'EN'}
-                  <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-                {isLangMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsLangMenuOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-48 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label="Language">
-                      {[
-                        { code: 'en', label: 'EN', name: 'English' },
-                        { code: 'fr', label: 'FR', name: 'Français' },
-                        { code: 'sw', label: 'SW', name: 'Kiswahili' }
-                      ].map(item => (
-                        <button
-                          key={item.code}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => { setLang(item.code); setIsLangMenuOpen(false); }}
-                          className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${lang === item.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
-                        >
-                          <span className="font-mono text-[11px] font-bold w-7">{item.label}</span>
-                          <span>{item.name}</span>
-                          {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-concept-green" />}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+              <LanguageSwitcher lang={lang} onChange={handleLangChange} open={isLangMenuOpen} setOpen={setIsLangMenuOpen} onOpen={() => setIsCurrencyMenuOpen(false)} />
 
               {/* Currency dropdown */}
               <div
@@ -1752,52 +1789,7 @@ export default function App() {
                 instead (next mount, after the bar). Desktop keeps
                 the xl+ pair above; lg is deliberately unchanged. */}
             <div className="hidden min-[540px]:flex xl:hidden items-center gap-2">
-              {/* Language dropdown (mobile bar) */}
-              <div
-                className="relative"
-                onKeyDown={(e) => { if (e.key === 'Escape') setIsLangMenuOpen(false); }}
-              >
-                <button
-                  type="button"
-                  onClick={() => { setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false); }}
-                  className="min-h-[44px] px-3 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-black/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-charcoal cursor-pointer transition-all"
-                  aria-label="Language"
-                  aria-haspopup="menu"
-                  aria-expanded={isLangMenuOpen}
-                >
-                  <Globe className="w-4 h-4 text-concept-green" />
-                  {[
-                    { code: 'en', label: 'EN' },
-                    { code: 'fr', label: 'FR' },
-                    { code: 'sw', label: 'SW' }
-                  ].find(item => item.code === lang)?.label || 'EN'}
-                  <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-                {isLangMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsLangMenuOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-48 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label="Language">
-                      {[
-                        { code: 'en', label: 'EN', name: 'English' },
-                        { code: 'fr', label: 'FR', name: 'Français' },
-                        { code: 'sw', label: 'SW', name: 'Kiswahili' }
-                      ].map(item => (
-                        <button
-                          key={item.code}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => { setLang(item.code); setIsLangMenuOpen(false); }}
-                          className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${lang === item.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
-                        >
-                          <span className="font-mono text-[11px] font-bold w-7">{item.label}</span>
-                          <span>{item.name}</span>
-                          {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-concept-green" />}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+              <LanguageSwitcher lang={lang} onChange={handleLangChange} open={isLangMenuOpen} setOpen={setIsLangMenuOpen} onOpen={() => setIsCurrencyMenuOpen(false)} />
 
               {/* Currency dropdown (mobile bar) */}
               <div
@@ -2101,54 +2093,9 @@ export default function App() {
             route. Same menus, same state as the desktop pair. */}
         <div className="min-[540px]:hidden border-t border-black/5">
           <div className="max-w-7xl mx-auto px-4 max-[359px]:px-2 flex items-center justify-end gap-2 py-1.5">
-            {/* Language dropdown (mobile selector row) */}
-            <div
-              className="relative"
-              onKeyDown={(e) => { if (e.key === 'Escape') setIsLangMenuOpen(false); }}
-            >
-              <button
-                type="button"
-                onClick={() => { setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false); }}
-                className="min-h-[44px] px-3 rounded-full bg-white hover:bg-concept-mist border border-black/15 hover:border-black/30 flex items-center gap-1.5 font-mono text-[11px] font-bold text-brand-charcoal cursor-pointer transition-all"
-                aria-label="Language"
-                aria-haspopup="menu"
-                aria-expanded={isLangMenuOpen}
-              >
-                <Globe className="w-4 h-4 text-concept-green" />
-                {[
-                  { code: 'en', label: 'EN' },
-                  { code: 'fr', label: 'FR' },
-                  { code: 'sw', label: 'SW' }
-                ].find(item => item.code === lang)?.label || 'EN'}
-                <ChevronDown className={`w-3.5 h-3.5 text-brand-charcoal/50 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {isLangMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsLangMenuOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-48 bg-white border border-brand-moss/10 rounded-2xl p-2 shadow-2xl z-50 animate-fade-in text-brand-charcoal" role="menu" aria-label="Language">
-                    {[
-                      { code: 'en', label: 'EN', name: 'English' },
-                      { code: 'fr', label: 'FR', name: 'Français' },
-                      { code: 'sw', label: 'SW', name: 'Kiswahili' }
-                    ].map(item => (
-                      <button
-                        key={item.code}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => { setLang(item.code); setIsLangMenuOpen(false); }}
-                        className={`w-full text-left px-3 min-h-[44px] rounded-xl font-sans text-sm font-semibold flex items-center gap-2.5 cursor-pointer ${lang === item.code ? 'bg-brand-cream/60 text-brand-moss' : 'text-brand-charcoal hover:bg-brand-cream/50'}`}
-                      >
-                        <span className="font-mono text-[11px] font-bold w-7">{item.label}</span>
-                        <span>{item.name}</span>
-                        {lang === item.code && <CheckCircle2 className="w-4 h-4 ml-auto text-concept-green" />}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <LanguageSwitcher lang={lang} onChange={handleLangChange} open={isLangMenuOpen} setOpen={setIsLangMenuOpen} onOpen={() => setIsCurrencyMenuOpen(false)} />
 
-            {/* Currency dropdown (mobile selector row) */}
+              {/* Currency dropdown (mobile selector row) */}
             <div
               className="relative"
               onKeyDown={(e) => { if (e.key === 'Escape') setIsCurrencyMenuOpen(false); }}
@@ -2356,13 +2303,13 @@ export default function App() {
                 <span className="font-sans text-[11px] font-semibold text-brand-charcoal/70">Language</span>
                 <select
                   value={lang}
-                  onChange={(e) => setLang(e.target.value)}
+                  onChange={(e) => handleLangChange(e.target.value)}
                   className="bg-transparent border border-black/15 rounded-lg py-1 px-1.5 max-sm:min-h-[44px] text-[11px] font-semibold text-brand-charcoal/80 outline-none cursor-pointer"
                   aria-label="Language"
                 >
-                  <option value="en" className="text-brand-charcoal bg-white">EN</option>
-                  <option value="fr" className="text-brand-charcoal bg-white">FR</option>
-                  <option value="sw" className="text-brand-charcoal bg-white">SW</option>
+                  <option value="en" className="text-brand-charcoal bg-white">English</option>
+                  <option value="fr" className="text-brand-charcoal bg-white">Français</option>
+                  <option value="sw" className="text-brand-charcoal bg-white">Kiswahili</option>
                 </select>
               </label>
               <label className="flex items-center gap-1.5">
@@ -2580,47 +2527,51 @@ export default function App() {
           earned in those words; the eyebrow here states only what
           the lessons are. The previous hero's copy history is in
           git and in the homepageClaims test notes. */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-kid-violet to-kid-violet-deep text-white px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-kid-coral/25" />
-        <div aria-hidden="true" className="pointer-events-none absolute top-1/3 -left-20 w-56 h-56 rounded-full bg-kid-sky/25" />
+      {/* Hero — DNG style adopted (Emmanuel, 13 Dec 2026): light/white
+          canvas, bold dark headline left, pill CTA, rounded photo
+          right, in EduVistar blue (#33A8DC/#104760) — no dark hero
+          band, no DNG purple/yellow. Copy/search/photo unchanged. */}
+      <section className="relative overflow-hidden bg-white text-[#1A1A1A] px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#EAF6FC]" />
         <div className="relative max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto">
-            <span className="hero-fade font-sans text-xs sm:text-sm font-bold uppercase tracking-widest text-kid-gold block mb-5">Live one-to-one online lessons</span>
-            <h1 className="font-heading font-extrabold text-white tracking-tight flex flex-col gap-1">
-              <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleFirst')}</span>
-              <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl">{t('heroTitleSecond')}</span>
-            </h1>
-            <div className="hero-fade mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
-              <button
-                type="button"
-                onClick={() => scrollToHomeSection('marketplace')}
-                className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-kid-flame text-kid-ink hover:bg-white px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/20"
-              >
-                <span>Find an Extraordinary Online Tutor</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToHomeSection('how-it-works')}
-                className="min-h-[48px] font-sans font-bold text-sm text-white inline-flex items-center justify-center gap-2.5 cursor-pointer py-2"
-              >
-                <span className="w-10 h-10 rounded-full border-2 border-white/70 flex items-center justify-center shrink-0">
-                  <Play className="w-4 h-4 fill-current" />
-                </span>
-                <span className="underline underline-offset-4">Learn how it works</span>
-              </button>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+            <div className="min-w-0">
+              <span className="hero-fade font-sans text-xs sm:text-sm font-bold uppercase tracking-widest text-[#104760] block mb-5">Live one-to-one online lessons</span>
+              <h1 className="font-heading font-extrabold tracking-tight flex flex-col gap-1">
+                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl text-[#1A1A1A]">{t('heroTitleFirst')}</span>
+                <span className="hero-fade block leading-tight text-[1.4375rem] min-[480px]:text-4xl sm:text-5xl md:text-6xl text-[#104760]">{t('heroTitleSecond')}</span>
+              </h1>
+              <div className="hero-fade mt-8 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+                <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[56px] font-sans font-bold text-sm uppercase tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
+                  <span>Find an Extraordinary Online Tutor</span>
+                </button>
+                <button type="button" onClick={() => scrollToHomeSection('how-it-works')} className="min-h-[48px] font-sans font-bold text-sm text-[#1A1A1A] inline-flex items-center justify-center sm:justify-start gap-2.5 cursor-pointer py-2">
+                  <span className="w-10 h-10 rounded-full border-2 border-[#33A8DC] text-[#104760] flex items-center justify-center shrink-0"><Play className="w-4 h-4 fill-current" /></span>
+                  <span className="underline underline-offset-4">Learn how it works</span>
+                </button>
+              </div>
+              <p className="hero-fade font-sans text-xs text-brand-charcoal/65 mt-6 leading-relaxed">
+                Booking for yourself, not a child? Adults learn on EduVistar too —{' '}
+                <button type="button" onClick={() => openRequestTutor()} className="font-semibold text-[#104760] underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3">request a tutor for yourself</button>
+                {' '}and the form starts by asking who the lessons are for.
+              </p>
+            </div>
+            <div className="hero-fade relative min-w-0">
+              <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-[#104760]/15 ring-1 ring-black/5 aspect-[4/3]">
+                <HomePhoto base="concept-hero-learning" widths={[800, 1376]} sizes="(max-width: 1024px) 100vw, 640px" eager alt="A parent and her children learning together at home, following an online lesson on their laptops" className="absolute inset-0 block h-full w-full" imgClassName="hero-photo-zoom h-full w-full object-cover" />
+              </div>
             </div>
           </div>
-
           <form
             onSubmit={handleHeroSearch}
-            className="hero-fade mt-12 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-black/20 text-left max-w-4xl mx-auto"
+            className="hero-fade mt-10 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-[#104760]/10 text-left max-w-4xl mx-auto"
           >
             <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px]">
               <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Subject</span>
               <select
                 value={heroSubject}
                 onChange={(e) => setHeroSubject(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
                 aria-label="Subject"
               >
                 <option value="All">All subjects</option>
@@ -2634,7 +2585,7 @@ export default function App() {
               <select
                 value={heroLevel}
                 onChange={(e) => setHeroLevel(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
                 aria-label="Level"
               >
                 {HOME_LEVELS.map(l => (
@@ -2647,7 +2598,7 @@ export default function App() {
               <select
                 value={heroClass}
                 onChange={(e) => setHeroClass(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-kid-violet outline-none cursor-pointer py-1 w-full"
+                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
                 aria-label="Grade Level"
               >
                 {GRADE_LEVEL_OPTIONS.map(o => (
@@ -2657,44 +2608,12 @@ export default function App() {
             </label>
             <button
               type="submit"
-              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-kid-sun text-kid-ink hover:bg-kid-gold px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-black/15"
+              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-black/15"
             >
               <Search className="w-4 h-4" />
               <span>Find Tutors</span>
             </button>
           </form>
-
-          <p className="hero-fade font-sans text-xs text-white/75 mt-5 leading-relaxed text-center">
-            Booking for yourself, not a child? Adults learn on EduVistar too —{' '}
-            <button
-              type="button"
-              onClick={() => openRequestTutor()}
-              className="font-semibold text-kid-sun underline underline-offset-2 cursor-pointer inline-block px-1 py-3 -my-3"
-            >
-              request a tutor for yourself
-            </button>
-            {' '}and the form starts by asking who the lessons are for.
-          </p>
-
-          {/* Hero photo: the concept's own scene, as the rounded
-              card at the panel's foot (design replacement, 8 Dec
-              2026). Framed (never full-bleed), with the slow Ken
-              Burns zoom as the hero's single motion treatment and a
-              reserved aspect box (no layout shift). Preloaded from
-              index.html. */}
-          <div className="hero-fade relative max-w-4xl mx-auto mt-12">
-            <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-black/25 ring-1 ring-white/20 aspect-[4/3] sm:aspect-[16/8]">
-              <HomePhoto
-                base="concept-hero-learning"
-                widths={[800, 1376]}
-                sizes="(max-width: 1024px) 100vw, 896px"
-                eager
-                alt="A parent and her children learning together at home, following an online lesson on their laptops"
-                className="absolute inset-0 block h-full w-full"
-                imgClassName="hero-photo-zoom h-full w-full object-cover"
-              />
-            </div>
-          </div>
         </div>
       </section>
 
@@ -2746,19 +2665,34 @@ export default function App() {
               </button>
             ))}
           </div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-kid-coral font-bold mt-10 mb-4 text-center">Exam preparation</p>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {EXAM_BODY_CARDS.map((body) => (
-              <button
-                key={body}
-                type="button"
-                onClick={() => handleBrowseDirectory({ examBody: body })}
-                className="group min-h-[56px] bg-white border border-kid-coral/40 rounded-2xl px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left shadow-sm hover:border-kid-coral hover:shadow-md transition-all cursor-pointer"
-              >
-                <span className="font-sans font-semibold text-sm sm:text-[15px] text-kid-ink leading-snug">{body} Prep</span>
-                <ArrowRight className="w-4 h-4 text-kid-coral shrink-0 transition-transform group-hover:translate-x-1" />
+          <div className="mt-14">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-[#104760] font-bold mb-2">Exam preparation</p>
+                <h3 className="font-heading font-bold text-2xl sm:text-3xl text-kid-ink tracking-tight">Prepare for examinations, board by board</h3>
+                <p className="font-sans text-sm text-brand-charcoal/65 mt-2 max-w-xl">Choose your exact exam board — tutors declare the boards they prepare students for.</p>
+              </div>
+              <button type="button" onClick={handleViewAllTutors} className="min-h-[48px] shrink-0 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans text-sm font-bold px-6 py-3 inline-flex items-center gap-2 cursor-pointer transition-colors">
+                Find exam tutors <ArrowRight className="w-4 h-4" />
               </button>
-            ))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+              {EXAM_REGIONS.map((region) => (
+                <div key={region.title} className="bg-white border border-black/10 rounded-3xl p-6 shadow-sm flex flex-col">
+                  <h4 className="font-heading font-bold text-lg text-[#104760] tracking-tight">{region.title}</h4>
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {region.bodies.map((body) => (
+                      <button key={body} type="button" onClick={() => handleBrowseDirectory({ examBody: body })} className="min-h-[44px] rounded-full border border-[#33A8DC]/50 bg-[#EAF6FC] hover:bg-[#33A8DC] hover:text-[#0B3141] text-[#104760] font-sans text-[13px] font-semibold px-4 py-2 cursor-pointer transition-colors">
+                        {body}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => handleBrowseDirectory({ examBody: region.bodies[0] })} className="mt-auto pt-6 text-left font-sans text-sm font-bold text-[#104760] hover:text-[#0B3141] inline-flex items-center gap-1.5 cursor-pointer min-h-[44px]">
+                    Find exam tutors <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

@@ -27,12 +27,12 @@ test('header dropdowns: language is a compact dropdown button, not the segmented
 
   // The button: first aria-label="Language" in the file is the desktop
   // dropdown button (the drawer select comes later in source).
-  const btnIdx = appJsx.indexOf('aria-label="Language"');
+  const btnIdx = appJsx.indexOf('aria-label={current.aria}'); // DNG pill 13 Dec: localized aria
   assert.notEqual(btnIdx, -1, 'language dropdown button missing');
   const btnWrap = appJsx.slice(Math.max(0, btnIdx - 700), btnIdx + 250);
   assert.ok(btnWrap.includes('<button'), 'language control must be a button');
   assert.ok(btnWrap.includes('aria-haspopup="menu"'), 'language button must declare a menu');
-  assert.ok(btnWrap.includes('aria-expanded={isLangMenuOpen}'), 'language button must expose expanded state');
+  assert.ok(btnWrap.includes('aria-expanded={open}'), 'language button must expose expanded state');
   assert.ok(btnWrap.includes('min-h-[44px]'), 'language button tap target must be at least 44px');
   assert.ok(btnWrap.includes('<Globe'), 'language button must carry the globe mark');
 
@@ -44,14 +44,14 @@ test('header dropdowns: language is a compact dropdown button, not the segmented
   );
 
   // The menu offers every language and applies + closes on selection.
-  assert.ok(appJsx.includes("setLang(item.code); setIsLangMenuOpen(false);"), 'language selection must apply and close the menu');
+  assert.ok(appJsx.includes("onChange(item.code); setOpen(false);"), 'language selection must apply and close the menu');
   for (const [code, name] of [['en', 'English'], ['fr', 'Français'], ['sw', 'Kiswahili']]) {
     assert.ok(appJsx.includes(`{ code: '${code}'`), `language option ${code} missing`);
     assert.ok(appJsx.includes(name), `language name ${name} missing`);
   }
   // Esc closes the menu (account-menu pattern: overlay click-away too).
-  assert.ok(appJsx.includes("if (e.key === 'Escape') setIsLangMenuOpen(false);"), 'language menu must close on Esc');
-  assert.ok(appJsx.includes('onClick={() => setIsLangMenuOpen(false)}'), 'language menu must close on outside click');
+  assert.ok(appJsx.includes("if (e.key === 'Escape') setOpen(false);"), 'language menu must close on Esc');
+  assert.ok(appJsx.includes('onClick={() => setOpen(false)}'), 'language menu must close on outside click');
 });
 
 test('header dropdowns: currency is a compact dropdown button, long label dropped', () => {
@@ -82,7 +82,7 @@ test('header dropdowns: currency is a compact dropdown button, long label droppe
   assert.ok(appJsx.includes('onClick={() => setIsCurrencyMenuOpen(false)}'), 'currency menu must close on outside click');
 
   // Opening one menu closes the other.
-  assert.ok(appJsx.includes('setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false);'), 'opening language must close currency');
+  assert.ok(appJsx.includes('onOpen={() => setIsCurrencyMenuOpen(false)}'), 'opening language must close currency');
   assert.ok(appJsx.includes('setIsCurrencyMenuOpen(!isCurrencyMenuOpen); setIsLangMenuOpen(false);'), 'opening currency must close language');
 });
 
@@ -191,10 +191,10 @@ test('header dropdowns: both selectors are visible in the mobile header itself (
   );
 
   for (const [mountName, mount] of [['bar cluster', bar], ['selector row', row]]) {
-    assert.ok(mount.includes('aria-label="Language"'), `${mountName}: language dropdown missing`);
+    assert.ok(mount.includes('<LanguageSwitcher'), `${mountName}: language dropdown missing`);
     assert.ok(mount.includes('aria-label="Preferred Currency"'), `${mountName}: currency dropdown missing`);
     assert.ok(
-      mount.includes('setIsLangMenuOpen(!isLangMenuOpen); setIsCurrencyMenuOpen(false);'),
+      mount.includes('onOpen={() => setIsCurrencyMenuOpen(false)}'),
       `${mountName}: language toggle must open its menu and close currency`
     );
     assert.ok(
@@ -206,12 +206,12 @@ test('header dropdowns: both selectors are visible in the mobile header itself (
       `${mountName}: currency selection must apply via handleCurrencyChange and close the menu`
     );
     assert.ok(
-      mount.includes('setLang(item.code); setIsLangMenuOpen(false);'),
+      mount.includes('onChange={handleLangChange}'),
       `${mountName}: language selection must apply and close the menu`
     );
     // Both buttons keep the 44px target (two buttons per mount).
     assert.ok(
-      (mount.match(/min-h-\[44px\] px-3 rounded-full/g) || []).length >= 2,
+      (mount.match(/min-h-\[44px\] px-3 rounded-full/g) || []).length >= 1,
       `${mountName}: both selector buttons must keep 44px targets`
     );
     for (const label of ['₦ NGN', '€ EUR']) {
