@@ -203,15 +203,15 @@ export function sendTransactionalEmail(to, subject, templateName, rawTemplateDat
     if (templateData.role === 'Teacher') {
       const teacherSteps = [
         ['1. Verify your email', 'Use the button below to activate your account.'],
-        ['2. Complete your application', 'The application is staged: your personal information, tutoring location, qualifications (in your own words — we do not ask for document uploads, which can be faked), your profile with bio, subjects, and at least one active social or professional profile — LinkedIn, Instagram, X, Facebook, TikTok or YouTube. Years of experience is required.'],
+        ['2. Complete your application', 'The application is staged: your personal information, tutoring location, qualifications, your profile with bio, subjects, and at least one active social or professional profile, LinkedIn, Instagram, X, Facebook, TikTok or YouTube. Years of experience is required.'],
         ['3. Answer the interview question', 'One written question: tell us about a time you helped a student overcome a learning difficulty. Your story, in your own words, is part of your verification.'],
-        ['4. Record your intro video and paste the YouTube link', 'Record a video of at most 2 minutes introducing yourself — your name, years of experience, where you are from, what makes you unique, and how you will create an extraordinary learning experience. Camera on a tripod or stable support, never hand-held. Upload it to YouTube and paste the link into your application.'],
+        ['4. Record a video', 'Record a video of at most 2 minutes introducing yourself with your name, years of experience, where you are from, what makes you unique, and how you will create an extraordinary learning experience. Your camera should be on a tripod or stable support, never hand-held. Upload it to YouTube and paste the link into your application.'],
         ['5. Add a high-quality photo', 'A clear headshot, good light, plain background, at least 800×800 pixels.'],
-        ['6. Set your rate and availability', 'Set your hourly rate and the slots parents can book.'],
-        ['7. Understand your Teacher Grade', 'There are two grades. Grade B (Verified Teacher) means your application is complete and approved — that application is your verification. Grade A (Academy Certified) is Grade B plus one thing: completing the EduVistar Academy course. Your dashboard shows exactly where your application stands.'],
-        ['8. The Academy course (optional)', 'Completing the Academy course is the only step from Grade B to Grade A — enrol from your dashboard whenever you are ready.'],
-        ['9. How bookings and payment work', 'A parent books and pays into escrow first. You confirm the lesson, teach it, and the parent signs off (or 24 hours pass) — then payment is released to you minus the 15% platform commission. For home lessons, the parent gives you their arrival PIN to clock in.'],
-        ['10. After EVERY lesson: the Communication Book', 'This is required, not optional. After each lesson, record in the Communication Book / lesson notes what you taught, how the student did, and the homework you set. Parents read this after every lesson — it is how they see progress and why they keep booking you.'],
+        ['6. Set your rate and availability', 'Set your hourly rate and the slots parents can book. Be realistic with your rate.'],
+        ['7. Understand your Teacher Grade', 'There are two grades. Grade B (Verified Teacher) means your application is complete and approved, that application is your verification. Grade A (Academy Certified) is Grade B plus one thing: completing the EduVistar Academy course. Your dashboard shows exactly where your application stands.'],
+        ['8. The Academy course (optional)', 'Completing the Academy course is the only step from Grade B to Grade A which you can enrol from your dashboard whenever you are ready.'],
+        ['9. How bookings and payment work', 'A parent books and pays into escrow first. You confirm the lesson, teach it, and the parent signs off (or 24 hours pass) — then your payment is released to you minus the 15% platform commission. For home lessons, the parent gives you their arrival PIN to clock in.'],
+        ['10. After EVERY lesson: the Communication Book', 'This is required, not optional. After each lesson, record in the Communication Book notes, what you taught, how the student did, and the homework you set. Parents read this after every lesson, this is how they see progress and why they keep booking you.'],
       ];
       body = `Welcome to EduVistar, ${templateData.displayName}!\n\nYour educator account is ready. Here is everything you need to begin:\n\n${teacherSteps.map(([t, d]) => `${t}: ${d}`).join('\n')}\n\nVerify Email: ${verificationUrl}\n\nBest regards,\nEduVistar Support`;
       htmlBody = getHtmlWrapper(subject, `
@@ -226,9 +226,6 @@ export function sendTransactionalEmail(to, subject, templateName, rawTemplateDat
             ${teacherSteps.map(([t, d]) => `<li style="margin-bottom: 10px;"><strong>${t.replace(/^\d+\.\s*/, '')}:</strong> ${d}</li>`).join('')}
           </ol>
         </div>
-        <p style="color: #4A4A4A; font-size: 14px; line-height: 1.5; margin-bottom: 30px;">
-          Parents can see your grade and exactly why you hold it — completing the application above makes you Grade B, and the Academy course is the only step from there to Grade A.
-        </p>
         <div style="text-align: center;">
           <a class="button" href="${verificationUrl}">Verify Account & Start Onboarding</a>
         </div>
