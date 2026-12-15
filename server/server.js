@@ -1731,17 +1731,21 @@ function cleanStringArray(value, maxItems = 30, maxLen = 80) {
   if (!Array.isArray(value)) return null;
   return [...new Set(value.filter(v => typeof v === 'string').map(v => v.trim().slice(0, maxLen)).filter(Boolean))].slice(0, maxItems);
 }
-const SOCIAL_LINK_KEYS = ['linkedin', 'instagram', 'x', 'facebook', 'tiktok', 'youtube'];
+// Any platform/handle (Emmanuel, 15 Dec 2026): keys are free-form platform
+// names, values may be https/http URLs, scheme-less domains
+// (facebook.com/name — previously dropped silently, only https:// survived),
+// or plain handles. Script-bearing schemes and markup never store.
 function cleanSocialLinks(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const out = {};
-  for (const key of SOCIAL_LINK_KEYS) {
-    const v = value[key];
-    if (typeof v === 'string' && v.trim()) {
-      const trimmed = v.trim().slice(0, 300);
-      // Handles (@name) and https URLs only — never javascript:/data:.
-      if (/^(https:\/\/|@?[A-Za-z0-9._-]+$)/.test(trimmed)) out[key] = trimmed;
-    }
+  for (const [key, v] of Object.entries(value).slice(0, 12)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,30}$/.test(key)) continue;
+    if (typeof v !== 'string' || !v.trim()) continue;
+    const trimmed = v.trim().slice(0, 300);
+    if (/[<>]/.test(trimmed)) continue;
+    if (/^(javascript|data|blob|vbscript|file|ftp):/i.test(trimmed)) continue;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) && !/^https?:\/\//i.test(trimmed)) continue;
+    out[key] = trimmed;
   }
   return out;
 }

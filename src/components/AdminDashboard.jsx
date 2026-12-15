@@ -58,7 +58,7 @@ import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import ReconciliationPanel from './ReconciliationPanel';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
-import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
+import { normaliseSocialLinks, SOCIAL_NETWORKS, socialLinkHref } from '../utils/socialLinks';
 import { buildWhatsAppLink } from '../utils/whatsappLink';
 import { MAX_BIO_CHARS, bioLength, isBioWithinMax, bioTooLongMessage } from '../utils/bioRule';
 
@@ -3886,11 +3886,15 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                               <span className="font-mono text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">None provided — at least one is required</span>
                             ) : (
                               <div className="flex flex-wrap gap-2">
-                                {Object.entries(normaliseSocialLinks(selectedApp)).map(([key, url]) => (
-                                  <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-concept-green font-bold hover:underline">
-                                    {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
-                                  </a>
-                                ))}
+                                {Object.entries(normaliseSocialLinks(selectedApp)).map(([key, url]) => {
+                                  const href = socialLinkHref(url);
+                                  const label = `${SOCIAL_NETWORKS.find(n => n.key === key)?.label || key}: ${url}`;
+                                  return href ? (
+                                    <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-concept-green font-bold hover:underline">{label} ↗</a>
+                                  ) : (
+                                    <span key={key} className="font-mono text-[11px] text-concept-green font-bold hover:underline">{label}</span>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>

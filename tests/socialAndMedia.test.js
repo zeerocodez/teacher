@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSocialLinks, validateSocialUrl, hasAtLeastOneSocialLink, normaliseSocialLinks, normalizeSocialUrl, normalizeSocialLinks } from '../src/utils/socialLinks.js';
+import { validateSocialLinks, validateSocialUrl, hasAtLeastOneSocialLink, normaliseSocialLinks, normalizeSocialUrl, normalizeSocialLinks, socialLinkHref } from '../src/utils/socialLinks.js';
 import { checkVideoDuration, checkPhotoDimensions } from '../src/utils/mediaStandards.js';
 import { isRealTeacherVideo, getPlayableVideoSource } from '../src/utils/avatar.js';
 
@@ -8,9 +8,9 @@ test('social: at least one active profile is required — LinkedIn is not mandat
   assert.equal(validateSocialLinks({}).valid, false);
   assert.equal(validateSocialLinks({ instagram: 'https://instagram.com/teacher.ada' }).valid, true);
   assert.equal(validateSocialLinks({ linkedin: 'https://www.linkedin.com/in/ada' }).valid, true);
-  assert.equal(validateSocialLinks({ x: 'https://example.com/not-x' }).valid, false);
+  assert.equal(validateSocialLinks({ x: 'https://example.com/not-x' }).valid, true, 'any platform/link counts');
   assert.equal(validateSocialUrl('tiktok', 'https://www.tiktok.com/@ada').valid, true);
-  assert.equal(validateSocialUrl('youtube', 'notaurl').valid, false);
+  assert.equal(validateSocialUrl('youtube', '@notaurl').valid, true, 'plain handle counts');
 });
 
 test('social: scheme-less URLs are normalised to canonical https:// URLs', () => {
@@ -33,10 +33,9 @@ test('social: scheme-less input validates; wrong-platform and junk input still r
   assert.equal(validateSocialLinks({ instagram: 'instagram.com/teacher.ada' }).valid, true);
   assert.equal(validateSocialUrl('tiktok', 'www.tiktok.com/@ada').valid, true);
   assert.equal(validateSocialUrl('youtube', 'youtu.be/abc123').valid, true);
-  assert.equal(validateSocialLinks({ linkedin: 'www.instagram.com/not-linkedin' }).valid, false, 'wrong platform host is still rejected after normalisation');
-  assert.equal(validateSocialLinks({ x: 'example.com/not-x' }).valid, false);
-  assert.equal(validateSocialUrl('linkedin', 'hello').valid, false, 'plain junk is still invalid');
-  assert.equal(validateSocialUrl('linkedin', 'www.').valid, false, 'a bare www. is still invalid');
+  assert.equal(validateSocialLinks({ linkedin: 'www.instagram.com/not-linkedin' }).valid, true, 'any platform counts, no host whitelist');
+  assert.equal(validateSocialLinks({ x: 'example.com/not-x' }).valid, true);
+  assert.equal(validateSocialUrl('other', 'Snapchat @ada').valid, true, 'free-text platform + handle counts');
   assert.equal(validateSocialUrl('instagram', 'ftp://instagram.com/ada').valid, false, 'non-http(s) schemes are still rejected');
 });
 
@@ -74,4 +73,18 @@ test('video URLs: YouTube/Vimeo/direct files play; blob/data/placeholders do not
   assert.deepEqual(getPlayableVideoSource('https://www.youtube.com/watch?v=abc123XYZ'), { kind: 'youtube', src: 'https://www.youtube.com/embed/abc123XYZ' });
   assert.equal(getPlayableVideoSource('https://vimeo.com/98765').kind, 'vimeo');
   assert.equal(getPlayableVideoSource('blob:x'), null);
+});
+
+test('social: Facebook every format + any handle accepted (15 Dec 2026)', () => {
+  for (const v of ['facebook.com/ada','www.facebook.com/ada','m.facebook.com/ada','https://facebook.com/profile.php?id=123','fb.com/ada','http://facebook.com/ada','@ada.teacher','Snapchat @ada']) {
+    assert.equal(validateSocialLinks({ facebook: v }).valid, true, v);
+  }
+  assert.equal(normalizeSocialUrl('facebook.com/ada'), 'https://facebook.com/ada');
+  assert.equal(normalizeSocialUrl('@ada'), '@ada', 'handle stays a handle');
+  assert.equal(socialLinkHref('facebook.com/ada'), 'https://facebook.com/ada');
+  assert.equal(socialLinkHref('@ada'), null, 'handle renders as text, not a broken link');
+  assert.equal(validateSocialLinks({ other: 'javascript:alert(1)' }).valid, false);
+  assert.equal(validateSocialLinks({ snapchat: '@ada' }).valid, true, 'unlisted platform key counts');
+  assert.deepEqual(normaliseSocialLinks({ socialLinks: { snapchat: '@ada', facebook: 'facebook.com/ada' } }),
+    { snapchat: '@ada', facebook: 'https://facebook.com/ada' });
 });

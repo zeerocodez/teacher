@@ -1,5 +1,6 @@
-// Social / professional profiles: at least ONE active profile is required.
-// LinkedIn is one option — Instagram, X, Facebook, TikTok and YouTube count too.
+// Social / professional profiles: at least ONE active profile is required,
+// on ANY platform (Emmanuel, 15 Dec 2026: "let them choose any social media
+// handle"). A full URL, a scheme-less domain, or a plain handle all count.
 export const SOCIAL_NETWORKS = [
   { key: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com'] },
   { key: 'instagram', label: 'Instagram', hosts: ['instagram.com'] },
@@ -7,6 +8,7 @@ export const SOCIAL_NETWORKS = [
   { key: 'facebook', label: 'Facebook', hosts: ['facebook.com', 'fb.com'] },
   { key: 'tiktok', label: 'TikTok', hosts: ['tiktok.com'] },
   { key: 'youtube', label: 'YouTube', hosts: ['youtube.com', 'youtu.be'] },
+  { key: 'other', label: 'Other platform', hosts: [] },
 ];
 
 // Canonicalise a user-typed social URL. Teachers routinely type
@@ -22,7 +24,10 @@ export function normalizeSocialUrl(url) {
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  // Domain-like input (facebook.com/name, www.x.com/a, fb.com/a) is a link.
+  if (/^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(\/|$)/.test(trimmed)) return `https://${trimmed}`;
+  // Anything else is a handle / free text ("@ada", "Snapchat: ada") — kept as typed.
+  return trimmed;
 }
 
 // Normalise every present value in a { linkedin, instagram, … } map.
@@ -36,14 +41,30 @@ export function normalizeSocialLinks(links) {
 
 export function validateSocialUrl(networkKey, url) {
   if (!url || typeof url !== 'string' || !url.trim()) return { valid: false, error: 'URL is empty.' };
-  let parsed;
-  try { parsed = new URL(normalizeSocialUrl(url)); } catch { return { valid: false, error: 'That does not look like a valid web address.' }; }
-  if (!/^https?:$/.test(parsed.protocol)) return { valid: false, error: 'URL must start with http:// or https://' };
-  const net = SOCIAL_NETWORKS.find(n => n.key === networkKey);
-  if (net && !net.hosts.some(h => parsed.hostname === h || parsed.hostname.endsWith('.' + h))) {
-    return { valid: false, error: `That link does not look like a ${net.label} profile.` };
+  const trimmed = url.trim();
+  if (trimmed.length < 2) return { valid: false, error: 'That handle is too short.' };
+  if (/[<>]/.test(trimmed)) return { valid: false, error: 'That does not look like a handle or profile link.' };
+  // Script-bearing / non-web schemes are never a social profile.
+  if (/^(javascript|data|blob|vbscript|file|ftp):/i.test(trimmed)) {
+    return { valid: false, error: 'Paste a profile link or handle, e.g. facebook.com/yourname or @yourname.' };
   }
+  // If it carries a scheme it must be http(s) and parse.
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    let parsed;
+    try { parsed = new URL(trimmed); } catch { return { valid: false, error: 'That does not look like a valid web address.' }; }
+    if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname.includes('.')) {
+      return { valid: false, error: 'That does not look like a valid profile link.' };
+    }
+  }
+  // Any platform, any handle: no host whitelist (15 Dec 2026).
   return { valid: true };
+}
+
+// Safe href for display: links link out; plain handles render as text (null).
+export function socialLinkHref(value) {
+  if (!value || typeof value !== 'string') return null;
+  const normalized = normalizeSocialUrl(value);
+  return /^https?:\/\//i.test(normalized) ? normalized : null;
 }
 
 // Normalise whatever the form/record holds into { linkedin, instagram, x, facebook, tiktok, youtube }
@@ -51,9 +72,11 @@ export function validateSocialUrl(networkKey, url) {
 export function normaliseSocialLinks(record) {
   const links = {};
   const src = (record && typeof record.socialLinks === 'object' && record.socialLinks) || {};
-  for (const n of SOCIAL_NETWORKS) {
-    const v = src[n.key] || (n.key === 'linkedin' ? record?.linkedin : '') || '';
-    if (typeof v === 'string' && v.trim()) links[n.key] = v.trim();
+  for (const [key, v] of Object.entries(src)) {
+    if (typeof v === 'string' && v.trim()) links[key] = normalizeSocialUrl(v);
+  }
+  if (!links.linkedin && typeof record?.linkedin === 'string' && record.linkedin.trim()) {
+    links.linkedin = normalizeSocialUrl(record.linkedin);
   }
   return links;
 }
@@ -64,7 +87,7 @@ export function hasAtLeastOneSocialLink(record) {
 
 export function validateSocialLinks(links) {
   const entries = Object.entries(links || {}).filter(([, v]) => v && String(v).trim());
-  if (entries.length === 0) return { valid: false, error: 'Add at least one active social or professional profile (LinkedIn, Instagram, X, Facebook, TikTok or YouTube).' };
+  if (entries.length === 0) return { valid: false, error: 'Add at least one social media handle or profile link — any platform counts.' };
   for (const [key, url] of entries) {
     const r = validateSocialUrl(key, url);
     if (!r.valid) return { valid: false, error: `${key}: ${r.error}` };

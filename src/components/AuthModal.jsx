@@ -1238,14 +1238,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <div>
-                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Social / Professional Profiles — at least ONE is required</label>
-                <p className="text-[10px] text-brand-charcoal/50 mb-2">Add any active profiles you have. LinkedIn is welcome but not mandatory — Instagram, X, Facebook, TikTok or YouTube count too. Our vetting team checks that the profile is active and really yours.</p>
+                <label className="font-heading font-bold text-sm normal-case tracking-normal text-[#111418] block mb-1.5">Social Media — choose any platform, at least ONE handle is required</label>
+                <p className="text-[10px] text-brand-charcoal/50 mb-2">Any platform counts — LinkedIn, Facebook, Instagram, X, TikTok, YouTube or any other. Paste a profile link (facebook.com/yourname works, no https needed) or just your @handle. Our vetting team checks that the profile is active and really yours.</p>
                 <div className="space-y-2">
                   <div className="relative flex items-center">
                     <Linkedin className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                     <input
-                      type="url"
-                      placeholder="LinkedIn — https://linkedin.com/in/yourname (optional)"
+                      type="text" inputMode="url" autoCapitalize="none" autoCorrect="off"
+                      placeholder="LinkedIn — linkedin.com/in/yourname or @yourname (optional)"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
                       className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"
@@ -1254,8 +1254,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                   {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
                     <input
                       key={n.key}
-                      type="url"
-                      placeholder={`${n.label} profile URL (optional)`}
+                      type="text" inputMode="url" autoCapitalize="none" autoCorrect="off"
+                      placeholder={n.key === 'other' ? 'Any other platform — e.g. Snapchat @yourname or profile link (optional)' : `${n.label} — profile link or @handle (optional)`}
                       value={socialLinks[n.key] || ''}
                       onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
                       className="w-full bg-[#EEF4F8] border border-transparent rounded-xl px-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm font-mono text-xs"

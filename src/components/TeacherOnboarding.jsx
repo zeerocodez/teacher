@@ -1016,24 +1016,24 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Social / Professional Profiles (optional)</label>
-                  <p className="text-[10px] text-concept-ink/50 mb-2">LinkedIn, Instagram, X, Facebook, TikTok or YouTube — add any you have; none is required.</p>
+                  <label className={labelClass}>Social Media — any platform, at least ONE handle</label>
+                  <p className="text-[10px] text-concept-ink/50 mb-2">Any platform counts. Paste a profile link (facebook.com/yourname works, no https needed) or just your @handle.</p>
                   <div className="space-y-2">
                     <input
-                      type="url"
+                      type="text" inputMode="url" autoCapitalize="none" autoCorrect="off"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
                       className={inputClass}
-                      placeholder="LinkedIn — https://linkedin.com/in/username (optional)"
+                      placeholder="LinkedIn — linkedin.com/in/username or @username (optional)"
                     />
                     {SOCIAL_NETWORKS.filter(n => n.key !== 'linkedin').map(n => (
                       <input
                         key={n.key}
-                        type="url"
+                        type="text" inputMode="url" autoCapitalize="none" autoCorrect="off"
                         value={socialLinks[n.key] || ''}
                         onChange={(e) => setSocialLinks(prev => ({ ...prev, [n.key]: e.target.value }))}
                         className={inputClass}
-                        placeholder={`${n.label} profile URL (optional)`}
+                        placeholder={n.key === 'other' ? 'Any other platform — e.g. Snapchat @yourname or profile link (optional)' : `${n.label} — profile link or @handle (optional)`}
                       />
                     ))}
                   </div>

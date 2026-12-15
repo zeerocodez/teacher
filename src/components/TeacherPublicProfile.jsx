@@ -29,7 +29,7 @@ import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../util
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import PublicRateCard from './PublicRateCard';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
-import { normaliseSocialLinks, SOCIAL_NETWORKS } from '../utils/socialLinks';
+import { normaliseSocialLinks, SOCIAL_NETWORKS, socialLinkHref } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -857,11 +857,15 @@ export default function TeacherPublicProfile({
           <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher links">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Active profiles:</span>
-              {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => (
-                <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-concept-green hover:underline">
-                  {SOCIAL_NETWORKS.find(n => n.key === key)?.label || key} ↗
-                </a>
-              ))}
+              {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => {
+                const href = socialLinkHref(url);
+                const label = `${SOCIAL_NETWORKS.find(n => n.key === key)?.label || key}: ${url}`;
+                return href ? (
+                  <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-concept-green hover:underline">{label} ↗</a>
+                ) : (
+                  <span key={key} className="font-sans text-[11px] font-bold text-concept-green hover:underline">{label}</span>
+                );
+              })}
             </div>
           </section>
         )}
