@@ -141,6 +141,8 @@ export function onboardingStateFromTeacher(teacher, currentUser) {
     subjectQualifications: (t.subjectQualifications && typeof t.subjectQualifications === 'object' && !Array.isArray(t.subjectQualifications)) ? { ...t.subjectQualifications } : {},
     examBodies: Array.isArray(t.examBodies) ? [...t.examBodies] : [],
     interviewAnswer: str(t.interviewAnswer),
+    tutorQuestionAnswers: (t.tutorQuestionAnswers && typeof t.tutorQuestionAnswers === 'object' && !Array.isArray(t.tutorQuestionAnswers)) ? { ...t.tutorQuestionAnswers } : {},
+    createdAt: str(t.createdAt),
     introVideoYoutubeUrl: str(t.introVideoYoutubeUrl),
     // The direct-upload alternative (7 Dec 2026): the hosted file URL
     // and its capture-measured duration, prefilled like the link so a
@@ -238,6 +240,10 @@ export function buildOnboardPayload(form, persisted) {
       : (p.subjectQualifications || {}),
     examBodies: Array.isArray(f.examBodies) && f.examBodies.length > 0 ? f.examBodies : (Array.isArray(p.examBodies) ? p.examBodies : []),
     interviewAnswer: keepStr(f.interviewAnswer, p.interviewAnswer),
+    tutorQuestionAnswers: {
+      ...((p.tutorQuestionAnswers && typeof p.tutorQuestionAnswers === 'object') ? p.tutorQuestionAnswers : {}),
+      ...Object.fromEntries(Object.entries((f.tutorQuestionAnswers && typeof f.tutorQuestionAnswers === 'object') ? f.tutorQuestionAnswers : {}).filter(([, v]) => typeof v === 'string' && v.trim())),
+    },
     introVideoYoutubeUrl: keepStr(f.introVideoYoutubeUrl, p.introVideoYoutubeUrl),
     // The direct-upload alternative (7 Dec 2026): the form's upload
     // wins; a blank form keeps the persisted upload AND its measured

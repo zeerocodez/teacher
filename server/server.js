@@ -74,7 +74,7 @@ import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, injectPageMeta
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
-import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
+import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeTutorQuestionAnswers, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { isPubliclyListable, isOwnerTestTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
 import { planPayoutRecovery, executePayoutRecovery, createPayoutPaystackClient } from './lib/payoutRecovery.js';
@@ -1808,6 +1808,7 @@ function sanitizePublicTeacher(t, extra = {}) {
     // (applicationStages / registrationComplete) instead, never the
     // raw text.
     interviewAnswer,
+    tutorQuestionAnswers,
     subjectQualifications,
     // Rename bookkeeping (share kit): previous usernames stay reserved and
     // keep resolving server-side, but the alias list itself is not public
@@ -3252,7 +3253,7 @@ app.post('/api/teachers/optimize-bio', authenticateToken, aiRateLimiter, require
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl } = req.body;
+  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl } = req.body;
   // The application (5 Dec 2026): a submitted intro-video link must be
   // a playable YouTube URL — refused at capture, never stored.
   const profileYouTubeUrl = typeof introVideoYoutubeUrl === 'string' ? introVideoYoutubeUrl.trim() : '';
@@ -3339,6 +3340,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
       subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? {},
       examBodies: sanitizeExamBodies(examBodies) ?? [],
       interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? '',
+      tutorQuestionAnswers: sanitizeTutorQuestionAnswers(tutorQuestionAnswers) ?? {},
       introVideoYoutubeUrl: profileYouTubeUrl,
       videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : ''),
       classroomLink: classroomLink !== undefined ? classroomLink : '',
@@ -3416,6 +3418,7 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? teacher.subjectQualifications,
     examBodies: sanitizeExamBodies(examBodies) ?? teacher.examBodies,
     interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? teacher.interviewAnswer,
+    tutorQuestionAnswers: sanitizeTutorQuestionAnswers(tutorQuestionAnswers) ?? (teacher.tutorQuestionAnswers || {}),
     introVideoYoutubeUrl: profileYouTubeUrl || teacher.introVideoYoutubeUrl || "",
     videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl),
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
@@ -3480,7 +3483,7 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds } = req.body;
+  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds } = req.body;
   // The application (5 Dec 2026 verification model): the intro video
   // is submitted as a YouTube link. A provided link that is not a
   // playable YouTube URL is refused at capture — never stored — with
@@ -3703,6 +3706,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     subjectQualifications: sanitizeSubjectQualifications(subjectQualifications) ?? (teacher.subjectQualifications || {}),
     examBodies: sanitizeExamBodies(examBodies) ?? (teacher.examBodies || []),
     interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? (teacher.interviewAnswer || ""),
+    tutorQuestionAnswers: sanitizeTutorQuestionAnswers(tutorQuestionAnswers) ?? (teacher.tutorQuestionAnswers || {}),
     // The YouTube intro link: a submitted valid link replaces; blank
     // keeps the one on record. The playable profile video mirrors the
     // application video after this save, so the public profile plays

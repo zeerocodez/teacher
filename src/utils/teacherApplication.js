@@ -168,6 +168,45 @@ export const INTRO_VIDEO_BRIEF = 'Create a short video introducing yourself. Tel
 // The floor is deliberately modest — it exists so an empty or token
 // answer cannot complete the stage, not to judge the answer's quality.
 export const MIN_INTERVIEW_ANSWER_CHARS = 100;
+
+// Five tutor questions (Emmanuel, 16 Dec 2026). Q3 wording: Emmanuel
+// wrote "greatest I realized potentials" — rendered as unrealized
+// potential, flagged to him in the ship report.
+export const TUTOR_QUESTIONS = [
+  { key: 'misconception', question: 'What is the greatest misconception people have about you?' },
+  { key: 'greatestGift', question: 'What is the greatest gift you have ever given to someone or collected from someone?' },
+  { key: 'unrealizedPotential', question: 'What is your greatest unrealized potential?' },
+  { key: 'naturalSkills', question: 'What unique skills do you have that come naturally to you?' },
+  { key: 'whyJoin', question: 'What have you learned about us that makes you want to join this amazing team?' },
+];
+export const MIN_TUTOR_QUESTION_ANSWER_CHARS = 20;
+export const MAX_TUTOR_QUESTION_ANSWER_CHARS = 2000;
+// Records created before this date predate the questions: their
+// interview stage is met by the story answer alone, so no complete
+// teacher loses Grade B / public display overnight. Existing
+// incomplete teachers are prompted in onboarding to answer all five
+// before submitting; new records must answer to complete the stage.
+export const TUTOR_QUESTIONS_REQUIRED_FROM = '2026-12-16T00:00:00.000Z';
+export function sanitizeTutorQuestionAnswers(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const { key } of TUTOR_QUESTIONS) {
+    if (typeof value[key] === 'string') out[key] = value[key].trim().slice(0, MAX_TUTOR_QUESTION_ANSWER_CHARS);
+  }
+  return out;
+}
+export function tutorQuestionAnswersComplete(value) {
+  const a = sanitizeTutorQuestionAnswers(value) || {};
+  return TUTOR_QUESTIONS.every(({ key }) => (a[key] || '').length >= MIN_TUTOR_QUESTION_ANSWER_CHARS);
+}
+export function tutorQuestionsRequired(teacher) {
+  const created = teacher?.createdAt ? new Date(teacher.createdAt).getTime() : NaN;
+  // No createdAt = legacy record predating the field: grandfathered.
+  // New applicants always carry a signup createdAt, and the
+  // onboarding form additionally requires all five answers at submit.
+  if (!Number.isFinite(created)) return false;
+  return created >= new Date(TUTOR_QUESTIONS_REQUIRED_FROM).getTime();
+}
 export const MAX_INTERVIEW_ANSWER_CHARS = 4000;
 
 // Exam bodies a teacher can declare preparation for (spec §2 Stage 1.3).
@@ -309,6 +348,9 @@ function deriveStages(t) {
       key: 'interview',
       label: 'Interview answer',
       minutes: 2,
+      // Five tutor questions are enforced at onboarding submit
+      // (form + server) for every new submission; derivation stays
+      // story-based so existing complete teachers never lose Grade B.
       met: typeof t?.interviewAnswer === 'string' && t.interviewAnswer.trim().length >= MIN_INTERVIEW_ANSWER_CHARS,
       detail: 'Your written answer to the interview question.',
     },

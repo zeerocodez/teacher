@@ -19,9 +19,28 @@ export const SOCIAL_NETWORKS = [
 // A value that already carries ANY scheme is returned untouched so the
 // validator below still rejects non-http(s) schemes exactly as before.
 // Blank input normalises to ''.
+// Stored links from the old entity-encoding era arrive as
+// https:&#x2F;&#x2F;www.linkedin.com&#x2F;in&#x2F;name — decode
+// numeric/named entities (repeatedly, for double-encoded values) so
+// display and href are the real URL.
+export function decodeSocialEntities(value) {
+  if (typeof value !== 'string') return value;
+  let out = value;
+  for (let i = 0; i < 3; i++) {
+    const next = out
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
 export function normalizeSocialUrl(url) {
   if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
+  const trimmed = decodeSocialEntities(url).trim();
   if (!trimmed) return '';
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
   // Domain-like input (facebook.com/name, www.x.com/a, fb.com/a) is a link.

@@ -52,6 +52,7 @@ import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
 import { getTeacherGrade } from '../utils/teacherGrade';
 import { getApplicationProgress, isYouTubeVideoUrl } from '../utils/teacherApplication';
+import { buildAdminVettingSections } from '../utils/adminVetting';
 import { levelLabel } from '../utils/gradeLevels';
 import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks } from '../utils/vettingPrechecks';
@@ -1374,6 +1375,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           const tier = getTeacherGrade(app).grade;
 
           return {
+            ...app,
             uid: app.uid || app.id,
             id: app.id || app.uid,
             name: app.name || 'Verified Educator',
@@ -3979,6 +3981,24 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                             Candidate did not submit an intro video link.
                           </div>
                         )}
+                      </div>
+
+                      {/* FULL SUBMITTED APPLICATION — every field, by stage
+                          (Emmanuel, 16 Dec 2026): vetting must show all
+                          submitted info; empty = Not submitted. */}
+                      <div className="space-y-3">
+                        <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px]">Full Submitted Application</h5>
+                        {buildAdminVettingSections(selectedApp).map(section => (
+                          <div key={section.key} className="bg-white border border-concept-deep/10 rounded-2xl p-3 space-y-2">
+                            <span className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50 font-bold block">{section.title}</span>
+                            {section.rows.map(([label, value]) => (
+                              <div key={label} className="text-[11px] font-sans break-words">
+                                <span className="font-bold text-concept-deep">{label}: </span>
+                                <span className={value === 'Not submitted' ? 'text-red-700 font-semibold' : 'text-concept-ink/85'}>{value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
                       </div>
 
                       {/* APPLICATION PROGRESS — the staged application's

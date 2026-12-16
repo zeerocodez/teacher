@@ -17,7 +17,7 @@ import { ALL_SUBJECTS } from '../utils/subjectCatalogue';
 import SubjectGroupPicker from './SubjectGroupPicker';
 import { CURRICULA } from '../utils/curricula';
 import { DECLARABLE_GRADE_LEVELS } from '../utils/homeLevels';
-import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, validateYouTubeIntroUrl, validateIntroVideoUpload, validateIntroVideoDuration, getApplicationProgress } from '../utils/teacherApplication';
+import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAGES, MIN_INTERVIEW_ANSWER_CHARS, MAX_INTERVIEW_ANSWER_CHARS, TUTOR_QUESTIONS, MIN_TUTOR_QUESTION_ANSWER_CHARS, MAX_TUTOR_QUESTION_ANSWER_CHARS, tutorQuestionAnswersComplete, validateYouTubeIntroUrl, validateIntroVideoUpload, validateIntroVideoDuration, getApplicationProgress } from '../utils/teacherApplication';
 import { TOTAL_APPLICATION_STEPS, getApplicationStepGating, isStepReachable, lockedStepReason } from '../utils/applicationSteps';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { isNonNigerianCountry } from '../utils/teacherCountries';
@@ -153,6 +153,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // link or direct upload; the upload's duration is the value probed
   // from the file at capture, stored alongside its hosted URL).
   const [interviewAnswer, setInterviewAnswer] = useState(() => draftStr(draft?.interviewAnswer, ''));
+  const [tutorQuestionAnswers, setTutorQuestionAnswers] = useState(() => (draft?.tutorQuestionAnswers && typeof draft.tutorQuestionAnswers === 'object' && !Array.isArray(draft.tutorQuestionAnswers) ? draft.tutorQuestionAnswers : {}));
   const [introVideoYoutubeUrl, setIntroVideoYoutubeUrl] = useState(() => draftStr(draft?.introVideoYoutubeUrl, ''));
   const [introVideoUploadUrl, setIntroVideoUploadUrl] = useState(() => draftStr(draft?.introVideoUploadUrl, ''));
   const [introVideoUploadDurationSeconds, setIntroVideoUploadDurationSeconds] = useState(() => (typeof draft?.introVideoUploadDurationSeconds === 'number' ? draft.introVideoUploadDurationSeconds : null));
@@ -196,7 +197,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bio, currency, rate, rateUsd, selectedGradeLevels,
       classroomLink, recordingTool, availability,
       selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
-      interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared,
+      interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared,
     });
   }, [step, name, username, location, whatsapp, linkedin, socialLinks, languages, avatar,
       lessonModes, citiesText, neighborhoodsText, timezone,
@@ -204,7 +205,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bio, currency, rate, rateUsd, selectedGradeLevels,
       classroomLink, recordingTool, availability,
       selectedSubjects, customSubjectInput, selectedCurricula, subjectQualifications,
-      interviewAnswer, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared]);
+      interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, videoStandardDeclared]);
 
   useEffect(() => {
     return () => {
@@ -365,6 +366,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
     if (d.subjectQualifications && typeof d.subjectQualifications === 'object' && !Array.isArray(d.subjectQualifications)) setSubjectQualifications(d.subjectQualifications);
     setInterviewAnswer(draftStr(d.interviewAnswer, interviewAnswer));
+    if (d.tutorQuestionAnswers && typeof d.tutorQuestionAnswers === 'object' && !Array.isArray(d.tutorQuestionAnswers)) setTutorQuestionAnswers(prev => ({ ...prev, ...d.tutorQuestionAnswers }));
     setIntroVideoYoutubeUrl(draftStr(d.introVideoYoutubeUrl, introVideoYoutubeUrl));
     setIntroVideoUploadUrl(draftStr(d.introVideoUploadUrl, introVideoUploadUrl));
     if (typeof d.introVideoUploadUrl === 'string' && d.introVideoUploadUrl.trim()) {
@@ -407,6 +409,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     setSelectedCurricula(s.curricula);
     setSubjectQualifications(s.subjectQualifications);
     setInterviewAnswer(s.interviewAnswer);
+    setTutorQuestionAnswers(s.tutorQuestionAnswers || {});
     setIntroVideoYoutubeUrl(s.introVideoYoutubeUrl);
     setIntroVideoUploadUrl(s.introVideoUploadUrl);
     setIntroVideoUploadDurationSeconds(s.introVideoUploadDurationSeconds);
@@ -493,6 +496,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     subjects: selectedSubjects,
     curricula: selectedCurricula,
     interviewAnswer,
+    tutorQuestionAnswers,
+    createdAt: persistedRecord?.createdAt,
     introVideoYoutubeUrl,
     introVideoUploadUrl,
     introVideoUploadDurationSeconds,
@@ -686,6 +691,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       }
     }
     if (step === 6) {
+      if (!tutorQuestionAnswersComplete(tutorQuestionAnswers)) {
+        setError(`Please answer all five tutor questions (at least ${MIN_TUTOR_QUESTION_ANSWER_CHARS} characters each) — our team reads every answer when vetting your application.`);
+        return;
+      }
       if (interviewTooShort) {
         setError(`Please write a fuller answer to the interview question (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) — your story is part of how parents and our team get to know you.`);
         return;
@@ -728,6 +737,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // The interview stage gates the submit: the written answer and
     // an intro video are required from everyone — the video as a
     // YouTube link or as a direct upload (7 Dec 2026).
+    if (!tutorQuestionAnswersComplete(tutorQuestionAnswers)) {
+      setError(`Please answer all five tutor questions (at least ${MIN_TUTOR_QUESTION_ANSWER_CHARS} characters each) before submitting.`);
+      setStep(6);
+      return;
+    }
     if (interviewTooShort) {
       setError(`Please complete your interview answer (at least ${MIN_INTERVIEW_ANSWER_CHARS} characters) before submitting.`);
       setStep(6);
@@ -799,6 +813,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       subjectQualifications,
       examBodies,
       interviewAnswer,
+      tutorQuestionAnswers,
       introVideoYoutubeUrl,
       introVideoUploadUrl,
       introVideoUploadDurationSeconds,
@@ -1581,6 +1596,28 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     {interviewAnswer.trim().length} / {MIN_INTERVIEW_ANSWER_CHARS}+
                   </span>
                 </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className={labelClass}>Five questions about you</label>
+                  <p className="font-sans text-[11px] text-concept-ink/60">Answer each in your own words — at least {MIN_TUTOR_QUESTION_ANSWER_CHARS} characters each. Our team reads these when vetting your application.</p>
+                </div>
+                {TUTOR_QUESTIONS.map(({ key, question }, i) => (
+                  <div key={key}>
+                    <label className={labelClass}>{i + 1}. {question}</label>
+                    <textarea
+                      required
+                      value={tutorQuestionAnswers[key] || ''}
+                      onChange={(e) => setTutorQuestionAnswers(prev => ({ ...prev, [key]: e.target.value.slice(0, MAX_TUTOR_QUESTION_ANSWER_CHARS) }))}
+                      placeholder="Your answer…"
+                      className="w-full bg-[#EEF4F8] border border-transparent rounded-xl p-4 text-concept-ink focus:outline-none focus:border-concept-green h-24 resize-none text-sm leading-relaxed"
+                    />
+                    <span className={`font-mono text-[11px] font-bold ${(tutorQuestionAnswers[key] || '').trim().length >= MIN_TUTOR_QUESTION_ANSWER_CHARS ? 'text-emerald-700' : 'text-concept-green'}`}>
+                      {(tutorQuestionAnswers[key] || '').trim().length} / {MIN_TUTOR_QUESTION_ANSWER_CHARS}+
+                    </span>
+                  </div>
+                ))}
               </div>
 
               <div>
