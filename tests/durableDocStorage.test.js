@@ -193,13 +193,16 @@ test('blob mode: public media stays public', async () => {
   assert.equal(r.text, 'png-bytes');
 });
 
-test('blob mode: non-document uploads stay local (scope pin)', async () => {
+test('blob mode: non-document uploads are durable in Blob, served via /uploads (21 Dec 2026 photo fix)', async () => {
   const r = await postUpload(OWNER, { fileName: 'notes.pdf', body: '%PDF-1.4 plain upload' });
   assert.equal(r.status, 200);
   assert.ok(r.json.url.startsWith('/uploads/'), r.json.url);
   const name = r.json.url.split('/').pop();
-  assert.equal(fs.existsSync(path.join(UPLOADS_DIR, name)), true);
-  try { fs.unlinkSync(path.join(UPLOADS_DIR, name)); } catch { /* ignore */ }
+  // Stored in Blob (not the per-instance local dir) and still serves.
+  assert.equal(fs.existsSync(path.join(UPLOADS_DIR, name)), false);
+  const served = await get(`/uploads/${name}`);
+  assert.equal(served.status, 200);
+  assert.equal(served.text, '%PDF-1.4 plain upload');
 });
 
 test('blob failure: upload falls back to the local dir and returns the local URL', async () => {

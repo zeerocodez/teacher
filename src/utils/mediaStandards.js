@@ -103,13 +103,22 @@ export function photoZoomMax(width, height) {
 }
 
 // Apply the confirmed edit (centre square crop at `zoom`, rotation in
-// 90° steps) and return the file to upload. With no edit requested the
-// ORIGINAL file is returned untouched. The result is re-checked against
-// the photo standard by the caller before upload — the crop can never
-// smuggle a sub-800px photo past the standard. Browser only (canvas).
+// 90° steps) and return the file to upload. The photo is ALWAYS
+// re-encoded as a capped-size JPEG (21 Dec 2026 registrant feedback:
+// "photo not uploading" — phone photos are routinely 4–12MB, and the
+// fallback /api/upload sends base64 JSON through a Vercel function
+// whose request-body ceiling is ~4.5MB, so the original file was
+// refused before it ever reached our server). Capping the square at
+// 1200px / quality 0.85 keeps a headshot crisp on every profile
+// surface while landing well under 1MB. Re-encoding also converts
+// HEIC/HEIF (decoded by Safari) to JPEG the server accepts.
+// The result is re-checked against the photo standard by the caller
+// before upload — the crop can never smuggle a sub-800px photo past
+// the standard. Browser only (canvas).
+export const PHOTO_UPLOAD_MAX_SIDE = 1200;
 export function applyPhotoEdit(file, { zoom = 1, rotation = 0 } = {}) {
   const rot = ((rotation % 360) + 360) % 360;
-  if ((zoom <= 1 && rot === 0) || typeof document === 'undefined') {
+  if (typeof document === 'undefined') {
     return Promise.resolve(file);
   }
   return new Promise((resolve, reject) => {
@@ -120,7 +129,8 @@ export function applyPhotoEdit(file, { zoom = 1, rotation = 0 } = {}) {
         const swap = rot === 90 || rot === 270;
         const W = swap ? img.naturalHeight : img.naturalWidth;
         const H = swap ? img.naturalWidth : img.naturalHeight;
-        const side = Math.max(1, Math.floor(Math.min(W, H) / Math.max(1, zoom)));
+        const cropSide = Math.max(1, Math.floor(Math.min(W, H) / Math.max(1, zoom)));
+        const side = Math.min(cropSide, PHOTO_UPLOAD_MAX_SIDE);
         const canvas = document.createElement('canvas');
         canvas.width = side;
         canvas.height = side;
@@ -142,7 +152,7 @@ export function applyPhotoEdit(file, { zoom = 1, rotation = 0 } = {}) {
           if (!blob) { reject(new Error('Could not prepare the edited photo.')); return; }
           const name = (file.name || 'profile-photo').replace(/\.[^.]+$/, '') + '.jpg';
           resolve(new File([blob], name, { type: 'image/jpeg' }));
-        }, 'image/jpeg', 0.92);
+        }, 'image/jpeg', 0.85);
       } catch (err) {
         URL.revokeObjectURL(url);
         reject(err);

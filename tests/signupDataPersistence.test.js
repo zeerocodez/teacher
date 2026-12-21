@@ -180,7 +180,7 @@ test('uploadFileHosted still refuses to run without a session token (documents u
   try {
     await assert.rejects(
       uploadFileHosted(new Blob(['x'], { type: 'application/pdf' }), { type: 'raw' }),
-      /not available right now/
+      /session has expired/
     );
     assert.equal(fetchCalled, false, 'the refusal happens before any network request');
   } finally {

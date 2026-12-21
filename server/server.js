@@ -229,6 +229,18 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+// Body-parser failures (oversize / malformed JSON) must answer JSON the
+// client can show — Express's default HTML error page made uploads and
+// submits look like silent failures ("not submitting", 21 Dec 2026).
+app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    return res.status(413).json({ error: 'That file/request is too large. Please use a smaller or compressed file and try again.' });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid request data. Please try again.' });
+  }
+  return next(err);
+});
 
 // Prototype-pollution / NoSQL-operator guard: no request body may carry
 // __proto__/constructor/prototype or $-prefixed keys at any depth —
@@ -10170,12 +10182,17 @@ app.post('/api/upload', authenticateToken, uploadRateLimiter, async (req, res) =
     // per-instance /tmp and its files 404 once the instance recycles.
     // If the Blob write fails we fall back to the local write so an
     // upload is never lost outright; the failure is logged loudly.
-    if (isDocumentUpload && isBlobStorageEnabled()) {
+    if (isBlobStorageEnabled()) {
       try {
         const blobUrl = await storeDocumentBlob(safeName, buffer, fileType || ALLOWED[ext][0]);
         return res.json({
           success: true,
-          url: blobUrl,
+          // Documents keep the private Blob URL (guarded serving);
+          // public media (profile photos etc.) is referenced by its
+          // /uploads path and streamed from Blob by the fallback below
+          // — durable across instances, unlike the per-instance /tmp
+          // local dir that made uploaded photos vanish (21 Dec 2026).
+          url: isDocumentUpload ? blobUrl : `/uploads/${safeName}`,
           fileName: fileName || safeName,
           fileType: fileType || ALLOWED[ext][0],
           fileSize: buffer.length
@@ -10277,9 +10294,11 @@ async function blobDocumentFallback(req, res, next) {
   if (!fileName || fileName.includes('/')) return next();
   if (fs.existsSync(path.join(uploadsDir, fileName))) return next();
   const blobUrl = teacherBlobDocumentUrl(fileName);
-  if (!blobUrl) return next();
   try {
-    const doc = await fetchDocumentBlob(blobUrl);
+    // Document: fetch by its referenced Blob URL. Public media: fetch
+    // by pathname (safeName) — uploadsGuard above has already refused
+    // protected documents to anyone but owner/Admin.
+    const doc = await fetchDocumentBlob(blobUrl || fileName);
     if (!doc) return next();
     res.setHeader('Content-Type', doc.contentType);
     if (doc.size != null) res.setHeader('Content-Length', doc.size);

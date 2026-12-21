@@ -428,7 +428,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     }
     try {
       const res = await fetch(`${API_BASE}/teachers/dashboard/${currentUser.uid}`, {
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
       });
       if (res.ok) {
         const data = await res.json();
@@ -828,11 +829,12 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       const response = await fetch(`${API_BASE}/teachers/onboard`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
         // Onboarding is finished — the continuity draft has served
         // its purpose and must not resume a completed wizard.
         clearFlowDraft('onboarding');
@@ -843,12 +845,16 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setSubmitSaved(true);
         savedTimerRef.current = setTimeout(() => onComplete(data), 1200);
       } else {
-        const err = await response.json();
-        setError(err.error || 'Failed to complete onboarding.');
+        const err = await response.json().catch(() => ({}));
+        setError(response.status === 401 || response.status === 403
+          ? 'Your session has expired. Please sign in again — your filled application is kept on this device — then submit.'
+          : (err.error || `Submitting failed (${response.status}). Please try again.`));
       }
     } catch (err) {
       console.error('Onboarding API error:', err);
-      setError('Network error occurred while submitting your application. Please verify your connection and try again.');
+      setError(err && (err.name === 'TimeoutError' || err.name === 'AbortError')
+        ? 'Submitting timed out — your connection may be slow. Your application is kept; please tap Submit again on a stronger connection.'
+        : 'Network error occurred while submitting your application. Please verify your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -1083,12 +1089,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <div className="flex-1 min-w-0">
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                       onChange={(e) => handleFileUpload(e, 'image', setAvatar)}
                       disabled={uploadingState.type === 'image'}
                       className="w-full max-w-full max-sm:min-h-[44px] text-xs text-concept-ink/70 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-concept-green/5 file:text-concept-deep hover:file:bg-concept-green/10"
                     />
                     {uploadingState.type === 'image' && <span className="text-xs text-concept-green ml-2">Uploading... {uploadingState.progress}%</span>}
+                    <span className="text-[10px] text-concept-ink/45 mt-1 block">JPG, PNG, WebP or HEIC, at least 800×800. Large phone photos are compressed automatically — just choose the photo and confirm.</span>
                   </div>
                 </div>
               </div>
@@ -1777,6 +1784,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           <div role="status" className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs py-3 px-4 rounded-xl mt-8 font-sans font-bold">
             ✓ Application saved — submitted for review. Your dashboard is opening…
           </div>
+        )}
+
+        {step === TOTAL_STEPS && !loading && !submitSaved && (!recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort) && (
+          <p role="status" className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mt-6">
+            {!recordLoaded
+              ? 'Submit unlocks once your saved details finish loading above — tap Retry there if it stalls.'
+              : !agreedToTerms
+              ? 'To submit, tick the agreement box above.'
+              : youtubeInvalid
+              ? 'To submit, fix the intro-video link on the previous step.'
+              : 'To submit, complete the interview answer on the previous step.'}
+          </p>
         )}
 
         {/* Footer Navigation Buttons */}

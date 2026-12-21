@@ -38,8 +38,52 @@ function cloudinaryUpload(file, resourceType, onProgress) {
       }
     };
     xhr.onerror = () => reject(new Error('Network error during upload. Please check your connection and try again.'));
+    xhr.timeout = 90000;
+    xhr.ontimeout = () => reject(new Error('The upload timed out — your connection may be slow. Please try again.'));
     xhr.send(formData);
   });
+}
+
+// The server fallback sends the file as base64 JSON through a Vercel
+// function, whose request-body ceiling is ~4.5MB — base64 inflates by
+// 4/3, so files above ~3.2MB can never arrive that way. Naming that
+// honestly (instead of a generic "Upload failed") is part of the
+// 21 Dec 2026 "photo not uploading" fix; profile photos are compressed
+// before they reach here, so they always fit.
+export const SERVER_UPLOAD_MAX_BYTES = Math.floor(3.2 * 1024 * 1024);
+
+async function serverUpload(file, { type, purpose }) {
+  const token = localStorage.getItem('eduvista_token');
+  if (!token) {
+    throw new Error('Your session has expired. Please sign in again, then upload the file.');
+  }
+  if (typeof file.size === 'number' && file.size > SERVER_UPLOAD_MAX_BYTES) {
+    throw new Error(`That file is ${(file.size / (1024 * 1024)).toFixed(1)}MB — too large for direct upload here. Please use a smaller/compressed file${type === 'video' ? ', or paste a YouTube link instead' : ''}.`);
+  }
+  const fileData = await fileToDataUrl(file);
+  let res;
+  try {
+    res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      // 'raw' uploads are identity documents (gov ID / CV / degree): flag
+      // them so the server stores them as protected, owner-only files.
+      body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type, purpose: purpose || (type === 'raw' ? 'document' : undefined) }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(90000) : undefined,
+    });
+  } catch (err) {
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new Error('The upload timed out — your connection may be slow. Please try again on a stronger connection.');
+    }
+    throw new Error('Network error during upload. Please check your connection and try again.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.url) {
+    if (res.status === 413) throw new Error('That file is too large for direct upload here. Please use a smaller/compressed file.');
+    if (res.status === 401 || res.status === 403) throw new Error('Your session has expired. Please sign in again, then upload the file.');
+    throw new Error(data.error || `Upload failed (${res.status}). Please try again.`);
+  }
+  return data.url;
 }
 
 export async function uploadFileHosted(file, { type = 'auto', purpose, onProgress } = {}) {
@@ -51,25 +95,21 @@ export async function uploadFileHosted(file, { type = 'auto', purpose, onProgres
   // files (private Blob storage). Cloudinary is for public media only.
   const isDocument = type === 'raw' || purpose === 'document';
   const viaCloudinary = isDocument ? null : cloudinaryUpload(file, resourceType, onProgress);
-  if (viaCloudinary) return viaCloudinary;
-
-  // Fallback: our own server upload (requires a signed-in session).
-  const token = localStorage.getItem('eduvista_token');
-  if (!token) {
-    throw new Error('File upload is not available right now. Please paste a hosted file URL instead (e.g. a YouTube, Vimeo, Google Drive or Cloudinary link).');
+  if (viaCloudinary) {
+    try {
+      return await viaCloudinary;
+    } catch (cloudErr) {
+      // A Cloudinary refusal (preset limits, format, size, network)
+      // must not strand the registrant when our own server can take
+      // the file — fall back, and only surface an error if BOTH fail.
+      try {
+        return await serverUpload(file, { type, purpose });
+      } catch (serverErr) {
+        // Prefer the actionable server message (too large / session).
+        throw serverErr && serverErr.message ? serverErr : cloudErr;
+      }
+    }
   }
-  const fileData = await fileToDataUrl(file);
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    // 'raw' uploads are identity documents (gov ID / CV / degree): flag
-    // them so the server stores them as protected, owner-only files.
-    body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type, purpose: purpose || (type === 'raw' ? 'document' : undefined) })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.url) {
-    throw new Error(data.error || 'Upload failed. Please try again.');
-  }
-  return data.url;
+  return serverUpload(file, { type, purpose });
 }
 export default uploadFileHosted;
