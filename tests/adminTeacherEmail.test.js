@@ -144,11 +144,40 @@ test('send: validation — empty or over-cap subject/message are VALIDATION erro
 });
 
 // ── WhatsApp link construction ──────────────────────────────────────────────
-test('whatsapp: number normalization strips everything but digits', () => {
+test('whatsapp: number normalization yields full international digits', () => {
   assert.equal(normalizeWhatsAppNumber('+234 813 645 1607'), '2348136451607');
-  assert.equal(normalizeWhatsAppNumber('(0803) 555-1234'), '08035551234');
+  assert.equal(normalizeWhatsAppNumber('2348136451607'), '2348136451607');
+  assert.equal(normalizeWhatsAppNumber('00234 813 645 1607'), '2348136451607');
   assert.equal(normalizeWhatsAppNumber(''), '');
   assert.equal(normalizeWhatsAppNumber(undefined), '');
+});
+
+// Regression (Emmanuel, 22 Dec 2026): a teacher stored in Nigerian local
+// form produced https://wa.me/08035551234, which WhatsApp cannot resolve
+// to a chat — the app opened on the previous conversation, so clicking a
+// second teacher landed back on the first teacher's WhatsApp profile.
+test('whatsapp: Nigerian local forms convert to +234 international', () => {
+  assert.equal(normalizeWhatsAppNumber('(0803) 555-1234'), '2348035551234');
+  assert.equal(normalizeWhatsAppNumber('08035551234'), '2348035551234');
+  assert.equal(normalizeWhatsAppNumber('8035551234'), '2348035551234');
+  assert.equal(normalizeWhatsAppNumber('+234 0803 555 1234'), '2348035551234');
+  assert.equal(buildWhatsAppLink('0803 555 1234'), 'https://wa.me/2348035551234');
+});
+
+test('whatsapp: two teachers in different stored formats get distinct resolvable links', () => {
+  const first = buildWhatsAppLink('+234 813 645 1607');
+  const second = buildWhatsAppLink('0803 555 1234');
+  assert.equal(first, 'https://wa.me/2348136451607');
+  assert.equal(second, 'https://wa.me/2348035551234');
+  assert.notEqual(first, second);
+  // The same number stored two ways is the same chat, not two teachers.
+  assert.equal(buildWhatsAppLink('0813 645 1607'), first);
+});
+
+test('whatsapp: unresolvable numbers yield no link instead of a wrong-chat link', () => {
+  assert.equal(buildWhatsAppLink('234567345'), ''); // truncated entry
+  assert.equal(buildWhatsAppLink('0712345678'), ''); // non-Nigerian local form, no country code
+  assert.equal(buildWhatsAppLink('12345'), '');
 });
 
 test('whatsapp: empty message is the plain open-chat link (the old WhatsApp Direct behaviour)', () => {

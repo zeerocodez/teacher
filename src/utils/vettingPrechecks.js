@@ -11,6 +11,7 @@
 // is simply not part of the result — an admin still reviews documents by eye.
 
 import { MIN_BIO_CHARS, bioLength } from './bioRule.js';
+import { normalizeWhatsAppNumber } from './whatsappLink.js';
 
 // A document counts as present only when it is a real hosted URL — the same
 // rule the grade module uses (blob:/data: URLs are dead outside the
@@ -23,7 +24,10 @@ export function hasRealDocUrl(v) {
 }
 
 const normText = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
-const normPhone = (v) => (typeof v === 'string' ? v.replace(/\D/g, '') : '');
+// Same international normalisation as the wa.me hand-off links, so the
+// same teacher stored once as 0803… and once as +234803… is still
+// caught as a duplicate phone.
+const normPhone = (v) => normalizeWhatsAppNumber(v);
 
 export function computeVettingPrechecks(teacher, pool = []) {
   const t = teacher || {};

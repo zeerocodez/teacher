@@ -3630,9 +3630,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         {/* WhatsApp hand-off */}
                         <div className="space-y-2 pt-3 border-t border-concept-deep/10">
                           <p className="font-mono text-[9px] uppercase tracking-wider text-concept-ink/50">
-                            WhatsApp{selectedApp.whatsapp ? ' — opens in your WhatsApp' : ' — no phone on file'}
+                            WhatsApp{buildWhatsAppLink(selectedApp.whatsapp) ? ` — ${selectedApp.name || 'this teacher'} · ${selectedApp.whatsapp}` : selectedApp.whatsapp ? ' — number on file is not a usable WhatsApp number' : ' — no phone on file'}
                           </p>
-                          {selectedApp.whatsapp ? (
+                          {buildWhatsAppLink(selectedApp.whatsapp) ? (
                             <>
                               <textarea
                                 value={teacherWhatsAppMessage}
@@ -3650,11 +3650,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 <Phone className="w-3 h-3" /> {teacherWhatsAppMessage.trim() ? 'Send via WhatsApp' : 'Open WhatsApp Chat'}
                               </a>
                               <p className="text-[10px] text-concept-ink/50">
-                                Opens WhatsApp with this teacher's number{teacherWhatsAppMessage.trim() ? ' and your message prefilled' : ''} — the message sends from your own WhatsApp.
+                                Opens WhatsApp with {selectedApp.name || 'this teacher'} ({selectedApp.whatsapp}){teacherWhatsAppMessage.trim() ? ' and your message prefilled' : ''} — the message sends from your own WhatsApp.
                               </p>
                             </>
                           ) : (
-                            <p className="text-[11px] text-concept-ink/60">No phone number on file for this teacher — WhatsApp is unavailable.</p>
+                            <p className="text-[11px] text-concept-ink/60">{selectedApp.whatsapp ? `The number on file (${selectedApp.whatsapp}) is not in a form WhatsApp can open — ask the teacher to correct it to full international format (e.g. +234 803 555 1234).` : 'No phone number on file for this teacher — WhatsApp is unavailable.'}</p>
                           )}
                         </div>
                       </div>
@@ -4276,11 +4276,13 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                             {/* Direct Contact Bar */}
                             <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-concept-deep/5">
-                              {teacher.whatsapp && (
+                              {buildWhatsAppLink(teacher.whatsapp) && (
                                 <a
                                   href={buildWhatsAppLink(teacher.whatsapp)}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  title={`WhatsApp ${teacher.name || 'teacher'} — ${teacher.whatsapp}`}
+                                  aria-label={`WhatsApp ${teacher.name || 'teacher'} on ${teacher.whatsapp}`}
                                   className="inline-flex items-center gap-1 font-mono text-[9px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full transition-colors"
                                 >
                                   <Phone className="w-2.5 h-2.5" /> WhatsApp
@@ -5860,7 +5862,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
               {tutorRequests
                 .filter(r => conciergeStatusFilter === 'all' || r.status === conciergeStatusFilter)
                 .map((req) => {
-                  const phoneClean = (req.phone || '').replace(/\D/g, '');
+                  const parentWhatsAppLink = (msg) => buildWhatsAppLink(req.phone, msg);
                   const isMatchingThis = selectedRequestForMatch?.id === req.id;
 
                   // Find matching educators
@@ -6239,10 +6241,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           </button>
                         )}
 
+                        {parentWhatsAppLink() && (
                         <a
-                          href={`https://wa.me/${phoneClean}?text=${encodeURIComponent(
+                          href={parentWhatsAppLink(
                             `Hello ${req.parentName}! This is EduVista Africa Academic Advisors. We received your tutor request for ${Array.isArray(req.subjects) ? req.subjects.join(', ') : req.subjects} (${req.studentClass}). We are preparing your verified educator match proposals now!`
-                          )}`}
+                          )}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="py-2 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-heading font-bold text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-xs transition-all cursor-pointer"
@@ -6250,6 +6253,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                           <MessageSquare className="w-3.5 h-3.5 fill-current" />
                           <span>WhatsApp Parent</span>
                         </a>
+                        )}
                       </div>
 
                       {/* Decline-reason box (mirrors the disapprove
@@ -6352,8 +6356,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
 
                             return (
                               <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-concept-deep/10">
+                                {parentWhatsAppLink(proposalMsg) && (
                                 <a
-                                  href={`https://wa.me/${phoneClean}?text=${encodeURIComponent(proposalMsg)}`}
+                                  href={parentWhatsAppLink(proposalMsg)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={() => handleUpdateRequestStatus(req.id, 'Matched', selectedTutorsForProposal)}
@@ -6362,6 +6367,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                   <MessageSquare className="w-4 h-4 fill-current" />
                                   <span>Send Pre-Filled WhatsApp Proposal ({selectedTutorsForProposal.length} Tutors)</span>
                                 </a>
+                                )}
 
                                 <button
                                   type="button"
