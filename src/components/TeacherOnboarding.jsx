@@ -91,6 +91,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const savedTimerRef = useRef(null);
   useEffect(() => () => { if (savedTimerRef.current) clearTimeout(savedTimerRef.current); }, []);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [autosaveState, setAutosaveState] = useState('');
   const [isAgreementOpen, setIsAgreementOpen] = useState(false);
 
   // Section 1: Personal Info
@@ -251,7 +252,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setUploadingState({ type: null, progress: 0 });
     } catch (err) {
       setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
+      sendAutosave({ type: 'upload_failure', step, detail: err.message }); alert(`Upload failed — nothing was saved. ${err.message}`);
       e.target.value = '';
     }
   };
@@ -272,7 +273,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setUploadingState({ type: null, progress: 0 });
     } catch (err) {
       setUploadingState({ type: null, progress: 0 });
-      alert(`Upload failed — nothing was saved. ${err.message}`);
+      sendAutosave({ type: 'upload_failure', step, detail: err.message }); alert(`Upload failed — nothing was saved. ${err.message}`);
     }
   };
 
@@ -310,7 +311,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setIntroVideoUploadDurationSeconds(Math.round(seconds * 10) / 10);
       setError('');
     } catch (err) {
-      alert(`Video upload failed — nothing was saved. ${err.message}`);
+      sendAutosave({ type: 'upload_failure', step, detail: err.message }); alert(`Video upload failed — nothing was saved. ${err.message}`);
     } finally {
       setUploadingState({ type: null, progress: 0 });
       reset();
@@ -507,6 +508,46 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   const formProgress = getApplicationProgress(formRecord);
   const stepGating = getApplicationStepGating(formRecord);
 
+  // Server autosave + funnel instrumentation (22 Dec 2026): debounced
+  // save of meaningful values to the teacher record; events name the
+  // step reached/completed and where validation/upload failed.
+  const sendAutosave = async (event) => {
+    if (!currentUser?.uid || !recordLoaded) return;
+    try {
+      setAutosaveState('Saving…');
+      const payload = buildOnboardPayload({
+        uid: currentUser.uid, name, username, location, whatsapp, linkedin, socialLinks,
+        videoStandardMet: videoStandardDeclared, currency, rate, rateUsd,
+        yearsExperience: normalizeYearsExperience(yearsExperience), timezone, classroomLink,
+        recordingTool, bio, subjects: selectedSubjects, curricula: selectedCurricula,
+        gradeLevels: selectedGradeLevels, availability, lessonModes, languages,
+        cities: parseList(citiesText), neighborhoods: parseList(neighborhoodsText),
+        qualification, qualificationInstitution, subjectQualifications, examBodies,
+        interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl,
+        introVideoUploadUrl, introVideoUploadDurationSeconds, avatar,
+      }, persistedRecord);
+      const res = await fetch(`${API_BASE}/teachers/application-autosave`, {
+        method: 'POST', headers: getAuthHeaders(),
+        body: JSON.stringify({ ...payload, event: event || { type: 'autosave', step } }),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+      });
+      setAutosaveState(res.ok ? 'Saved ✓ — continue on any device' : 'Save failed — kept on this device, will retry');
+    } catch { setAutosaveState('Save failed — kept on this device, will retry'); }
+  };
+  const autosaveTimerRef = useRef(null);
+  useEffect(() => {
+    if (!recordLoaded) return;
+    clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => sendAutosave({ type: 'autosave', step }), 1500);
+    return () => clearTimeout(autosaveTimerRef.current);
+   
+  }, [recordLoaded, step, name, username, location, whatsapp, socialLinks, languages, avatar, lessonModes, citiesText, neighborhoodsText, yearsExperience, qualification, qualificationInstitution, examBodies, bio, rate, rateUsd, selectedGradeLevels, availability, selectedSubjects, selectedCurricula, subjectQualifications, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, videoStandardDeclared]);
+  useEffect(() => { if (recordLoaded) sendAutosave({ type: 'step_viewed', step }); }, [step]);
+  const lastErrorRef = useRef('');
+  useEffect(() => {
+    if (error && error !== lastErrorRef.current) { lastErrorRef.current = error; sendAutosave({ type: 'validation_error', step, detail: error }); }
+  }, [error]);
+
   // Landing position (Emmanuel, 10 Dec 2026): once the saved record
   // and the continuity draft have both been applied, a returning
   // teacher lands on their FIRST INCOMPLETE step — never ahead of a
@@ -690,6 +731,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         return;
       }
     }
+    sendAutosave({ type: 'step_completed', step });
     setStep(prev => prev + 1);
   };
 
@@ -918,7 +960,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             per field, with the pattern's blue asterisk as the mark. */}
         <div className="bg-concept-green/5 border border-concept-deep/10 rounded-2xl px-4 py-3 mb-6">
           <p className="font-heading font-bold text-sm text-concept-deep">7 steps, about 10 minutes — do them in any order.</p>
-          <p className="font-sans text-xs text-concept-ink/70 mt-1">You will need a clear photo, your qualification, and a 1–2 minute intro video. Your progress saves as you go on this device — use “Save &amp; continue later” anytime and finish when ready. You only appear publicly after every step is complete and approved.</p>
+          <p className="font-sans text-xs text-concept-ink/70 mt-1">You will need a clear photo, your qualification, and a 1–2 minute intro video. Your progress saves to your account as you go — use “Save &amp; continue later” anytime and finish when ready. You only appear publicly after every step is complete and approved.</p>
+          {autosaveState && <p className="font-sans text-[11px] text-concept-ink/60 mt-2" aria-live="polite">{autosaveState}</p>}
           {stepGating.incompleteSteps?.length === 1 && (
             <p className="font-sans text-xs font-bold text-concept-deep mt-2">Only your {stepGating.steps[stepGating.incompleteSteps[0] - 1].label} step is left.</p>
           )}

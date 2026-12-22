@@ -4020,6 +4020,11 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                                 </li>
                               ))}
                             </ul>
+                            {selectedApp.applicationFunnel && (
+                              <p className="text-[10px] font-sans text-concept-ink/70 mt-2">
+                                Funnel: last step {selectedApp.applicationFunnel.lastStep || '—'} · {selectedApp.applicationFunnel.lastEvent || ''} · validation errors {selectedApp.applicationFunnel.validationErrors || 0} · upload failures {selectedApp.applicationFunnel.uploadFailures || 0} · autosaves {selectedApp.applicationFunnel.autosaves || 0}{selectedApp.applicationAutosavedAt ? ` · last saved ${new Date(selectedApp.applicationAutosavedAt).toLocaleString()}` : ''}
+                              </p>
+                            )}
                             <p className="text-[10px] font-sans text-concept-ink/55 mt-2">
                               Grade is derived, never assigned: complete application = Grade B; + Academy course = Grade A. Only complete, approved applications earn a grade; the 22 re-registration-cohort teachers are relisted while they complete (7 Dec 2026) and show as Application Incomplete until they finish.
                             </p>

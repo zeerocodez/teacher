@@ -66,6 +66,7 @@ import {
 import { sendAnnouncement, resolveAnnouncementRecipients, ANNOUNCEMENT_AUDIENCES } from './lib/announcements.js';
 import { sendAdminTeacherEmail, resolveTeacherSignupEmail } from './lib/adminTeacherContact.js';
 import { planModerationRemoval } from './lib/adminModeration.js';
+import { autosavePatch, applyFunnelEvent } from './lib/applicationAutosave.js';
 import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './lib/yearsExperienceBackfill.js';
 import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
@@ -3498,6 +3499,39 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
   res.json({ success: true, message: "Added to waitlist." });
 });
 
+
+
+// POST application autosave + funnel event (22 Dec 2026): saves each
+// step's meaningful values to the teacher record as they go (never
+// blank-wipes, never changes status/approval), so progress survives
+// device/browser loss and admin can see where a teacher is stuck.
+app.post('/api/teachers/application-autosave', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
+  const { uid, event } = req.body || {};
+  let teacher = db.findOne('teachers', t => t.uid === uid);
+  if (!teacher) {
+    const accountUser = db.findOne('users', u => u.uid === uid);
+    if (!accountUser) return res.status(404).json({ error: "Teacher profile not found." });
+    teacher = await db.insert('teachers', { uid, name: accountUser.displayName || '', subjects: [], curricula: [], rate: 0, bio: '', avatar: '', availability: {}, languages: ['English'], verified: false, status: 'onboarding' });
+  }
+  const patch = autosavePatch(req.body);
+  // Sanitize structured fields through the same cleaners as submit.
+  if (patch.subjects) patch.subjects = cleanStringArray(patch.subjects) ?? teacher.subjects;
+  if (patch.curricula) patch.curricula = sanitizeTeacherCurricula(patch.curricula) ?? teacher.curricula;
+  if (patch.gradeLevels) patch.gradeLevels = sanitizeGradeLevels(patch.gradeLevels) ?? teacher.gradeLevels;
+  if (patch.availability) patch.availability = cleanAvailability(patch.availability) ?? teacher.availability;
+  if (patch.socialLinks) patch.socialLinks = cleanSocialLinks(patch.socialLinks) ?? teacher.socialLinks;
+  if (patch.subjectQualifications) patch.subjectQualifications = sanitizeSubjectQualifications(patch.subjectQualifications) ?? teacher.subjectQualifications;
+  if (patch.tutorQuestionAnswers) patch.tutorQuestionAnswers = sanitizeTutorQuestionAnswers(patch.tutorQuestionAnswers) ?? teacher.tutorQuestionAnswers;
+  if (patch.examBodies) patch.examBodies = sanitizeExamBodies(patch.examBodies) ?? teacher.examBodies;
+  for (const f of ['name','location','whatsapp','bio','qualification','qualificationInstitution','interviewAnswer']) if (patch[f]) patch[f] = sanitizeText(patch[f]);
+  const updated = await db.update('teachers', teacher.id, {
+    ...patch,
+    applicationFunnel: applyFunnelEvent(teacher.applicationFunnel, event || { type: 'autosave' }),
+    applicationAutosavedAt: new Date().toISOString(),
+  });
+  const progress = getApplicationProgress(updated);
+  res.json({ success: true, autosavedAt: updated.applicationAutosavedAt, percent: progress.percent, missing: progress.missing.map(m => m.key) });
+});
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
