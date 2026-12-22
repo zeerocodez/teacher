@@ -53,6 +53,44 @@ export function isMailConfigured() {
   return Boolean(process.env.ZEPTOMAIL_API_KEY || process.env.SMTP_PASS);
 }
 
+// ── Notification copy routing (Emmanuel, 22 Dec 2026) ─────────────────────
+// "Send all EduVistar email notifications to morichcare@gmail.com."
+// User-facing mail still goes TO the teacher/parent it belongs to;
+// Morichcare receives a blind copy (BCC) of every transactional email so
+// the operating inbox sees every event. NOTIFICATION_EMAIL can override
+// the address in deployment env; blank/invalid values fall back to the
+// Morichcare default so a stray env edit cannot silently stop the copies,
+// and the literal value "off" disables copying deliberately.
+// Sole exception: password_reset — a live reset link is a credential for
+// the account holder only and must never be copied to any other inbox.
+export const DEFAULT_NOTIFICATION_EMAIL = 'morichcare@gmail.com';
+const NOTIFICATION_COPY_EXCLUDED_TEMPLATES = new Set(['password_reset']);
+const EMAIL_ADDRESS_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function notificationEmail(env = process.env) {
+  const configured = typeof env?.NOTIFICATION_EMAIL === 'string'
+    ? env.NOTIFICATION_EMAIL.trim().toLowerCase()
+    : '';
+  if (configured === 'off') return null;
+  return EMAIL_ADDRESS_RE.test(configured) ? configured : DEFAULT_NOTIFICATION_EMAIL;
+}
+
+export function notificationCopyFor(to, templateName, env = process.env) {
+  if (NOTIFICATION_COPY_EXCLUDED_TEMPLATES.has(templateName)) return null;
+  const copyTo = notificationEmail(env);
+  if (!copyTo) return null;
+  if (typeof to === 'string' && to.trim().toLowerCase() === copyTo) return null;
+  return copyTo;
+}
+
+// Admin-only alert (no user-facing recipient): sent once, directly to the
+// notification inbox, instead of once per Admin account in the database.
+export function sendAdminNotificationEmail(subject, message) {
+  const to = notificationEmail();
+  if (!to) return null;
+  return sendTransactionalEmail(to, subject, 'alert', { message });
+}
+
 let transporter = null;
 
 function getTransporter() {
@@ -127,7 +165,7 @@ function getHtmlWrapper(title, contentHtml) {
 /**
  * Zeptomail REST API Sender
  */
-async function sendViaZeptomailAPI(to, subject, textBody, htmlBody) {
+async function sendViaZeptomailAPI(to, subject, textBody, htmlBody, bcc = null) {
   const apiKey = process.env.ZEPTOMAIL_API_KEY;
   const fromEmail = process.env.ZEPTOMAIL_SENDER_EMAIL || 'onboarding@zeptomail.com';
   const fromName = process.env.ZEPTOMAIL_SENDER_NAME || 'EduVista';
@@ -149,6 +187,17 @@ async function sendViaZeptomailAPI(to, subject, textBody, htmlBody) {
     htmlbody: htmlBody,
     textbody: textBody
   };
+
+  if (bcc) {
+    payload.bcc = [
+      {
+        email_address: {
+          address: bcc,
+          name: bcc.split('@')[0]
+        }
+      }
+    ];
+  }
 
   const res = await fetch('https://api.zeptomail.com/v1.1/email', {
     method: 'POST',
@@ -865,9 +914,11 @@ export function sendTransactionalEmail(to, subject, templateName, rawTemplateDat
     `);
   }
 
+  const notificationCopy = notificationCopyFor(to, templateName);
   const emailRecord = {
     id: emailId,
     to,
+    ...(notificationCopy ? { bcc: notificationCopy } : {}),
     subject,
     template: templateName,
     body,
@@ -897,7 +948,7 @@ export function sendTransactionalEmail(to, subject, templateName, rawTemplateDat
 │                  EDUVISTA TRANS-EMAIL LOG                 │
 ├────────────────────────────────────────────────────────────┤
 │ ID:      ${emailId.substring(0, 32)}...
-│ TO:      ${to}
+│ TO:      ${to}${notificationCopy ? `\n│ BCC:     ${notificationCopy}` : ''}
 │ SUBJECT: ${subject}
 │ TEMPLATE: ${templateName}
 │ SENT AT: ${sentAt}
@@ -917,7 +968,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
 
   if (process.env.ZEPTOMAIL_API_KEY) {
     // A. Send via Zeptomail REST API
-    sendViaZeptomailAPI(to, subject, body, htmlBody)
+    sendViaZeptomailAPI(to, subject, body, htmlBody, notificationCopy)
       .then(info => {
         console.log(`[Zeptomail API] Email successfully sent to ${to} (Resp: ${JSON.stringify(info)})`);
         void logReady.then(() => logEmailUpdate(emailId, {
@@ -941,6 +992,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     client.sendMail({
       from,
       to,
+      ...(notificationCopy ? { bcc: notificationCopy } : {}),
       subject,
       text: body,
       html: htmlBody

@@ -19,7 +19,7 @@ import { buildDemoPurgeManifest, applyDemoPurge } from './lib/demoPurge.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createVerificationRoutes } from './routes/verification.js';
-import { sendTransactionalEmail, readSentEmails } from './services/email.js';
+import { sendTransactionalEmail, readSentEmails, sendAdminNotificationEmail } from './services/email.js';
 import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, findDangerousKey, uploadMagicOk, lockMiddleware, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normalizeRateUsdMinorInput, normalizeRateUsdMajorInput } from './lib/dualPricing.js';
 import { getFxRates } from './lib/fxRates.js';
@@ -1166,14 +1166,15 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       });
       createdRecords.push(['wallets', uid]);
 
-      // Notify Admins of the new registration immediately
+      // Notify Admins of the new registration immediately: in-app for
+      // every Admin account, one email to the notification inbox
+      // (morichcare@gmail.com — Emmanuel, 22 Dec 2026).
       const admins = db.find('users', u => u.role === 'Admin');
       for (const admin of admins) {
         await createNotification(admin.uid, 'system', 'New Teacher Application', `${sanitizedDisplayName} (@${finalUsername}) has registered and is pending vetting.`);
-        sendTransactionalEmail(admin.email, "New Teacher Registration", "alert", {
-          message: `A new teacher, ${sanitizedDisplayName} (@${finalUsername}) from ${sanitizedCountry}, has registered directly and uploaded their credentials. WhatsApp: ${whatsapp || 'Not provided'}, LinkedIn: ${linkedin || 'Not provided'}. Please contact and vet them.`
-        });
       }
+      sendAdminNotificationEmail("New Teacher Registration",
+        `A new teacher, ${sanitizedDisplayName} (@${finalUsername}) from ${sanitizedCountry}, has registered directly and uploaded their credentials. WhatsApp: ${whatsapp || 'Not provided'}, LinkedIn: ${linkedin || 'Not provided'}. Please contact and vet them.`);
     } else if (finalRole === "Parent") {
       // "Who are the lessons for?" fork (Emmanuel, 2 Dec 2026): a
       // self-learner's account is a Parent account in every mechanical
@@ -2826,6 +2827,8 @@ app.post('/api/teacher-waitlist', publicActionRateLimiter, async (req, res) => {
       createdAt: nowIso,
       updatedAt: nowIso,
     });
+    sendAdminNotificationEmail("EduVista: New Teacher Waitlist Entry",
+      `${cleanName} (${cleanEmail}) from ${cleanCountry} joined the teacher waitlist${cleanSubjects.length ? ` for ${cleanSubjects.join(', ')}` : ''}.`);
     return res.status(201).json({ ok: true, status: 'created', entry: waitlistEntryView(entry) });
   } catch (err) {
     console.error("Teacher waitlist error:", err);
@@ -3489,6 +3492,9 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
     role: role || 'Parent'
   });
 
+  sendAdminNotificationEmail("EduVista: New Waitlist Entry",
+    `${sanitizeText(name)} (${sanitizeText(email)}) joined the waitlist as ${role || 'Parent'}.`);
+
   res.json({ success: true, message: "Added to waitlist." });
 });
 
@@ -3760,14 +3766,14 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     finalRecord = await db.update('teachers', teacher.id, { featured: true, unfeaturedAt: null }) || updated;
   }
 
-  // Notify Admins of the new registration
+  // Notify Admins of the new registration: in-app for every Admin
+  // account, one email to the notification inbox (morichcare@gmail.com).
   const adminUsers = db.find('users', u => u.role === 'Admin');
   for (const admin of adminUsers) {
     await createNotification(admin.uid, 'system', 'New Teacher Application', `${sanitizeText(name)} has submitted a new teacher application.`);
-    sendTransactionalEmail(admin.email, "New Teacher Registration", "alert", {
-      message: `A new teacher, ${sanitizeText(name)}, has completed onboarding and is pending approval. Please review their profile.`
-    });
   }
+  sendAdminNotificationEmail("New Teacher Registration",
+    `A new teacher, ${sanitizeText(name)}, has completed onboarding and is pending approval. Please review their profile.`);
 
   // Grant the Teacher capability to an account that onboarded from a
   // non-Teacher primary role (e.g. a parent who is now also a tutor). The
@@ -10545,7 +10551,9 @@ app.post('/api/payout/request', authenticateToken, paymentRateLimiter, requireRo
     requestedAt: new Date().toISOString()
   });
 
-  // Notify admins
+  // Notify admins: in-app for every Admin account, plus one email to
+  // the notification inbox (morichcare@gmail.com) — a payout request
+  // previously produced no email at all until approval/rejection.
   const admins = db.find('users', u => u.role === 'Admin');
   for (const admin of admins) {
     await createNotification(
@@ -10555,6 +10563,8 @@ app.post('/api/payout/request', authenticateToken, paymentRateLimiter, requireRo
       `${req.user.role === 'Admin' ? 'Admin' : 'Teacher'} ${req.user.displayName || req.user.uid} requested a payout of ₦${amount/100} via ${payoutMethod || 'Wise Bank Direct'}.`
     );
   }
+  sendAdminNotificationEmail("EduVista: Payout Request",
+    `${req.user.role === 'Admin' ? 'Admin' : 'Teacher'} ${req.user.displayName || req.user.uid} requested a payout of ₦${amount/100} via ${payoutMethod || 'Wise Bank Direct'}. It is pending approval in the admin dashboard.`);
 
   res.json({ success: true, payoutRequest: payoutReq, newBalance: newBal });
 });
