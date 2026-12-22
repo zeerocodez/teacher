@@ -306,12 +306,13 @@ function deriveStages(t) {
       // cover). Neighbourhoods are required exactly when home
       // lessons are offered — they are the home-lesson field; an
       // online-only teacher has none to declare.
+      // Quick win (22 Dec 2026): cities are optional for online-only
+      // teachers; home lessons still need cities + neighbourhoods.
       met: Boolean(
         Array.isArray(t?.lessonModes) && t.lessonModes.length > 0 &&
-        cities.length > 0 &&
-        (!t.lessonModes.includes('home') || neighborhoods.length > 0)
+        (!t.lessonModes.includes('home') || (cities.length > 0 && neighborhoods.length > 0))
       ),
-      detail: 'How you teach — online, home lessons, or both — the cities you cover, and your neighbourhoods if you offer home lessons.',
+      detail: 'How you teach — online, home lessons, or both. Cities and neighbourhoods are only needed for home lessons.',
     },
     {
       key: 'qualifications',
@@ -321,10 +322,9 @@ function deriveStages(t) {
         years !== null &&
         hasText(t?.qualification) &&
         hasText(t?.qualificationInstitution) &&
-        examBodies.length > 0 &&
         everySubjectQualified
       ),
-      detail: 'Years of experience, your highest qualification and its institution, the exam bodies you prepare students for, and how you are qualified for each subject you teach.',
+      detail: 'Years of experience, your highest qualification and its institution, and how you are qualified for each subject you teach. Exam bodies are optional.',
     },
     {
       key: 'profile',
@@ -335,14 +335,14 @@ function deriveStages(t) {
         Number(t?.rate) > 0 &&
         hasDeclaredAvailability(t || {})
       ),
-      detail: 'Your bio, hourly rate and the availability you declared.',
+      detail: 'Your bio, hourly rate and availability. Availability may be added after approval, but is required before you are listed for booking.',
     },
     {
       key: 'subjects',
       label: 'Add your subjects',
       minutes: 3,
-      met: subjects.length > 0 && curricula.length > 0,
-      detail: 'The subjects you teach and the curricula you can teach them under.',
+      met: subjects.length > 0 && curricula.length > 0, // curricula deferrable in application, required before listing
+      detail: 'The subjects you teach and curricula. Curricula may be added after approval, but are required before you are listed.',
     },
     {
       key: 'interview',

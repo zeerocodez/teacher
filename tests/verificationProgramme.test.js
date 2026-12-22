@@ -93,11 +93,10 @@ test('each stage fails on its own missing element', () => {
   const cases = [
     ['personal', { whatsapp: '' }],
     ['location', { lessonModes: [], cities: [], location: '' }],
-    ['location', { cities: [] }],
+    ['location', { lessonModes: ['home'], cities: [] }],
     ['location', { lessonModes: ['home'], neighborhoods: [] }],
     ['qualifications', { yearsExperience: undefined }],
     ['qualifications', { qualification: '' }],
-    ['qualifications', { examBodies: [] }],
     ['qualifications', { subjectQualifications: {} }],
     ['profile', { bio: 'too short' }],
     ['profile', { rate: 0 }],

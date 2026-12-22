@@ -553,17 +553,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
   const handleNext = () => {
     setError('');
-    // Sequential rule (Emmanuel, 10 Dec 2026): nobody advances past
-    // an incomplete step. If an earlier step is incomplete — an
-    // out-of-order record, or an earlier step edited back into a
-    // gap — Continue routes to that first incomplete step instead
-    // of moving forward. Nothing already filled in is lost.
-    if (stepGating.firstIncompleteStep < step) {
-      const first = stepGating.steps[stepGating.firstIncompleteStep - 1];
-      setError(`Complete "${first.label}" first — the steps must be finished in order. Nothing you have already filled in is lost.`);
-      setStep(stepGating.firstIncompleteStep);
-      return;
-    }
     if (step === 1) {
       // The same facts the derivation's personal stage reads, so
       // Continue and the step gating can never disagree: a name of
@@ -608,11 +597,8 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         setError('Please choose how you deliver lessons — online, home tutoring, or both.');
         return;
       }
-      // Every field is required (Emmanuel, 5 Dec 2026): the cities
-      // are this step's own field — the location line on step 1 no
-      // longer stands in for them.
-      if (parseList(citiesText).length === 0) {
-        setError('Please list the cities you cover — separate them with commas.');
+      if (lessonModes.includes('home') && parseList(citiesText).length === 0) {
+        setError('You offer home lessons — please list the cities you cover.');
         return;
       }
       if (lessonModes.includes('home') && parseList(neighborhoodsText).length === 0) {
@@ -637,10 +623,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       }
       if (!qualificationInstitution.trim()) {
         setError('Please state the institution that awarded your highest qualification.');
-        return;
-      }
-      if (examBodies.length === 0) {
-        setError('Please pick at least one exam body you prepare students for.');
         return;
       }
     }
@@ -670,11 +652,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           return;
         }
       }
-      const hasSlots = Object.values(availability).some(slots => slots.length > 0);
-      if (!hasSlots) {
-        setError('Please select at least one available hour slot on the booking calendar.');
-        return;
-      }
     }
     if (step === 5) {
       if (selectedSubjects.length === 0) {
@@ -684,10 +661,6 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       const missingBasis = selectedSubjects.find(s => !String(subjectQualifications[s] || '').trim());
       if (missingBasis) {
         setError(`Please say how you are qualified to teach ${missingBasis} — a degree, a certification, or your years teaching it.`);
-        return;
-      }
-      if (selectedCurricula.length === 0) {
-        setError('Please pick at least one curriculum you can teach — the school systems your lessons follow.');
         return;
       }
     }
@@ -772,11 +745,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // gated on the SAME derivation the server applies to the saved
     // record — an application with any stage outstanding does not go
     // in. The teacher is routed to the first incomplete section.
-    if (!formProgress.complete) {
-      const firstMissing = formProgress.missing[0];
-      const stepForStage = { personal: 1, location: 2, qualifications: 3, profile: 4, subjects: 5, interview: 6, video: 6 };
-      setError(`Your application is ${formProgress.percent}% complete — "${firstMissing.label}" is still outstanding: ${firstMissing.detail}`);
-      setStep(stepForStage[firstMissing.key] || 1);
+    if (!stepGating.allComplete) {
+      const first = stepGating.steps[stepGating.incompleteSteps[0] - 1];
+      setError(`"${first.label}" is still outstanding — complete it before submitting. Availability and curricula can be added after approval.`);
+      setStep(first.step);
       return;
     }
     setLoading(true);
@@ -911,9 +883,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     aria-current={isCurrent ? 'step' : undefined}
                     aria-disabled={locked || undefined}
                     aria-label={locked
-                      ? `Step ${s}: ${label} — locked. Complete the steps before this one first.`
+                      ? `Step ${s}: ${label} — opens when every step is complete.`
                       : `Step ${s}: ${label}${complete ? ' — complete' : ''}`}
-                    title={locked ? 'Complete the steps before this one first' : label}
+                    title={locked ? 'Opens when every step is complete' : label}
                     className={`w-9 h-9 min-w-[36px] rounded-full flex items-center justify-center font-heading font-bold text-xs transition-all duration-300 ${
                       isCurrent
                         ? 'bg-concept-green text-white shadow-md'
@@ -944,9 +916,13 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             field in this application is required unless its label
             says optional — stated once here rather than asterisked
             per field, with the pattern's blue asterisk as the mark. */}
-        <p className="font-sans text-[11px] text-[#5A7184] mb-6">
-          <span className="req-star" aria-hidden="true">*</span> Every field is required unless marked optional.
-        </p>
+        <div className="bg-concept-green/5 border border-concept-deep/10 rounded-2xl px-4 py-3 mb-6">
+          <p className="font-heading font-bold text-sm text-concept-deep">7 steps, about 10 minutes — do them in any order.</p>
+          <p className="font-sans text-xs text-concept-ink/70 mt-1">You will need a clear photo, your qualification, and a 1–2 minute intro video. Your progress saves as you go on this device — use “Save &amp; continue later” anytime and finish when ready. You only appear publicly after every step is complete and approved.</p>
+          {stepGating.incompleteSteps?.length === 1 && (
+            <p className="font-sans text-xs font-bold text-concept-deep mt-2">Only your {stepGating.steps[stepGating.incompleteSteps[0] - 1].label} step is left.</p>
+          )}
+        </div>
 
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 text-xs py-3 px-4 rounded-xl mb-6 font-mono">
@@ -1161,7 +1137,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelClass}>Cities you cover</label>
+                  <label className={labelClass}>Cities you cover {lessonModes.includes('home') ? '' : '(optional for online-only)'}</label>
                   <input
                     type="text"
                     value={citiesText}
@@ -1256,7 +1232,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className={labelClass}>Exam bodies you prepare students for</label>
+                <label className={labelClass}>Exam bodies you prepare students for (optional)</label>
                 <div className="flex flex-wrap gap-2">
                   {EXAM_BODIES.map(body => {
                     const active = examBodies.includes(body);
@@ -1268,7 +1244,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   })}
                 </div>
                 <p className="mt-3 font-sans text-[11px] text-concept-ink/55">
-                  Pick every exam you prepare students for. In the next sections you will also say, for each subject you teach, how you are qualified to teach it.
+                  Optional — pick any exams you prepare students for; skip this if you teach younger classes. In the next sections you will also say, for each subject you teach, how you are qualified to teach it.
                 </p>
               </div>
             </div>
@@ -1360,9 +1336,9 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               </div>
 
               <div>
-                <label className={labelClass}>Weekly Booking Hours Calendar</label>
+                <label className={labelClass}>Weekly Booking Hours Calendar (can add after approval)</label>
                 <p className="font-sans text-[11px] text-concept-ink/60 mb-4">
-                  Select the times you are available to start a lesson for each day of the week. Every lesson lasts one hour.
+                  Optional for now — select times if you know them, or add availability after approval before parents book you. Every lesson lasts one hour.
                 </p>
                 <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-concept-deep/10 rounded-2xl p-4 bg-concept-mist/10">
                   {daysOfWeek.map(day => {
@@ -1525,13 +1501,21 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                     {selectedSubjects.map(s => (
                       <div key={s}>
                         <span className="font-heading font-bold text-[11px] text-concept-deep block mb-1">{s}</span>
-                        <input
-                          type="text"
+                        <select
                           value={subjectQualifications[s] || ''}
                           onChange={(e) => setSubjectQualifications(prev => ({ ...prev, [s]: e.target.value }))}
                           className={inputClass}
-                          placeholder="e.g. B.Ed in this subject · TRCN certified · 6 years teaching it"
-                        />
+                          aria-label={`How you are qualified to teach ${s}`}
+                        >
+                          <option value="">Choose one…</option>
+                          <option value="Degree in this subject">Degree in this subject</option>
+                          <option value="Certification in this subject">Certification in this subject</option>
+                          <option value="Years teaching this subject">Years teaching this subject</option>
+                          <option value="Professional experience in this subject">Professional experience in this subject</option>
+                          {subjectQualifications[s] && !['Degree in this subject','Certification in this subject','Years teaching this subject','Professional experience in this subject'].includes(subjectQualifications[s]) && (
+                            <option value={subjectQualifications[s]}>{subjectQualifications[s]}</option>
+                          )}
+                        </select>
                       </div>
                     ))}
                   </div>
@@ -1539,7 +1523,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               )}
 
               <div>
-                <label className={labelClass}>Supported Curriculums</label>
+                <label className={labelClass}>Supported Curriculums (can add after approval)</label>
                 <div className="flex flex-wrap gap-2">
                   {availableCurricula.map(c => {
                     const active = selectedCurricula.includes(c);
@@ -1566,7 +1550,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   ))}
                 </div>
                 <p className="mt-3 font-sans text-[11px] text-concept-ink/55">
-                  Pick every school system you can teach. If yours is not listed, choose "Other".
+                  Optional for now — pick any school systems you can teach, or add curricula after approval.
                 </p>
               </div>
             </div>
@@ -1810,6 +1794,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             </button>
           )}
 
+          <button type="button" onClick={() => { setError(''); if (onBack) onBack(); else setError('Progress saved on this device — you can close this page and continue later.'); }}
+            className="py-3 px-5 rounded-full border border-concept-deep/15 text-concept-deep font-sans font-bold text-xs uppercase tracking-wider">
+            Save &amp; continue later
+          </button>
           {step < TOTAL_STEPS ? (
             <button
               onClick={handleNext}

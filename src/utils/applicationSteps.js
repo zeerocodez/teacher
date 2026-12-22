@@ -51,7 +51,7 @@
 import { getApplicationProgress } from './teacherApplication.js';
 import { applicationYearsExperience } from './yearsExperience.js';
 import { validateSocialLinks } from './socialLinks.js';
-import { isPlatformBioBoilerplate } from './bioRule.js';
+import { isPlatformBioBoilerplate, isBioValid, isBioWithinMax } from './bioRule.js';
 
 export const APPLICATION_STEP_LABELS = ['Personal', 'Location', 'Qualifications', 'Profile', 'Subjects', 'Interview', 'Course'];
 export const TOTAL_APPLICATION_STEPS = APPLICATION_STEP_LABELS.length;
@@ -90,17 +90,17 @@ export function getApplicationStepGating(form) {
     ),
     // 2 · Tutoring location
     Boolean(stage.location),
-    // 3 · Your qualifications (fields this step collects — see header)
+    // 3 · Your qualifications (exam bodies optional — 22 Dec 2026)
     Boolean(
       applicationYearsExperience(f) !== null
       && hasText(f.qualification)
       && hasText(f.qualificationInstitution)
-      && Array.isArray(f.examBodies) && f.examBodies.length > 0
     ),
-    // 4 · Tutoring profile
-    Boolean(stage.profile && !isPlatformBioBoilerplate(f.bio) && usdRateSane),
-    // 5 · Add your subjects
-    Boolean(stage.subjects && everySubjectHasBasis),
+    // 4 · Tutoring profile (availability deferrable to after approval;
+    // still required by derivation before public listing)
+    Boolean(isBioValid(f.bio) && isBioWithinMax(f.bio) && Number(f.rate) > 0 && !isPlatformBioBoilerplate(f.bio) && usdRateSane),
+    // 5 · Subjects (curricula deferrable likewise)
+    Boolean(subjects.length > 0 && everySubjectHasBasis),
     // 6 · Interview answer + intro video
     Boolean(stage.interview && stage.video && f.videoStandardDeclared === true),
   ];
@@ -115,9 +115,13 @@ export function getApplicationStepGating(form) {
   // whole application is complete).
   const firstIncompleteStep = allComplete ? TOTAL_APPLICATION_STEPS : firstIncompleteIndex + 1;
 
+  const incompleteSteps = stepComplete.slice(0, 6).map((c, i) => c ? null : i + 1).filter(Boolean);
   const steps = APPLICATION_STEP_LABELS.map((label, i) => {
     const step = i + 1;
-    const reachable = step <= firstIncompleteStep;
+    // Unlocked sequence (22 Dec 2026): steps 1–6 open in any order;
+    // review (7) opens only when all six are complete. Display gate
+    // (registrationComplete) is unchanged.
+    const reachable = step <= 6 || allComplete;
     return {
       step,
       label,
@@ -127,13 +131,14 @@ export function getApplicationStepGating(form) {
     };
   });
 
-  return { steps, stepComplete, firstIncompleteStep, allComplete, progress };
+  return { steps, stepComplete, firstIncompleteStep, incompleteSteps, allComplete, progress };
 }
 
 // May the teacher open `step` at all? Only when every step before it
 // is complete — the first incomplete step itself is always open.
 export function isStepReachable(gating, step) {
-  return Boolean(gating) && Number.isInteger(step) && step >= 1 && step <= gating.firstIncompleteStep;
+  if (!gating || !Number.isInteger(step) || step < 1 || step > TOTAL_APPLICATION_STEPS) return false;
+  return step <= 6 || gating.allComplete;
 }
 
 // The plain-language reason a locked step will not open, naming the
@@ -142,5 +147,5 @@ export function lockedStepReason(gating, step) {
   const first = gating?.steps?.[gating.firstIncompleteStep - 1];
   const target = gating?.steps?.[step - 1];
   if (!first || !target) return 'Complete the steps before this one first.';
-  return `"${target.label}" is locked for now — complete "${first.label}" first. The steps must be finished in order, so a later step opens only when every step before it is complete. Nothing you have already filled in is lost.`;
+  return `"${target.label}" opens once every step is complete — "${first.label}" is still outstanding. You can do the other steps in any order; nothing you have filled in is lost.`;
 }
