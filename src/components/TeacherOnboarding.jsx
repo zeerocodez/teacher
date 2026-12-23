@@ -332,26 +332,27 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // Re-apply the continuity draft over a record prefill: the draft
   // holds edits the teacher made but never submitted, which are
   // strictly newer than anything the record can hold.
-  const applyDraft = (d, persistedTeacher) => {
+  const applyDraft = (d, persistedTeacher, recordState) => {
+    const r = recordState || {};
     if (!d) return;
-    setName(draftStr(d.name, name));
-    setUsername(draftStr(d.username, username));
-    setLocation(draftStr(d.location, location));
-    setWhatsapp(draftStr(d.whatsapp, whatsapp));
-    setLinkedin(draftStr(d.linkedin, linkedin));
-    if (d.socialLinks && typeof d.socialLinks === 'object' && !Array.isArray(d.socialLinks)) setSocialLinks(d.socialLinks);
-    setLanguages(draftArr(d.languages, languages));
-    setAvatar(draftStr(d.avatar, avatar));
-    setLessonModes(draftArr(d.lessonModes, lessonModes));
-    setCitiesText(draftStr(d.citiesText, citiesText));
-    setNeighborhoodsText(draftStr(d.neighborhoodsText, neighborhoodsText));
-    setTimezone(draftStr(d.timezone, timezone));
+    setName(draftStr(d.name, r.name));
+    setUsername(draftStr(d.username, r.username));
+    setLocation(draftStr(d.location, r.location));
+    setWhatsapp(draftStr(d.whatsapp, r.whatsapp));
+    setLinkedin(draftStr(d.linkedin, r.linkedin));
+    if (d.socialLinks && typeof d.socialLinks === 'object' && !Array.isArray(d.socialLinks)) setSocialLinks(Object.fromEntries(Object.entries(r.socialLinks || {}).map(([k, v]) => [k, draftStr(d.socialLinks[k], v)])));
+    setLanguages(draftArr(d.languages, r.languages));
+    setAvatar(draftStr(d.avatar, r.avatar));
+    setLessonModes(draftArr(d.lessonModes, r.lessonModes));
+    setCitiesText(draftStr(d.citiesText, (r.cities || []).join(', ')));
+    setNeighborhoodsText(draftStr(d.neighborhoodsText, (r.neighborhoods || []).join(', ')));
+    setTimezone(draftStr(d.timezone, r.timezone));
     if (d.yearsExperience !== undefined && String(d.yearsExperience).trim()) setYearsExperience(d.yearsExperience);
-    setQualification(draftStr(d.qualification, qualification));
-    setQualificationInstitution(draftStr(d.qualificationInstitution, qualificationInstitution));
-    setExamBodies(draftArr(d.examBodies, examBodies));
-    setBio(draftStr(d.bio, bio));
-    setCurrency(draftStr(d.currency, currency));
+    setQualification(draftStr(d.qualification, r.qualification));
+    setQualificationInstitution(draftStr(d.qualificationInstitution, r.qualificationInstitution));
+    setExamBodies(draftArr(d.examBodies, r.examBodies));
+    setBio(draftStr(d.bio, r.bio));
+    setCurrency(draftStr(d.currency, r.currency));
     // The draft rate is the form's ₦4,000 default whenever the wizard
     // was merely opened — it may only win when the persisted record
     // has no rate of its own, never over the teacher's real rate.
@@ -359,17 +360,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // The USD rate follows the same rule in spirit: a draft value wins
     // only when it carries something (draftStrValue semantics).
     if (typeof d.rateUsd === 'string' && d.rateUsd.trim()) setRateUsd(d.rateUsd);
-    setSelectedGradeLevels(draftArr(d.selectedGradeLevels, selectedGradeLevels));
-    setClassroomLink(draftStr(d.classroomLink, classroomLink));
-    setRecordingTool(draftStr(d.recordingTool, recordingTool));
+    setSelectedGradeLevels(draftArr(d.selectedGradeLevels, r.gradeLevels));
+    setClassroomLink(draftStr(d.classroomLink, r.classroomLink));
+    setRecordingTool(draftStr(d.recordingTool, r.recordingTool));
     if (d.availability && typeof d.availability === 'object' && !Array.isArray(d.availability) && hasAnySlot(d.availability)) setAvailability(d.availability);
-    setSelectedSubjects(draftArr(d.selectedSubjects, selectedSubjects));
-    setSelectedCurricula(draftArr(d.selectedCurricula, selectedCurricula));
+    setSelectedSubjects(draftArr(d.selectedSubjects, r.subjects));
+    setSelectedCurricula(draftArr(d.selectedCurricula, r.curricula));
     if (d.subjectQualifications && typeof d.subjectQualifications === 'object' && !Array.isArray(d.subjectQualifications)) setSubjectQualifications(d.subjectQualifications);
-    setInterviewAnswer(draftStr(d.interviewAnswer, interviewAnswer));
+    setInterviewAnswer(draftStr(d.interviewAnswer, r.interviewAnswer));
     if (d.tutorQuestionAnswers && typeof d.tutorQuestionAnswers === 'object' && !Array.isArray(d.tutorQuestionAnswers)) setTutorQuestionAnswers(prev => ({ ...prev, ...d.tutorQuestionAnswers }));
-    setIntroVideoYoutubeUrl(draftStr(d.introVideoYoutubeUrl, introVideoYoutubeUrl));
-    setIntroVideoUploadUrl(draftStr(d.introVideoUploadUrl, introVideoUploadUrl));
+    setIntroVideoYoutubeUrl(draftStr(d.introVideoYoutubeUrl, r.introVideoYoutubeUrl));
+    setIntroVideoUploadUrl(draftStr(d.introVideoUploadUrl, r.introVideoUploadUrl));
     if (typeof d.introVideoUploadUrl === 'string' && d.introVideoUploadUrl.trim()) {
       setIntroVideoUploadDurationSeconds(typeof d.introVideoUploadDurationSeconds === 'number' ? d.introVideoUploadDurationSeconds : null);
     }
@@ -419,7 +420,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // it wins wherever it actually carries an edit (see the overlay
     // rule at draftStrValue); the record is passed so the draft's
     // default rate cannot shadow the teacher's real one.
-    applyDraft(draftRef.current, teacher);
+    applyDraft(draftRef.current, teacher, s);
   };
 
   const loadPersistedRecord = async () => {
@@ -1683,10 +1684,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
                   <span className="font-mono text-[10px] uppercase tracking-wider text-concept-ink/45">or upload the file</span>
                   <div className="h-px flex-1 bg-concept-deep/10" />
                 </div>
-                {uploadValid ? (
+                {introVideoUploadUrl.trim() ? (
                   <div className="space-y-3">
                     <p className="text-xs font-sans text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 leading-relaxed">
-                      ✓ Video uploaded — {formatVideoLength(introVideoUploadDurationSeconds)}, within the 2-minute limit. This is the video parents will see on your profile. To use a different file, upload it below and it will replace this one.
+                      ✓ Video uploaded{formatVideoLength(introVideoUploadDurationSeconds) ? ` — ${formatVideoLength(introVideoUploadDurationSeconds)}` : ''}{uploadValid ? ', within the 2-minute limit. This is the video parents will see on your profile.' : '.'} To use a different file, upload it below and it will replace this one.
                     </p>
                     <TeacherVideoPlayer videoUrl={introVideoUploadUrl} teacherName={name || 'You'} />
                   </div>

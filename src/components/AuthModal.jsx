@@ -314,6 +314,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const handleSubmit = async (e) => {
     e?.preventDefault();
     setError('');
+    if (activeTab === 'register' && password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
 
     // Teacher Signup Steps Validation Check
     if (activeTab === 'register' && role === 'Teacher' && signupStep < 3) {
@@ -895,7 +899,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
 
         {/* Session notice (e.g. "Your session expired. Please sign in
             again." after a token rejection bounced the user here) */}
-        {notice && authView === 'auth' && (
+        {notice && authView === 'auth' && activeTab === 'login' && (
           <div className="bg-concept-mist border-concept-green/20 text-concept-deep text-xs px-4 py-2.5 rounded-xl mb-4 font-sans leading-relaxed">
             {notice}
           </div>
@@ -1158,9 +1162,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    aria-describedby="register-password-hint"
                     className="w-full bg-[#EEF4F8] border border-transparent rounded-xl pl-11 pr-4 py-3 text-brand-charcoal focus:outline-none focus:border-concept-green text-sm"
                   />
                 </div>
+                <p id="register-password-hint" className={`mt-1.5 text-[11px] font-sans ${password.length >= 8 ? 'text-emerald-700' : 'text-brand-charcoal/60'}`}>
+                  {password.length >= 8 ? '✓ Password length OK' : `Use at least 8 characters${password ? ` (${password.length}/8)` : ''}.`}
+                </p>
               </div>
 
               <div>

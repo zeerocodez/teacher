@@ -1271,13 +1271,22 @@ export default function TeacherDashboard({
         )}
       </div>
 
+      {teacherProfile && applicationProgress?.complete && (
+        <div className="mb-8 rounded-2xl border border-emerald-600/30 bg-emerald-50 px-4 py-3 shadow-sm">
+          <p className="font-sans text-xs text-emerald-900 leading-relaxed">
+            <strong className="font-heading">Application 100% complete — submitted{teacherProfile.status === 'pending_approval' ? ' and under review' : ''}.</strong>{' '}
+            Nothing else is needed for your application. Payout bank details and the Academy course below are separate, optional setup — they do not change your application progress.
+          </p>
+        </div>
+      )}
+
       {/* Payout bank account prompt (Build 4): shown on every tab until a
           Paystack-verified account is on file — payouts are blocked
           without one, so the prompt does not hide in the Earnings tab. */}
       {teacherProfile && !teacherProfile.bankAccount && (
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3 justify-between rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 shadow-sm">
           <p className="font-sans text-xs text-amber-900 leading-relaxed">
-            <strong className="font-heading">Add your bank account to receive payouts.</strong>{' '}
+            <strong className="font-heading">Optional payout setup: add your bank account to receive payouts.</strong>{' '}
             Lesson earnings can only be paid to a bank account whose name we have verified with your bank. Payouts are paused until one is on file.
           </p>
           <button
