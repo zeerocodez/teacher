@@ -42,6 +42,14 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/mentors/:path*",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/mentors",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
