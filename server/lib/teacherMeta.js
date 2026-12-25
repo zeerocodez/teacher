@@ -109,6 +109,17 @@ export function buildDirectoryMeta() {
   };
 }
 
+export function buildMentorsMeta() {
+  return {
+    url: `${SITE_ORIGIN}/mentors`,
+    title: 'Mentors Connect — Youth Mentorship Ages 15-19 | EduVistar',
+    description: 'Monthly one-on-one online mentorship for young people aged 15-19 with vetted EduVistar mentors across six tracks. Guardian consent and safeguarding built in.',
+    type: 'website',
+    image: DEFAULT_OG_IMAGE,
+    imageAlt: DEFAULT_OG_IMAGE_ALT
+  };
+}
+
 export function injectPageMeta(html, meta) {
   let out = String(html);
   out = replaceTitle(out, meta.title);

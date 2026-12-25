@@ -286,7 +286,14 @@ export const collections = [
   // or the removal manifest. Written by those tools only; never
   // consulted before a money write, but tiny and kept HOT so an
   // operator can always read the audit trail back.
-  'admin_audit'
+  'admin_audit',
+  // Mentors Connect (25 Dec 2026): mentor applications/profiles, mentee
+  // registrations (15-19, guardian consent for minors) and monthly 1:1
+  // session bookings. Consulted before booking writes (consent + mentor
+  // approval + slot clash), so HOT by default.
+  'mentors',
+  'mentees',
+  'mentorship_bookings'
 ];
 
 // Startup assertion: fail loudly if code ever uses an unregistered collection.

@@ -18,6 +18,7 @@ import { insertNotificationOnce, dedupeKeyFor } from './lib/notificationDedupe.j
 import { buildDemoPurgeManifest, applyDemoPurge } from './lib/demoPurge.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
+import { createMentorshipRoutes } from './routes/mentorship.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails, sendAdminNotificationEmail } from './services/email.js';
 import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, findDangerousKey, uploadMagicOk, lockMiddleware, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
@@ -71,7 +72,7 @@ import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './l
 import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
-import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, injectPageMeta } from './lib/teacherMeta.js';
+import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, buildMentorsMeta, injectPageMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
@@ -707,6 +708,8 @@ function requireRole(roles) {
     next();
   };
 }
+
+app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole }));
 
 // Academy launch gate (Emmanuel, 1 Dec 2026): the Academy is not yet
 // active. While ACADEMY_ACTIVE is not exactly "true", every Academy
@@ -5309,6 +5312,13 @@ app.get('/tutors', (req, res, next) => {
   if (!template) return next();
   res.type('html');
   return res.send(injectPageMeta(template, buildDirectoryMeta()));
+});
+
+app.get(['/mentors', '/mentors/register', '/mentors/apply', '/mentors/book'], (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  return res.send(injectPageMeta(template, buildMentorsMeta()));
 });
 
 app.get('/teacher/:username', async (req, res, next) => {

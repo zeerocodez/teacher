@@ -75,6 +75,7 @@ const TeacherPublicProfile = lazyWithRecovery(() => import('./components/Teacher
 const StudentPortal = lazyWithRecovery(() => import('./components/StudentPortal'));
 const PrivacyModal = lazyWithRecovery(() => import('./components/PrivacyModal'));
 const RequestTutorModal = lazyWithRecovery(() => import('./components/RequestTutorModal'));
+const MentorsConnect = lazyWithRecovery(() => import('./components/MentorsConnect'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -399,6 +400,7 @@ export default function App() {
     const match = path.match(/\/teacher\/([^/]+)/);
     if (match) return 'teacher_profile';
     if (path === '/tutors') return 'tutors';
+    if (path.startsWith('/mentors')) return 'mentors';
     const hash = window.location.hash;
     if (hash === '#dashboard') return 'dashboard';
     // Session continuity (Emmanuel, 2 Dec 2026): explicit URL signals
@@ -985,7 +987,10 @@ export default function App() {
       const hash = window.location.hash;
       const match = path.match(/\/teacher\/([^/]+)/);
 
-      if (match) {
+      if (path.startsWith('/mentors')) {
+        setCurrentView('mentors');
+        setProfileUsername('');
+      } else if (match) {
         const username = match[1];
         setCurrentView('teacher_profile');
         setProfileUsername(username);
@@ -1316,6 +1321,13 @@ export default function App() {
     }, 80);
   };
 
+  const handleOpenMentors = (e) => {
+    if (e) e.preventDefault();
+    window.history.pushState({}, '', '/mentors');
+    setCurrentView('mentors');
+    setIsMobileMenuOpen(false);
+    window.scrollTo({ top: 0 });
+  };
   // Browse-grid entry (8 Dec 2026, homepage design replacement): a
   // subjects / skills / exam card hands the full directory a one-shot
   // seed — { subject } or { examBody } — through the directory's own
@@ -1798,6 +1810,13 @@ export default function App() {
               >
                 For Teachers
               </button>
+              <button
+                type="button"
+                onClick={handleOpenMentors}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap font-bold"
+              >
+                Mentors Connect
+              </button>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -2116,6 +2135,13 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={handleOpenMentors}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                Mentors Connect (15–19)
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToHomeSection('how-it-works')}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
@@ -2383,6 +2409,14 @@ export default function App() {
             view: server-paginated (24 per page) with server-side filters,
             so it scales to any teacher count. Reached via the homepage
             showcase's "View All Tutors" and every directory nav link. */}
+        {currentView === 'mentors' && (
+          <Suspense fallback={<LoadingFallback />}>
+            <MentorsConnect
+              initialSection={window.location.pathname === '/mentors/register' ? 'register' : window.location.pathname === '/mentors/apply' ? 'apply' : window.location.pathname === '/mentors/book' ? 'book' : 'home'}
+              onBack={handleBackToHome}
+            />
+          </Suspense>
+        )}
         {currentView === 'tutors' && (
           <div className="scroll-mt-24">
             <Suspense fallback={<LoadingFallback />}>
@@ -2402,7 +2436,7 @@ export default function App() {
             </Suspense>
           </div>
         )}
-        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' ? 'hidden' : ''}>
+        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' || currentView === 'mentors' ? 'hidden' : ''}>
           {/* Hero — design replacement (Emmanuel, 8 Dec 2026: the new
           AI Studio concept's hero panel, re-skinned in his
           child-friendly palette): a bright violet panel — gold
@@ -2981,6 +3015,15 @@ export default function App() {
           nothing here promises pay "directly after" a lesson.
           Buttons keep the destinations the replaced blocks used:
           the teacher signup flow and the tutor grid. */}
+      <section id="mentors-connect" className="py-14 sm:py-16 px-5 sm:px-6 md:px-16 lg:px-24 bg-concept-deep text-white scroll-mt-24">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-concept-gold">Youth Mentorship · Ages 15–19</p>
+        <h2 className="font-heading font-extrabold text-3xl sm:text-4xl mt-2">Mentors Connect</h2>
+        <p className="text-white/80 mt-3 max-w-2xl text-sm sm:text-base leading-relaxed">Monthly one-on-one online mentorship with vetted EduVistar mentors across six tracks — academic, career, tech &amp; business, faith &amp; character, creative, and study-abroad pathways. Guardian consent and safeguarding built in.</p>
+        <div className="flex flex-col sm:flex-row gap-3 mt-6">
+          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full bg-brand-flame text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>
+          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full border border-white/40 text-white font-bold text-sm cursor-pointer">Apply as Mentor — Free</button>
+        </div>
+      </section>
       <section id="for-teachers" className="py-14 sm:py-20 px-5 sm:px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
         <div className="max-w-3xl mx-auto">
           <h2 className="font-heading font-extrabold text-[38px] leading-[1.08] sm:text-5xl text-kid-ink tracking-tight">

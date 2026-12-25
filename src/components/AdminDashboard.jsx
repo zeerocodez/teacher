@@ -58,6 +58,7 @@ import { curriculumLabel } from '../utils/curricula';
 import { computeVettingPrechecks } from '../utils/vettingPrechecks';
 import { TeacherGradeBadge, GradeCriteriaList } from './TeacherGradeBadge';
 import ReconciliationPanel from './ReconciliationPanel';
+import AdminMentorship from './AdminMentorship';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { normaliseSocialLinks, SOCIAL_NETWORKS, socialLinkHref } from '../utils/socialLinks';
 import { buildWhatsAppLink } from '../utils/whatsappLink';
@@ -2397,7 +2398,8 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
           {[
             { id: 'teachers', label: 'Teachers' },
             { id: 'parents', label: 'Parents' },
-            { id: 'teacher-waitlist', label: `Teacher Waitlist (${teacherWaitlist.length})` }
+            { id: 'teacher-waitlist', label: `Teacher Waitlist (${teacherWaitlist.length})` },
+            { id: 'mentorship', label: 'Mentors Connect' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -5653,6 +5655,9 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
       )}
 
       {/* PEOPLE: REGISTERED PARENTS REGISTRY (EXPORTABLE CSV) */}
+      {activeSubSection === 'people' && peopleTab === 'mentorship' && (
+        <AdminMentorship token={localStorage.getItem('eduvista_token')} />
+      )}
       {activeSubSection === 'people' && peopleTab === 'parents' && (
         <div className="space-y-6 animate-fade-up">
           {/* Header strip */}

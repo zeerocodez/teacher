@@ -168,6 +168,7 @@ test('A: non-chunk errors never reload and never consume the guard', () => {
 test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   const app = readSrc('src/App.jsx');
   const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
+  // 16: Mentors Connect (25 Dec 2026) added the MentorsConnect lazy site.
   // 15: group lessons (8 Dec 2026) added the GroupBookingModal lazy
   // site (a named export of components/GroupLessons, adapted to the
   // { default } shape React.lazy requires).
@@ -178,7 +179,7 @@ test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   // added TutorShowcase; 14 before that, when de-duplication removed
   // the Marketplace lazy site from App.jsx; Marketplace is still
   // imported directly by ParentDashboard.)
-  assert.equal(wrapped.length, 15);
+  assert.equal(wrapped.length, 16);
   assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
 });
 
