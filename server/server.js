@@ -216,7 +216,7 @@ app.use(cors({
 // not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/') && req.url !== '/tutors') {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/') && req.url !== '/tutors' && !req.url.startsWith('/mentors')) {
       req.url = '/api' + req.url;
     }
     next();
