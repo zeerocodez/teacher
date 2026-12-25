@@ -89,7 +89,7 @@ test('surfaces are findable: nav, homepage band, routes, admin tab', () => {
   const admin = fs.readFileSync(new URL('../src/components/AdminDashboard.jsx', import.meta.url), 'utf8');
   assert.ok(admin.includes('AdminMentorship'));
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
-  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor — Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans', 'bg-[#DC6733]']) {
+  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor — Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans', 'bg-[#DC6733]', 'Browse all tracks', 'Connecting you to wisdom', 'Mandatory Youth Safeguarding', 'View Subscription Plans']) {
     assert.ok(page.includes(s), s);
   }
   assert.ok(!page.includes('#7c1de0'), 'DNG purple must not remain on Mentors Connect');
