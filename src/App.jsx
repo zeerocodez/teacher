@@ -3018,7 +3018,7 @@ export default function App() {
       <section id="mentors-connect" className="py-14 sm:py-16 px-5 sm:px-6 md:px-16 lg:px-24 bg-concept-deep text-white scroll-mt-24">
         <p className="font-mono text-[11px] uppercase tracking-widest text-concept-gold">Youth Mentorship · Ages 15–19</p>
         <h2 className="font-heading font-extrabold text-3xl sm:text-4xl mt-2">Mentors Connect</h2>
-        <p className="text-white/80 mt-3 max-w-2xl text-sm sm:text-base leading-relaxed">Monthly one-on-one online mentorship with vetted EduVistar mentors across six tracks — academic, career, tech &amp; business, faith &amp; character, creative, and study-abroad pathways. Guardian consent and safeguarding built in.</p>
+        <p className="text-white/80 mt-3 max-w-2xl text-sm sm:text-base leading-relaxed">Monthly one-on-one online mentorship with vetted EduVistar mentors across six pathways — Career, Business, Academic, Life Skills, Boys, and Girls. Guardian consent and safeguarding built in.</p>
         <div className="flex flex-col sm:flex-row gap-3 mt-6">
           <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full bg-brand-flame text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>
           <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full border border-white/40 text-white font-bold text-sm cursor-pointer">Apply as Mentor — Free</button>

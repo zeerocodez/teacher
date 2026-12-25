@@ -4,14 +4,27 @@
 // drift apart. Original EduVistar copy; structure follows the brief in
 // workspace/eduvistar/mentorship/EDUVISTAR_MENTORS_CONNECT_BRIEF_2026-12-25.md.
 
+// The six pathway names Emmanuel asked to match from DNG Hub (25 Dec 2026).
 export const MENTOR_TRACKS = [
-  { id: 'academic-exam', name: 'Academic & Exam Success', blurb: 'Study systems, exam preparation and subject choices that keep future doors open.' },
-  { id: 'career-university', name: 'Career & University Choices', blurb: 'Course, university and career decisions made with someone who has walked the road.' },
-  { id: 'tech-business', name: 'Tech, Business & Leadership', blurb: 'Digital skills, enterprise thinking and the confidence to lead early.' },
-  { id: 'faith-character', name: 'Faith, Character & Life Skills', blurb: 'Values, discipline, friendships and wise choices in the teenage years.' },
-  { id: 'creative-media', name: 'Creative & Media', blurb: 'Writing, design, music and media — turning a gift into a craft.' },
-  { id: 'study-abroad', name: 'Study Abroad & Global Pathways', blurb: 'Scholarships, applications and preparing for study beyond Nigeria.' },
+  { id: 'career', name: 'Career', blurb: 'Course, university and career decisions made with someone who has walked the road.' },
+  { id: 'business', name: 'Business', blurb: 'Enterprise thinking, money sense and the confidence to build something real.' },
+  { id: 'academic', name: 'Academic', blurb: 'Study systems, exam preparation and subject choices that keep future doors open.' },
+  { id: 'life-skills', name: 'Life Skills', blurb: 'Discipline, friendships, confidence and wise choices in the teenage years.' },
+  { id: 'boys', name: 'Boys', blurb: 'Character, responsibility and healthy ambition, guided by a vetted male mentor.' },
+  { id: 'girls', name: 'Girls', blurb: 'Confidence, character and ambition, guided by a vetted female mentor.' },
 ];
+
+// Records submitted under the first-day track IDs keep working and are
+// normalised to the current pathway IDs on validation.
+const LEGACY_TRACK_IDS = {
+  'career-university': 'career',
+  'tech-business': 'business',
+  'academic-exam': 'academic',
+  'faith-character': 'life-skills',
+  'creative-media': 'life-skills',
+  'study-abroad': 'academic',
+};
+export function canonicalTrackId(id) { return LEGACY_TRACK_IDS[id] || id; }
 
 export const MENTOR_PLANS = [
   { id: 'starter', name: 'Starter', sessionsPerMonth: 1, priceNgn: 15000, priceUsd: 30,
@@ -39,7 +52,7 @@ export function ageFromDob(dob, at = new Date()) {
 }
 
 export function planById(id) { return MENTOR_PLANS.find(p => p.id === id) || null; }
-export function trackById(id) { return MENTOR_TRACKS.find(t => t.id === id) || null; }
+export function trackById(id) { return MENTOR_TRACKS.find(t => t.id === canonicalTrackId(id)) || null; }
 
 // Mentee registration validation. Returns { errors: {field: msg}, value }.
 // Under-18s MUST carry guardian details + explicit consent; 18–19 may
@@ -71,6 +84,7 @@ export function validateMenteeRegistration(input = {}) {
     safeguardingAck: input.safeguardingAck === true,
     howHeard: clean(input.howHeard, 120),
   };
+  value.trackId = canonicalTrackId(value.trackId);
   if (!value.firstName) errors.firstName = 'First name is required.';
   if (!value.lastName) errors.lastName = 'Last name is required.';
   if (!isEmail(value.email)) errors.email = 'A valid email address is required.';
@@ -109,7 +123,7 @@ export function validateMentorApplication(input = {}) {
     profession: clean(input.profession, 160),
     organisation: clean(input.organisation, 160),
     yearsExperience: Number(input.yearsExperience),
-    trackIds: Array.isArray(input.trackIds) ? input.trackIds.filter(id => trackById(id)) : [],
+    trackIds: Array.isArray(input.trackIds) ? [...new Set(input.trackIds.map(canonicalTrackId).filter(id => trackById(id)))] : [],
     expertise: clean(input.expertise, 1000),
     bio: clean(input.bio, 3000),
     qualifications: clean(input.qualifications, 1000),
@@ -150,7 +164,7 @@ export function publicMentorView(m) {
     city: m.city || '',
     country: m.country || '',
     yearsExperience: m.yearsExperience || null,
-    trackIds: m.trackIds || [],
+    trackIds: [...new Set((m.trackIds || []).map(canonicalTrackId))],
     expertise: m.expertise || '',
     bio: m.bio || '',
     languages: m.languages || '',

@@ -12,12 +12,12 @@ const dobForAge = (age) => {
 };
 const baseMentee = {
   firstName: 'Ada', lastName: 'Obi', email: 'ada@example.com', phone: '08030000000',
-  trackId: 'career-university', goals: 'I want help choosing between medicine and computer science.',
+  trackId: 'career', goals: 'I want help choosing between medicine and computer science.',
   planId: 'growth', safeguardingAck: true,
 };
 
 test('six tracks and three priced plans', () => {
-  assert.equal(MENTOR_TRACKS.length, 6);
+  assert.deepEqual(MENTOR_TRACKS.map(t => t.name), ['Career', 'Business', 'Academic', 'Life Skills', 'Boys', 'Girls']);
   assert.equal(MENTOR_PLANS.length, 3);
   assert.ok(MENTOR_PLANS.every(p => p.priceNgn > 0 && p.priceUsd > 0 && p.sessionsPerMonth >= 1));
 });
@@ -46,7 +46,7 @@ test('mentor application requires experience, track, bio, referee, safeguarding'
   const ok = validateMentorApplication({
     firstName: 'Tunde', lastName: 'Ade', email: 't@a.com', phone: '0803',
     headline: 'Engineer', profession: 'Software Engineer', yearsExperience: 8,
-    trackIds: ['tech-business'], bio: 'x'.repeat(150),
+    trackIds: ['business'], bio: 'x'.repeat(150),
     referenceName: 'Ref', referenceContact: 'ref@a.com',
     codeOfConductAck: true, safeguardingAck: true,
   });
@@ -89,7 +89,8 @@ test('surfaces are findable: nav, homepage band, routes, admin tab', () => {
   const admin = fs.readFileSync(new URL('../src/components/AdminDashboard.jsx', import.meta.url), 'utf8');
   assert.ok(admin.includes('AdminMentorship'));
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
-  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor — Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans']) {
+  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor — Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans', 'bg-[#DC6733]']) {
     assert.ok(page.includes(s), s);
   }
+  assert.ok(!page.includes('#7c1de0'), 'DNG purple must not remain on Mentors Connect');
 });

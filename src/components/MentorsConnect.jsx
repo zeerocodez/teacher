@@ -17,12 +17,12 @@ function Field({ label, error, children }) {
 
 
 const DEMO_MENTORS = [
- {id:'demo-1',demo:true,featured:true,name:'Demo Mentor — Academic',headline:'Education Consultant · Exam Success Coach',photoUrl:'/mentors/demo-1.jpg',trackIds:['academic-exam']},
- {id:'demo-2',demo:true,featured:true,name:'Demo Mentor — Career',headline:'Career Consultant · University Pathways',photoUrl:'/mentors/demo-2.jpg',trackIds:['career-university']},
- {id:'demo-3',demo:true,featured:true,name:'Demo Mentor — Tech',headline:'Tech Leader · Business & Leadership',photoUrl:'/mentors/demo-3.jpg',trackIds:['tech-business']},
- {id:'demo-4',demo:true,featured:true,name:'Demo Mentor — Character',headline:'Youth Mentor · Faith & Life Skills',photoUrl:'/mentors/demo-4.jpg',trackIds:['faith-character']},
- {id:'demo-5',demo:true,name:'Demo Mentor — Creative',headline:'Media Producer · Creative Careers',photoUrl:'/mentors/demo-5.jpg',trackIds:['creative-media']},
- {id:'demo-6',demo:true,name:'Demo Mentor — Global',headline:'Study Abroad Advisor · Scholarships',photoUrl:'/mentors/demo-6.jpg',trackIds:['study-abroad']},
+ {id:'demo-2',demo:true,featured:true,name:'Demo Mentor — Career',headline:'Career Consultant · University Pathways',photoUrl:'/mentors/demo-2.jpg',trackIds:['career']},
+ {id:'demo-3',demo:true,featured:true,name:'Demo Mentor — Business',headline:'Entrepreneur · Business Builder',photoUrl:'/mentors/demo-3.jpg',trackIds:['business']},
+ {id:'demo-1',demo:true,featured:true,name:'Demo Mentor — Academic',headline:'Education Consultant · Exam Success Coach',photoUrl:'/mentors/demo-1.jpg',trackIds:['academic']},
+ {id:'demo-4',demo:true,featured:true,name:'Demo Mentor — Life Skills',headline:'Youth Mentor · Character & Life Skills',photoUrl:'/mentors/demo-4.jpg',trackIds:['life-skills']},
+ {id:'demo-6',demo:true,name:'Demo Mentor — Boys',headline:'Youth Mentor · Boys Pathway',photoUrl:'/mentors/demo-6.jpg',trackIds:['boys']},
+ {id:'demo-5',demo:true,name:'Demo Mentor — Girls',headline:'Youth Mentor · Girls Pathway',photoUrl:'/mentors/demo-5.jpg',trackIds:['girls']},
 ];
 
 export default function MentorsConnect({ initialSection = 'home', onBack }) {
@@ -62,12 +62,12 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
           <p className="font-heading text-xl sm:text-2xl text-white/90 mt-3 max-w-2xl">Guidance from people who have walked the road ahead of you.</p>
           <p className="text-white/75 mt-4 max-w-2xl text-sm sm:text-base leading-relaxed">
             One-on-one monthly online mentorship connecting young people aged 15 to 19 with vetted
-            EduVistar mentors across six dedicated tracks — academic, career, tech and business,
-            faith and character, creative, and study-abroad pathways.
+            EduVistar mentors across six dedicated pathways — Career, Business, Academic,
+            Life Skills, Boys, and Girls.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 mt-7">
             <button type="button" onClick={() => go('register', '/mentors/register')}
-              className="min-h-[52px] px-6 rounded-full bg-[#7c1de0] text-white font-bold text-sm cursor-pointer hover:opacity-90">
+              className="min-h-[52px] px-6 rounded-full bg-[#DC6733] text-white font-bold text-sm cursor-pointer hover:opacity-90">
               Register as Mentee (15–19)
             </button>
             <button type="button" onClick={() => go('apply', '/mentors/apply')}
@@ -122,7 +122,7 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
           {/* Tracks */}
           <section className="bg-white border-y border-concept-deep/10">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-              <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-concept-deep">Six mentorship tracks</h2>
+              <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-concept-deep">Six mentorship pathways</h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
                 {MENTOR_TRACKS.map(t => (
                   <button key={t.id} type="button" onClick={() => { setTrackFilter(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}

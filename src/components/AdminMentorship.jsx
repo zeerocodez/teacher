@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MENTOR_TRACKS } from '../utils/mentorship';
+import { trackById } from '../utils/mentorship';
 
 // Admin vetting for Mentors Connect: every submitted field visible,
 // grouped as collected. Approval is gated server-side on the four
@@ -33,7 +33,7 @@ export default function AdminMentorship({ token }) {
 
   if (error && !data) return <p className="text-sm text-rose-600">{error}</p>;
   if (!data) return <p className="text-sm text-concept-ink/60">Loading mentorship queues…</p>;
-  const trackName = (id) => MENTOR_TRACKS.find(t => t.id === id)?.name || id;
+  const trackName = (id) => trackById(id)?.name || id;
   const btn = 'min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer';
 
   return (
