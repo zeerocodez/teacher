@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { trackById } from '../utils/mentorship';
+import { trackById, MENTOR_TRACKS, MENTOR_STATUSES } from '../utils/mentorship';
 
 // Admin vetting for Mentors Connect: every submitted field visible,
 // grouped as collected. Approval is gated server-side on the four
@@ -8,6 +8,8 @@ export default function AdminMentorship({ token }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('mentors');
+  const [editingMentor, setEditingMentor] = useState(null); // null | 'new' | mentor record
+  const [notice, setNotice] = useState('');
 
   const load = async () => {
     try {
@@ -31,6 +33,16 @@ export default function AdminMentorship({ token }) {
     load();
   };
 
+  const removeMentor = async (m) => {
+    if (!window.confirm(`Remove mentor ${m.firstName} ${m.lastName}? Their profile will disappear from Mentors Connect. Booking history is kept.`)) return;
+    setError('');
+    const r = await fetch(`/api/mentorship/admin/mentors/${m.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(d.error || 'Remove failed'); return; }
+    setNotice(`Removed ${m.firstName} ${m.lastName}.`);
+    load();
+  };
+
   if (error && !data) return <p className="text-sm text-rose-600">{error}</p>;
   if (!data) return <p className="text-sm text-concept-ink/60">Loading mentorship queues…</p>;
   const trackName = (id) => trackById(id)?.name || id;
@@ -46,6 +58,7 @@ export default function AdminMentorship({ token }) {
           {data.bookings.filter(b => b.status === 'pending_confirmation').length} bookings to confirm
         </p>
       </div>
+      {notice && <p className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm">{notice}</p>}
       {error && <p className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{error}</p>}
       <div className="flex flex-wrap gap-2">
         {[['mentors', `Mentors (${data.mentors.length})`], ['mentees', `Mentees (${data.mentees.length})`], ['bookings', `Bookings (${data.bookings.length})`]].map(([id, label]) => (
@@ -56,11 +69,29 @@ export default function AdminMentorship({ token }) {
 
       {tab === 'mentors' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-concept-ink/70">Add, edit or remove mentor profiles. Approved mentors appear on the public page; approval requires all four vetting checks.</p>
+            <button type="button" onClick={() => setEditingMentor('new')} className={`${btn} bg-[#DC6733] text-white shrink-0`}>+ Add mentor</button>
+          </div>
+          {editingMentor && (
+            <MentorEditor
+              key={editingMentor === 'new' ? 'new' : editingMentor.id}
+              token={token}
+              mentor={editingMentor === 'new' ? null : editingMentor}
+              onCancel={() => setEditingMentor(null)}
+              onSaved={(msg) => { setEditingMentor(null); setNotice(msg); load(); }}
+            />
+          )}
           {data.mentors.length === 0 && <p className="text-sm text-concept-ink/60">No mentor applications yet. Next step: share the Apply as Mentor link (/mentors/apply).</p>}
           {data.mentors.map(m => (
             <article key={m.id} className="bg-white rounded-3xl border border-concept-deep/10 p-5">
-              <div className="flex flex-wrap justify-between gap-2">
-                <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName} — {m.headline}</h4>
+              <div className="flex flex-wrap justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {m.photoUrl
+                    ? <img src={m.photoUrl} alt={`${m.firstName} ${m.lastName}`} className="w-14 h-14 rounded-2xl object-cover object-top shrink-0" />
+                    : <span className="w-14 h-14 rounded-2xl bg-concept-mist flex items-center justify-center font-heading font-extrabold text-concept-deep shrink-0">{(m.firstName || '?')[0]}{(m.lastName || '')[0] || ''}</span>}
+                  <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName} — {m.headline}</h4>
+                </div>
                 <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-concept-mist">{m.status}</span>
               </div>
               <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-concept-ink/80 mt-3">
@@ -90,6 +121,8 @@ export default function AdminMentorship({ token }) {
                 <button type="button" onClick={() => patch('mentors', m.id, { featured: !m.featured })} className={`${btn} bg-white border border-concept-deep/20 text-concept-deep`}>{m.featured ? 'Unfeature' : 'Feature'}</button>
                 <button type="button" onClick={() => patch('mentors', m.id, { status: 'suspended' })} className={`${btn} bg-rose-50 text-rose-700 border border-rose-200`}>Suspend</button>
                 <button type="button" onClick={() => patch('mentors', m.id, { status: 'rejected' })} className={`${btn} bg-white border border-rose-200 text-rose-700`}>Reject</button>
+                <button type="button" onClick={() => setEditingMentor(m)} className={`${btn} bg-[#DC6733] text-white`}>Edit info / photo</button>
+                <button type="button" onClick={() => removeMentor(m)} className={`${btn} bg-rose-600 text-white`}>Remove mentor</button>
               </div>
             </article>
           ))}
@@ -149,6 +182,156 @@ export default function AdminMentorship({ token }) {
         </div>
       )}
     </div>
+  );
+}
+
+const EMPTY_MENTOR = {
+  firstName: '', lastName: '', email: '', phone: '', country: 'Nigeria', city: '',
+  headline: '', profession: '', organisation: '', yearsExperience: '', trackIds: [],
+  expertise: '', bio: '', qualifications: '', linkedin: '', languages: '', availability: '',
+  maxMentees: 3, referenceName: '', referenceContact: '', photoUrl: '',
+  status: 'pending', featured: false,
+  codeOfConductAck: true, safeguardingAck: true,
+  vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
+};
+
+// Add/edit form. Photo: upload from device (resized in-browser to max
+// 1000px JPEG, stored via the platform /api/upload public-media path)
+// or paste an image URL. Preview shows exactly what the card will use.
+function MentorEditor({ token, mentor, onCancel, onSaved }) {
+  const [form, setForm] = useState(() => mentor
+    ? { ...EMPTY_MENTOR, ...mentor, vetting: { ...EMPTY_MENTOR.vetting, ...(mentor.vetting || {}) } }
+    : EMPTY_MENTOR);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#DC6733]';
+  const labelCls = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
+  const Field = ({ label, name, children }) => (
+    <label className="block"><span className={labelCls}>{label}</span>{children}
+      {errors[name] && <span className="block text-xs text-rose-600 mt-1">{errors[name]}</span>}</label>
+  );
+  const text = (label, name, props = {}) => (
+    <Field label={label} name={name}><input className={inputCls} value={form[name] || ''} onChange={set(name)} {...props} /></Field>
+  );
+
+  const uploadPhoto = async (file) => {
+    if (!file) return;
+    setUploading(true); setFormError('');
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const fileData = canvas.toDataURL('image/jpeg', 0.86);
+      const r = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ fileData, fileName: `mentor-${Date.now()}.jpg`, fileType: 'image/jpeg' }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.url) throw new Error(d.error || 'Photo upload failed.');
+      setForm(f => ({ ...f, photoUrl: d.url }));
+    } catch (e) { setFormError(e.message || 'Photo upload failed — try a JPG/PNG photo.'); }
+    finally { setUploading(false); }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault(); setBusy(true); setFormError(''); setErrors({});
+    try {
+      const r = await fetch(mentor ? `/api/mentorship/admin/mentors/${mentor.id}` : '/api/mentorship/admin/mentors', {
+        method: mentor ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...form, yearsExperience: Number(form.yearsExperience), maxMentees: Number(form.maxMentees) || 3 }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setErrors(d.fields || {}); setFormError(d.error || 'Save failed.'); return; }
+      onSaved(mentor ? `Saved ${form.firstName} ${form.lastName}.` : `Added ${form.firstName} ${form.lastName} (${form.status}).`);
+    } catch { setFormError('Network error — please try again.'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <form onSubmit={submit} className="bg-white rounded-3xl border-2 border-[#DC6733]/40 p-5 space-y-4">
+      <h4 className="font-heading font-extrabold text-lg text-concept-deep">{mentor ? `Edit mentor — ${mentor.firstName} ${mentor.lastName}` : 'Add mentor'}</h4>
+      {formError && <p className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{formError}</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        {form.photoUrl
+          ? <img src={form.photoUrl} alt="Mentor" className="w-24 h-24 rounded-3xl object-cover object-top" />
+          : <span className="w-24 h-24 rounded-3xl bg-concept-mist flex items-center justify-center text-xs font-bold text-concept-deep text-center px-2">No photo yet</span>}
+        <div className="space-y-2 min-w-[220px] flex-1">
+          <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+            {uploading ? 'Uploading…' : 'Upload photo'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploading}
+              onChange={e => uploadPhoto(e.target.files?.[0])} />
+          </label>
+          <input className={inputCls} value={form.photoUrl || ''} onChange={set('photoUrl')} placeholder="…or paste photo URL" />
+          {form.photoUrl && <button type="button" onClick={() => setForm(f => ({ ...f, photoUrl: '' }))} className="text-sm font-bold text-rose-700 cursor-pointer">Remove photo</button>}
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        {text('First name *', 'firstName')}{text('Last name *', 'lastName')}
+        {text('Email *', 'email', { type: 'email' })}{text('Phone / WhatsApp *', 'phone')}
+        {text('Headline (shown on card) *', 'headline')}{text('Profession *', 'profession')}
+        {text('Organisation', 'organisation')}{text('Years of experience *', 'yearsExperience', { type: 'number', min: 2 })}
+        {text('City', 'city')}{text('Country', 'country')}
+        {text('Expertise', 'expertise')}{text('Qualifications', 'qualifications')}
+        {text('LinkedIn', 'linkedin')}{text('Languages', 'languages')}
+        {text('Availability', 'availability')}{text('Max mentees', 'maxMentees', { type: 'number', min: 1, max: 20 })}
+        {text('Referee name *', 'referenceName')}{text('Referee contact *', 'referenceContact')}
+      </div>
+      <Field label="Bio * (at least 120 characters)" name="bio">
+        <textarea className={`${inputCls} min-h-[110px]`} value={form.bio || ''} onChange={set('bio')} />
+      </Field>
+      <div>
+        <span className={labelCls}>Pathways *</span>
+        <div className="flex flex-wrap gap-2">
+          {MENTOR_TRACKS.map(t => {
+            const on = (form.trackIds || []).includes(t.id);
+            return (
+              <button key={t.id} type="button"
+                onClick={() => setForm(f => ({ ...f, trackIds: on ? f.trackIds.filter(id => id !== t.id) : [...(f.trackIds || []), t.id] }))}
+                className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${on ? 'bg-[#DC6733] text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
+                {on ? '✓ ' : ''}{t.name}
+              </button>
+            );
+          })}
+        </div>
+        {errors.trackIds && <span className="block text-xs text-rose-600 mt-1">{errors.trackIds}</span>}
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Status" name="status">
+          <select className={inputCls} value={form.status} onChange={set('status')}>
+            {MENTOR_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
+        <label className="flex items-center gap-2.5 min-h-[48px] text-sm font-semibold text-concept-deep cursor-pointer">
+          <input type="checkbox" checked={!!form.featured} onChange={set('featured')} className="w-5 h-5" /> Featured mentor
+        </label>
+      </div>
+      <div>
+        <span className={labelCls}>Vetting (all four required before Approved)</span>
+        <div className="flex flex-wrap gap-2">
+          {[['idChecked', 'ID checked'], ['referenceChecked', 'Referee checked'], ['interviewDone', 'Interview done'], ['safeguardingSigned', 'Safeguarding signed']].map(([k, label]) => (
+            <button key={k} type="button"
+              onClick={() => setForm(f => ({ ...f, vetting: { ...f.vetting, [k]: !f.vetting[k] } }))}
+              className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.vetting[k] ? 'bg-concept-green text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
+              {form.vetting[k] ? '✓ ' : ''}{label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy || uploading} className="min-h-[50px] px-6 rounded-full bg-[#DC6733] text-white text-sm font-bold cursor-pointer disabled:opacity-50">
+          {busy ? 'Saving…' : mentor ? 'Save mentor' : 'Add mentor'}
+        </button>
+        <button type="button" onClick={onCancel} className="min-h-[50px] px-6 rounded-full bg-white border border-concept-deep/20 text-concept-deep text-sm font-bold cursor-pointer">Cancel</button>
+      </div>
+    </form>
   );
 }
 

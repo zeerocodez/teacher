@@ -58,58 +58,58 @@ export default function MentorsConnect({ initialSection = 'home' }) {
         <>
           {/* Black hero + Featured Mentors, one continuous dark section */}
           <section className="relative bg-[#0B0B0C] text-white overflow-hidden">
-            <img src="/mentors/demo-2.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-[78%_12%] opacity-45" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/30" />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-[#0B0B0C]" />
-            <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-10 sm:pt-14 pb-12">
-              <p className="text-[15px] font-semibold text-white/60">Youth Mentorship · Ages 15–19</p>
-              <h1 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[42px] leading-[1.05] sm:text-6xl mt-2">Mentors Connect</h1>
-              <p className="text-[26px] leading-[1.3] sm:text-[32px] font-medium mt-4 max-w-2xl">
+            <img src="/mentors/demo-2.jpg" alt="" className="absolute right-0 top-0 hidden h-[520px] w-[42%] object-cover object-[50%_12%] opacity-55 md:block" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0C] via-[#0B0B0C]/95 to-[#0B0B0C]/45" />
+            <div className="absolute inset-x-0 top-[360px] bottom-0 bg-[#0B0B0C]" />
+            <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-7 sm:pt-12 pb-9">
+              <p className="text-[15px] font-bold text-[#FFB287]">Youth Mentorship · Ages 15–19</p>
+              <h1 className="font-heading font-extrabold tracking-tight text-[34px] min-[390px]:text-[40px] leading-[1.05] sm:text-6xl mt-2">Mentors Connect</h1>
+              <p className="text-[24px] leading-[1.25] sm:text-[32px] font-semibold mt-3 max-w-2xl">
                 Connecting you to wisdom,<br className="hidden sm:block" /> experience and opportunity.
               </p>
-              <p className="text-white/70 mt-5 max-w-2xl text-[17px] leading-relaxed">
+              <p className="text-white/90 mt-4 max-w-2xl text-[16px] sm:text-[17px] leading-relaxed">
                 One-on-one monthly online mentorship connecting young people aged 15 to 19 with
                 experienced African mentors across six dedicated tracks.
               </p>
-              <div className="flex flex-col items-start gap-3 mt-8">
+              <div className="flex w-full max-w-[360px] flex-col items-stretch gap-3 mt-7">
                 <button type="button" onClick={() => go('register', '/mentors/register')}
-                  className="min-h-[52px] px-7 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
+                  className="min-h-[52px] w-full px-5 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
                   Register as Mentee (15–19)
                 </button>
                 <button type="button" onClick={() => go('apply', '/mentors/apply')}
-                  className="min-h-[52px] px-7 rounded-[10px] border border-white/35 bg-white/5 text-white font-bold text-base cursor-pointer hover:bg-white/10">
+                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
                   Apply as Mentor — Free
                 </button>
               </div>
               {notice && <p className="mt-6 bg-white/10 border border-white/25 rounded-2xl px-4 py-3 text-sm max-w-2xl">{notice}</p>}
 
-              <div className="border-t border-white/15 mt-12 pt-7" id="mentors-featured">
+              <div className="border-t border-white/25 mt-9 pt-6" id="mentors-featured">
                 <div className="flex items-end justify-between gap-3">
                   <h2 className="font-heading font-bold text-[20px] sm:text-2xl">Featured Mentors</h2>
                   <button type="button" onClick={() => scrollToId('mentors-tracks')}
-                    className="min-h-[44px] inline-flex items-center text-sm sm:text-base text-white/85 font-medium cursor-pointer hover:text-white">
+                    className="min-h-[44px] inline-flex items-center text-sm sm:text-base text-white font-semibold underline decoration-[#DC6733] decoration-2 underline-offset-4 cursor-pointer hover:text-white">
                     Browse all tracks
                   </button>
                 </div>
-                {mentors.length === 0 && <p className="text-xs text-white/55 mt-1">Demo profiles shown while real mentors complete vetting.</p>}
+                {mentors.length === 0 && <p className="text-[13px] text-white/85 mt-1">Demo profiles shown while real mentors complete vetting.</p>}
                 {trackFilter !== 'all' && (
                   <button type="button" onClick={() => setTrackFilter('all')}
                     className="mt-3 min-h-[40px] px-4 rounded-full bg-[#DC6733] text-white text-xs font-bold cursor-pointer">
                     {MENTOR_TRACKS.find(t => t.id === trackFilter)?.name} pathway × Clear
                   </button>
                 )}
-                {mentorsState === 'loading' && <p className="text-sm text-white/60 py-6">Loading mentors…</p>}
+                {mentorsState === 'loading' && <p className="text-sm text-white/90 py-6">Loading mentors…</p>}
                 {mentorsState === 'error' && <p className="text-sm text-rose-300 py-6">We could not load mentors just now. Please refresh — registration still works.</p>}
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 mt-5">
                   {shownMentors.map(m => (
                     <article key={m.id} className="bg-white text-concept-ink rounded-[10px] overflow-hidden">
                       {m.photoUrl
-                        ? <img src={m.photoUrl} alt={m.name} className="w-full aspect-[4/5] object-cover object-top" loading="lazy" />
-                        : <div className="w-full aspect-[4/5] bg-[#DC6733]/10 flex items-center justify-center"><Users className="w-12 h-12 text-[#DC6733]/60" /></div>}
-                      <div className="p-3.5 sm:p-4">
+                        ? <img src={m.photoUrl} alt={m.name} className="w-full aspect-square sm:aspect-[4/5] object-cover object-top" loading="lazy" />
+                        : <div className="w-full aspect-square sm:aspect-[4/5] bg-[#DC6733]/10 flex items-center justify-center"><Users className="w-12 h-12 text-[#DC6733]/60" /></div>}
+                      <div className="p-3 sm:p-4">
                         {m.demo && <span className="inline-block bg-[#DC6733]/10 text-[#C2511F] text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1.5">Demo profile</span>}
                         <h3 className="font-heading font-bold text-[15px] leading-snug">{m.name}</h3>
-                        <p className="text-xs text-concept-ink/65 mt-0.5 leading-relaxed">{m.headline}</p>
+                        <p className="text-[13px] text-concept-ink/80 mt-1 leading-snug line-clamp-3">{m.headline}</p>
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#DC6733] mt-2">
                           {(m.trackIds || []).map(id => MENTOR_TRACKS.find(t => t.id === id)?.name).filter(Boolean).join(' · ')}
                         </p>
@@ -122,7 +122,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                   ))}
                 </div>
                 {shownMentors.length === 0 && mentorsState === 'ready' && (
-                  <p className="text-sm text-white/65 py-6">No mentors listed on this pathway yet — register and we will match you as it opens.</p>
+                  <p className="text-sm text-white/90 py-6">No mentors listed on this pathway yet — register and we will match you as it opens.</p>
                 )}
               </div>
             </div>
@@ -139,7 +139,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                     onClick={() => { setTrackFilter(t.id); scrollToId('mentors-featured'); }}
                     className={`text-left rounded-[14px] p-5 border cursor-pointer transition-colors ${trackFilter === t.id ? 'border-[#DC6733] bg-[#DC6733]/5' : 'border-black/10 bg-[#F7F8FA] hover:border-[#DC6733]/60'}`}>
                     <h3 className="font-heading font-bold text-lg text-concept-ink">{t.name}</h3>
-                    <p className="text-sm text-concept-ink/65 mt-1.5 leading-relaxed">{t.blurb}</p>
+                    <p className="text-sm text-concept-ink/80 mt-1.5 leading-relaxed">{t.blurb}</p>
                     <span className="inline-block mt-3 text-sm font-bold text-[#DC6733]">View mentors →</span>
                   </button>
                 ))}
@@ -152,7 +152,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
             <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-12">
               <p className="text-[15px] font-semibold text-[#DC6733]">Monthly one-on-one mentorship</p>
               <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-4xl text-concept-ink mt-1.5">Subscription plans</h2>
-              <p className="text-[15px] text-concept-ink/65 mt-3 max-w-2xl leading-relaxed">
+              <p className="text-[15px] text-concept-ink/80 mt-3 max-w-2xl leading-relaxed">
                 One-on-one monthly online sessions with a vetted mentor. Nigeria pricing in naira;
                 diaspora families can pay the USD equivalent.
               </p>
@@ -182,7 +182,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 <h2 className="font-heading font-extrabold tracking-tight text-2xl sm:text-3xl text-concept-ink flex items-center gap-2.5">
                   <ShieldCheck className="w-7 h-7 text-[#0E7C6B] shrink-0" /> Mandatory youth safeguarding
                 </h2>
-                <ul className="mt-5 space-y-3 text-[15px] text-concept-ink/75 leading-relaxed">
+                <ul className="mt-5 space-y-3 text-[15px] text-concept-ink/85 leading-relaxed">
                   <li><b className="text-concept-ink">Age 15–17 vs. Age 18–19.</b> Applicants under 18 require verified parental or legal guardian consent before booking sessions. Applicants aged 18–19 may register independently.</li>
                   <li>All sessions take place via scheduled EduVistar-issued video links with guardian notifications for under-18 mentees.</li>
                   <li>Private unrestricted messaging with minors is strictly prohibited — no personal contact exchange, ever.</li>
@@ -194,7 +194,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 <h2 className="font-heading font-extrabold tracking-tight text-2xl sm:text-3xl text-concept-ink flex items-center gap-2.5">
                   <CalendarCheck className="w-7 h-7 text-[#DC6733] shrink-0" /> How it works
                 </h2>
-                <ol className="mt-5 space-y-3 text-[15px] text-concept-ink/75 leading-relaxed list-decimal pl-5">
+                <ol className="mt-5 space-y-3 text-[15px] text-concept-ink/85 leading-relaxed list-decimal pl-5">
                   <li>Register as a mentee (15–19) and choose your pathway and plan.</li>
                   <li>We verify guardian consent (under 18) and match you with a vetted mentor.</li>
                   <li>Book your monthly 60-minute one-on-one session.</li>
@@ -210,20 +210,20 @@ export default function MentorsConnect({ initialSection = 'home' }) {
 
           {/* Closing CTA — same black band as the hero */}
           <section className="relative bg-[#0B0B0C] text-white overflow-hidden">
-            <img src="/mentors/demo-1.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-[80%_15%] opacity-35" loading="lazy" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/35" />
+            <img src="/mentors/demo-1.jpg" alt="" className="absolute right-0 top-0 hidden h-full w-[38%] object-cover object-[50%_15%] opacity-50 md:block" loading="lazy" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0C] via-[#0B0B0C]/95 to-[#0B0B0C]/50" />
             <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-14">
-              <p className="text-[15px] font-semibold text-white/60">Youth Mentorship · Ages 15–19</p>
+              <p className="text-[15px] font-bold text-[#FFB287]">Youth Mentorship · Ages 15–19</p>
               <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-5xl leading-tight mt-2 max-w-2xl">
                 Connecting you to wisdom, experience and opportunity.
               </h2>
-              <div className="flex flex-col items-start gap-3 mt-8">
+              <div className="flex w-full max-w-[360px] flex-col items-stretch gap-3 mt-7">
                 <button type="button" onClick={() => go('register', '/mentors/register')}
-                  className="min-h-[52px] px-7 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
+                  className="min-h-[52px] w-full px-5 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
                   Register as Mentee (15–19)
                 </button>
                 <button type="button" onClick={() => go('apply', '/mentors/apply')}
-                  className="min-h-[52px] px-7 rounded-[10px] border border-white/35 bg-white/5 text-white font-bold text-base cursor-pointer hover:bg-white/10">
+                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
                   Apply as Mentor — Free
                 </button>
               </div>

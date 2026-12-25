@@ -1743,14 +1743,14 @@ export default function App() {
           had, restyled into the same white/green language. */}
       <nav className="w-full bg-white/95 backdrop-blur text-brand-charcoal border-b border-black/10 z-50 sticky top-0">
         <div className="max-w-7xl mx-auto px-4 max-[359px]:px-2 sm:px-6 lg:px-8 xl:px-12">
-          <div className="relative flex items-center justify-between gap-3 max-[359px]:gap-1.5 min-h-[76px] py-3">
+          <div className="relative flex min-w-0 items-center justify-between gap-2 max-[359px]:gap-1 min-h-[72px] py-2.5">
             <div
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 setIsAccountMenuOpen(false);
                 setCurrentView('home');
               }}
-              className="cursor-pointer select-none shrink-0 max-[359px]:scale-[0.85] max-[359px]:origin-left max-[359px]:-mr-6"
+              className="cursor-pointer select-none shrink min-w-0 overflow-hidden max-[429px]:max-w-[132px] max-[359px]:max-w-[112px]"
             >
               {/* The real EduVistar logo (BrandLogo lockup: emblem +
                   EDUVISTA / AFRICA) restored in place of the concept
@@ -1767,7 +1767,7 @@ export default function App() {
                 <BrandLogo className="h-11" />
               </span>
               <span className="block 2xl:hidden">
-                <BrandLogo compact className="h-10 min-[430px]:h-12" />
+                <BrandLogo compact className="h-9 min-[390px]:h-10 min-[430px]:h-12 max-w-full" />
               </span>
             </div>
 
@@ -1819,7 +1819,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             {/* Desktop selectors (hidden on mobile/tablet) — compact
                 dropdown buttons (Emmanuel, 4 Dec 2026: "language
                 switcher and currency selector collapse into a drop
@@ -2059,9 +2059,9 @@ export default function App() {
                       setAuthTab('login');
                       setIsAuthOpen(true);
                     }}
-                    className="flex xl:hidden items-center gap-1.5 min-h-[48px] px-3.5 min-[430px]:px-5 rounded-full font-sans text-[13px] min-[430px]:text-sm font-bold uppercase tracking-wide text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
+                    className="flex xl:hidden items-center gap-1 min-h-[48px] px-2.5 min-[390px]:px-3.5 min-[430px]:px-5 rounded-full font-sans text-[13px] min-[430px]:text-sm font-bold uppercase tracking-wide text-white bg-concept-green hover:bg-concept-deep transition-all shrink-0 cursor-pointer"
                   >
-                    <User className="w-3.5 h-3.5 text-white" />
+                    <User className="hidden min-[430px]:block w-3.5 h-3.5 text-white" />
                     <span>Sign In</span>
                   </button>
                 </>
@@ -2070,14 +2070,14 @@ export default function App() {
               {/* Mobile globe — language stays discoverable in the
                   bar where it fits (430px+; below that the bar is
                   full and the drawer-top selectors carry it). */}
-              <div className="hidden min-[430px]:block xl:hidden">
+              <div className="hidden min-[560px]:block xl:hidden">
                 <LanguageSwitcher iconOnly lang={lang} onChange={handleLangChange} open={isLangMenuOpen} setOpen={setIsLangMenuOpen} onOpen={() => setIsCurrencyMenuOpen(false)} />
               </div>
 
               {/* Mobile hamburger — always rendered below lg */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="xl:hidden min-w-[44px] min-h-[44px] p-2 rounded-full text-brand-charcoal hover:bg-concept-mist transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
+                className="xl:hidden min-w-[44px] min-h-[44px] p-1.5 rounded-full text-brand-charcoal hover:bg-concept-mist transition-colors z-50 focus:outline-none flex items-center justify-center cursor-pointer"
                 aria-label="Toggle Menu"
                 aria-expanded={isMobileMenuOpen}
               >

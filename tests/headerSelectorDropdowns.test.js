@@ -177,7 +177,7 @@ test('header dropdowns: no second header row; globe in bar, selectors drawer-top
   // and both again in the footer.
   assert.ok(!appJsx.includes('Mobile selector row'), 'second header row must stay removed');
   assert.ok(!appJsx.includes('Mobile selector cluster'), 'mobile bar selector pair must stay removed');
-  assert.ok(appJsx.includes('hidden min-[430px]:block xl:hidden'), 'mobile globe mount missing');
+  assert.ok(appJsx.includes('hidden min-[560px]:block xl:hidden'), 'mobile globe mount missing');
   assert.ok(appJsx.includes('<LanguageSwitcher iconOnly'), 'mobile globe must be icon-only language switcher');
   const drawerIdx = appJsx.indexOf('Mobile menu drawer');
   const drawer = appJsx.slice(drawerIdx, appJsx.indexOf('Find a Tutor', drawerIdx));

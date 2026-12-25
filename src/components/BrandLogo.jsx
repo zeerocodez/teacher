@@ -8,7 +8,7 @@ export default function BrandLogo({ light = false, className = '', iconOnly = fa
   // colours; only the lockup's scale changes. Default rendering is
   // unchanged (AuthModal and the footer use it as before).
   return (
-    <div className={`flex items-center ${compact ? 'gap-2.5' : 'gap-3.5'} ${className}`}>
+    <div className={`flex items-center ${compact ? 'gap-2 min-[430px]:gap-2.5' : 'gap-3.5'} ${className}`}>
       {/* Emblem Circle */}
       <svg 
         viewBox="0 0 200 200" 
@@ -52,7 +52,7 @@ export default function BrandLogo({ light = false, className = '', iconOnly = fa
 
           {/* Text branding */}
           <div className="flex flex-col select-none leading-none justify-center">
-            <span className={`font-heading font-black ${compact ? 'text-[17px] min-[430px]:text-[20px]' : 'text-lg md:text-xl lg:text-2xl'} tracking-tight uppercase ${light ? 'text-white' : 'text-brand-charcoal'}`}>
+            <span className={`font-heading font-black ${compact ? 'text-[15px] min-[390px]:text-[17px] min-[430px]:text-[20px]' : 'text-lg md:text-xl lg:text-2xl'} tracking-tight uppercase ${light ? 'text-white' : 'text-brand-charcoal'}`}>
               EDUVISTAR
             </span>
             <span className={`font-heading font-bold ${compact ? 'text-[9px] min-[430px]:text-[10px] tracking-[0.24em] mt-0.5' : 'text-[10px] md:text-[11px] lg:text-[12px] tracking-[0.28em] mt-1'} uppercase ${light ? 'text-brand-cream/80' : 'text-brand-charcoal/70'}`}>

@@ -94,3 +94,22 @@ test('surfaces are findable: nav, homepage band, routes, admin tab', () => {
   }
   assert.ok(!page.includes('#7c1de0'), 'DNG purple must not remain on Mentors Connect');
 });
+
+test('admin mentor CRUD + photo upload; visual fixes locked in', () => {
+  const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
+  assert.ok(routes.includes("router.post('/admin/mentors'"));
+  assert.ok(routes.includes("router.delete('/admin/mentors/:id'"));
+  assert.ok(routes.includes('profileKeys'));
+  assert.ok(routes.includes('createdByAdmin'));
+  const admin = fs.readFileSync(new URL('../src/components/AdminMentorship.jsx', import.meta.url), 'utf8');
+  for (const s of ['+ Add mentor', 'Edit info / photo', 'Remove mentor', 'Upload photo', '/api/upload', 'createImageBitmap']) {
+    assert.ok(admin.includes(s), s);
+  }
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('max-w-[360px]'), 'equal-width CTA stack');
+  assert.ok(page.includes('aspect-square sm:aspect-[4/5]'), 'cards reach fold on phones');
+  assert.ok(page.includes('text-white/90'), 'hero body contrast');
+  assert.ok(!page.includes('opacity-45'), 'no full-bleed black-blob hero image');
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('min-[560px]:block xl:hidden'), 'globe yields on small phones');
+});
