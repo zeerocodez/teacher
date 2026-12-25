@@ -149,21 +149,21 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // the line now appears NOWHERE on the homepage. The hero pill
   // CTA carries his wording too: "Find an Extraordinary Online
   // Tutor". FR/SW carry translations of the new headline.
-  assert.ok(i18n.includes('heroTitleFirst: "Your child deserves more than"'), 'hero headline line 1 (Emmanuel\'s copy, 7 Dec 2026) missing from i18n');
+  assert.ok(i18n.includes('heroTitleFirst: "Every step of their journey and every stage of their growth."'), 'hero headline line 1 (Emmanuel copy, 25 Dec 2026) missing');
   assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
   assert.ok(!i18n.includes('heroStrapline'), 'removed hero strapline key is back in i18n');
   assert.ok(!appJsx.includes('heroStrapline'), 'App.jsx renders the removed hero strapline again');
   assert.ok(!i18n.includes('School is not enough — our children deserve more.'), 'removed hero strapline statement line is back in i18n');
   assert.ok(!appJsx.includes('School is not enough'), 'removed strapline statement line is back in App.jsx');
-  assert.ok(i18n.includes('heroTitleSecond: "they get in classrooms!"'), 'hero headline line 2 (EN, Emmanuel\'s copy, 7 Dec 2026) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "ce qu\'il reçoit en classe !"'), 'hero headline line 2 (FR) missing from i18n');
-  assert.ok(i18n.includes('heroTitleSecond: "anachopata darasani!"'), 'hero headline line 2 (SW) missing from i18n');
+  assert.ok(i18n.includes('heroTitleSecond: "We are here!"'), 'hero headline line 2 missing');
+  assert.ok(i18n.includes('heroSubText: "From finding the right tutor to preparing for examinations, discovering new skills and connecting with mentors, we are here, connecting your child to the very best!"'), 'hero subtext missing');
+  assert.ok(i18n.includes('heroTitleSecond: "Nous sommes là !"'), 'hero headline line 2 (FR) missing');
+  assert.ok(i18n.includes('heroTitleSecond: "Tuko hapa!"'), 'hero headline line 2 (SW) missing');
   assert.ok(appJsx.includes('Find an Extraordinary Online Tutor'), 'hero pill CTA (Emmanuel\'s wording, 7 Dec 2026) missing from App.jsx');
   assert.ok(!i18n.includes('— or for you'), 'dual-audience hero headline tail (EN) is back in i18n');
   assert.ok(!i18n.includes('— ou pour vous'), 'dual-audience hero headline tail (FR) is back in i18n');
   assert.ok(!i18n.includes('au kwa ajili yako mwenyewe'), 'dual-audience hero headline tail (SW) is back in i18n');
-  assert.ok(!i18n.includes('heroSubText'), 'removed hero subhead key is back in i18n');
-  assert.ok(!appJsx.includes('heroSubText'), 'App.jsx renders the removed hero subhead again');
+  assert.ok(appJsx.includes("t('heroSubText')"), 'App.jsx does not render hero subtext');
   assert.ok(!i18n.includes('real-time progress updates for parents'), 'parent-only hero subhead is back in i18n');
   // The hero carries exactly two action buttons — "Request a Tutor" and
   // "Become a Tutor" (Emmanuel, 2 Dec 2026: the homepage had ~10 buttons;

@@ -2465,10 +2465,11 @@ export default function App() {
         <div className="relative max-w-7xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
             <div className="min-w-0">
-              <h1 className="hero-fade font-heading font-extrabold tracking-tight text-balance leading-[1.02] text-[2.625rem] min-[480px]:text-5xl sm:text-[3.25rem] md:text-6xl">
+              <h1 className="hero-fade font-heading font-extrabold tracking-tight text-balance leading-[1.08] text-[2rem] min-[480px]:text-4xl sm:text-[2.75rem] md:text-5xl">
                 <span className="text-[#1A1A1A]">{t('heroTitleFirst')}</span>{' '}
-                <span className="text-[#104760]">{t('heroTitleSecond')}</span>
+                <span className="text-[#DC6733]">{t('heroTitleSecond')}</span>
               </h1>
+              <p className="hero-fade mt-5 text-base sm:text-lg leading-relaxed text-[#1A1A1A]/75 max-w-xl">{t('heroSubText')}</p>
               <div className="hero-fade mt-8 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                 <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic min-h-[60px] font-sans font-bold text-base sm:text-sm uppercase tracking-wide sm:tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-9 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
                   <span>Find an Extraordinary Online Tutor</span>
