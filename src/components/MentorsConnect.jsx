@@ -15,6 +15,16 @@ function Field({ label, error, children }) {
   );
 }
 
+
+const DEMO_MENTORS = [
+ {id:'demo-1',demo:true,featured:true,name:'Demo Mentor — Academic',headline:'Education Consultant · Exam Success Coach',photoUrl:'/mentors/demo-1.jpg',trackIds:['academic-exam']},
+ {id:'demo-2',demo:true,featured:true,name:'Demo Mentor — Career',headline:'Career Consultant · University Pathways',photoUrl:'/mentors/demo-2.jpg',trackIds:['career-university']},
+ {id:'demo-3',demo:true,featured:true,name:'Demo Mentor — Tech',headline:'Tech Leader · Business & Leadership',photoUrl:'/mentors/demo-3.jpg',trackIds:['tech-business']},
+ {id:'demo-4',demo:true,featured:true,name:'Demo Mentor — Character',headline:'Youth Mentor · Faith & Life Skills',photoUrl:'/mentors/demo-4.jpg',trackIds:['faith-character']},
+ {id:'demo-5',demo:true,name:'Demo Mentor — Creative',headline:'Media Producer · Creative Careers',photoUrl:'/mentors/demo-5.jpg',trackIds:['creative-media']},
+ {id:'demo-6',demo:true,name:'Demo Mentor — Global',headline:'Study Abroad Advisor · Scholarships',photoUrl:'/mentors/demo-6.jpg',trackIds:['study-abroad']},
+];
+
 export default function MentorsConnect({ initialSection = 'home', onBack }) {
   const [section, setSection] = useState(initialSection); // home | register | apply | book
   const [mentors, setMentors] = useState([]);
@@ -30,17 +40,20 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
       .catch(() => setMentorsState('error'));
   }, []);
 
+  const directory = mentors.length ? mentors : DEMO_MENTORS;
   const shownMentors = useMemo(
-    () => trackFilter === 'all' ? mentors : mentors.filter(m => (m.trackIds || []).includes(trackFilter)),
-    [mentors, trackFilter]);
-  const featured = mentors.filter(m => m.featured).slice(0, 4);
+    () => trackFilter === 'all' ? directory : directory.filter(m => (m.trackIds || []).includes(trackFilter)),
+    [directory, trackFilter]);
+  const featured = directory.filter(m => m.featured).slice(0, 4);
   const go = (s, path) => { setSection(s); window.history.pushState({}, '', path); window.scrollTo({ top: 0 }); };
 
   return (
     <main className="bg-concept-mist min-h-screen">
       {/* Hero — DNG structure, EduVistar brand + original copy */}
-      <section className="bg-concept-deep text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <section className="relative bg-black text-white overflow-hidden">
+        <img src="/mentors/demo-2.jpg" alt="" className="absolute inset-0 w-full h-full object-cover object-[75%_20%] opacity-45" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/35" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white cursor-pointer">
             <ArrowLeft className="w-4 h-4" /> Back to EduVistar
           </button>
@@ -54,7 +67,7 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
           </p>
           <div className="flex flex-col sm:flex-row gap-3 mt-7">
             <button type="button" onClick={() => go('register', '/mentors/register')}
-              className="min-h-[52px] px-6 rounded-full bg-brand-flame text-white font-bold text-sm cursor-pointer hover:opacity-90">
+              className="min-h-[52px] px-6 rounded-full bg-[#7c1de0] text-white font-bold text-sm cursor-pointer hover:opacity-90">
               Register as Mentee (15–19)
             </button>
             <button type="button" onClick={() => go('apply', '/mentors/apply')}
@@ -74,6 +87,7 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
               <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-concept-deep">Featured Mentors</h2>
               <span className="text-sm font-semibold text-concept-green">Browse all tracks</span>
             </div>
+            {mentors.length===0 && <p className="text-xs text-concept-ink/60 mt-1">Demo profiles shown while real mentors complete vetting.</p>}
             <div className="flex gap-2 overflow-x-auto py-4 -mx-4 px-4 sm:mx-0 sm:px-0">
               {[{ id: 'all', name: 'All tracks' }, ...MENTOR_TRACKS].map(t => (
                 <button key={t.id} type="button" onClick={() => setTrackFilter(t.id)}
@@ -84,34 +98,21 @@ export default function MentorsConnect({ initialSection = 'home', onBack }) {
             </div>
             {mentorsState === 'loading' && <p className="text-sm text-concept-ink/60 py-6">Loading mentors…</p>}
             {mentorsState === 'error' && <p className="text-sm text-rose-600 py-6">We could not load mentors just now. Please refresh — registration below still works.</p>}
-            {mentorsState === 'ready' && shownMentors.length === 0 && (
-              <div className="bg-white rounded-3xl border border-concept-deep/10 p-6 sm:p-8">
-                <h3 className="font-heading font-bold text-lg text-concept-deep">Mentor profiles are being vetted</h3>
-                <p className="text-sm text-concept-ink/70 mt-2 leading-relaxed">
-                  No mentor is listed until ID, referee, interview and safeguarding checks are complete —
-                  that is deliberate. Register as a mentee now and we match you as soon as your track opens,
-                  or apply as a mentor to join the first vetted cohort.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3 mt-5">
-                  <button type="button" onClick={() => go('register', '/mentors/register')} className="min-h-[48px] px-5 rounded-full bg-concept-green text-white font-bold text-sm cursor-pointer">Register as Mentee</button>
-                  <button type="button" onClick={() => go('apply', '/mentors/apply')} className="min-h-[48px] px-5 rounded-full bg-white border border-concept-deep/20 text-concept-deep font-bold text-sm cursor-pointer">Apply as Mentor — Free</button>
-                </div>
-              </div>
-            )}
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {(featured.length && trackFilter === 'all' ? featured : shownMentors).map(m => (
                 <article key={m.id} className="bg-white rounded-3xl border border-concept-deep/10 overflow-hidden shadow-sm">
                   {m.photoUrl
-                    ? <img src={m.photoUrl} alt={m.name} className="w-full h-52 object-cover" loading="lazy" />
+                    ? <img src={m.photoUrl} alt={m.name} className="w-full h-44 sm:h-52 object-cover object-top" loading="lazy" />
                     : <div className="w-full h-52 bg-concept-green/10 flex items-center justify-center"><Users className="w-12 h-12 text-concept-green/50" /></div>}
-                  <div className="p-4">
+                  <div className="p-3 sm:p-4">
+                    {m.demo && <span className="inline-block bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1.5">Demo profile</span>}
                     <h3 className="font-heading font-bold text-concept-deep">{m.name}</h3>
                     <p className="text-xs text-concept-ink/70 mt-0.5">{m.headline}</p>
                     <p className="text-[11px] font-mono uppercase tracking-wider text-concept-green mt-2">
                       {(m.trackIds || []).map(id => MENTOR_TRACKS.find(t => t.id === id)?.name).filter(Boolean).join(' · ')}
                     </p>
-                    <button type="button" onClick={() => go('book', '/mentors/book')}
-                      className="mt-4 w-full min-h-[44px] rounded-full bg-concept-green text-white text-xs font-bold cursor-pointer">Book monthly session</button>
+                    <button type="button" onClick={() => m.demo ? go('register', '/mentors/register') : go('book', '/mentors/book')}
+                      className="mt-4 w-full min-h-[44px] rounded-full bg-concept-green text-white text-xs font-bold cursor-pointer">{m.demo ? 'Register to be matched' : 'Book monthly session'}</button>
                   </div>
                 </article>
               ))}
