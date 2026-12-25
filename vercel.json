@@ -42,11 +42,19 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/mentors/:path*",
+      "source": "/mentors",
       "destination": "/api/index.js"
     },
     {
-      "source": "/mentors",
+      "source": "/mentors/register",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/mentors/apply",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/mentors/book",
       "destination": "/api/index.js"
     },
     {
