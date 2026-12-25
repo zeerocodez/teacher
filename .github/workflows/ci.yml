@@ -18,4 +18,11 @@ jobs:
       - name: Build
         run: npm run build
       - name: Tests
-        run: npm test
+        # On failure, surface the failing test names as annotations so
+        # the cause is visible without downloading the full log.
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/test.log || {
+            grep -E '^(✖|ℹ (tests|pass|fail))' /tmp/test.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
