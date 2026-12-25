@@ -195,6 +195,18 @@ const EMPTY_MENTOR = {
   vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
 };
 
+const MENTOR_INPUT_CLS = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#DC6733]';
+const MENTOR_LABEL_CLS = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
+
+// Declared at module level (not inside MentorEditor's render) so React
+// does not remount the wrapped input on every keystroke.
+function MentorField({ label, name, errors, children }) {
+  return (
+    <label className="block"><span className={MENTOR_LABEL_CLS}>{label}</span>{children}
+      {errors[name] && <span className="block text-xs text-rose-600 mt-1">{errors[name]}</span>}</label>
+  );
+}
+
 // Add/edit form. Photo: upload from device (resized in-browser to max
 // 1000px JPEG, stored via the platform /api/upload public-media path)
 // or paste an image URL. Preview shows exactly what the card will use.
@@ -207,14 +219,8 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#DC6733]';
-  const labelCls = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
-  const Field = ({ label, name, children }) => (
-    <label className="block"><span className={labelCls}>{label}</span>{children}
-      {errors[name] && <span className="block text-xs text-rose-600 mt-1">{errors[name]}</span>}</label>
-  );
   const text = (label, name, props = {}) => (
-    <Field label={label} name={name}><input className={inputCls} value={form[name] || ''} onChange={set(name)} {...props} /></Field>
+    <MentorField label={label} name={name} errors={errors}><input className={MENTOR_INPUT_CLS} value={form[name] || ''} onChange={set(name)} {...props} /></MentorField>
   );
 
   const uploadPhoto = async (file) => {
@@ -269,7 +275,7 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploading}
               onChange={e => uploadPhoto(e.target.files?.[0])} />
           </label>
-          <input className={inputCls} value={form.photoUrl || ''} onChange={set('photoUrl')} placeholder="…or paste photo URL" />
+          <input className={MENTOR_INPUT_CLS} value={form.photoUrl || ''} onChange={set('photoUrl')} placeholder="…or paste photo URL" />
           {form.photoUrl && <button type="button" onClick={() => setForm(f => ({ ...f, photoUrl: '' }))} className="text-sm font-bold text-rose-700 cursor-pointer">Remove photo</button>}
         </div>
       </div>
@@ -284,11 +290,11 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         {text('Availability', 'availability')}{text('Max mentees', 'maxMentees', { type: 'number', min: 1, max: 20 })}
         {text('Referee name *', 'referenceName')}{text('Referee contact *', 'referenceContact')}
       </div>
-      <Field label="Bio * (at least 120 characters)" name="bio">
-        <textarea className={`${inputCls} min-h-[110px]`} value={form.bio || ''} onChange={set('bio')} />
-      </Field>
+      <MentorField label="Bio * (at least 120 characters)" name="bio" errors={errors}>
+        <textarea className={`${MENTOR_INPUT_CLS} min-h-[110px]`} value={form.bio || ''} onChange={set('bio')} />
+      </MentorField>
       <div>
-        <span className={labelCls}>Pathways *</span>
+        <span className={MENTOR_LABEL_CLS}>Pathways *</span>
         <div className="flex flex-wrap gap-2">
           {MENTOR_TRACKS.map(t => {
             const on = (form.trackIds || []).includes(t.id);
@@ -304,17 +310,17 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         {errors.trackIds && <span className="block text-xs text-rose-600 mt-1">{errors.trackIds}</span>}
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Status" name="status">
-          <select className={inputCls} value={form.status} onChange={set('status')}>
+        <MentorField label="Status" name="status" errors={errors}>
+          <select className={MENTOR_INPUT_CLS} value={form.status} onChange={set('status')}>
             {MENTOR_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-        </Field>
+        </MentorField>
         <label className="flex items-center gap-2.5 min-h-[48px] text-sm font-semibold text-concept-deep cursor-pointer">
           <input type="checkbox" checked={!!form.featured} onChange={set('featured')} className="w-5 h-5" /> Featured mentor
         </label>
       </div>
       <div>
-        <span className={labelCls}>Vetting (all four required before Approved)</span>
+        <span className={MENTOR_LABEL_CLS}>Vetting (all four required before Approved)</span>
         <div className="flex flex-wrap gap-2">
           {[['idChecked', 'ID checked'], ['referenceChecked', 'Referee checked'], ['interviewDone', 'Interview done'], ['safeguardingSigned', 'Safeguarding signed']].map(([k, label]) => (
             <button key={k} type="button"

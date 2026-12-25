@@ -73,9 +73,9 @@ async function serverUpload(file, { type, purpose }) {
     });
   } catch (err) {
     if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw new Error('The upload timed out — your connection may be slow. Please try again on a stronger connection.');
+      throw new Error('The upload timed out — your connection may be slow. Please try again on a stronger connection.', { cause: err });
     }
-    throw new Error('Network error during upload. Please check your connection and try again.');
+    throw new Error('Network error during upload. Please check your connection and try again.', { cause: err });
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.url) {

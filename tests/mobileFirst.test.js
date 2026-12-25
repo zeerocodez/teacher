@@ -45,13 +45,20 @@ const appJsx = readSrc('src/App.jsx');
 const directory = readSrc('src/components/TutorDirectory.jsx');
 const profile = readSrc('src/components/TeacherPublicProfile.jsx');
 
-test('mobile-first hero: big bold Preply-scale headline on phones (Emmanuel, 13 Dec 2026)', () => {
-  const span = appJsx.match(/<h1 className="hero-fade[^"]*text-balance leading-\[1\.02\][^"]*">/);
-  assert.ok(span, 'hero headline must be one balanced tight-leading block (no gap between than/they)');
-  assert.ok(span[0].includes('text-[2.625rem]'), 'phone headline must be 42px, wrapping like Preply, not the old 23px');
-  assert.ok(span[0].includes('min-[480px]:text-5xl'), '48px from 480px');
-  assert.ok(span[0].includes('md:text-6xl'), 'desktop scale unchanged');
-  assert.ok(appJsx.includes('<BrandLogo compact className="h-10 min-[430px]:h-12"'), 'mobile logo enlarged');
+test('mobile-first hero: headline fits phones without overflow (re-pinned 25 Dec 2026)', () => {
+  // RE-PINNED 25 Dec 2026: Emmanuel replaced the hero copy with the
+  // longer "Every step of their journey and every stage of their
+  // growth. We are here!" — the headline scale stepped down
+  // (42px -> 32px phone, 48px -> 36px from 480px, 60px -> 48px
+  // desktop) so the longer copy fits phone width without overflow.
+  // The guarantee is unchanged: one balanced tight-leading block,
+  // big and bold on phones, no horizontal overflow.
+  const span = appJsx.match(/<h1 className="hero-fade[^"]*text-balance leading-\[1\.08\][^"]*">/);
+  assert.ok(span, 'hero headline must be one balanced tight-leading block');
+  assert.ok(span[0].includes('text-[2rem]'), 'phone headline must be 32px for the longer 25 Dec copy');
+  assert.ok(span[0].includes('min-[480px]:text-4xl'), '36px from 480px');
+  assert.ok(span[0].includes('md:text-5xl'), 'desktop scale for the longer copy');
+  assert.ok(appJsx.includes('<BrandLogo compact className="h-9 min-[390px]:h-10 min-[430px]:h-12 max-w-full"'), 'mobile logo sized without header overflow');
 });
 
 test('mobile-first header: bell is a 44px target and its panel cannot clip off a phone screen', () => {
