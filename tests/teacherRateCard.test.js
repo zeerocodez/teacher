@@ -137,7 +137,7 @@ test('rate card: a teacher with no grade (application incomplete) gets NO verifi
   assert.equal(m.grade, null);
   assert.equal(m.badgeText, 'EDUVISTAR TUTOR');
   assert.ok(!/verified/i.test(m.badgeText));
-  assert.deepEqual(m.whyPoints, [PLATFORM_WHY_POINT]);
+  assert.deepEqual(m.whyPoints, ['Specialises in English']);
   for (const point of m.whyPoints) assert.ok(!/verified/i.test(point), point);
   // The model never carries rating/review metrics at all.
   for (const k of Object.keys(m)) assert.ok(!/rating|review/i.test(k), `model must not carry ${k}`);
@@ -151,23 +151,21 @@ test('rate card: a teacher with no grade (application incomplete) gets NO verifi
 test('rate card: why points follow the approved priority and cap at 4', () => {
   assert.deepEqual(buildWhyPoints(DORCAS), [
     'WAEC & JAMB exam-prep specialist',
-    'Completed the full EduVistar application',
-    'Written interview & intro video on file',
-    'Offers home lessons',
+    '7 years of teaching experience',
+    'B.Ed — University of Lagos',
+    'Home lessons in Lekki',
   ]);
-  // Everything true at once: the Academy point is the one pushed out.
   const all = buildWhyPoints({ ...DORCAS, badges: ['badge-academy-grad'] });
   assert.equal(all.length, 4);
-  assert.equal(all[3], 'Offers home lessons');
   assert.ok(!all.includes('EduVistar Academy Certified'));
 });
 
-test('rate card: why points — all signals false leaves only the platform point', () => {
+test('rate card: why points — no unique signals leaves the panel empty', () => {
   const points = buildWhyPoints({
     name: 'Pat', username: 'pat', rate: 400000, status: 'onboarding', verified: false,
     curricula: ['Primary (Ages 6-11)'], lessonModes: ['online'],
   });
-  assert.deepEqual(points, [PLATFORM_WHY_POINT]);
+  assert.deepEqual(points, []);
 });
 
 // Re-pinned 5 Dec 2026: superseded by the verification redesign (two
@@ -182,7 +180,7 @@ test('rate card: trust shield derivation mirrors the server (flags follow applic
     homeLessonCleared: false, interviewPassed: false,
   });
   const points = buildWhyPoints({ verified: true, status: 'verified', tier: 'Premium', lessonModes: ['online'], curricula: [] });
-  assert.deepEqual(points, [PLATFORM_WHY_POINT]);
+  assert.deepEqual(points, []);
   const home = deriveTrustShield(DORCAS);
   assert.equal(home.identityVerified, true);
   assert.equal(home.credentialsVerified, true);
@@ -196,17 +194,13 @@ test('rate card: a trustShield already on the record is used as-is', () => {
     trustShield: { identityVerified: true, credentialsVerified: true, homeLessonCleared: false, interviewPassed: false },
     curricula: [],
   });
-  assert.deepEqual(points, [
-    'Completed the full EduVistar application',
-    'Written interview & intro video on file',
-    PLATFORM_WHY_POINT,
-  ]);
+assert.deepEqual(points, []);
 });
 
 // Re-pinned 5 Dec 2026: superseded by the verification redesign (two grades, application-based) — see VERIFICATION_PROCESS_SPEC.md.
 test('rate card: academy point appears only with an academy certification signal', () => {
   const points = buildWhyPoints({ badges: ['badge-academy-grad'], curricula: [] });
-  assert.deepEqual(points, ['EduVistar Academy Certified', PLATFORM_WHY_POINT]);
+  assert.deepEqual(points, ['EduVistar Academy Certified']);
   const none = buildWhyPoints({ badges: ['badge-verified'], curricula: [] });
   assert.ok(!none.includes('EduVistar Academy Certified'));
 });
@@ -261,7 +255,8 @@ test('rate card: hook is the bio first sentence, entity-decoded and capped', () 
     buildHookLine({ bio: '', name: 'Ada Lovelace', subjects: ['Mathematics'] }),
     'Book a 1-on-1 Mathematics lesson with Ada on EduVistar.'
   );
-  assert.equal(buildRateCardModel(DORCAS).whyTitle, 'WHY PARENTS CHOOSE DORCAS');
+  assert.equal(buildRateCardModel(DORCAS).whyTitle, 'WHAT MAKES DORCAS UNIQUE');
+  assert.equal(buildRateCardModel(DORCAS).vetted, true);
 });
 
 // ---------- share message ----------

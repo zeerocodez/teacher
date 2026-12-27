@@ -579,8 +579,8 @@ test('promise audit fixes (3 Dec 2026): banned survivors + false FAQ removed fro
     'grade checklist must carry the new academy criterion label'
   );
   assert.ok(
-    surfaces['src/utils/teacherRateCard.js'].includes('Completed the full EduVistar application'),
-    'rate-card point must carry the application-completion label'
+    surfaces['src/utils/teacherRateCard.js'].includes('WHAT MAKES'),
+    'rate-card panel must focus on what makes the tutor unique (27 Dec 2026)'
   );
   assert.ok(
     !surfaces['src/utils/teacherRateCard.js'].includes('Home-lesson documents reviewed by our admin team'),

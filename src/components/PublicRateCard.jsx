@@ -81,9 +81,16 @@ export default function PublicRateCard({ teacher, activeCurrency, formatCurrency
             ))}
           </div>
         )}
-        {model.metaLine && (
-          <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-brand-charcoal/50">{model.metaLine}</p>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {model.metaLine && (
+            <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-brand-charcoal/50">{model.metaLine}</p>
+          )}
+          {model.vetted && (
+            <span className="inline-flex items-center gap-1 bg-concept-mist border border-black/5 text-concept-green text-[10px] font-bold px-2 py-0.5 rounded-full">
+              <ShieldCheck className="w-3 h-3" /> Vetted by EduVistar
+            </span>
+          )}
+        </div>
 
         {/* Why parents choose — only signals true on the record */}
         {model.whyPoints.length > 0 && (

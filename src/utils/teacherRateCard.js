@@ -110,10 +110,11 @@ export function formatRateText(rateNaira) {
 // reports live in the parent's dashboard, readable before sign-off —
 // without promising one after every lesson: the report is written by
 // the teacher and never gates escrow.)
-const EXAM_ORDER = ['WAEC', 'NECO', 'JAMB', 'Common Entrance'];
+const EXAM_ORDER = ['WAEC', 'NECO', 'JAMB', 'BECE', 'NABTEB', 'Common Entrance', 'IGCSE', 'Checkpoint', 'IB', 'SAT', 'IELTS', 'TOEFL'];
 
-export function examSpecialisms(curricula) {
-  const text = (Array.isArray(curricula) ? curricula : []).join(' | ').toLowerCase();
+export function examSpecialisms(curricula, examBodies) {
+  const text = [...(Array.isArray(curricula) ? curricula : []), ...(Array.isArray(examBodies) ? examBodies : [])]
+    .join(' | ').toLowerCase();
   return EXAM_ORDER.filter(exam => text.includes(exam.toLowerCase()));
 }
 
@@ -124,22 +125,43 @@ function joinExams(exams) {
 
 export const PLATFORM_WHY_POINT = 'Lesson reports in your dashboard';
 
+// Unique strengths (27 Dec 2026, Emmanuel): the panel answers "what
+// makes THIS tutor unique", built only from their own record — exam
+// specialisms, experience, qualification, levels, subjects, languages,
+// home-lesson reach, real completed lessons. The generic vetting
+// points (same on every profile) are gone; vetting is a small badge.
 export function buildWhyPoints(teacher) {
   const t = teacher || {};
   const shield = trustShieldOf(t);
   const points = [];
-  const exams = examSpecialisms(t.curricula);
+  const exams = examSpecialisms(t.curricula, t.examBodies);
   if (exams.length > 0) points.push(`${joinExams(exams)} exam-prep specialist`);
-  // Why-point wording follows what the shield flags MEAN under the
-  // 5 Dec 2026 model: the completed application is the verification.
-  // The old document-check wordings (ID verified / degree verified /
-  // documents reviewed) described checks that no longer exist.
-  if (shield.identityVerified) points.push('Completed the full EduVistar application');
-  if (shield.credentialsVerified) points.push('Written interview & intro video on file');
-  if (shield.homeLessonCleared) points.push('Offers home lessons');
+  const years = Number(t.yearsExperience);
+  if (Number.isFinite(years) && years >= 1) {
+    points.push(`${Math.floor(years)} year${years >= 2 ? 's' : ''} of teaching experience`);
+  }
+  const qualification = String(t.qualification || '').trim();
+  const institution = String(t.qualificationInstitution || '').trim();
+  if (qualification) points.push(institution ? `${qualification} — ${institution}` : qualification);
+  const levels = (Array.isArray(t.gradeLevels) ? t.gradeLevels : [])
+    .map(s => String(s || '').trim()).filter(Boolean).slice(0, 3);
+  if (levels.length > 0) points.push(`Teaches ${joinExams(levels)}`);
+  const subjects = (Array.isArray(t.subjects) ? t.subjects : [])
+    .map(s => String(s || '').trim()).filter(Boolean).slice(0, 2);
+  if (subjects.length > 0 && exams.length === 0) points.push(`Specialises in ${joinExams(subjects)}`);
+  const languages = (Array.isArray(t.languages) ? t.languages : [])
+    .map(s => String(s || '').trim()).filter(Boolean);
+  if (languages.length > 1) points.push(`Teaches in ${joinExams(languages.slice(0, 3))}`);
+  if (shield.homeLessonCleared) {
+    const area = String((Array.isArray(t.neighborhoods) ? t.neighborhoods[0] : '') || cityOf(t) || '').trim();
+    points.push(area ? `Home lessons in ${area}` : 'Offers home lessons');
+  }
+  const completed = Number(t.completedSessionsCount);
+  if (Number.isFinite(completed) && completed > 0) {
+    points.push(`${completed} lesson${completed === 1 ? '' : 's'} completed on EduVistar`);
+  }
   if (hasAcademyCertification(t)) points.push('EduVistar Academy Certified');
-  points.push(PLATFORM_WHY_POINT);
-  return points.slice(0, 4);
+  return [...new Set(points)].slice(0, 4);
 }
 
 // ── Hook line ─────────────────────────────────────────────────────────────
@@ -219,8 +241,9 @@ export function buildRateCardModel(teacher) {
     badgeKind: badge.kind,
     rateNaira,
     rateText: formatRateText(rateNaira),
-    whyTitle: `WHY PARENTS CHOOSE ${firstName.toUpperCase()}`,
+    whyTitle: `WHAT MAKES ${firstName.toUpperCase()} UNIQUE`,
     whyPoints: buildWhyPoints(t),
+    vetted: trustShieldOf(t).identityVerified,
     sessionLine: '1-hour sessions',
     escrowLine: 'payment held in escrow until your lesson is done',
     photoSrc,
