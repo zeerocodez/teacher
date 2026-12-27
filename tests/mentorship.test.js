@@ -109,7 +109,7 @@ test('admin mentor CRUD + photo upload; visual fixes locked in', () => {
   assert.ok(page.includes('max-w-[360px]'), 'equal-width CTA stack');
   assert.ok(page.includes('aspect-square sm:aspect-[4/5]'), 'cards reach fold on phones');
   assert.ok(page.includes('text-white/90'), 'hero body contrast');
-  assert.ok(!page.includes('opacity-45'), 'no full-bleed black-blob hero image');
+  assert.ok(page.includes('absolute inset-0 h-full w-full object-cover'), 'hero image full on phones (Modesayo 27 Dec)');
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   assert.ok(app.includes('min-[560px]:block xl:hidden'), 'globe yields on small phones');
 });

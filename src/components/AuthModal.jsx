@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Mail, User, Shield, Lock, Phone, Link2, Clock, Globe, DollarSign, ArrowLeft, ArrowRight } from 'lucide-react';
 import { auth } from '../firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import BrandLogo from './BrandLogo';
 import { runTeacherSignup, buildTeacherRegisterPayload } from '../utils/teacherSignup';
 import { normalizeYearsExperience, MAX_YEARS_EXPERIENCE } from '../utils/yearsExperience';
@@ -51,7 +51,7 @@ function formatAuthError(err) {
 
 export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'login', initialRole = 'Parent', resetToken = '', notice = '' }) {
   const [activeTab, setActiveTab] = useState(initialTab); // 'login' or 'register'
-  const [email, setEmail] = useState('');
+  const [stateEmail, setEmail] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [role, setRole] = useState(initialRole); // 'Parent' or 'Teacher'
@@ -80,11 +80,13 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   // either way — the server stores the choice and, for 'self', creates
   // the holder's own learner profile at registration.
   const [learnerType, setLearnerType] = useState('child');
-  const [password, setPassword] = useState('');
+  const [statePassword, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleUserForSetup, setGoogleUserForSetup] = useState(null);
   const [eliteCertificate, setEliteCertificate] = useState('');
+  const email = stateEmail;
+  const password = statePassword;
 
   // Teacher Onboarding signup states
   const [signupStep, setSignupStep] = useState(1);
@@ -165,7 +167,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         firebaseToken = await firebaseUser.getIdToken();
       } catch (firebaseErr) {
         console.warn("Client Firebase Auth issue, falling back to backend verification:", firebaseErr.code, firebaseErr.message);
-        if (firebaseErr.code === 'auth/wrong-password' || firebaseErr.code === 'auth/user-not-found') {
+        if (firebaseErr.code === 'auth/email-already-in-use') {
           throw new Error(formatAuthError(firebaseErr), { cause: firebaseErr });
         }
         // For auth/unauthorized-domain or network failure, proceed
@@ -314,6 +316,18 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
   const handleSubmit = async (e) => {
     e?.preventDefault();
     setError('');
+    // Saved/autofilled credentials (Modesayo, 27 Dec 2026): browsers
+    // fill the DOM without always firing React onChange, so state can
+    // hold a stale/empty email while the field shows the saved one —
+    // "invalid credentials until after many tries". Read the form
+    // itself and normalise before anything validates or submits.
+    const formEl = e?.currentTarget;
+    const domEmail = formEl?.querySelector?.('input[name="email"]')?.value;
+    const domPassword = formEl?.querySelector?.('input[name="password"]')?.value;
+    const email = (domEmail || stateEmail).trim().toLowerCase();
+    const password = domPassword || statePassword;
+    if (email !== stateEmail) setEmail(email);
+    if (password !== statePassword) setPassword(password);
     if (activeTab === 'register' && password.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
@@ -399,10 +413,14 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
           }
         } catch (firebaseErr) {
           console.warn("Client Firebase Auth issue, falling back to backend verification:", firebaseErr.code, firebaseErr.message);
-          if (firebaseErr.code === 'auth/wrong-password' || firebaseErr.code === 'auth/user-not-found') {
+          if (activeTab === 'register' && firebaseErr.code === 'auth/email-already-in-use') {
             throw firebaseErr;
           }
-          // For auth/unauthorized-domain or network failure, proceed directly to backend API
+          // Login: the backend record is the source of truth (accounts
+          // created/reset server-side may not match Firebase), so a
+          // Firebase invalid-credential must never block the backend
+          // check below — it caused repeated "invalid credentials"
+          // for saved logins (Modesayo, 27 Dec 2026).
         }
       }
 
@@ -584,11 +602,49 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
       }
     } catch (err) {
       console.warn('Google Sign-in notice:', err.code, err.message);
+      // Popup blocked/closed (common on phones): fall back to the
+      // full-page redirect flow instead of dead-ending.
+      if (['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(err.code)) {
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch { /* fall through to error below */ }
+      }
       setError(formatAuthError(err));
     } finally {
       setLoading(false);
     }
   };
+
+  // Complete a Google redirect sign-in when the browser returns.
+  React.useEffect(() => {
+    if (!isOpen || !auth?.app?.options?.apiKey || auth.app.options.apiKey === 'mock-api-key') return;
+    let cancelled = false;
+    getRedirectResult(auth).then(async (result) => {
+      if (cancelled || !result?.user) return;
+      const firebaseUser = result.user;
+      const token = await firebaseUser.getIdToken();
+      const response = await fetch(`${API_BASE}/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ uid: firebaseUser.uid, email: firebaseUser.email, displayName: firebaseUser.displayName, photoURL: firebaseUser.photoURL }),
+      });
+      const data = await response.json().catch(() => null);
+      if (cancelled) return;
+      if (response.ok && data?.exists === false) {
+        setGoogleUserForSetup({ uid: firebaseUser.uid, email: firebaseUser.email, displayName: firebaseUser.displayName || '', photoURL: firebaseUser.photoURL || '', token });
+        if (firebaseUser.displayName) setName(firebaseUser.displayName);
+      } else if (response.ok && data) {
+        onSuccess({ ...data, token: data.token || token }, { isRegistration: data?.isNewUser === true });
+        onClose();
+      } else {
+        setError(data?.error || 'Google sign-in could not be completed. Please try again.');
+      }
+    }).catch((err) => { if (!cancelled && err?.code) setError(formatAuthError(err)); });
+    return () => { cancelled = true; };
+  }, [isOpen]);
 
   const handleGoogleSetupSubmit = async (e) => {
     e.preventDefault();
@@ -1050,7 +1106,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <div className="relative flex items-center">
                   <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
-                    type="email"
+                    type="email" name="email" autoComplete="email"
                     required
                     placeholder="name@example.com"
                     value={email}
@@ -1065,7 +1121,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <div className="relative flex items-center">
                   <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
-                    type="password"
+                    type="password" name="password" autoComplete="current-password"
                     required
                     placeholder="••••••••"
                     value={password}
@@ -1142,7 +1198,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <div className="relative flex items-center">
                   <Mail className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
-                    type="email"
+                    type="email" name="email" autoComplete="email"
                     required
                     placeholder="name@example.com"
                     value={email}
@@ -1157,7 +1213,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                 <div className="relative flex items-center">
                   <Lock className="absolute left-4 w-4 h-4 text-brand-charcoal/40" />
                   <input
-                    type="password"
+                    type="password" name="password" autoComplete="current-password"
                     required
                     placeholder="••••••••"
                     value={password}

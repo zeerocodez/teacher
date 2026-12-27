@@ -76,6 +76,8 @@ const StudentPortal = lazyWithRecovery(() => import('./components/StudentPortal'
 const PrivacyModal = lazyWithRecovery(() => import('./components/PrivacyModal'));
 const RequestTutorModal = lazyWithRecovery(() => import('./components/RequestTutorModal'));
 const MentorsConnect = lazyWithRecovery(() => import('./components/MentorsConnect'));
+const ExamPrepPage = lazyWithRecovery(() => import('./components/ExamSkillsPages').then(m => ({ default: m.ExamPrepPage })));
+const SkillsPage = lazyWithRecovery(() => import('./components/ExamSkillsPages').then(m => ({ default: m.SkillsPage })));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -401,6 +403,8 @@ export default function App() {
     if (match) return 'teacher_profile';
     if (path === '/tutors') return 'tutors';
     if (path.startsWith('/mentors')) return 'mentors';
+    if (path.startsWith('/exam-prep')) return 'exam-prep';
+    if (path.startsWith('/skills')) return 'skills';
     const hash = window.location.hash;
     if (hash === '#dashboard') return 'dashboard';
     // Session continuity (Emmanuel, 2 Dec 2026): explicit URL signals
@@ -990,6 +994,12 @@ export default function App() {
       if (path.startsWith('/mentors')) {
         setCurrentView('mentors');
         setProfileUsername('');
+      } else if (path.startsWith('/exam-prep')) {
+        setCurrentView('exam-prep');
+        setProfileUsername('');
+      } else if (path.startsWith('/skills')) {
+        setCurrentView('skills');
+        setProfileUsername('');
       } else if (match) {
         const username = match[1];
         setCurrentView('teacher_profile');
@@ -1321,6 +1331,15 @@ export default function App() {
     }, 80);
   };
 
+  const handleOpenPage = (view, path) => (e) => {
+    if (e) e.preventDefault();
+    window.history.pushState({}, '', path);
+    setCurrentView(view);
+    setIsMobileMenuOpen(false);
+    window.scrollTo({ top: 0 });
+  };
+  const handleOpenExamPrep = handleOpenPage('exam-prep', '/exam-prep');
+  const handleOpenSkills = handleOpenPage('skills', '/skills');
   const handleOpenMentors = (e) => {
     if (e) e.preventDefault();
     window.history.pushState({}, '', '/mentors');
@@ -1791,7 +1810,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('practical-skills')}
+                onClick={handleOpenSkills}
                 className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
                 Beyond Classroom
@@ -1809,6 +1828,13 @@ export default function App() {
                 className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
               >
                 For Teachers
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenExamPrep}
+                className="hover:text-concept-green transition-colors cursor-pointer py-2 whitespace-nowrap"
+              >
+                Exam Prep
               </button>
               <button
                 type="button"
@@ -2142,6 +2168,13 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={handleOpenExamPrep}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                Exam Prep
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToHomeSection('how-it-works')}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
@@ -2149,7 +2182,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollToHomeSection('practical-skills')}
+                onClick={handleOpenSkills}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
                 Beyond Classroom
@@ -2417,6 +2450,16 @@ export default function App() {
             />
           </Suspense>
         )}
+        {currentView === 'exam-prep' && (
+          <Suspense fallback={<LoadingFallback />}>
+            <ExamPrepPage onBrowse={handleBrowseDirectory} onMentors={handleOpenMentors} />
+          </Suspense>
+        )}
+        {currentView === 'skills' && (
+          <Suspense fallback={<LoadingFallback />}>
+            <SkillsPage onBrowse={handleBrowseDirectory} onMentors={handleOpenMentors} />
+          </Suspense>
+        )}
         {currentView === 'tutors' && (
           <div className="scroll-mt-24">
             <Suspense fallback={<LoadingFallback />}>
@@ -2436,7 +2479,7 @@ export default function App() {
             </Suspense>
           </div>
         )}
-        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' || currentView === 'mentors' ? 'hidden' : ''}>
+        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' || currentView === 'mentors' || currentView === 'exam-prep' || currentView === 'skills' ? 'hidden' : ''}>
           {/* Hero — design replacement (Emmanuel, 8 Dec 2026: the new
           AI Studio concept's hero panel, re-skinned in his
           child-friendly palette): a bright violet panel — gold
@@ -2478,7 +2521,7 @@ export default function App() {
             </div>
             <div className="hero-fade relative min-w-0">
               <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-[#104760]/15 ring-1 ring-black/5 aspect-[4/3]">
-                <HomePhoto base="concept-hero-learning" widths={[800, 1376]} sizes="(max-width: 1024px) 100vw, 640px" eager alt="A parent and her children learning together at home, following an online lesson on their laptops" className="absolute inset-0 block h-full w-full" imgClassName="hero-photo-zoom h-full w-full object-cover" />
+                <HomePhoto base="guitar-teacher" widths={[800, 1376]} sizes="(max-width: 1024px) 100vw, 640px" eager alt="A smiling teacher playing acoustic guitar in a bright home learning space" className="absolute inset-0 block h-full w-full" imgClassName="hero-photo-zoom h-full w-full object-cover" />
               </div>
             </div>
           </div>
@@ -2592,7 +2635,7 @@ export default function App() {
                 <h3 className="font-heading font-bold text-2xl sm:text-3xl text-kid-ink tracking-tight">Prepare for examinations, board by board</h3>
                 <p className="font-sans text-sm text-brand-charcoal/65 mt-2 max-w-xl">Choose your exact exam board — tutors declare the boards they prepare students for.</p>
               </div>
-              <button type="button" onClick={handleViewAllTutors} className="min-h-[48px] shrink-0 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans text-sm font-bold px-6 py-3 inline-flex items-center gap-2 cursor-pointer transition-colors">
+              <button type="button" onClick={handleOpenExamPrep} className="min-h-[48px] shrink-0 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans text-sm font-bold px-6 py-3 inline-flex items-center gap-2 cursor-pointer transition-colors">
                 Find exam tutors <ArrowRight className="w-4 h-4" />
               </button>
             </div>

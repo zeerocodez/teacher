@@ -71,10 +71,10 @@ test('premium polish: hero photo is eager + preloaded; everything else lazy', ()
   // credited in CREDITS.md; the Pexels scenes they replaced stay
   // credited and in the repo. The guarantees below are unchanged:
   // hero eager + preloaded, everything else lazy, real alt text.
-  assert.ok(appJsx.includes('base="concept-hero-learning"'), 'hero photo missing from App.jsx');
+  assert.ok(appJsx.includes('base="guitar-teacher"'), 'hero photo missing from App.jsx');
   assert.ok(appJsx.includes('eager'), 'hero photo must be eager (it is the LCP)');
   assert.ok(html.includes('rel="preload" as="image"'), 'index.html must preload the hero image');
-  assert.ok(html.includes('/images/home/concept-hero-learning-1376.webp'), 'preload must point at the hero WebP');
+  assert.ok(html.includes('/images/home/guitar-teacher-1376.webp'), 'preload must point at the hero WebP');
   const photo = readSrc('src/components/HomePhoto.jsx');
   assert.ok(photo.includes("loading={eager ? 'eager' : 'lazy'}"), 'HomePhoto must lazy-load below-fold scenes');
   assert.ok(photo.includes('image/webp'), 'HomePhoto must offer WebP first');

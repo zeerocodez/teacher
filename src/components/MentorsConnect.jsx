@@ -17,12 +17,12 @@ function Field({ label, error, children }) {
 
 
 const DEMO_MENTORS = [
- {id:'demo-2',demo:true,featured:true,name:'Demo Mentor — Career',headline:'Career Consultant · University Pathways',photoUrl:'/mentors/demo-2.jpg',trackIds:['career']},
- {id:'demo-3',demo:true,featured:true,name:'Demo Mentor — Business',headline:'Entrepreneur · Business Builder',photoUrl:'/mentors/demo-3.jpg',trackIds:['business']},
- {id:'demo-1',demo:true,featured:true,name:'Demo Mentor — Academic',headline:'Education Consultant · Exam Success Coach',photoUrl:'/mentors/demo-1.jpg',trackIds:['academic']},
- {id:'demo-4',demo:true,featured:true,name:'Demo Mentor — Life Skills',headline:'Youth Mentor · Character & Life Skills',photoUrl:'/mentors/demo-4.jpg',trackIds:['life-skills']},
- {id:'demo-6',demo:true,name:'Demo Mentor — Boys',headline:'Youth Mentor · Boys Pathway',photoUrl:'/mentors/demo-6.jpg',trackIds:['boys']},
- {id:'demo-5',demo:true,name:'Demo Mentor — Girls',headline:'Youth Mentor · Girls Pathway',photoUrl:'/mentors/demo-5.jpg',trackIds:['girls']},
+ {id:'demo-2',demo:true,featured:true,name:'Amara Okafor (demo)',headline:'Career Consultant · University Pathways',photoUrl:'/mentors/demo-2.jpg',trackIds:['career']},
+ {id:'demo-3',demo:true,featured:true,name:'Chidi Eze (demo)',headline:'Entrepreneur · Business Builder',photoUrl:'/mentors/demo-3.jpg',trackIds:['business']},
+ {id:'demo-1',demo:true,featured:true,name:'Fatima Bello (demo)',headline:'Education Consultant · Exam Success Coach',photoUrl:'/mentors/demo-1.jpg',trackIds:['academic']},
+ {id:'demo-4',demo:true,featured:true,name:'Grace Adeyemi (demo)',headline:'Youth Mentor · Character & Life Skills',photoUrl:'/mentors/demo-4.jpg',trackIds:['life-skills']},
+ {id:'demo-6',demo:true,name:'Tunde Bakare (demo)',headline:'Youth Mentor · Boys Pathway',photoUrl:'/mentors/demo-6.jpg',trackIds:['boys']},
+ {id:'demo-5',demo:true,name:'Zainab Yusuf (demo)',headline:'Youth Mentor · Girls Pathway',photoUrl:'/mentors/demo-5.jpg',trackIds:['girls']},
 ];
 
 export default function MentorsConnect({ initialSection = 'home' }) {
@@ -53,14 +53,14 @@ export default function MentorsConnect({ initialSection = 'home' }) {
       {/* Mentors Connect home — layout/sections/order as seen on DNG Hub
           (Emmanuel, 25 Dec 2026: "exactly as seen"), EduVistar logo in the
           site header above, EduVistar orange #DC6733 in place of DNG purple,
-          demo profiles clearly badged until real mentors complete vetting. */}
+          sample names shown until real mentors complete vetting. */}
       {section === 'home' && (
         <>
           {/* Black hero + Featured Mentors, one continuous dark section */}
           <section className="relative bg-[#0B0B0C] text-white overflow-hidden">
-            <img src="/mentors/demo-2.jpg" alt="" className="absolute right-0 top-0 hidden h-[520px] w-[42%] object-cover object-[50%_12%] opacity-55 md:block" />
+            <img src="/mentors/demo-2.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_12%] opacity-45 md:left-auto md:right-0 md:w-[55%] md:opacity-60" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0C] via-[#0B0B0C]/95 to-[#0B0B0C]/45" />
-            <div className="absolute inset-x-0 top-[360px] bottom-0 bg-[#0B0B0C]" />
+            
             <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-7 sm:pt-12 pb-9">
               <p className="text-[15px] font-bold text-[#FFB287]">Youth Mentorship · Ages 15–19</p>
               <h1 className="font-heading font-extrabold tracking-tight text-[34px] min-[390px]:text-[40px] leading-[1.05] sm:text-6xl mt-2">Mentors Connect</h1>
@@ -91,7 +91,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                     Browse all tracks
                   </button>
                 </div>
-                {mentors.length === 0 && <p className="text-[13px] text-white/85 mt-1">Demo profiles shown while real mentors complete vetting.</p>}
+                
                 {trackFilter !== 'all' && (
                   <button type="button" onClick={() => setTrackFilter('all')}
                     className="mt-3 min-h-[40px] px-4 rounded-full bg-[#DC6733] text-white text-xs font-bold cursor-pointer">
@@ -107,7 +107,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                         ? <img src={m.photoUrl} alt={m.name} className="w-full aspect-square sm:aspect-[4/5] object-cover object-top" loading="lazy" />
                         : <div className="w-full aspect-square sm:aspect-[4/5] bg-[#DC6733]/10 flex items-center justify-center"><Users className="w-12 h-12 text-[#DC6733]/60" /></div>}
                       <div className="p-3 sm:p-4">
-                        {m.demo && <span className="inline-block bg-[#DC6733]/10 text-[#C2511F] text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1.5">Demo profile</span>}
+                        
                         <h3 className="font-heading font-bold text-[15px] leading-snug">{m.name}</h3>
                         <p className="text-[13px] text-concept-ink/80 mt-1 leading-snug line-clamp-3">{m.headline}</p>
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#DC6733] mt-2">
@@ -153,15 +153,15 @@ export default function MentorsConnect({ initialSection = 'home' }) {
               <p className="text-[15px] font-semibold text-[#DC6733]">Monthly one-on-one mentorship</p>
               <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-4xl text-concept-ink mt-1.5">Subscription plans</h2>
               <p className="text-[15px] text-concept-ink/80 mt-3 max-w-2xl leading-relaxed">
-                One-on-one monthly online sessions with a vetted mentor. Nigeria pricing in naira;
-                diaspora families can pay the USD equivalent.
+                One-on-one monthly online sessions with a vetted mentor, open to families
+                across Africa and the diaspora. All plans are priced in US dollars.
               </p>
               <div className="grid md:grid-cols-3 gap-4 mt-7">
                 {MENTOR_PLANS.map(p => (
                   <article key={p.id} className={`rounded-[14px] p-6 border ${p.featured ? 'bg-[#0B0B0C] text-white border-[#0B0B0C]' : 'bg-white border-black/10'}`}>
                     {p.featured && <p className="text-[11px] font-bold uppercase tracking-widest text-[#DC6733] flex items-center gap-1"><Star className="w-3.5 h-3.5" /> Most chosen</p>}
                     <h3 className="font-heading font-extrabold text-xl mt-1">{p.name}</h3>
-                    <p className="mt-3"><span className="font-heading font-extrabold text-3xl">₦{p.priceNgn.toLocaleString()}</span><span className="text-sm opacity-65">/month · ${p.priceUsd}</span></p>
+                    <p className="mt-3"><span className="font-heading font-extrabold text-3xl">${p.priceUsd}</span><span className="text-sm opacity-65">/month</span></p>
                     <ul className="mt-4 space-y-2 text-sm">
                       {p.features.map(f => <li key={f} className="flex gap-2"><CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#DC6733]" />{f}</li>)}
                     </ul>
@@ -266,7 +266,7 @@ function MenteeForm({ onDone, onBack }) {
   return (
     <section className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
       <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-[17px] font-bold text-[#DC6733] cursor-pointer"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
-      <p className="text-[15px] font-semibold text-concept-ink/70 mt-1">View Subscription Plans (₦15,000 / ₦25,000 / ₦45,000)</p>
+      <p className="text-[15px] font-semibold text-concept-ink/70 mt-1">View Subscription Plans ($30 / $50 / $90)</p>
       <div className="bg-white rounded-[20px] border border-black/10 p-6 sm:p-8 mt-5 shadow-sm">
         <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Mentee<br />Registration</h2>
         <p className="font-heading font-bold text-[22px] leading-snug text-[#0E7C6B] mt-4">Connecting you to wisdom, experience and opportunity.</p>
@@ -325,7 +325,7 @@ function MenteeForm({ onDone, onBack }) {
           </div>
           <Field label="Subscription plan *" error={errors.planId}>
             <select className={inputCls} value={form.planId} onChange={set('planId')}>
-              {MENTOR_PLANS.map(p => <option key={p.id} value={p.id}>{p.name} — ₦{p.priceNgn.toLocaleString()}/month (${p.priceUsd}) · {p.sessionsPerMonth} session{p.sessionsPerMonth > 1 ? 's' : ''}</option>)}
+              {MENTOR_PLANS.map(p => <option key={p.id} value={p.id}>{p.name} — ${p.priceUsd}/month · {p.sessionsPerMonth} session{p.sessionsPerMonth > 1 ? 's' : ''}</option>)}
             </select>
           </Field>
           {(isMinor || age === null) && (

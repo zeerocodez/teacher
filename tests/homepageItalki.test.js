@@ -120,7 +120,7 @@ test('italki homepage: structure order — hero, grid, how it works, reviews, ba
   // headline itself instead of the deleted strapline render. The
   // ordering this test protects is unchanged.
   assert.ok(!appJsx.includes('December holiday bookings are open'), 'December holiday banner removed 13 Dec 2026');
-  assert.ok(appJsx.includes("scrollToHomeSection('practical-skills')") && appJsx.includes('id="practical-skills"'), 'Beyond Classroom tab must anchor Practical Skills');
+  assert.ok(appJsx.includes("handleOpenSkills") && appJsx.includes('id="practical-skills"'), 'Beyond Classroom tab must anchor Practical Skills');
   const hero = appJsx.indexOf("t('heroTitleFirst')");
   const gridIdx = appJsx.indexOf('<HomeTutorGrid');
   assert.ok(!appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust section removed 13 Dec 2026 (repeated below)');
