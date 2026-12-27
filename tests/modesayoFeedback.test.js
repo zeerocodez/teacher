@@ -28,7 +28,7 @@ test('dedicated exam-prep and skills pages routed and in nav', () => {
   assert.match(app, /path\.startsWith\('\/skills'\)/);
   assert.match(app, /ExamPrepPage/);
   assert.match(app, /SkillsPage/);
-  assert.match(pages, /Prepare for examinations, board by board/);
+  assert.match(pages, /African & International Examination Directory/);
   assert.match(pages, /What do you want your child to learn\?/);
 });
 test('homepage hero uses guitar teacher image', () => {
@@ -43,4 +43,13 @@ test('Firebase credential error never blocks backend login; Google redirect fall
   assert.doesNotMatch(auth, /auth\/wrong-password' \|\| firebaseErr\.code === 'auth\/user-not-found'\) \{\s*throw/);
   assert.match(auth, /signInWithRedirect/);
   assert.match(auth, /getRedirectResult/);
+});
+test('exam directory: regional tabs, country subtabs, 54 countries + international', () => {
+  for (const r of ['West Africa','East Africa','North Africa','Central Africa','Southern Africa','International']) assert.match(pages, new RegExp(r));
+  assert.match(pages, /African & International Examination Directory/);
+  assert.match(pages, /all 54 African countries plus Cambridge IGCSE, Cambridge A Level, Pearson Edexcel, and IB/);
+  assert.match(pages, /role="tablist"/);
+});
+test('skills grouped tabs/subtabs incl wig, hair, barbing, cake, event', () => {
+  for (const s of ['Wig Making','Hair Making','Hair Barbing','Cake Making','Event Decoration','Beauty & Hair','Culinary & Events']) assert.match(pages, new RegExp(s));
 });
