@@ -74,7 +74,7 @@ test('premium polish: hero photo is eager + preloaded; everything else lazy', ()
   assert.ok(appJsx.includes('base="guitar-teacher"'), 'hero photo missing from App.jsx');
   assert.ok(appJsx.includes('eager'), 'hero photo must be eager (it is the LCP)');
   assert.ok(html.includes('rel="preload" as="image"'), 'index.html must preload the hero image');
-  assert.ok(html.includes('/images/home/guitar-teacher-1376.webp'), 'preload must point at the hero WebP');
+  assert.ok(html.includes('/images/home/guitar-teacher-1200.webp'), 'preload must point at the hero WebP');
   const photo = readSrc('src/components/HomePhoto.jsx');
   assert.ok(photo.includes("loading={eager ? 'eager' : 'lazy'}"), 'HomePhoto must lazy-load below-fold scenes');
   assert.ok(photo.includes('image/webp'), 'HomePhoto must offer WebP first');

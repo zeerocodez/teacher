@@ -116,7 +116,7 @@ export function SkillsPage({ onBrowse, onMentors }) {
       <Hero eyebrow="Beyond Classroom · Practical Skills" title="What do you want your child to learn?"
         sub="Technology, creative arts, communication, business, beauty and hair, culinary and events — every skill grouped, live one-hour lessons with tutors who teach the skill, not just the subject."
         cta="Find a skills tutor" onCta={() => onBrowse({ subject: 'Coding & Programming' })}
-        image="/images/home/guitar-teacher-1376.jpg" imageAlt="A smiling teacher playing acoustic guitar" />
+        image="/images/home/guitar-teacher-1200.jpg" imageAlt="A smiling teacher playing acoustic guitar" />
       <section className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-12">
         <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-4xl text-concept-ink">Discover new skills, group by group</h2>
         <p className="text-[15px] text-concept-ink/80 mt-3 max-w-2xl">Choose a group, then a skill under it — including wig making, hair making, hair barbing, cake making and event decoration.</p>

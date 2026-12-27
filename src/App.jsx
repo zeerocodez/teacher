@@ -2521,7 +2521,7 @@ export default function App() {
             </div>
             <div className="hero-fade relative min-w-0">
               <div className="relative overflow-hidden rounded-[2rem] shadow-2xl shadow-[#104760]/15 ring-1 ring-black/5 aspect-[4/3]">
-                <HomePhoto base="guitar-teacher" widths={[800, 1376]} sizes="(max-width: 1024px) 100vw, 640px" eager alt="A smiling teacher playing acoustic guitar in a bright home learning space" className="absolute inset-0 block h-full w-full" imgClassName="hero-photo-zoom h-full w-full object-cover" />
+                <HomePhoto base="guitar-teacher" widths={[800, 1200]} sizes="(max-width: 1024px) 100vw, 640px" eager alt="A smiling teacher playing acoustic guitar in a bright home learning space" className="absolute inset-0 block h-full w-full" imgClassName="hero-photo-zoom h-full w-full object-cover" />
               </div>
             </div>
           </div>
