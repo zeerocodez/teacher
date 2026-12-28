@@ -2518,11 +2518,12 @@ export default function App() {
       {/* Hero — DNG style adopted (Emmanuel, 13 Dec 2026): light/white
           canvas, bold dark headline left, pill CTA, rounded photo
           right, in EduVistar blue (#33A8DC/#104760) — no dark hero
-          band, no DNG purple/yellow. Headline/sub replaced 28 Dec 2026
-          with Modesayo's copy ("The right tutor for your child. Peace
-          of mind for you." + exam-prep/digital-skills sub, i18n
-          heroTitleFirst/Second + heroSubText, FR/SW translated); the
-          exact guitar-teacher photo she supplied stays. */}
+          band, no DNG purple/yellow. Hero restored 28 Dec 2026 to
+          Emmanuel's "Every step of their journey… We are here!" copy
+          (Modesayo: her "right tutor / peace of mind" copy was meant
+          for elsewhere — it now heads its own section below the stats
+          band, i18n peaceTitleFirst/Second + peaceSubText); the exact
+          guitar-teacher photo she supplied stays. */}
       <section className="relative overflow-hidden bg-white text-[#1A1A1A] px-5 sm:px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#EAF6FC]" />
         <div className="relative max-w-7xl mx-auto">
@@ -2607,6 +2608,23 @@ export default function App() {
           carried over, and the band renders nothing until real
           data lands. */}
       <HomeStatsBand />
+
+      {/* Peace-of-mind section (Modesayo, 28 Dec 2026): her copy was
+          not meant to replace the hero — it lives here as its own
+          parent-reassurance section between the stats band and the
+          subjects grid. */}
+      <section className="py-14 sm:py-16 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5">
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="font-heading font-extrabold tracking-tight text-balance leading-[1.12] text-3xl sm:text-4xl">
+            <span className="text-[#1A1A1A]">{t('peaceTitleFirst')}</span>{' '}
+            <span className="text-[#DC6733]">{t('peaceTitleSecond')}</span>
+          </h2>
+          <p className="mt-4 text-base sm:text-lg leading-relaxed text-[#1A1A1A]/75">{t('peaceSubText')}</p>
+          <button type="button" onClick={() => scrollToHomeSection('marketplace')} className="btn-magnetic mt-7 min-h-[52px] font-sans font-bold text-sm uppercase tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-8 py-3.5 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-[#104760]/20">
+            <span>Find an Extraordinary Online Tutor</span>
+          </button>
+        </div>
+      </section>
 
       {/* Subjects grid (design replacement, 8 Dec 2026): the
           concept's "What subject does your child need help with?"

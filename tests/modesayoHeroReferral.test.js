@@ -1,7 +1,10 @@
 // Modesayo feedback round (28 Dec 2026), two items:
-//  1. Homepage hero copy: "The right tutor for your child. Peace of
-//     mind for you." + the exam-prep / digital-skills sub, EN exact,
-//     FR/SW translated, guitar-teacher photo kept.
+//  1. Homepage copy: hero restored to Emmanuel's "Every step of
+//     their journey… We are here!" (Modesayo corrected herself —
+//     her "The right tutor for your child. Peace of mind for you."
+//     copy was meant for elsewhere, so it heads its own section
+//     below the stats band), EN exact, FR/SW translated,
+//     guitar-teacher photo kept.
 //  2. Tutor public profile: the "Active profiles" social-links section
 //     is removed entirely (parents must not contact the tutor
 //     privately off-platform) and replaced with a shareable EduVistar
@@ -26,17 +29,26 @@ const { teacherReferralUrl, teacherProfileUrl } = await import('../src/utils/tea
 const { buildShareCardModel, buildProfileReferralMessage, profileReferralWhatsappUrl } =
   await import('../src/utils/shareCard.js');
 
-test('hero: Modesayo headline + sub exact in EN, translated FR/SW, guitar photo kept', () => {
-  assert.equal(translations.en.heroTitleFirst, 'The right tutor for your child.');
-  assert.equal(translations.en.heroTitleSecond, 'Peace of mind for you.');
+test('hero: "We are here" restored; Modesayo copy in its own section, guitar photo kept', () => {
+  assert.equal(translations.en.heroTitleFirst, 'Every step of their journey and every stage of their growth.');
+  assert.equal(translations.en.heroTitleSecond, 'We are here!');
   assert.equal(
     translations.en.heroSubText,
+    'From finding the right tutor to preparing for examinations, discovering new skills and connecting with mentors, we are here, connecting your child to the very best!',
+  );
+  assert.equal(translations.en.peaceTitleFirst, 'The right tutor for your child.');
+  assert.equal(translations.en.peaceTitleSecond, 'Peace of mind for you.');
+  assert.equal(
+    translations.en.peaceSubText,
     'From focused national exam prep to digital skills mentoring, EduVistar makes finding and managing great tuition simple.',
   );
   for (const lang of ['fr', 'sw']) {
     assert.ok(translations[lang].heroTitleFirst, `${lang} heroTitleFirst missing`);
     assert.ok(translations[lang].heroTitleSecond, `${lang} heroTitleSecond missing`);
     assert.ok(translations[lang].heroSubText, `${lang} heroSubText missing`);
+    assert.ok(translations[lang].peaceTitleFirst, `${lang} peaceTitleFirst missing`);
+    assert.ok(translations[lang].peaceTitleSecond, `${lang} peaceTitleSecond missing`);
+    assert.ok(translations[lang].peaceSubText, `${lang} peaceSubText missing`);
     assert.notEqual(translations[lang].heroTitleFirst, translations.en.heroTitleFirst, `${lang} headline untranslated`);
     assert.notEqual(translations[lang].heroSubText, translations.en.heroSubText, `${lang} sub untranslated`);
   }
@@ -44,6 +56,10 @@ test('hero: Modesayo headline + sub exact in EN, translated FR/SW, guitar photo 
   assert.ok(app.includes('base="guitar-teacher"'), 'exact guitar hero image must stay');
   assert.ok(app.includes("t('heroTitleFirst')") && app.includes("t('heroTitleSecond')") && app.includes("t('heroSubText')"),
     'hero renders headline + sub from i18n');
+  assert.ok(app.includes("t('peaceTitleFirst')") && app.includes("t('peaceTitleSecond')") && app.includes("t('peaceSubText')"),
+    'peace-of-mind section renders from i18n');
+  assert.ok(app.indexOf("t('peaceTitleFirst')") > app.indexOf('<HomeStatsBand />'),
+    'peace-of-mind copy sits in its own section below the hero/stats, not in the hero');
 });
 
 test('referral link: canonical profile URL carrying ?ref=<slug>', () => {
