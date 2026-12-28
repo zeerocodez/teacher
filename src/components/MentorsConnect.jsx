@@ -161,15 +161,15 @@ export default function MentorsConnect({ initialSection = 'home' }) {
               </p>
               <div className="grid md:grid-cols-3 gap-4 mt-7">
                 {MENTOR_PLANS.map(p => (
-                  <article key={p.id} className={`rounded-[14px] p-6 border ${p.featured ? 'bg-[#0B0B0C] text-white border-[#0B0B0C]' : 'bg-white border-black/10'}`}>
+                  <article key={p.id} className={`flex h-full flex-col rounded-[14px] p-6 border ${p.featured ? 'bg-[#0B0B0C] text-white border-[#0B0B0C]' : 'bg-white border-black/10'}`}>
                     {p.featured && <p className="text-[11px] font-bold uppercase tracking-widest text-[#DC6733] flex items-center gap-1"><Star className="w-3.5 h-3.5" /> Most chosen</p>}
                     <h3 className="font-heading font-extrabold text-xl mt-1">{p.name}</h3>
                     <p className="mt-3"><span className="font-heading font-extrabold text-3xl">${p.priceUsd}</span><span className="text-sm opacity-65">/month</span></p>
-                    <ul className="mt-4 space-y-2 text-sm">
+                    <ul className="mt-4 space-y-2 pb-6 text-sm">
                       {p.features.map(f => <li key={f} className="flex gap-2"><CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#DC6733]" />{f}</li>)}
                     </ul>
                     <button type="button" onClick={() => go('register', '/mentors/register')}
-                      className="mt-6 w-full min-h-[50px] rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer hover:opacity-90">
+                      className="mt-auto w-full min-h-[50px] rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer hover:opacity-90">
                       Register on {p.name}
                     </button>
                   </article>

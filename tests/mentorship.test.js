@@ -25,8 +25,11 @@ test('six tracks and three priced plans: $30=3, $60=5, $90=9 sessions/month', ()
     [['starter', 30, 3], ['growth', 60, 5], ['intensive', 90, 9]]);
   for (const p of MENTOR_PLANS) {
     assert.ok(p.features[0].startsWith(`${p.sessionsPerMonth} × 60-minute`), p.features[0]);
+    assert.ok(p.features.includes('Written goals plan + progress tracker'), `${p.id} must include the written goals plan + progress tracker`);
   }
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('flex h-full flex-col rounded-[14px] p-6'), 'plan cards are equal-height flex columns');
+  assert.ok(page.includes('className="mt-auto w-full min-h-[50px]'), 'plan buttons pin to the card bottom so they align on one line');
   assert.ok(page.includes('($30 / $60 / $90)'));
   assert.ok(!page.includes('$50'), 'old Growth price must not remain on Mentors Connect');
 });

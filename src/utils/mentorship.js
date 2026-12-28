@@ -37,7 +37,7 @@ export function canonicalTrackId(id) { return LEGACY_TRACK_IDS[id] || id; }
 // $60 = 5/month (Growth was $50), $90 = 9/month.
 export const MENTOR_PLANS = [
   { id: 'starter', name: 'Starter', sessionsPerMonth: 3, priceNgn: 15000, priceUsd: 30,
-    features: ['3 × 60-minute one-on-one sessions monthly', 'Written goals plan after every session', 'Parent/guardian session summary'] },
+    features: ['3 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summary'] },
   { id: 'growth', name: 'Growth', sessionsPerMonth: 5, priceNgn: 25000, priceUsd: 60, featured: true,
     features: ['5 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summaries', 'Priority mentor matching'] },
   { id: 'intensive', name: 'Intensive', sessionsPerMonth: 9, priceNgn: 45000, priceUsd: 90,
