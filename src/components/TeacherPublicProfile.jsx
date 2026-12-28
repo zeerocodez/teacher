@@ -26,7 +26,7 @@ import {
   X,
   Copy,
   Check,
-  MessageCircle,
+  Globe,
   Link2
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../utils/avatar';
@@ -34,7 +34,7 @@ import TeacherVideoPlayer from './TeacherVideoPlayer';
 import PublicRateCard from './PublicRateCard';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { teacherReferralUrl } from '../utils/teacherUsername';
-import { profileReferralWhatsappUrl } from '../utils/shareCard';
+import { socialLinkHref } from '../utils/socialLinks';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -649,12 +649,13 @@ export default function TeacherPublicProfile({
     </div>
   );
 
-  // Shareable EduVistar referral link for this verified profile
-  // (Modesayo feedback, 28 Dec 2026): parents share THIS link onwards —
-  // the tutor's own social profiles are never rendered here (and are
-  // stripped from the public payload server-side), so contact and
-  // booking stay on EduVistar.
+  // Shareable EduVistar referral link for this verified profile, plus
+  // the tutor's ONE public social destination behind "View online
+  // presence" (Modesayo, 28 Dec 2026 — replacing the WhatsApp share
+  // button). The raw social map never reaches this page; the server
+  // derives onlinePresenceUrl, re-validated here before it links out.
   const referralUrl = teacherReferralUrl(teacher.username || username);
+  const onlinePresenceHref = socialLinkHref(teacher.onlinePresenceUrl);
   const handleCopyReferral = async () => {
     try {
       await navigator.clipboard.writeText(referralUrl);
@@ -877,12 +878,12 @@ export default function TeacherPublicProfile({
           </section>
         )}
 
-        {/* Share / referral (Modesayo feedback, 28 Dec 2026): the
-            "Active profiles" social-links section that stood here is
-            REMOVED entirely — parents must not contact the tutor
-            privately off-platform. In its place, a shareable EduVistar
-            referral link to this verified profile (copy + WhatsApp),
-            so sharing keeps booking on EduVistar. */}
+        {/* Share / referral + online presence (Modesayo, 28 Dec 2026):
+            a shareable EduVistar referral link to this verified
+            profile (copy link), and — instead of the WhatsApp share
+            button she asked to remove — "View online presence"
+            leading to the tutor's social media page. The raw social
+            URL is never printed on the profile. */}
         {referralUrl && (
           <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Share this tutor">
             <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink mb-1">Share this tutor</h3>
@@ -897,10 +898,12 @@ export default function TeacherPublicProfile({
                   {referralCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{referralCopied ? 'Copied!' : 'Copy Link'}</span>
                 </button>
-                <a href={profileReferralWhatsappUrl(teacher)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl text-[11px] font-bold bg-[#12805C] text-white hover:opacity-90 transition-all">
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </a>
+                {onlinePresenceHref && (
+                  <a href={onlinePresenceHref} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl text-[11px] font-bold bg-[#12805C] text-white hover:opacity-90 transition-all">
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>View online presence</span>
+                  </a>
+                )}
               </div>
             </div>
           </section>

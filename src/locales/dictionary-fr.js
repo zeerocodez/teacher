@@ -9,6 +9,7 @@ export const DICT = {"— complete": "— terminé", "— group seats also appea
 "Already have an EduVistar tutor account?": "Vous avez déjà un compte tuteur EduVistar ?",
 "Sign in to your portal": "Connectez-vous à votre portail",
 "Share this tutor": "Partager ce tuteur",
+"View online presence": "Voir la présence en ligne",
 "Know a parent who needs a tutor? Send them this EduVistar link — they can view this profile and book safely on EduVistar.": "Vous connaissez un parent qui cherche un tuteur ? Envoyez-lui ce lien EduVistar — il pourra voir ce profil et réserver en toute sécurité sur EduVistar.",
 "Your referral link": "Votre lien de parrainage",
 "Copy Referral Link": "Copier le lien de parrainage",

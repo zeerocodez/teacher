@@ -93,6 +93,7 @@ import { normalizeRequestCurriculum, sanitizeTeacherCurricula, cleanYearGroupLab
 import { sanitizeGradeLevels } from '../src/utils/homeLevels.js';
 import { ringForCountry, cleanWaitlistCountry, normalizeCountry } from '../src/utils/teacherCountries.js';
 import { ALL_SUBJECTS } from '../src/utils/subjectCatalogue.js';
+import { onlinePresenceUrl } from '../src/utils/socialLinks.js';
 
 dotenv.config();
 
@@ -1852,11 +1853,12 @@ function sanitizePublicTeacher(t, extra = {}) {
     noShowStrikes,
     academyPaymentReference,
     bankAccount,
-    // Social / professional profiles (Modesayo feedback, 28 Dec 2026):
-    // collected at registration for vetting, but NEVER public — parents
-    // must not contact the tutor privately off-platform. The public
-    // profile offers a shareable EduVistar referral link instead. The
-    // teacher's own dashboard and admin payloads still carry them.
+    // Social / professional profiles: the raw map stays out of public
+    // payloads. The public PROFILE endpoints add back exactly one
+    // derived onlinePresenceUrl for the "View online presence" button
+    // (Modesayo, 28 Dec 2026); directory/leaderboard payloads carry
+    // none. The teacher's own dashboard and admin payloads still
+    // carry the full record.
     socialLinks,
     linkedin,
     ...publicFields
@@ -3214,6 +3216,7 @@ app.get('/api/teachers/:uid', (req, res) => {
   }
   const uidProfileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
+    onlinePresenceUrl: onlinePresenceUrl(teacher),
     applicationStages: uidProfileStages,
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,
@@ -5453,6 +5456,7 @@ app.get('/api/teachers/by-username/:username', async (req, res) => {
   }
   const profileStages = applicationStageBooleans(teacher);
   res.json(sanitizePublicTeacher(teacher, {
+    onlinePresenceUrl: onlinePresenceUrl(teacher),
     applicationStages: profileStages,
     registrationComplete: isRegistrationComplete(teacher),
     grade: getTeacherGrade(teacher).grade,

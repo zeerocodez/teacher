@@ -9,6 +9,7 @@ export const DICT = {"— complete": "— imekamilika", "— group seats also ap
 "Already have an EduVistar tutor account?": "Tayari una akaunti ya mwalimu EduVistar?",
 "Sign in to your portal": "Ingia kwenye portal yako",
 "Share this tutor": "Shiriki mwalimu huyu",
+"View online presence": "Tazama uwepo mtandaoni",
 "Know a parent who needs a tutor? Send them this EduVistar link — they can view this profile and book safely on EduVistar.": "Unamjua mzazi anayehitaji mwalimu? Mtumie kiungo hiki cha EduVistar — ataweza kuona wasifu huu na kuhifadhi masomo kwa usalama kwenye EduVistar.",
 "Your referral link": "Kiungo chako cha rufaa",
 "Copy Referral Link": "Nakili Kiungo cha Rufaa",

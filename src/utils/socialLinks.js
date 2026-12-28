@@ -100,6 +100,23 @@ export function normaliseSocialLinks(record) {
   return links;
 }
 
+// The ONE public "View online presence" destination for a tutor
+// profile (Modesayo, 28 Dec 2026): the first real http(s) profile
+// link in network order. Plain handles have no page to lead to, so
+// they yield null and the button is hidden rather than dead.
+export function onlinePresenceUrl(record) {
+  const links = normaliseSocialLinks(record);
+  for (const { key } of SOCIAL_NETWORKS) {
+    const href = socialLinkHref(links[key]);
+    if (href) return href;
+  }
+  for (const value of Object.values(links)) {
+    const href = socialLinkHref(value);
+    if (href) return href;
+  }
+  return null;
+}
+
 export function hasAtLeastOneSocialLink(record) {
   return Object.keys(normaliseSocialLinks(record)).length > 0;
 }
