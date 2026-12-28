@@ -4,6 +4,13 @@
 // drift apart. Original EduVistar copy; structure follows the brief in
 // workspace/eduvistar/mentorship/EDUVISTAR_MENTORS_CONNECT_BRIEF_2026-12-25.md.
 
+import {
+  TUTOR_QUESTIONS, MIN_TUTOR_QUESTION_ANSWER_CHARS,
+  MAX_TUTOR_QUESTION_ANSWER_CHARS, validateIntroVideoUpload,
+} from './teacherApplication.js';
+import { VIDEO_STANDARD } from './mediaStandards.js';
+import { normaliseSocialLinks, normalizeSocialUrl, validateSocialLinks } from './socialLinks.js';
+
 // The six pathway names Emmanuel asked to match from DNG Hub (25 Dec 2026).
 export const MENTOR_TRACKS = [
   { id: 'career', name: 'Career', blurb: 'Course, university and career decisions made with someone who has walked the road.' },
@@ -26,17 +33,59 @@ const LEGACY_TRACK_IDS = {
 };
 export function canonicalTrackId(id) { return LEGACY_TRACK_IDS[id] || id; }
 
+// Pricing (Modesayo round 3, 28 Dec 2026): $30 = 3 sessions/month,
+// $60 = 5/month (Growth was $50), $90 = 9/month.
 export const MENTOR_PLANS = [
-  { id: 'starter', name: 'Starter', sessionsPerMonth: 1, priceNgn: 15000, priceUsd: 30,
-    features: ['1 × 60-minute one-on-one session monthly', 'Written goals plan after every session', 'Parent/guardian session summary'] },
-  { id: 'growth', name: 'Growth', sessionsPerMonth: 2, priceNgn: 25000, priceUsd: 50, featured: true,
-    features: ['2 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summaries', 'Priority mentor matching'] },
-  { id: 'intensive', name: 'Intensive', sessionsPerMonth: 4, priceNgn: 45000, priceUsd: 90,
-    features: ['4 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summaries', 'Exam/application season support'] },
+  { id: 'starter', name: 'Starter', sessionsPerMonth: 3, priceNgn: 15000, priceUsd: 30,
+    features: ['3 × 60-minute one-on-one sessions monthly', 'Written goals plan after every session', 'Parent/guardian session summary'] },
+  { id: 'growth', name: 'Growth', sessionsPerMonth: 5, priceNgn: 25000, priceUsd: 60, featured: true,
+    features: ['5 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summaries', 'Priority mentor matching'] },
+  { id: 'intensive', name: 'Intensive', sessionsPerMonth: 9, priceNgn: 45000, priceUsd: 90,
+    features: ['9 × 60-minute one-on-one sessions monthly', 'Written goals plan + progress tracker', 'Parent/guardian session summaries', 'Exam/application season support'] },
 ];
 
 export const MENTEE_MIN_AGE = 15;
 export const MENTEE_MAX_AGE = 19;
+// Mentors must be at least 25 (28 Dec 2026) — enforced here, so the
+// form and the server route share the one rule.
+export const MENTOR_MIN_AGE = 25;
+export const MENTOR_MAX_AGE = 100;
+
+// Four interview questions, reused verbatim from the teacher
+// application (TUTOR_QUESTIONS in teacherApplication.js — the first
+// four of its five staged questions), with the teacher answer floor.
+export const MENTOR_INTERVIEW_QUESTIONS = TUTOR_QUESTIONS.slice(0, 4);
+export const MIN_MENTOR_INTERVIEW_ANSWER_CHARS = MIN_TUTOR_QUESTION_ANSWER_CHARS;
+
+// 1-minute intro video: the platform's existing video standard
+// (mediaStandards VIDEO_STANDARD: 45–75 seconds is accepted).
+export const MENTOR_INTRO_VIDEO_MIN_SECONDS = VIDEO_STANDARD.minSeconds;
+export const MENTOR_INTRO_VIDEO_MAX_SECONDS = VIDEO_STANDARD.maxSeconds;
+
+// Weekly availability calendar — same day/slot shape as the teacher
+// onboarding "Weekly Booking Hours Calendar" (on-the-hour and
+// half-hour starts, 9:00 AM–6:30 PM).
+export const MENTOR_AVAILABILITY_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const MENTOR_AVAILABILITY_SLOTS = ['9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM', '4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM'];
+
+// Keep only known days/slots, de-duplicated, in canonical order.
+export function sanitizeAvailabilityCalendar(input) {
+  const src = (input && typeof input === 'object' && !Array.isArray(input)) ? input : {};
+  const out = {};
+  for (const day of MENTOR_AVAILABILITY_DAYS) {
+    const slots = Array.isArray(src[day]) ? src[day] : [];
+    const kept = MENTOR_AVAILABILITY_SLOTS.filter(slot => slots.includes(slot));
+    if (kept.length) out[day] = kept;
+  }
+  return out;
+}
+export function availabilityCalendarSummary(calendar) {
+  const clean = sanitizeAvailabilityCalendar(calendar);
+  return MENTOR_AVAILABILITY_DAYS
+    .filter(day => clean[day]?.length)
+    .map(day => `${day} ${clean[day].join(', ')}`)
+    .join(' · ');
+}
 
 const clean = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
@@ -110,26 +159,76 @@ export function validateMenteeRegistration(input = {}) {
   return { errors, value, ok: Object.keys(errors).length === 0 };
 }
 
+const SOCIAL_KEYS = ['linkedin', 'instagram', 'x', 'facebook', 'tiktok', 'youtube', 'other'];
+// Hosted-media URLs only: an https URL or one of our own upload paths.
+// blob:/data: exist only in the uploader's browser and can never be
+// vetted or displayed, so they are refused at capture.
+const isHostedMediaUrl = (v) => /^https:\/\/[^\s]+$/i.test(v || '') || /^\/(uploads|mentors)\/[^\s]+$/.test(v || '');
+const isWebUrl = (v) => {
+  try { const u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.includes('.'); }
+  catch { return false; }
+};
+
 export function validateMentorApplication(input = {}) {
   const errors = {};
+  // ONE track only (28 Dec 2026). Accept the new single trackId or a
+  // legacy trackIds array; more than one distinct track is an error,
+  // never silently trimmed. value.trackIds stays as [trackId] so the
+  // directory filter, public view and admin records keep working.
+  const requestedTracks = [...new Set([
+    ...(typeof input.trackId === 'string' && input.trackId.trim() ? [canonicalTrackId(input.trackId.trim())] : []),
+    ...(Array.isArray(input.trackIds) ? input.trackIds.map(id => canonicalTrackId(String(id).trim())) : []),
+  ].filter(Boolean))];
+  const trackId = requestedTracks.length === 1 ? requestedTracks[0] : '';
+  // Social / LinkedIn: at least one active profile, any platform
+  // (shared socialLinks rule); the legacy linkedin field stays synced.
+  const socialLinks = Object.fromEntries(
+    Object.entries(normaliseSocialLinks(input)).filter(([k]) => SOCIAL_KEYS.includes(k)));
+  const availabilityCalendar = sanitizeAvailabilityCalendar(
+    input.availabilityCalendar ?? (typeof input.availability === 'object' ? input.availability : null));
+  const interviewAnswers = {};
+  for (const { key } of MENTOR_INTERVIEW_QUESTIONS) {
+    const raw = input.interviewAnswers && typeof input.interviewAnswers === 'object'
+      ? input.interviewAnswers[key] : '';
+    interviewAnswers[key] = clean(raw, MAX_TUTOR_QUESTION_ANSWER_CHARS);
+  }
+  const introVideoUrl = clean(input.introVideoUrl || input.introVideoUploadUrl, 1000);
+  const introVideoDurationSeconds = Number(
+    input.introVideoDurationSeconds ?? input.introVideoUploadDurationSeconds);
   const value = {
     firstName: clean(input.firstName, 80),
     lastName: clean(input.lastName, 80),
     email: clean(input.email, 160).toLowerCase(),
     phone: clean(input.phone, 40),
+    age: Number(input.age),
+    photoUrl: clean(input.photoUrl, 1000),
     country: clean(input.country, 80) || 'Nigeria',
     city: clean(input.city, 80),
     headline: clean(input.headline, 160),
     profession: clean(input.profession, 160),
     organisation: clean(input.organisation, 160),
     yearsExperience: Number(input.yearsExperience),
-    trackIds: Array.isArray(input.trackIds) ? [...new Set(input.trackIds.map(canonicalTrackId).filter(id => trackById(id)))] : [],
+    trackId,
+    trackIds: trackId ? [trackId] : [],
     expertise: clean(input.expertise, 1000),
     bio: clean(input.bio, 3000),
     qualifications: clean(input.qualifications, 1000),
-    linkedin: clean(input.linkedin, 300),
+    portfolioUrl: normalizeSocialUrl(clean(input.portfolioUrl || input.portfolioLink, 500)),
+    portfolioWorks: clean(input.portfolioWorks, 2000),
+    socialLinks,
+    linkedin: socialLinks.linkedin || '',
     languages: clean(input.languages, 200),
-    availability: clean(input.availability, 300),
+    availabilityCalendar,
+    // Derived summary keeps the legacy string field (admin display,
+    // older records) truthful to the calendar actually picked.
+    availability: availabilityCalendarSummary(availabilityCalendar),
+    timezone: clean(input.timezone, 80) || 'Africa/Lagos',
+    bankName: clean(input.bankName, 120),
+    accountNumber: clean(input.accountNumber, 40).replace(/[\s-]/g, ''),
+    interviewAnswers,
+    introVideoUrl,
+    introVideoDurationSeconds: Number.isFinite(introVideoDurationSeconds)
+      ? Math.round(introVideoDurationSeconds * 10) / 10 : null,
     maxMentees: Number(input.maxMentees) || 3,
     referenceName: clean(input.referenceName, 120),
     referenceContact: clean(input.referenceContact, 200),
@@ -140,11 +239,53 @@ export function validateMentorApplication(input = {}) {
   if (!value.lastName) errors.lastName = 'Last name is required.';
   if (!isEmail(value.email)) errors.email = 'A valid email address is required.';
   if (!value.phone) errors.phone = 'Phone / WhatsApp number is required.';
+  if (!Number.isInteger(value.age) || value.age < MENTOR_MIN_AGE || value.age > MENTOR_MAX_AGE) {
+    errors.age = `Mentors must be at least ${MENTOR_MIN_AGE} years old. Please enter your age.`;
+  }
+  if (!isHostedMediaUrl(value.photoUrl)) {
+    errors.photoUrl = 'Upload a clear profile picture — it is shown on your mentor profile.';
+  }
   if (!value.headline) errors.headline = 'A short professional headline is required (shown on your mentor profile).';
   if (!value.profession) errors.profession = 'Your profession is required.';
   if (!Number.isFinite(value.yearsExperience) || value.yearsExperience < 2) errors.yearsExperience = 'Mentors need at least 2 years of professional experience.';
-  if (value.trackIds.length === 0) errors.trackIds = 'Choose at least one mentorship track.';
+  if (requestedTracks.length === 0) errors.trackIds = 'Choose your mentorship track — one track only.';
+  else if (requestedTracks.length > 1) errors.trackIds = 'Choose only ONE mentorship track.';
+  else if (!trackById(trackId)) errors.trackIds = 'Choose your mentorship track — one track only.';
   if (value.bio.length < 120) errors.bio = 'Your bio needs a little more detail (at least 120 characters) — families read this before choosing.';
+  if (!value.portfolioUrl && !value.portfolioWorks) {
+    errors.portfolioUrl = 'Add a portfolio link, or describe your works, so families can see what you have done.';
+  } else if (value.portfolioUrl && !isWebUrl(value.portfolioUrl)) {
+    errors.portfolioUrl = 'That portfolio link does not look like a valid web address.';
+  }
+  const socialCheck = validateSocialLinks(socialLinks);
+  if (!socialCheck.valid) errors.socialLinks = 'Add at least one social media or LinkedIn profile link — any platform counts.';
+  if (!value.availability) {
+    errors.availabilityCalendar = 'Pick at least one day and time on the weekly availability calendar.';
+  }
+  if (!value.bankName) errors.bankName = 'Your bank name is required for mentor payouts.';
+  if (!/^\d{6,20}$/.test(value.accountNumber)) {
+    errors.accountNumber = 'Enter your bank account number (digits only).';
+  }
+  for (const { key } of MENTOR_INTERVIEW_QUESTIONS) {
+    if (interviewAnswers[key].length < MIN_MENTOR_INTERVIEW_ANSWER_CHARS) {
+      errors[`interviewAnswers.${key}`] = `Please answer in at least ${MIN_MENTOR_INTERVIEW_ANSWER_CHARS} characters.`;
+    }
+  }
+  if (Object.keys(errors).some(k => k.startsWith('interviewAnswers.'))) {
+    errors.interviewAnswers = 'Please answer all four interview questions.';
+  }
+  // 1-minute intro video upload: a playable uploaded file (the shared
+  // teacher capture test) whose measured length sits in the platform
+  // 45–75s standard. A link page or an unmeasured file never passes.
+  const videoCheck = validateIntroVideoUpload(introVideoUrl, introVideoDurationSeconds);
+  if (!introVideoUrl) {
+    errors.introVideoUrl = 'Upload your 1-minute intro video.';
+  } else if (!videoCheck.ok) {
+    errors.introVideoUrl = 'Upload the intro video file itself (MP4, WebM or MOV) — a link to a video page cannot be accepted.';
+  } else if (introVideoDurationSeconds < MENTOR_INTRO_VIDEO_MIN_SECONDS
+      || introVideoDurationSeconds > MENTOR_INTRO_VIDEO_MAX_SECONDS) {
+    errors.introVideoUrl = `Your intro video should be about 1 minute (${MENTOR_INTRO_VIDEO_MIN_SECONDS}–${MENTOR_INTRO_VIDEO_MAX_SECONDS} seconds). This one is ${Math.round(introVideoDurationSeconds)} seconds.`;
+  }
   if (!value.referenceName || !value.referenceContact) errors.referenceName = 'A referee name and contact are required for vetting.';
   if (!value.codeOfConductAck) errors.codeOfConductAck = 'Please agree to the mentor code of conduct.';
   if (!value.safeguardingAck) errors.safeguardingAck = 'Please confirm the safeguarding rules: scheduled links only, guardian notified, no private contact with minors.';
@@ -164,10 +305,16 @@ export function publicMentorView(m) {
     city: m.city || '',
     country: m.country || '',
     yearsExperience: m.yearsExperience || null,
+    trackId: canonicalTrackId(m.trackId || (m.trackIds || [])[0] || ''),
     trackIds: [...new Set((m.trackIds || []).map(canonicalTrackId))],
     expertise: m.expertise || '',
     bio: m.bio || '',
     languages: m.languages || '',
+    // Weekly calendar is booking information; age, bank/account,
+    // social links, portfolio, interview answers and the intro video
+    // stay admin-only and are never in this view.
+    availabilityCalendar: sanitizeAvailabilityCalendar(m.availabilityCalendar),
+    timezone: m.timezone || '',
     photoUrl: m.photoUrl || '',
     featured: m.featured === true,
   };

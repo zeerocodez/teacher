@@ -2502,7 +2502,11 @@ export default function App() {
       {/* Hero — DNG style adopted (Emmanuel, 13 Dec 2026): light/white
           canvas, bold dark headline left, pill CTA, rounded photo
           right, in EduVistar blue (#33A8DC/#104760) — no dark hero
-          band, no DNG purple/yellow. Copy/search/photo unchanged. */}
+          band, no DNG purple/yellow. Headline/sub replaced 28 Dec 2026
+          with Modesayo's copy ("The right tutor for your child. Peace
+          of mind for you." + exam-prep/digital-skills sub, i18n
+          heroTitleFirst/Second + heroSubText, FR/SW translated); the
+          exact guitar-teacher photo she supplied stays. */}
       <section className="relative overflow-hidden bg-white text-[#1A1A1A] px-5 sm:px-6 md:px-16 lg:px-24 pt-12 pb-14 sm:pt-16 sm:pb-20 border-b border-black/5">
         <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#EAF6FC]" />
         <div className="relative max-w-7xl mx-auto">

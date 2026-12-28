@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { trackById, MENTOR_TRACKS, MENTOR_STATUSES } from '../utils/mentorship';
+import { trackById, MENTOR_TRACKS, MENTOR_STATUSES, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, availabilityCalendarSummary } from '../utils/mentorship';
+import { uploadFileHosted } from '../utils/upload';
+import { probeVideoDuration, checkVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
 
 // Admin vetting for Mentors Connect: every submitted field visible,
 // grouped as collected. Approval is gated server-side on the four
@@ -106,8 +108,21 @@ export default function AdminMentorship({ token }) {
                 <div>Languages: {m.languages || 'Not submitted'}</div>
                 <div>Referee: {m.referenceName} — {m.referenceContact}</div>
                 <div>Applied: {new Date(m.createdAt).toLocaleString()}</div>
+                <div>Age: {m.age || 'Not submitted'}</div>
+                <div>Payout: {m.bankName || 'Not submitted'} · {m.accountNumber || '—'}</div>
+                <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? ` — ${m.portfolioWorks}` : ''}</div>
+                <div>Social: {Object.entries(m.socialLinks || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || m.linkedin || 'Not submitted'}</div>
+                <div>Weekly availability: {availabilityCalendarSummary(m.availabilityCalendar) || m.availability || 'Not submitted'}{m.timezone ? ` (${m.timezone})` : ''}</div>
+                <div>Intro video: {m.introVideoUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.introVideoUrl} target="_blank" rel="noreferrer">{m.introVideoUrl}</a> : 'Not submitted'}{m.introVideoDurationSeconds ? ` (${Math.round(m.introVideoDurationSeconds)}s)` : ''}</div>
               </dl>
               <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed">{m.bio}</p>
+              {m.interviewAnswers && (
+                <div className="mt-3 space-y-2">
+                  {MENTOR_INTERVIEW_QUESTIONS.map(({ key, question }) => (
+                    <p key={key} className="text-sm text-concept-ink/75 leading-relaxed"><b className="text-concept-deep">{question}</b><br />{m.interviewAnswers[key] || 'Not submitted'}</p>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-4">
                 {[['idChecked', 'ID checked'], ['referenceChecked', 'Referee checked'], ['interviewDone', 'Interview done'], ['safeguardingSigned', 'Safeguarding signed']].map(([k, label]) => (
                   <button key={k} type="button" onClick={() => patch('mentors', m.id, { vetting: { [k]: !(m.vetting || {})[k] } })}
@@ -186,9 +201,12 @@ export default function AdminMentorship({ token }) {
 }
 
 const EMPTY_MENTOR = {
-  firstName: '', lastName: '', email: '', phone: '', country: 'Nigeria', city: '',
-  headline: '', profession: '', organisation: '', yearsExperience: '', trackIds: [],
-  expertise: '', bio: '', qualifications: '', linkedin: '', languages: '', availability: '',
+  firstName: '', lastName: '', email: '', phone: '', age: '', country: 'Nigeria', city: '',
+  headline: '', profession: '', organisation: '', yearsExperience: '', trackId: '', trackIds: [],
+  expertise: '', bio: '', qualifications: '', portfolioUrl: '', portfolioWorks: '',
+  socialLinks: {}, linkedin: '', languages: '', availabilityCalendar: {}, availability: '',
+  timezone: 'Africa/Lagos', bankName: '', accountNumber: '', interviewAnswers: {},
+  introVideoUrl: '', introVideoDurationSeconds: '',
   maxMentees: 3, referenceName: '', referenceContact: '', photoUrl: '',
   status: 'pending', featured: false,
   codeOfConductAck: true, safeguardingAck: true,
@@ -212,7 +230,12 @@ function MentorField({ label, name, errors, children }) {
 // or paste an image URL. Preview shows exactly what the card will use.
 function MentorEditor({ token, mentor, onCancel, onSaved }) {
   const [form, setForm] = useState(() => mentor
-    ? { ...EMPTY_MENTOR, ...mentor, vetting: { ...EMPTY_MENTOR.vetting, ...(mentor.vetting || {}) } }
+    ? { ...EMPTY_MENTOR, ...mentor,
+        trackId: mentor.trackId || (mentor.trackIds || [])[0] || '',
+        socialLinks: { ...(mentor.socialLinks || {}), ...(mentor.linkedin && !mentor.socialLinks?.linkedin ? { linkedin: mentor.linkedin } : {}) },
+        interviewAnswers: { ...(mentor.interviewAnswers || {}) },
+        availabilityCalendar: { ...(mentor.availabilityCalendar || {}) },
+        vetting: { ...EMPTY_MENTOR.vetting, ...(mentor.vetting || {}) } }
     : EMPTY_MENTOR);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -222,6 +245,27 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
   const text = (label, name, props = {}) => (
     <MentorField label={label} name={name} errors={errors}><input className={MENTOR_INPUT_CLS} value={form[name] || ''} onChange={set(name)} {...props} /></MentorField>
   );
+
+  const setSocial = (k) => (e) => setForm(f => ({ ...f, socialLinks: { ...f.socialLinks, [k]: e.target.value } }));
+  const setAnswer = (k) => (e) => setForm(f => ({ ...f, interviewAnswers: { ...f.interviewAnswers, [k]: e.target.value } }));
+  const toggleSlot = (day, slot) => setForm(f => {
+    const daySlots = f.availabilityCalendar[day] || [];
+    const next = daySlots.includes(slot) ? daySlots.filter(x => x !== slot) : [...daySlots, slot];
+    return { ...f, availabilityCalendar: { ...f.availabilityCalendar, [day]: next } };
+  });
+  const uploadVideo = async (file) => {
+    if (!file) return;
+    setUploading(true); setFormError('');
+    try {
+      if (file.size > INTRO_VIDEO_UPLOAD_MAX_BYTES) throw new Error('That video is over the 20MB upload limit — compress it and try again.');
+      const seconds = await probeVideoDuration(file);
+      const verdict = checkVideoDuration(seconds);
+      if (!verdict.ok) throw new Error(verdict.message);
+      const url = await uploadFileHosted(file, { type: 'video' });
+      setForm(f => ({ ...f, introVideoUrl: url, introVideoDurationSeconds: Math.round(seconds * 10) / 10 }));
+    } catch (e) { setFormError(e.message || 'Video upload failed.'); }
+    finally { setUploading(false); }
+  };
 
   const uploadPhoto = async (file) => {
     if (!file) return;
@@ -252,7 +296,7 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
       const r = await fetch(mentor ? `/api/mentorship/admin/mentors/${mentor.id}` : '/api/mentorship/admin/mentors', {
         method: mentor ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...form, yearsExperience: Number(form.yearsExperience), maxMentees: Number(form.maxMentees) || 3 }),
+        body: JSON.stringify({ ...form, age: Number(form.age), trackIds: form.trackId ? [form.trackId] : [], yearsExperience: Number(form.yearsExperience), introVideoDurationSeconds: Number(form.introVideoDurationSeconds) || null, maxMentees: Number(form.maxMentees) || 3 }),
       });
       const d = await r.json();
       if (!r.ok) { setErrors(d.fields || {}); setFormError(d.error || 'Save failed.'); return; }
@@ -286,21 +330,78 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         {text('Organisation', 'organisation')}{text('Years of experience *', 'yearsExperience', { type: 'number', min: 2 })}
         {text('City', 'city')}{text('Country', 'country')}
         {text('Expertise', 'expertise')}{text('Qualifications', 'qualifications')}
-        {text('LinkedIn', 'linkedin')}{text('Languages', 'languages')}
-        {text('Availability', 'availability')}{text('Max mentees', 'maxMentees', { type: 'number', min: 1, max: 20 })}
+        {text(`Age (mentors are ${MENTOR_MIN_AGE}+) *`, 'age', { type: 'number', min: MENTOR_MIN_AGE, max: 100 })}
+        {text('Languages', 'languages')}
+        {text('Portfolio link', 'portfolioUrl')}{text('Timezone', 'timezone')}
+        {text('Bank name *', 'bankName')}{text('Account number *', 'accountNumber', { inputMode: 'numeric' })}
+        {text('Max mentees', 'maxMentees', { type: 'number', min: 1, max: 20 })}
         {text('Referee name *', 'referenceName')}{text('Referee contact *', 'referenceContact')}
+      </div>
+      <MentorField label="Portfolio works" name="portfolioWorks" errors={errors}>
+        <textarea className={`${MENTOR_INPUT_CLS} min-h-[70px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} />
+      </MentorField>
+      <div>
+        <span className={MENTOR_LABEL_CLS}>Social / LinkedIn profile * (at least one)</span>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {[['linkedin', 'LinkedIn'], ['instagram', 'Instagram'], ['x', 'X (Twitter)'], ['facebook', 'Facebook']].map(([k, label]) => (
+            <MentorField key={k} label={label} name="socialLinks" errors={{}}>
+              <input className={MENTOR_INPUT_CLS} value={form.socialLinks[k] || ''} onChange={setSocial(k)} />
+            </MentorField>
+          ))}
+        </div>
+        {errors.socialLinks && <span className="block text-xs text-rose-600 mt-1">{errors.socialLinks}</span>}
+      </div>
+      <div>
+        <span className={MENTOR_LABEL_CLS}>Weekly availability calendar *</span>
+        <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 border border-concept-deep/10 rounded-2xl p-4">
+          {MENTOR_AVAILABILITY_DAYS.map(day => (
+            <div key={day}>
+              <span className="font-heading font-bold text-xs text-concept-deep block mb-1.5">{day}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {MENTOR_AVAILABILITY_SLOTS.map(slot => {
+                  const selected = (form.availabilityCalendar[day] || []).includes(slot);
+                  return (
+                    <button key={slot} type="button" aria-pressed={selected} onClick={() => toggleSlot(day, slot)}
+                      className={`min-h-[36px] px-3 rounded-lg border text-[11px] font-mono cursor-pointer ${selected ? 'bg-[#DC6733] text-white border-[#DC6733] font-bold' : 'bg-white border-concept-deep/15 text-concept-ink/70'}`}>
+                      {slot}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        {errors.availabilityCalendar && <span className="block text-xs text-rose-600 mt-1">{errors.availabilityCalendar}</span>}
+      </div>
+      <div className="space-y-4">
+        <span className={MENTOR_LABEL_CLS}>Interview questions *</span>
+        {MENTOR_INTERVIEW_QUESTIONS.map(({ key, question }, i) => (
+          <MentorField key={key} label={`${i + 1}. ${question}`} name={`interviewAnswers.${key}`} errors={errors}>
+            <textarea className={`${MENTOR_INPUT_CLS} min-h-[70px]`} value={form.interviewAnswers[key] || ''} onChange={setAnswer(key)} />
+          </MentorField>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <span className={MENTOR_LABEL_CLS}>1-minute intro video *</span>
+        {form.introVideoUrl && <video src={form.introVideoUrl} controls className="w-full max-w-md rounded-2xl bg-black" />}
+        <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+          {uploading ? 'Uploading…' : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
+          <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" className="hidden" disabled={uploading}
+            onChange={e => { uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        {errors.introVideoUrl && <span className="block text-xs text-rose-600">{errors.introVideoUrl}</span>}
       </div>
       <MentorField label="Bio * (at least 120 characters)" name="bio" errors={errors}>
         <textarea className={`${MENTOR_INPUT_CLS} min-h-[110px]`} value={form.bio || ''} onChange={set('bio')} />
       </MentorField>
       <div>
-        <span className={MENTOR_LABEL_CLS}>Pathways *</span>
+        <span className={MENTOR_LABEL_CLS}>Pathway — choose ONE *</span>
         <div className="flex flex-wrap gap-2">
           {MENTOR_TRACKS.map(t => {
-            const on = (form.trackIds || []).includes(t.id);
+            const on = form.trackId === t.id;
             return (
-              <button key={t.id} type="button"
-                onClick={() => setForm(f => ({ ...f, trackIds: on ? f.trackIds.filter(id => id !== t.id) : [...(f.trackIds || []), t.id] }))}
+              <button key={t.id} type="button" aria-pressed={on}
+                onClick={() => setForm(f => ({ ...f, trackId: t.id, trackIds: [t.id] }))}
                 className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${on ? 'bg-[#DC6733] text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
                 {on ? '✓ ' : ''}{t.name}
               </button>

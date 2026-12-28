@@ -1851,6 +1851,13 @@ function sanitizePublicTeacher(t, extra = {}) {
     noShowStrikes,
     academyPaymentReference,
     bankAccount,
+    // Social / professional profiles (Modesayo feedback, 28 Dec 2026):
+    // collected at registration for vetting, but NEVER public — parents
+    // must not contact the tutor privately off-platform. The public
+    // profile offers a shareable EduVistar referral link instead. The
+    // teacher's own dashboard and admin payloads still carry them.
+    socialLinks,
+    linkedin,
     ...publicFields
   } = t;
   const result = {

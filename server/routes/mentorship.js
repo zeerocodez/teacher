@@ -53,7 +53,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole }) {
       menteeId: record.id, status: record.status,
       message: value.isMinor
         ? 'Registration received. We will verify parent/guardian consent by email/phone before matching and booking.'
-        : 'Registration received. Choose a mentor and book your first monthly session.',
+        : 'Registration received. Choose a mentor and book your first session.',
     });
   });
 
@@ -145,7 +145,6 @@ export function createMentorshipRoutes({ authenticateToken, requireRole }) {
     const record = {
       id: uid('mentor'), ...value, status,
       featured: req.body.featured === true,
-      photoUrl: typeof req.body.photoUrl === 'string' ? req.body.photoUrl.trim().slice(0, 1000) : '',
       vetting, createdAt: now, updatedAt: now, createdByAdmin: true,
     };
     await db.insert('mentors', record);
@@ -175,12 +174,17 @@ export function createMentorshipRoutes({ authenticateToken, requireRole }) {
     }
     if (req.body.vetting) updates.vetting = { ...(mentor.vetting || {}), ...req.body.vetting };
     if (typeof req.body.featured === 'boolean') updates.featured = req.body.featured;
-    if (typeof req.body.photoUrl === 'string') updates.photoUrl = req.body.photoUrl.trim().slice(0, 1000);
     // Full profile edit: any submitted profile field revalidates the
     // merged record with the same rules as a public application.
-    const profileKeys = ['firstName','lastName','email','phone','country','city','headline','profession','organisation','yearsExperience','trackIds','expertise','bio','qualifications','linkedin','languages','availability','maxMentees','referenceName','referenceContact'];
+    const profileKeys = ['firstName','lastName','email','phone','age','photoUrl','country','city','headline','profession','organisation','yearsExperience','trackId','trackIds','expertise','bio','qualifications','portfolioUrl','portfolioWorks','socialLinks','linkedin','languages','availabilityCalendar','availability','timezone','bankName','accountNumber','interviewAnswers','introVideoUrl','introVideoDurationSeconds','maxMentees','referenceName','referenceContact','codeOfConductAck','safeguardingAck'];
     if (profileKeys.some(k => req.body[k] !== undefined)) {
       const merged = { ...mentor, ...Object.fromEntries(profileKeys.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]])) };
+      // A single-track edit must not fight the stored legacy array
+      // (and vice versa); same for calendar vs its derived summary.
+      if (req.body.trackId !== undefined && req.body.trackIds === undefined) delete merged.trackIds;
+      if (req.body.trackIds !== undefined && req.body.trackId === undefined) delete merged.trackId;
+      if (req.body.availabilityCalendar !== undefined && req.body.availability === undefined) delete merged.availability;
+      if (req.body.socialLinks !== undefined && req.body.linkedin === undefined) delete merged.linkedin;
       const check = validateMentorApplication(merged);
       if (!check.ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: check.errors });
       const duplicate = db.findOne('mentors', m => m.email === check.value.email && m.id !== mentor.id);

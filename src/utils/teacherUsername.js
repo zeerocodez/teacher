@@ -24,6 +24,18 @@ export function teacherProfileUrl(username) {
   return clean ? `${TEACHER_SITE_ORIGIN}/teacher/${clean}` : '';
 }
 
+// Shareable referral link for a verified teacher's public profile
+// (Modesayo feedback, 28 Dec 2026): the canonical profile URL carrying
+// ?ref=<username>, so a parent sharing the tutor onwards shares an
+// EduVistar link — never the tutor's private social profiles, which are
+// no longer rendered or served on public surfaces. App.jsx already
+// captures ?ref into localStorage (`eduvista_ref`) for registration
+// attribution (`referredBy`, inert data only — no earnings programme).
+export function teacherReferralUrl(username) {
+  const clean = normalizeUsername(username);
+  return clean ? `${teacherProfileUrl(clean)}?ref=${encodeURIComponent(clean)}` : '';
+}
+
 // Normalisation mirrors how the public routes already interpret the
 // :username param: an optional leading "@", case-insensitive, trimmed.
 export function normalizeUsername(raw) {

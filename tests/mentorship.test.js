@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  MENTOR_TRACKS, MENTOR_PLANS, validateMenteeRegistration,
-  validateMentorApplication, publicMentorView, bookingEligibility, ageFromDob,
+  MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS,
+  validateMenteeRegistration, validateMentorApplication, publicMentorView,
+  bookingEligibility, ageFromDob, sanitizeAvailabilityCalendar,
 } from '../src/utils/mentorship.js';
+import { TUTOR_QUESTIONS } from '../src/utils/teacherApplication.js';
 
 const dobForAge = (age) => {
   const d = new Date(); d.setFullYear(d.getFullYear() - age);
@@ -16,10 +18,17 @@ const baseMentee = {
   planId: 'growth', safeguardingAck: true,
 };
 
-test('six tracks and three priced plans', () => {
+test('six tracks and three priced plans: $30=3, $60=5, $90=9 sessions/month', () => {
   assert.deepEqual(MENTOR_TRACKS.map(t => t.name), ['Career', 'Business', 'Academic', 'Life Skills', 'Boys', 'Girls']);
-  assert.equal(MENTOR_PLANS.length, 3);
-  assert.ok(MENTOR_PLANS.every(p => p.priceNgn > 0 && p.priceUsd > 0 && p.sessionsPerMonth >= 1));
+  assert.deepEqual(
+    MENTOR_PLANS.map(p => [p.id, p.priceUsd, p.sessionsPerMonth]),
+    [['starter', 30, 3], ['growth', 60, 5], ['intensive', 90, 9]]);
+  for (const p of MENTOR_PLANS) {
+    assert.ok(p.features[0].startsWith(`${p.sessionsPerMonth} × 60-minute`), p.features[0]);
+  }
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('($30 / $60 / $90)'));
+  assert.ok(!page.includes('$50'), 'old Growth price must not remain on Mentors Connect');
 });
 
 test('under-18 mentee requires guardian details and consent', () => {
@@ -40,24 +49,103 @@ test('18-19 mentee registers independently; outside 15-19 rejected', () => {
   assert.equal(ageFromDob(dobForAge(17)), 17);
 });
 
+const baseMentor = {
+  firstName: 'Tunde', lastName: 'Ade', email: 't@a.com', phone: '0803', age: 34,
+  photoUrl: 'https://res.cloudinary.com/eduvistar/image/upload/mentor.jpg',
+  headline: 'Engineer', profession: 'Software Engineer', yearsExperience: 8,
+  trackId: 'business', bio: 'x'.repeat(150),
+  portfolioUrl: 'example.com/work',
+  socialLinks: { linkedin: 'linkedin.com/in/tunde' },
+  availabilityCalendar: { Saturday: ['10:00 AM', '11:00 AM'], Tuesday: ['6:00 PM'] },
+  bankName: 'Guaranty Trust Bank (GTBank)', accountNumber: '0123 456-789',
+  interviewAnswers: Object.fromEntries(
+    MENTOR_INTERVIEW_QUESTIONS.map(q => [q.key, 'A real answer with enough detail to pass.'])),
+  introVideoUrl: 'https://res.cloudinary.com/eduvistar/video/upload/intro.mp4',
+  introVideoDurationSeconds: 60,
+  referenceName: 'Ref', referenceContact: 'ref@a.com',
+  codeOfConductAck: true, safeguardingAck: true,
+};
+
 test('mentor application requires experience, track, bio, referee, safeguarding', () => {
   const bad = validateMentorApplication({ firstName: 'T', lastName: 'A', email: 't@a.com', phone: '1' });
   assert.equal(bad.ok, false);
-  const ok = validateMentorApplication({
-    firstName: 'Tunde', lastName: 'Ade', email: 't@a.com', phone: '0803',
-    headline: 'Engineer', profession: 'Software Engineer', yearsExperience: 8,
-    trackIds: ['business'], bio: 'x'.repeat(150),
-    referenceName: 'Ref', referenceContact: 'ref@a.com',
-    codeOfConductAck: true, safeguardingAck: true,
-  });
-  assert.equal(ok.ok, true);
+  const ok = validateMentorApplication(baseMentor);
+  assert.equal(ok.ok, true, JSON.stringify(ok.errors));
+  assert.deepEqual(ok.value.trackIds, ['business']);
+  assert.equal(ok.value.accountNumber, '0123456789');
+  assert.equal(ok.value.linkedin, 'https://linkedin.com/in/tunde');
+  assert.equal(ok.value.availability, 'Tuesday 6:00 PM · Saturday 10:00 AM, 11:00 AM');
+});
+
+test('mentor age must be at least 25 (client + server share the validator)', () => {
+  assert.equal(MENTOR_MIN_AGE, 25);
+  assert.equal(validateMentorApplication({ ...baseMentor, age: 25 }).ok, true);
+  for (const age of [24, 18, '', 'abc', 25.5]) {
+    const r = validateMentorApplication({ ...baseMentor, age });
+    assert.equal(r.ok, false, String(age));
+    assert.ok(r.errors.age, String(age));
+  }
+});
+
+test('mentor chooses ONE track only', () => {
+  assert.ok(validateMentorApplication({ ...baseMentor, trackId: '', trackIds: ['career', 'boys'] }).errors.trackIds);
+  assert.ok(validateMentorApplication({ ...baseMentor, trackIds: ['career'] }).errors.trackIds);
+  assert.ok(validateMentorApplication({ ...baseMentor, trackId: '' }).errors.trackIds);
+  assert.equal(validateMentorApplication({ ...baseMentor, trackId: '', trackIds: ['girls'] }).ok, true);
+});
+
+test('mentor application: photo, calendar, bank, portfolio, social all required', () => {
+  const cases = [
+    [{ photoUrl: '' }, 'photoUrl'],
+    [{ photoUrl: 'blob:http://localhost/abc' }, 'photoUrl'],
+    [{ availabilityCalendar: {} }, 'availabilityCalendar'],
+    [{ availabilityCalendar: { Saturday: ['25:00 PM'] } }, 'availabilityCalendar'],
+    [{ bankName: '' }, 'bankName'],
+    [{ accountNumber: '' }, 'accountNumber'],
+    [{ accountNumber: 'abc123' }, 'accountNumber'],
+    [{ portfolioUrl: '', portfolioWorks: '' }, 'portfolioUrl'],
+    [{ portfolioUrl: 'not a url' }, 'portfolioUrl'],
+    [{ socialLinks: {}, linkedin: '' }, 'socialLinks'],
+  ];
+  for (const [patch, field] of cases) {
+    const r = validateMentorApplication({ ...baseMentor, ...patch });
+    assert.equal(r.ok, false, JSON.stringify(patch));
+    assert.ok(r.errors[field], `${field}: ${JSON.stringify(r.errors)}`);
+  }
+  // Portfolio works alone (no link) and a non-LinkedIn social both count.
+  assert.equal(validateMentorApplication({ ...baseMentor, portfolioUrl: '', portfolioWorks: 'Built three youth coding clubs.' }).ok, true);
+  assert.equal(validateMentorApplication({ ...baseMentor, socialLinks: { instagram: '@tunde' } }).ok, true);
+  assert.deepEqual(sanitizeAvailabilityCalendar({ Monday: ['6:30 PM', '9:00 AM', 'bogus'], Funday: ['9:00 AM'] }),
+    { Monday: ['9:00 AM', '6:30 PM'] });
+});
+
+test('four interview questions reused from the teacher application, all answered', () => {
+  assert.equal(MENTOR_INTERVIEW_QUESTIONS.length, 4);
+  assert.deepEqual(MENTOR_INTERVIEW_QUESTIONS, TUTOR_QUESTIONS.slice(0, 4));
+  const missing = validateMentorApplication({ ...baseMentor, interviewAnswers: {} });
+  assert.equal(missing.ok, false);
+  assert.ok(missing.errors.interviewAnswers);
+  for (const q of MENTOR_INTERVIEW_QUESTIONS) assert.ok(missing.errors[`interviewAnswers.${q.key}`], q.key);
+  const short = validateMentorApplication({ ...baseMentor,
+    interviewAnswers: { ...baseMentor.interviewAnswers, misconception: 'too short' } });
+  assert.ok(short.errors['interviewAnswers.misconception']);
+});
+
+test('1-minute intro video upload required, measured 45-75s', () => {
+  assert.ok(validateMentorApplication({ ...baseMentor, introVideoUrl: '' }).errors.introVideoUrl);
+  assert.ok(validateMentorApplication({ ...baseMentor, introVideoUrl: 'https://youtube.com/watch?v=abcdefghijk' }).errors.introVideoUrl);
+  assert.ok(validateMentorApplication({ ...baseMentor, introVideoDurationSeconds: 90 }).errors.introVideoUrl);
+  assert.ok(validateMentorApplication({ ...baseMentor, introVideoDurationSeconds: 20 }).errors.introVideoUrl);
+  assert.ok(validateMentorApplication({ ...baseMentor, introVideoDurationSeconds: null }).errors.introVideoUrl);
+  assert.equal(validateMentorApplication({ ...baseMentor, introVideoDurationSeconds: 45 }).ok, true);
+  assert.equal(validateMentorApplication({ ...baseMentor, introVideoDurationSeconds: 75 }).ok, true);
 });
 
 test('public mentor view never leaks contact or vetting internals', () => {
-  const v = publicMentorView({ id: 'm1', firstName: 'A', lastName: 'B', email: 'secret@a.com', phone: '0803', referenceContact: 'x', vetting: {} });
-  assert.equal(v.email, undefined);
-  assert.equal(v.phone, undefined);
-  assert.equal(v.referenceContact, undefined);
+  const v = publicMentorView({ id: 'm1', firstName: 'A', lastName: 'B', email: 'secret@a.com', phone: '0803', referenceContact: 'x', vetting: {}, age: 34, bankName: 'GTBank', accountNumber: '0123456789', socialLinks: { linkedin: 'x' }, linkedin: 'x', portfolioUrl: 'x', interviewAnswers: {}, introVideoUrl: 'x' });
+  for (const k of ['email', 'phone', 'referenceContact', 'age', 'bankName', 'accountNumber', 'socialLinks', 'linkedin', 'portfolioUrl', 'interviewAnswers', 'introVideoUrl']) {
+    assert.equal(v[k], undefined, k);
+  }
 });
 
 test('booking requires consent on file, approved mentor, future slot', () => {
@@ -112,4 +200,24 @@ test('admin mentor CRUD + photo upload; visual fixes locked in', () => {
   assert.ok(page.includes('absolute inset-0 h-full w-full object-cover'), 'hero image full on phones (Modesayo 27 Dec)');
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   assert.ok(app.includes('min-[560px]:block xl:hidden'), 'globe yields on small phones');
+});
+
+test('mentor application surface: new fields, one track, removed sentence', () => {
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  assert.ok(!page.includes('Share your experience with a young person aged 15–19 in one monthly online session. Every mentor is vetted — ID, referee, interview, safeguarding code — before any mentee contact.'));
+  for (const s of ['Upload profile picture', 'uploadFileHosted', 'Weekly availability calendar',
+    'MENTOR_AVAILABILITY_DAYS', 'Bank name', 'Account number', 'Portfolio link', 'Your works',
+    'Social / LinkedIn profile', 'Interview questions', 'MENTOR_INTERVIEW_QUESTIONS',
+    'Upload 1-minute intro video', 'probeVideoDuration', 'Mentorship track — choose ONE',
+    'role="radio"']) {
+    assert.ok(page.includes(s), s);
+  }
+  const admin = fs.readFileSync(new URL('../src/components/AdminMentorship.jsx', import.meta.url), 'utf8');
+  for (const s of ['Pathway — choose ONE', 'Weekly availability calendar', 'Interview questions', 'Account number', 'Upload 1-minute intro video']) {
+    assert.ok(admin.includes(s), s);
+  }
+  const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
+  for (const s of ["'age'", "'availabilityCalendar'", "'bankName'", "'accountNumber'", "'interviewAnswers'", "'introVideoUrl'", "'socialLinks'", "'portfolioUrl'"]) {
+    assert.ok(routes.includes(s), s);
+  }
 });

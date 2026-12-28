@@ -23,13 +23,18 @@ import {
   MessageSquare,
   Play,
   ArrowRight,
-  X
+  X,
+  Copy,
+  Check,
+  MessageCircle,
+  Link2
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import PublicRateCard from './PublicRateCard';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
-import { normaliseSocialLinks, SOCIAL_NETWORKS, socialLinkHref } from '../utils/socialLinks';
+import { teacherReferralUrl } from '../utils/teacherUsername';
+import { profileReferralWhatsappUrl } from '../utils/shareCard';
 import { buildTeacherSeoTitle, buildTeacherSeoDescription, HOMEPAGE_TITLE, HOMEPAGE_DESCRIPTION } from '../utils/teacherSeo';
 import { curriculumLabel } from '../utils/curricula';
 import { teacherRateUsdMinor, formatUsdMinor, usdMinorToNgnMinor } from '../utils/dualPricing';
@@ -73,6 +78,7 @@ export default function TeacherPublicProfile({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviews, setReviews] = useState([]);
+  const [referralCopied, setReferralCopied] = useState(false);
 
   // Accordion drop-down open/close states
   const [openSections, setOpenSections] = useState({
@@ -643,6 +649,29 @@ export default function TeacherPublicProfile({
     </div>
   );
 
+  // Shareable EduVistar referral link for this verified profile
+  // (Modesayo feedback, 28 Dec 2026): parents share THIS link onwards —
+  // the tutor's own social profiles are never rendered here (and are
+  // stripped from the public payload server-side), so contact and
+  // booking stay on EduVistar.
+  const referralUrl = teacherReferralUrl(teacher.username || username);
+  const handleCopyReferral = async () => {
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = referralUrl;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch { /* clipboard unavailable */ }
+      document.body.removeChild(ta);
+    }
+    setReferralCopied(true);
+    setTimeout(() => setReferralCopied(false), 2000);
+  };
+
   return (
     <article className="bg-concept-mist min-h-screen pb-24 text-brand-charcoal">
       
@@ -848,24 +877,31 @@ export default function TeacherPublicProfile({
           </section>
         )}
 
-        {/* Social links only (Emmanuel, 9 Dec 2026): the "Teacher
-            Grade" section that stood here is gone entirely — parents
-            see none of the grading machinery. The teacher's own
-            social links are profile content, so they stay, in their
-            own quiet section that renders only when links exist. */}
-        {Object.keys(normaliseSocialLinks(teacher)).length > 0 && (
-          <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Teacher links">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[9px] uppercase tracking-wider text-brand-charcoal/50 font-bold">Active profiles:</span>
-              {Object.entries(normaliseSocialLinks(teacher)).map(([key, url]) => {
-                const href = socialLinkHref(url);
-                const label = `${SOCIAL_NETWORKS.find(n => n.key === key)?.label || key}: ${url}`;
-                return href ? (
-                  <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-sans text-[11px] font-bold text-concept-green hover:underline">{label} ↗</a>
-                ) : (
-                  <span key={key} className="font-sans text-[11px] font-bold text-concept-green hover:underline">{label}</span>
-                );
-              })}
+        {/* Share / referral (Modesayo feedback, 28 Dec 2026): the
+            "Active profiles" social-links section that stood here is
+            REMOVED entirely — parents must not contact the tutor
+            privately off-platform. In its place, a shareable EduVistar
+            referral link to this verified profile (copy + WhatsApp),
+            so sharing keeps booking on EduVistar. */}
+        {referralUrl && (
+          <section className="mb-8 bg-white border border-black/5 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 shadow-sm" aria-label="Share this tutor">
+            <h3 className="font-heading font-bold text-lg sm:text-xl text-concept-ink mb-1">Share this tutor</h3>
+            <p className="font-sans text-xs text-brand-charcoal/50 mb-4">Know a parent who needs a tutor? Send them this EduVistar link — they can view this profile and book safely on EduVistar.</p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-center gap-2 bg-concept-mist/60 border border-black/5 rounded-xl px-4 py-3 flex-1 min-w-0">
+                <Link2 className="w-4 h-4 text-concept-green shrink-0" />
+                <span className="font-mono text-xs text-concept-ink truncate">{referralUrl.replace(/^https:\/\//, '')}</span>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button type="button" onClick={handleCopyReferral} className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${referralCopied ? 'bg-emerald-600 text-white' : 'bg-concept-green text-white hover:bg-concept-deep'}`}>
+                  {referralCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{referralCopied ? 'Copied!' : 'Copy Link'}</span>
+                </button>
+                <a href={profileReferralWhatsappUrl(teacher)} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl text-[11px] font-bold bg-[#12805C] text-white hover:opacity-90 transition-all">
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
             </div>
           </section>
         )}

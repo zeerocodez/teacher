@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Users, CalendarCheck, ArrowLeft, CheckCircle2, Star } from 'lucide-react';
-import { MENTOR_TRACKS, MENTOR_PLANS, validateMenteeRegistration, validateMentorApplication, ageFromDob } from '../utils/mentorship';
+import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, ageFromDob } from '../utils/mentorship';
+import { uploadFileHosted } from '../utils/upload';
+import { probeVideoDuration, checkVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
+import { FALLBACK_BANKS } from '../utils/banks';
 
 const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm text-concept-ink outline-none focus:border-[#DC6733]';
 const labelCls = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
@@ -115,7 +118,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                         </p>
                         <button type="button" onClick={() => m.demo ? go('register', '/mentors/register') : go('book', '/mentors/book')}
                           className="mt-3.5 w-full min-h-[44px] rounded-[10px] bg-[#DC6733] text-white text-xs font-bold cursor-pointer hover:opacity-90">
-                          {m.demo ? 'Register to be matched' : 'Book monthly session'}
+                          {m.demo ? 'Register to be matched' : 'Book a session'}
                         </button>
                       </div>
                     </article>
@@ -197,7 +200,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 <ol className="mt-5 space-y-3 text-[15px] text-concept-ink/85 leading-relaxed list-decimal pl-5">
                   <li>Register as a mentee (15–19) and choose your pathway and plan.</li>
                   <li>We verify guardian consent (under 18) and match you with a vetted mentor.</li>
-                  <li>Book your monthly 60-minute one-on-one session.</li>
+                  <li>Book your 60-minute one-on-one sessions (3, 5 or 9 a month, by plan).</li>
                   <li>Meet on the scheduled link; goals and summary go to parent/guardian.</li>
                 </ol>
                 <button type="button" onClick={() => go('book', '/mentors/book')}
@@ -266,7 +269,7 @@ function MenteeForm({ onDone, onBack }) {
   return (
     <section className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
       <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-[17px] font-bold text-[#DC6733] cursor-pointer"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
-      <p className="text-[15px] font-semibold text-concept-ink/70 mt-1">View Subscription Plans ($30 / $50 / $90)</p>
+      <p className="text-[15px] font-semibold text-concept-ink/70 mt-1">View Subscription Plans ($30 / $60 / $90)</p>
       <div className="bg-white rounded-[20px] border border-black/10 p-6 sm:p-8 mt-5 shadow-sm">
         <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Mentee<br />Registration</h2>
         <p className="font-heading font-bold text-[22px] leading-snug text-[#0E7C6B] mt-4">Connecting you to wisdom, experience and opportunity.</p>
@@ -360,18 +363,75 @@ function MenteeForm({ onDone, onBack }) {
 }
 
 function MentorForm({ onDone, onBack }) {
-  const [form, setForm] = useState({ country: 'Nigeria', trackIds: [] });
+  const [form, setForm] = useState({
+    country: 'Nigeria', timezone: 'Africa/Lagos', trackId: '',
+    availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {},
+  });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(''); // '' | 'photo' | 'video'
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  const toggleTrack = (id) => setForm(f => ({ ...f, trackIds: f.trackIds.includes(id) ? f.trackIds.filter(t => t !== id) : [...f.trackIds, id] }));
+  const setSocial = (k) => (e) => setForm(f => ({ ...f, socialLinks: { ...f.socialLinks, [k]: e.target.value } }));
+  const setAnswer = (k) => (e) => setForm(f => ({ ...f, interviewAnswers: { ...f.interviewAnswers, [k]: e.target.value } }));
+  const toggleSlot = (day, slot) => setForm(f => {
+    const daySlots = f.availabilityCalendar[day] || [];
+    const next = daySlots.includes(slot) ? daySlots.filter(x => x !== slot) : [...daySlots, slot];
+    return { ...f, availabilityCalendar: { ...f.availabilityCalendar, [day]: next } };
+  });
+
+  // Profile picture: resized in-browser (max 1000px JPEG, as in the
+  // admin mentor editor) then stored via the shared hosted-upload
+  // helper — a real hosted URL only, never blob:/data:.
+  const uploadPhoto = async (file) => {
+    if (!file) return;
+    setUploading('photo'); setFormError('');
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+      if (!blob) throw new Error('Could not prepare that photo — try a JPG or PNG.');
+      const url = await uploadFileHosted(new File([blob], 'mentor-profile.jpg', { type: 'image/jpeg' }), { type: 'image' });
+      setForm(f => ({ ...f, photoUrl: url }));
+      setErrors(e => ({ ...e, photoUrl: undefined }));
+    } catch (err) { setFormError(err.message || 'Photo upload failed — try a JPG/PNG photo.'); }
+    finally { setUploading(''); }
+  };
+
+  // 1-minute intro video: length probed from the file itself and
+  // checked against the platform 45–75s standard BEFORE upload, then
+  // stored via the shared hosted-upload helper with its duration.
+  const uploadVideo = async (file) => {
+    if (!file) return;
+    setFormError('');
+    if (!/^video\//.test(file.type || '') && !/\.(mp4|webm|mov|m4v)$/i.test(file.name || '')) {
+      setFormError('Please choose a video file (MP4, WebM or MOV) for your intro video.'); return;
+    }
+    if (file.size > INTRO_VIDEO_UPLOAD_MAX_BYTES) {
+      setFormError(`That file is ${Math.round(file.size / (1024 * 1024))}MB — the upload limit is 20MB. Please compress the video and try again.`); return;
+    }
+    const seconds = await probeVideoDuration(file);
+    const verdict = checkVideoDuration(seconds);
+    if (!verdict.ok) { setFormError(verdict.message); return; }
+    setUploading('video');
+    try {
+      const url = await uploadFileHosted(file, { type: 'video' });
+      setForm(f => ({ ...f, introVideoUrl: url, introVideoDurationSeconds: Math.round(seconds * 10) / 10 }));
+      setErrors(e => ({ ...e, introVideoUrl: undefined }));
+    } catch (err) { setFormError(err.message || 'Video upload failed — please try again.'); }
+    finally { setUploading(''); }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const check = validateMentorApplication(form);
     setErrors(check.errors);
-    if (!check.ok) return;
-    setBusy(true);
+    if (!check.ok) { setFormError('Please fix the highlighted fields.'); return; }
+    setBusy(true); setFormError('');
     try {
       const r = await fetch('/api/mentorship/mentors/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
       const d = await r.json();
@@ -385,14 +445,29 @@ function MentorForm({ onDone, onBack }) {
       <div className="bg-white rounded-[20px] border border-black/10 p-6 sm:p-8 mt-4 shadow-sm">
         <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Apply as a Mentor — Free</h2>
         <p className="font-heading font-bold text-[22px] leading-snug text-[#0E7C6B] mt-4">Connecting you to wisdom, experience and opportunity.</p>
-        <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed">Share your experience with a young person aged 15–19 in one monthly online session. Every mentor is vetted — ID, referee, interview, safeguarding code — before any mentee contact.</p>
         {formError && <p className="mt-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{formError}</p>}
         <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
+          <div className="flex flex-wrap items-center gap-4">
+            {form.photoUrl
+              ? <img src={form.photoUrl} alt="Your profile" className="w-24 h-24 rounded-3xl object-cover object-top" />
+              : <span className="w-24 h-24 rounded-3xl bg-[#DC6733]/10 flex items-center justify-center text-xs font-bold text-concept-deep text-center px-2">No photo yet</span>}
+            <div className="space-y-1.5 min-w-[220px] flex-1">
+              <span className={labelCls}>Profile picture *</span>
+              <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+                {uploading === 'photo' ? 'Uploading…' : form.photoUrl ? 'Change profile picture' : 'Upload profile picture'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!!uploading}
+                  onChange={e => { uploadPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <p className="text-xs text-concept-ink/60">A clear photo of you alone — shown on your mentor profile.</p>
+              {errors.photoUrl && <p className="text-xs text-rose-600">{errors.photoUrl}</p>}
+            </div>
+          </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="First name *" error={errors.firstName}><input className={inputCls} value={form.firstName || ''} onChange={set('firstName')} /></Field>
             <Field label="Last name *" error={errors.lastName}><input className={inputCls} value={form.lastName || ''} onChange={set('lastName')} /></Field>
             <Field label="Email *" error={errors.email}><input type="email" className={inputCls} value={form.email || ''} onChange={set('email')} /></Field>
             <Field label="Phone / WhatsApp *" error={errors.phone}><input type="tel" className={inputCls} value={form.phone || ''} onChange={set('phone')} /></Field>
+            <Field label={`Age (mentors are ${MENTOR_MIN_AGE}+) *`} error={errors.age}><input type="number" min={MENTOR_MIN_AGE} max="100" className={inputCls} value={form.age || ''} onChange={set('age')} placeholder="e.g. 34" /></Field>
             <Field label="Country"><input className={inputCls} value={form.country || ''} onChange={set('country')} /></Field>
             <Field label="City"><input className={inputCls} value={form.city || ''} onChange={set('city')} /></Field>
             <Field label="Professional headline *" error={errors.headline}><input className={inputCls} value={form.headline || ''} onChange={set('headline')} placeholder="e.g. Senior Software Engineer & Tech Lead" /></Field>
@@ -400,12 +475,13 @@ function MentorForm({ onDone, onBack }) {
             <Field label="Organisation"><input className={inputCls} value={form.organisation || ''} onChange={set('organisation')} /></Field>
             <Field label="Years of experience *" error={errors.yearsExperience}><input type="number" min="0" className={inputCls} value={form.yearsExperience || ''} onChange={set('yearsExperience')} /></Field>
           </div>
-          <Field label="Mentorship tracks *" error={errors.trackIds}>
-            <div className="flex flex-wrap gap-2">
+          <Field label="Mentorship track — choose ONE *" error={errors.trackIds}>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Mentorship track">
               {MENTOR_TRACKS.map(t => (
-                <button key={t.id} type="button" onClick={() => toggleTrack(t.id)}
-                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackIds.includes(t.id) ? 'bg-[#DC6733] text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
-                  {t.name}
+                <button key={t.id} type="button" role="radio" aria-checked={form.trackId === t.id}
+                  onClick={() => setForm(f => ({ ...f, trackId: t.id }))}
+                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#DC6733] text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
+                  {form.trackId === t.id ? '✓ ' : ''}{t.name}
                 </button>
               ))}
             </div>
@@ -414,10 +490,91 @@ function MentorForm({ onDone, onBack }) {
           <Field label="Bio — your story, and why you mentor *" error={errors.bio}><textarea className={`${inputCls} min-h-[130px]`} value={form.bio || ''} onChange={set('bio')} /></Field>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Qualifications"><input className={inputCls} value={form.qualifications || ''} onChange={set('qualifications')} /></Field>
-            <Field label="LinkedIn / profile link"><input className={inputCls} value={form.linkedin || ''} onChange={set('linkedin')} placeholder="linkedin.com/in/…" /></Field>
             <Field label="Languages"><input className={inputCls} value={form.languages || ''} onChange={set('languages')} /></Field>
-            <Field label="Availability"><input className={inputCls} value={form.availability || ''} onChange={set('availability')} placeholder="e.g. 2 Saturdays monthly" /></Field>
             <Field label="Max mentees"><input type="number" min="1" max="20" className={inputCls} value={form.maxMentees || ''} onChange={set('maxMentees')} placeholder="3" /></Field>
+          </div>
+          <Field label="Portfolio link" error={errors.portfolioUrl}>
+            <input className={inputCls} value={form.portfolioUrl || ''} onChange={set('portfolioUrl')} placeholder="yourwebsite.com/work" />
+          </Field>
+          <Field label="Your works — projects, publications, achievements">
+            <textarea className={`${inputCls} min-h-[80px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} placeholder="Tell us about work you have done that a young person could learn from. A portfolio link or this description is required." />
+          </Field>
+          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
+            <legend className="px-2 font-heading font-bold text-concept-deep">Social / LinkedIn profile *</legend>
+            <p className="text-xs text-concept-ink/60">At least one active profile is required — any platform counts.</p>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="LinkedIn"><input className={inputCls} value={form.socialLinks.linkedin || ''} onChange={setSocial('linkedin')} placeholder="linkedin.com/in/…" /></Field>
+              <Field label="Instagram"><input className={inputCls} value={form.socialLinks.instagram || ''} onChange={setSocial('instagram')} placeholder="@yourhandle" /></Field>
+              <Field label="X (Twitter)"><input className={inputCls} value={form.socialLinks.x || ''} onChange={setSocial('x')} placeholder="@yourhandle" /></Field>
+              <Field label="Facebook"><input className={inputCls} value={form.socialLinks.facebook || ''} onChange={setSocial('facebook')} placeholder="facebook.com/…" /></Field>
+            </div>
+            {errors.socialLinks && <p className="text-xs text-rose-600">{errors.socialLinks}</p>}
+          </fieldset>
+          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
+            <legend className="px-2 font-heading font-bold text-concept-deep">Weekly availability calendar *</legend>
+            <p className="text-xs text-concept-ink/60">Pick the days and start times you can mentor each week. Sessions are 60 minutes.</p>
+            <Field label="Timezone">
+              <select className={inputCls} value={form.timezone} onChange={set('timezone')}>
+                {['Africa/Lagos', 'Africa/Accra', 'Africa/Nairobi', 'Africa/Johannesburg', 'Europe/London', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Dubai'].map(tz => <option key={tz} value={tz}>{tz}</option>)}
+              </select>
+            </Field>
+            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-concept-deep/10 rounded-2xl p-4 bg-[#F7F8FA]">
+              {MENTOR_AVAILABILITY_DAYS.map(day => (
+                <div key={day} className="border-b border-concept-deep/5 pb-3 last:border-b-0 last:pb-0">
+                  <span className="font-heading font-bold text-xs text-concept-deep block mb-2">{day}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MENTOR_AVAILABILITY_SLOTS.map(slot => {
+                      const selected = (form.availabilityCalendar[day] || []).includes(slot);
+                      return (
+                        <button key={slot} type="button" aria-pressed={selected} onClick={() => toggleSlot(day, slot)}
+                          className={`min-h-[36px] py-1.5 px-3 rounded-lg border text-[11px] font-mono tracking-tight cursor-pointer ${selected ? 'bg-[#DC6733] text-white border-[#DC6733] font-bold' : 'bg-white border-concept-deep/15 text-concept-ink/70'}`}>
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {errors.availabilityCalendar && <p className="text-xs text-rose-600">{errors.availabilityCalendar}</p>}
+          </fieldset>
+          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
+            <legend className="px-2 font-heading font-bold text-concept-deep">Payout bank account *</legend>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="Bank name *" error={errors.bankName}>
+                <input className={inputCls} value={form.bankName || ''} onChange={set('bankName')} list="mentor-banks" placeholder="e.g. Guaranty Trust Bank (GTBank)" />
+                <datalist id="mentor-banks">{FALLBACK_BANKS.map(b => <option key={b.code} value={b.name} />)}</datalist>
+              </Field>
+              <Field label="Account number *" error={errors.accountNumber}>
+                <input className={inputCls} value={form.accountNumber || ''} onChange={set('accountNumber')} inputMode="numeric" autoComplete="off" placeholder="0123456789" />
+              </Field>
+            </div>
+            <p className="text-xs text-concept-ink/60">Used only for your mentor payouts — never shown on your public profile.</p>
+          </fieldset>
+          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-5">
+            <legend className="px-2 font-heading font-bold text-concept-deep">Interview questions *</legend>
+            {MENTOR_INTERVIEW_QUESTIONS.map(({ key, question }, i) => (
+              <Field key={key} label={`${i + 1}. ${question}`} error={errors[`interviewAnswers.${key}`]}>
+                <textarea className={`${inputCls} min-h-[90px]`} value={form.interviewAnswers[key] || ''} onChange={setAnswer(key)} />
+                <span className="block text-[11px] text-concept-ink/55 mt-1">
+                  {(form.interviewAnswers[key] || '').trim().length} / {MIN_MENTOR_INTERVIEW_ANSWER_CHARS}+ characters
+                </span>
+              </Field>
+            ))}
+          </fieldset>
+          <div className="space-y-2">
+            <span className={labelCls}>1-minute intro video *</span>
+            <p className="text-xs text-concept-ink/60">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 20MB.</p>
+            {form.introVideoUrl && (
+              <video src={form.introVideoUrl} controls className="w-full max-w-md rounded-2xl bg-black" />
+            )}
+            <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+              {uploading === 'video' ? 'Uploading…' : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
+              <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" className="hidden" disabled={!!uploading}
+                onChange={e => { uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {form.introVideoUrl && <p className="text-xs font-semibold text-[#0E7C6B]">✓ Video uploaded{form.introVideoDurationSeconds ? ` — ${Math.round(form.introVideoDurationSeconds)} seconds` : ''}.</p>}
+            {errors.introVideoUrl && <p className="text-xs text-rose-600">{errors.introVideoUrl}</p>}
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Referee name *" error={errors.referenceName}><input className={inputCls} value={form.referenceName || ''} onChange={set('referenceName')} /></Field>
@@ -433,8 +590,8 @@ function MentorForm({ onDone, onBack }) {
             <span>I confirm safeguarding rules: scheduled EduVistar links only, guardian notified for under-18s, no private messaging or personal contact exchange with minors. *</span>
           </label>
           {errors.safeguardingAck && <p className="text-xs text-rose-600">{errors.safeguardingAck}</p>}
-          <button type="submit" disabled={busy} className="w-full min-h-[54px] rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer disabled:opacity-60">
-            {busy ? 'Submitting…' : 'Submit Mentor Application — Free'}
+          <button type="submit" disabled={busy || !!uploading} className="w-full min-h-[54px] rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer disabled:opacity-60">
+            {busy ? 'Submitting…' : uploading ? 'Uploading…' : 'Submit Mentor Application — Free'}
           </button>
         </form>
       </div>
@@ -463,7 +620,7 @@ function BookingForm({ mentors, onDone, onBack, onRegister }) {
     <section className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
       <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-[17px] font-bold text-[#DC6733] cursor-pointer"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
       <div className="bg-white rounded-[20px] border border-black/10 p-6 sm:p-8 mt-4 shadow-sm">
-        <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Book your monthly session</h2>
+        <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Book a session</h2>
         <p className="text-sm text-concept-ink/75 mt-3">60-minute one-on-one online session. Under-18 mentees need verified guardian consent on file before booking.</p>
         {mentors.length === 0 && (
           <p className="mt-4 bg-concept-mist border border-concept-deep/10 rounded-2xl px-4 py-3 text-sm">

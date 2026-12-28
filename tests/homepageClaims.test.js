@@ -149,16 +149,24 @@ test('homepage: hero keeps the two-CTAs layout; child-only headline, no subhead,
   // the line now appears NOWHERE on the homepage. The hero pill
   // CTA carries his wording too: "Find an Extraordinary Online
   // Tutor". FR/SW carry translations of the new headline.
-  assert.ok(i18n.includes('heroTitleFirst: "Every step of their journey and every stage of their growth."'), 'hero headline line 1 (Emmanuel copy, 25 Dec 2026) missing');
+  // — RE-PINNED 28 Dec 2026 (Modesayo's supplied hero copy, relayed by
+  // Emmanuel): headline "The right tutor for your child. Peace of mind
+  // for you." and the exam-prep/digital-skills sub below, superseding
+  // the 25 Dec "Every step of their journey…" copy. The exact
+  // guitar-teacher hero photo stays (pinned in modesayoFeedback).
+  assert.ok(i18n.includes('heroTitleFirst: "The right tutor for your child."'), 'hero headline line 1 (Modesayo copy, 28 Dec 2026) missing');
+  assert.ok(!i18n.includes('Every step of their journey'), 'superseded 25 Dec hero headline is back in i18n');
   assert.ok(!i18n.includes('Find trusted private tutors'), 'generic trusted-tutors hero headline is back in i18n');
   assert.ok(!i18n.includes('heroStrapline'), 'removed hero strapline key is back in i18n');
   assert.ok(!appJsx.includes('heroStrapline'), 'App.jsx renders the removed hero strapline again');
   assert.ok(!i18n.includes('School is not enough — our children deserve more.'), 'removed hero strapline statement line is back in i18n');
   assert.ok(!appJsx.includes('School is not enough'), 'removed strapline statement line is back in App.jsx');
-  assert.ok(i18n.includes('heroTitleSecond: "We are here!"'), 'hero headline line 2 missing');
-  assert.ok(i18n.includes('heroSubText: "From finding the right tutor to preparing for examinations, discovering new skills and connecting with mentors, we are here, connecting your child to the very best!"'), 'hero subtext missing');
-  assert.ok(i18n.includes('heroTitleSecond: "Nous sommes là !"'), 'hero headline line 2 (FR) missing');
-  assert.ok(i18n.includes('heroTitleSecond: "Tuko hapa!"'), 'hero headline line 2 (SW) missing');
+  assert.ok(i18n.includes('heroTitleSecond: "Peace of mind for you."'), 'hero headline line 2 missing');
+  assert.ok(i18n.includes('heroSubText: "From focused national exam prep to digital skills mentoring, EduVistar makes finding and managing great tuition simple."'), 'hero subtext missing');
+  assert.ok(i18n.includes('heroTitleFirst: "Le bon tuteur pour votre enfant."'), 'hero headline line 1 (FR) missing');
+  assert.ok(i18n.includes('heroTitleSecond: "La tranquillité d\'esprit pour vous."'), 'hero headline line 2 (FR) missing');
+  assert.ok(i18n.includes('heroTitleFirst: "Mwalimu sahihi kwa mtoto wako."'), 'hero headline line 1 (SW) missing');
+  assert.ok(i18n.includes('heroTitleSecond: "Amani ya moyo kwako."'), 'hero headline line 2 (SW) missing');
   assert.ok(appJsx.includes('Find an Extraordinary Online Tutor'), 'hero pill CTA (Emmanuel\'s wording, 7 Dec 2026) missing from App.jsx');
   assert.ok(!i18n.includes('— or for you'), 'dual-audience hero headline tail (EN) is back in i18n');
   assert.ok(!i18n.includes('— ou pour vous'), 'dual-audience hero headline tail (FR) is back in i18n');

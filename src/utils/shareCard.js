@@ -9,7 +9,7 @@
 
 import { getTeacherGrade } from './teacherGrade.js';
 import { getInitials, isRealTeacherAvatar } from './avatar.js';
-import { teacherProfileUrl, normalizeUsername } from './teacherUsername.js';
+import { teacherProfileUrl, teacherReferralUrl, normalizeUsername } from './teacherUsername.js';
 
 // A photo can be drawn onto the canvas only when it is a real hosted image
 // (http/https). data:/blob: values and generated monograms are not photos.
@@ -41,6 +41,7 @@ export function buildShareCardModel(teacher) {
     gradeColour,
     username: normalizeUsername(t.username || ''),
     url: teacherProfileUrl(t.username || ''),
+    referralUrl: teacherReferralUrl(t.username || ''),
     photoSrc,
     hasRealPhoto: Boolean(photoSrc),
   };
@@ -55,6 +56,20 @@ export function buildShareMessage(teacher) {
     ? `Hi, I'm ${m.firstName}, a ${subject} tutor on EduVista Africa.`
     : `Hi, I'm ${m.firstName}, a tutor on EduVista Africa.`;
   return `${intro} See my profile and book a lesson with me: ${m.url}`;
+}
+
+// Parent-facing referral share (Modesayo feedback, 28 Dec 2026): what a
+// parent sends onwards from a tutor's public profile is the EduVistar
+// referral link (?ref=<username>) — never the tutor's own social
+// profiles, so contact stays on the platform.
+export function buildProfileReferralMessage(teacher) {
+  const m = buildShareCardModel(teacher);
+  const who = m.name || 'this tutor';
+  return `Take a look at ${who} on EduVistar — you can see their profile and book lessons here: ${m.referralUrl}`;
+}
+
+export function profileReferralWhatsappUrl(teacher) {
+  return `https://wa.me/?text=${encodeURIComponent(buildProfileReferralMessage(teacher))}`;
 }
 
 export function whatsappShareUrl(teacher) {

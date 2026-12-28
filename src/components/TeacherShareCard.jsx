@@ -36,6 +36,7 @@ function canvasToBlob(canvas) {
 export default function TeacherShareCard({ teacher }) {
   const model = useMemo(() => buildShareCardModel(teacher), [teacher]);
   const [copied, setCopied] = useState(false);
+  const [referralCopied, setReferralCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
 
@@ -43,12 +44,12 @@ export default function TeacherShareCard({ teacher }) {
 
   const aliases = Array.isArray(teacher.previousUsernames) ? teacher.previousUsernames.filter(Boolean) : [];
 
-  const handleCopy = async () => {
+  const copyText = async (text, setDone) => {
     try {
-      await navigator.clipboard.writeText(model.url);
+      await navigator.clipboard.writeText(text);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = model.url;
+      ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
@@ -56,9 +57,12 @@ export default function TeacherShareCard({ teacher }) {
       try { document.execCommand('copy'); } catch { /* clipboard unavailable */ }
       document.body.removeChild(ta);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setDone(true);
+    setTimeout(() => setDone(false), 2000);
   };
+
+  const handleCopy = () => copyText(model.url, setCopied);
+  const handleCopyReferral = () => copyText(model.referralUrl, setReferralCopied);
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -143,6 +147,25 @@ export default function TeacherShareCard({ teacher }) {
               <ImageDown size={13} /> {downloading ? 'Preparing…' : 'Download Card (PNG)'}
             </button>
           </div>
+          {/* Referral link (Modesayo feedback, 28 Dec 2026): the same
+              public page carrying ?ref=<username>, for sharing onwards
+              so new parents are attributed to this teacher. Parents
+              share this EduVistar link — never the tutor's private
+              social profiles, which no longer show publicly. */}
+          {model.referralUrl && (
+            <div className="mt-4">
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-ink/50 block mb-2">Your referral link</span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="flex items-center gap-2 bg-concept-mist/40 border border-concept-deep/10 rounded-xl px-4 py-3 flex-1 min-w-0">
+                  <Link2 size={14} className="text-concept-green shrink-0" />
+                  <span className="font-mono text-xs text-concept-ink truncate">{model.referralUrl}</span>
+                </div>
+                <button type="button" onClick={handleCopyReferral} className={`${shareBtn} justify-center max-sm:min-h-[44px] ${referralCopied ? 'bg-emerald-600 text-white' : 'bg-concept-green text-white hover:bg-concept-deep/90'}`}>
+                  {referralCopied ? <Check size={13} /> : <Copy size={13} />} {referralCopied ? 'Copied!' : 'Copy Referral Link'}
+                </button>
+              </div>
+            </div>
+          )}
           {downloadError && <p className="font-sans text-[11px] text-red-600 mt-2">{downloadError}</p>}
           {aliases.length > 0 && (
             <p className="font-sans text-[11px] text-concept-ink/50 mt-2">

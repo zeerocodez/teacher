@@ -203,7 +203,7 @@ export function getRestoredNav() {
 
 const DASHBOARD_TABS = {
   Parent: ['progress', 'communication_book', 'marketplace', 'billing', 'disputes'],
-  Teacher: ['overview', 'profile', 'students', 'earnings', 'reputation', 'academy'],
+  Teacher: ['overview', 'profile', 'students', 'lesson-tools', 'earnings', 'reputation', 'academy'],
   Student: ['overview', 'assignments', 'portfolio'],
   Admin: ['financials', 'vetting', 'disputes', 'groups', 'compliance', 'b2b', 'config', 'moderation'],
 };

@@ -28,6 +28,7 @@ import TeacherShareCard from './TeacherShareCard';
 import TeacherRateCard from './TeacherRateCard';
 import LessonTimer from './LessonTimer';
 import LessonHome from './LessonHome';
+import TeacherLessonTools from './TeacherLessonTools';
 import { LessonReportView, LessonReportForm, hasLessonReport, isLessonReportLocked } from './LessonReport';
 import BankAccountForm from './BankAccountForm';
 import { validateUsername, normalizeUsername } from '../utils/teacherUsername';
@@ -113,7 +114,7 @@ export default function TeacherDashboard({
 
   // Tab State
   // Session continuity: resume on the tab the teacher last used.
-  const [activeTab, setActiveTab] = useState(() => getDashboardTab('Teacher') || 'overview'); // 'overview' | 'profile' | 'students' | 'earnings' | 'reputation' | 'academy'
+  const [activeTab, setActiveTab] = useState(() => getDashboardTab('Teacher') || 'overview'); // 'overview' | 'profile' | 'students' | 'lesson-tools' | 'earnings' | 'reputation' | 'academy'
   useEffect(() => { saveDashboardTab('Teacher', activeTab); }, [activeTab]);
 
   // Availability Grid states
@@ -1355,6 +1356,7 @@ export default function TeacherDashboard({
             { id: 'earnings', label: 'Earnings & Payouts' },
             { id: 'profile', label: '✏️ Edit Profile & Subjects' },
             { id: 'students', label: 'Students & Grading' },
+            { id: 'lesson-tools', label: 'Lesson Tools & Whiteboard' },
             { id: 'reputation', label: 'Reputation & Growth' },
             { id: 'academy', label: 'AI Academy' }
           ].map(tab => (
@@ -3626,6 +3628,16 @@ export default function TeacherDashboard({
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB: LESSON TOOLS — lesson plans, lesson notes and the
+            stationary whiteboard (28 Dec 2026). Persisted per teacher
+            on this device; see TeacherLessonTools / utils/lessonTools. */}
+        {activeTab === 'lesson-tools' && (
+          <TeacherLessonTools
+            teacherId={currentUser?.uid || currentUser?.id || currentUser?.email}
+            subjects={selectedSubjects?.length > 0 ? selectedSubjects : (teacherProfile?.subjects || [])}
+          />
         )}
 
       </div>

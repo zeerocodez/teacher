@@ -16,7 +16,7 @@ test('mentors pricing is USD only, naira statement removed', () => {
   assert.doesNotMatch(mentors, /Nigeria pricing in naira/);
   assert.doesNotMatch(mentors, /₦/);
   assert.match(mentors, /\$\{p\.priceUsd\}/);
-  assert.match(mentors, /\(\$30 \/ \$50 \/ \$90\)/);
+  assert.match(mentors, /\(\$30 \/ \$60 \/ \$90\)/);
 });
 test('no Demo profile badges; sample mentors carry demo names and are not bookable', () => {
   assert.doesNotMatch(mentors, /Demo profile/);
