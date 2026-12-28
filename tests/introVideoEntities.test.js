@@ -286,13 +286,18 @@ test('source pins: every videoUrl write and payload path decodes', () => {
   // link into videoUrl (decoded) and otherwise store the submitted
   // videoUrl decoded — the decode still guards every write path.
   assert.ok(src.includes("videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : '')"), 'profile create stores decoded');
-  assert.ok(src.includes('videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl)'), 'profile update stores decoded');
+  // Amended 28 Dec 2026 (Modesayo submitted-but-invisible upload):
+  // profile update / onboard / admin payload now resolve across the
+  // mirror and the submitted application video, so a blank field can
+  // never hide a submitted upload. Every branch still decodes.
+  assert.ok(src.includes('videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : resolveIntroVideoUrl(teacher))'), 'profile update stores decoded / resolved');
   // Amended 7 Dec 2026 (intro-video upload alternative): onboard's
   // mirror gained a first branch — a NEW application upload wins and
   // is decoded like every other branch; the decode discipline this
   // pin guards is unchanged.
-  assert.ok(src.includes('videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : ""))'), 'onboard stores decoded');
-  assert.ok(src.includes("videoUrl: decodeVideoUrl(t.videoUrl || '')"), 'admin payload decodes on read');
+  assert.ok(src.includes('videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : resolveIntroVideoUrl('), 'onboard stores decoded / resolved');
+  assert.ok(src.includes('videoUrl: resolveIntroVideoUrl({'), 'admin payload resolves (decoded inputs) on read');
+  assert.ok(src.includes('introVideoUploadUrl: decodeVideoUrl(t.introVideoUploadUrl)'), 'admin payload decodes the submitted upload on read');
   assert.ok(src.includes("app.post('/api/admin/video-url-backfill'"), 'the backfill endpoint exists');
 });
 

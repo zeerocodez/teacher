@@ -234,8 +234,14 @@ test('selecting an application re-fetches and swaps in the fresh record', () => 
 test('bio placeholder is only a fallback for a genuinely empty bio', () => {
   assert.ok(adminSrc.includes("selectedApp.bio || 'Educator committed to African student excellence.'"),
     'the dossier renders the record bio first; the placeholder is the empty-bio fallback only');
-  assert.ok(adminSrc.includes('TeacherVideoPlayer videoUrl={selectedApp.videoUrl}'),
-    'the dossier renders the shared video player from the record videoUrl');
+  // 28 Dec 2026 (Modesayo): the dossier player resolves across the
+  // mirror and the submitted application upload/YouTube link — a
+  // submitted Cloudinary upload with an unwritten mirror was counted
+  // by the stage yet invisible here. See introVideoVisibility.test.js.
+  assert.ok(adminSrc.includes('TeacherVideoPlayer videoUrl={selectedAppVideoUrl}'),
+    'the dossier renders the shared video player from the resolved intro video');
+  assert.ok(adminSrc.includes('resolveIntroVideoUrl(selectedApp)'),
+    'the dossier resolves mirror + submitted application video');
 });
 
 test('admin fee floor input accepts any amount (no ₦1000 minimum, no 500 step)', () => {

@@ -34,7 +34,7 @@
 // Ratings, reviews and lesson history are shown as their own facts on
 // profiles; they are NEVER grade inputs in this model.
 
-import { isPlayableIntroVideoUrl } from './avatar.js';
+import { resolveIntroVideoUrl } from './avatar.js';
 import { getApplicationProgress } from './teacherApplication.js';
 
 function hasUrl(v) {
@@ -55,15 +55,17 @@ export function hasAcademyCertification(t) {
   if (t?.academyCompleted === true) return true;
   return badgesOf(t).includes('badge-academy-grad');
 }
-// Playable intro video: the teacher's videoUrl is a real hosted URL
-// that the shared player can actually play — a recognised YouTube/
-// Vimeo embed or a direct media file. Kept for the surfaces that render
-// or describe the profile's video media. NOTE: this describes the
-// media on the profile; the APPLICATION's video stage reads the
-// YouTube link or the application's own verified upload
-// (teacherApplication.js).
+// Playable intro video: the record resolves to a real hosted URL the
+// shared player can actually play — a recognised YouTube/Vimeo embed
+// or a direct media file. Resolution reads the playable mirror AND
+// the application's submitted upload/YouTube link
+// (resolveIntroVideoUrl, avatar.js): a submitted Cloudinary upload
+// whose mirror was never written is still a playable intro video,
+// and every surface must say so (Modesayo, 28 Dec 2026). NOTE: this
+// describes playable media; the APPLICATION's video stage additionally
+// requires the upload's verified duration (teacherApplication.js).
 export function hasPlayableIntroVideo(teacher) {
-  return isPlayableIntroVideoUrl(teacher?.videoUrl);
+  return resolveIntroVideoUrl(teacher) !== '';
 }
 export function isVideoStandardMet(t) {
   if (t?.videoStandardMet === true) return true;

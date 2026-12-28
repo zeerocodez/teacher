@@ -46,7 +46,7 @@ import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
 import BrandLogo from './components/BrandLogo';
 import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from './utils/homeLevels';
-import { getTeacherAvatar } from './utils/avatar';
+import { getTeacherAvatar, resolveIntroVideoUrl } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
 import { isInternationalCountry } from './utils/dualPricing';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -3479,7 +3479,7 @@ export default function App() {
 
             {/* Video Body — shared player (YouTube/Vimeo/direct file) */}
             <div className="aspect-video w-full bg-black relative">
-              <TeacherVideoPlayer videoUrl={watchingTeacherVideo.videoUrl} teacherName={watchingTeacherVideo.name} className="h-full" />
+              <TeacherVideoPlayer videoUrl={resolveIntroVideoUrl(watchingTeacherVideo)} teacherName={watchingTeacherVideo.name} className="h-full" />
             </div>
 
             {/* Modal Footer / Bio excerpt — an excerpt, never the whole

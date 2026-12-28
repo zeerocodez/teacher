@@ -29,7 +29,7 @@ import {
   Globe,
   Link2
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherCover } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherCover, resolveIntroVideoUrl } from '../utils/avatar';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import PublicRateCard from './PublicRateCard';
 import { hasPlayableIntroVideo } from '../utils/teacherGrade';
@@ -946,7 +946,7 @@ export default function TeacherPublicProfile({
 
                 {openSections.video && (
                   <div className="pt-3 border-t border-black/5 space-y-3 animate-fade-in">
-                    <TeacherVideoPlayer videoUrl={teacher.videoUrl} teacherName={teacher.name} />
+                    <TeacherVideoPlayer videoUrl={resolveIntroVideoUrl(teacher)} teacherName={teacher.name} />
 
                     <div className="flex items-center justify-between text-[11px] font-sans text-brand-charcoal/60 px-1 pt-1">
                       <span className="flex items-center gap-1.5 text-emerald-700 font-bold">

@@ -46,7 +46,7 @@ import {
   Edit3,
   Send
 } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, resolveIntroVideoUrl } from '../utils/avatar';
 import ScrollSliderRow from './ScrollSliderRow';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
@@ -582,6 +582,12 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
     if (!selectedApp) return null;
     return computeVettingPrechecks(selectedApp, [...(applications || []), ...(platformUsers || [])]);
   }, [selectedApp, applications, platformUsers]);
+
+  // The video the dossier plays: resolved across the playable mirror
+  // and the application's submitted upload/YouTube link, so a
+  // submitted Cloudinary upload is visible here even when its mirror
+  // was never written (Modesayo, 28 Dec 2026).
+  const selectedAppVideoUrl = resolveIntroVideoUrl(selectedApp);
 
   // Automated identity verification (Dojah) — the record is written only
   // by the server-side verification service. An "exception" is any case a
@@ -1393,7 +1399,7 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
             verified: !!(app.verified || app.status === 'verified' || app.status === 'active'),
             tier,
             badges: Array.isArray(app.badges) ? app.badges : [],
-            videoUrl: app.videoUrl || '',
+            videoUrl: resolveIntroVideoUrl(app),
             avatar: getTeacherAvatar(app.avatar, app.name),
             govId: app.govId || app.govIdUrl || '',
             govIdUrl: app.govIdUrl || app.govId || '',
@@ -3962,22 +3968,27 @@ export default function AdminDashboard({ currentUser, selectedCurrency, formatCu
                         <h5 className="font-heading font-bold text-concept-deep uppercase tracking-wider text-[10px] mb-2 flex items-center gap-1">
                           <Video className="w-4 h-4 text-concept-green" /> Video Introduction Material
                         </h5>
-                        {/* State label (5 Dec 2026): the player below plays
-                            the record's videoUrl, which for pre-redesign
-                            teachers is a legacy uploaded file — while the
-                            application stage counts only the YouTube link.
-                            Say which state this record is in, so a playing
-                            video beside an outstanding stage never reads
-                            as a contradiction. */}
-                        {isYouTubeVideoUrl(selectedApp.introVideoYoutubeUrl) ? (
+                        {/* State label: the player below plays the
+                            RESOLVED intro video — the playable mirror,
+                            or the application's submitted upload/YouTube
+                            link when the mirror was never written
+                            (Modesayo, 28 Dec 2026: a submitted
+                            Cloudinary upload counted toward the stage
+                            yet showed as no video here). Say which
+                            source is playing, so a playing video beside
+                            an outstanding stage never reads as a
+                            contradiction. */}
+                        {selectedAppVideoUrl && selectedAppVideoUrl === String(selectedApp.introVideoUploadUrl || '').trim() ? (
+                          <p className="font-sans text-[10px] font-bold text-emerald-700 mb-2">Uploaded intro video — the file this application counts.</p>
+                        ) : isYouTubeVideoUrl(selectedApp.introVideoYoutubeUrl) && selectedAppVideoUrl === String(selectedApp.introVideoYoutubeUrl || '').trim() ? (
                           <p className="font-sans text-[10px] font-bold text-emerald-700 mb-2">YouTube intro video — the link this application counts.</p>
-                        ) : isYouTubeVideoUrl(selectedApp.videoUrl) ? (
-                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">YouTube video saved on the profile — the application link itself is still outstanding.</p>
-                        ) : selectedApp.videoUrl ? (
-                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">Uploaded video (legacy) — YouTube link still outstanding.</p>
+                        ) : isYouTubeVideoUrl(selectedAppVideoUrl) ? (
+                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">YouTube video saved on the profile — the application video itself is still outstanding.</p>
+                        ) : selectedAppVideoUrl ? (
+                          <p className="font-sans text-[10px] font-bold text-concept-green mb-2">Uploaded video (legacy) — application video still outstanding.</p>
                         ) : null}
-                        {selectedApp.videoUrl ? (
-                          <TeacherVideoPlayer videoUrl={selectedApp.videoUrl} teacherName={selectedApp.name} />
+                        {selectedAppVideoUrl ? (
+                          <TeacherVideoPlayer videoUrl={selectedAppVideoUrl} teacherName={selectedApp.name} />
                         ) : (
                           <div className="py-4 text-center font-sans text-concept-ink/40 text-[10px] border border-dashed border-concept-deep/20 rounded-2xl bg-concept-mist/10">
                             Candidate did not submit an intro video link.

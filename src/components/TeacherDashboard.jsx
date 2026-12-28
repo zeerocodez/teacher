@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, CheckCircle2, ChevronRight, Activity, Calendar, RefreshCw, Star, MessageSquare, Clipboard, User, Users, Award, Trophy, TrendingUp, Video, Clock, Lock, PlusCircle, FolderOpen, AlertOctagon, PenLine, MapPin, KeyRound, BookOpen } from 'lucide-react';
-import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, validateIntroVideoUrl } from '../utils/avatar';
+import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, validateIntroVideoUrl, resolveIntroVideoUrl } from '../utils/avatar';
 import { sessionZoneAbbr } from '../utils/timezone';
 import { expireSessionIfRejected } from '../utils/sessionExpiry';
 import { getDashboardTab, saveDashboardTab } from '../utils/continuity';
@@ -391,7 +391,12 @@ export default function TeacherDashboard({
           setSelectedGradeLevels(sanitizeGradeLevels(data.teacher.gradeLevels) ?? []);
           setSelectedLanguages(data.teacher.languages || []);
           setAvatar(data.teacher.avatar || '');
-          setVideoUrl(data.teacher.videoUrl || '');
+          // Resolve across mirror + submitted application video: a
+          // Cloudinary upload whose mirror was never written must
+          // still show here as the active video with its preview —
+          // and the next profile save then heals the mirror
+          // (Modesayo, 28 Dec 2026).
+          setVideoUrl(resolveIntroVideoUrl(data.teacher));
           setCurrency(data.teacher.currency || 'NGN');
           setTimezone(data.teacher.timezone || 'Africa/Lagos');
           setClassroomLink(data.teacher.classroomLink || '');

@@ -207,6 +207,31 @@ export function isPlayableIntroVideoUrl(videoUrl) {
   return validateIntroVideoUrl(videoUrl).ok;
 }
 
+// The ONE intro-video URL every surface plays (Modesayo, 28 Dec 2026:
+// a tutor submitted a Cloudinary upload, the application stage counted
+// it, yet admin/profile showed no video). A record carries the video
+// in up to three fields — the playable mirror `videoUrl`, the
+// application's uploaded file `introVideoUploadUrl`, and its YouTube
+// link `introVideoYoutubeUrl` — and the mirror is NOT always written:
+// an upload saved by application autosave, or a profile save that
+// blanked the mirror, leaves `videoUrl` empty while the submitted
+// video sits in the application fields. Surfaces that read only
+// `videoUrl` therefore hid a submitted, playable video. Resolve in
+// mirror-first order so a record whose mirror already plays is
+// unchanged, and fall back to the submitted application video —
+// upload first, then the YouTube link — whenever the mirror is
+// missing or unplayable. Returns '' when the record holds no
+// playable intro video at all.
+export function resolveIntroVideoUrl(teacher) {
+  const t = teacher || {};
+  for (const candidate of [t.videoUrl, t.introVideoUploadUrl, t.introVideoYoutubeUrl]) {
+    if (typeof candidate === 'string' && candidate.trim() && isPlayableIntroVideoUrl(candidate)) {
+      return candidate.trim();
+    }
+  }
+  return '';
+}
+
 /**
  * Checks whether a stored cover image is the teacher's own uploaded media
  * (not a stock/placeholder URL seeded or pasted onto the record).
@@ -236,7 +261,7 @@ export function isRealTeacherCover(coverImage) {
  */
 export function getTeacherCardCover(teacher) {
   const t = teacher || {};
-  const playable = getPlayableVideoSource(t.videoUrl);
+  const playable = getPlayableVideoSource(resolveIntroVideoUrl(t));
   if (playable) {
     if (playable.kind === 'file') {
       // '#t=0.1' nudges browsers to paint the first frame as the cover.

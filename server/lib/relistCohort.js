@@ -35,7 +35,7 @@
 // stray flag on any other record does nothing.
 
 import { getApplicationProgress, isRegistrationComplete, isYouTubeVideoUrl, hasValidIntroVideoUpload } from '../../src/utils/teacherApplication.js';
-import { isRealTeacherAvatar, isPlayableIntroVideoUrl } from '../../src/utils/avatar.js';
+import { isRealTeacherAvatar, resolveIntroVideoUrl } from '../../src/utils/avatar.js';
 
 export const RELIST_COHORT = [
   { uid: '01FgVp2ka9S8Kx556FWToI0Jcv23', username: 'teachermckendra', name: 'Mckendra Asuquo' },
@@ -138,7 +138,7 @@ export function teacherDataGaps(teacher) {
     hasPhoto: isRealTeacherAvatar(t.avatar || t.photoURL || t.photo),
     hasYouTubeIntro: isYouTubeVideoUrl(t.introVideoYoutubeUrl),
     hasUploadedIntro: hasValidIntroVideoUpload(t),
-    hasPlayableVideo: isPlayableIntroVideoUrl(t.videoUrl),
+    hasPlayableVideo: resolveIntroVideoUrl(t) !== '',
     hasRate: Number(t.rate) > 0,
     subjectsCount: Array.isArray(t.subjects) ? t.subjects.length : 0,
     location: t.location || null,

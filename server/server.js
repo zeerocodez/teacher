@@ -77,6 +77,7 @@ import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, buildMentorsMe
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
+import { resolveIntroVideoUrl } from '../src/utils/avatar.js';
 import { isRegistrationComplete, getApplicationProgress, applicationStageBooleans, validateYouTubeIntroUrl, validateIntroVideoUpload, sanitizeIntroVideoUploadDuration, sanitizeExamBodies, sanitizeSubjectQualifications, sanitizeInterviewAnswer, sanitizeTutorQuestionAnswers, sanitizeQualificationText } from '../src/utils/teacherApplication.js';
 import { planUnfeatureAll, executeUnfeatureAll } from './lib/unfeatureTeachers.js';
 import { isPubliclyListable, isOwnerTestTeacher, planRelistCohort, executeRelistCohort } from './lib/relistCohort.js';
@@ -1878,6 +1879,18 @@ function sanitizePublicTeacher(t, extra = {}) {
   // Decoded here, every public payload (directory, profile, showcase)
   // serves the real, playable URL (see decodeVideoUrl above).
   if (typeof result.videoUrl === 'string') result.videoUrl = decodeVideoUrl(result.videoUrl);
+  // Submitted-but-invisible repair (Modesayo, 28 Dec 2026): the
+  // playable mirror `videoUrl` is not always written — an upload saved
+  // by application autosave leaves it empty while the submitted
+  // Cloudinary file sits in `introVideoUploadUrl`, counted by the
+  // application stage yet invisible on the profile. Derive the served
+  // videoUrl across mirror + submitted application video (the shared
+  // resolver), so existing records heal on read with no migration.
+  result.videoUrl = resolveIntroVideoUrl({
+    videoUrl: result.videoUrl,
+    introVideoUploadUrl: decodeVideoUrl(result.introVideoUploadUrl),
+    introVideoYoutubeUrl: decodeVideoUrl(result.introVideoYoutubeUrl),
+  });
   return result;
 }
 
@@ -3461,7 +3474,11 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
     interviewAnswer: sanitizeInterviewAnswer(interviewAnswer) ?? teacher.interviewAnswer,
     tutorQuestionAnswers: sanitizeTutorQuestionAnswers(tutorQuestionAnswers) ?? (teacher.tutorQuestionAnswers || {}),
     introVideoYoutubeUrl: profileYouTubeUrl || teacher.introVideoYoutubeUrl || "",
-    videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl !== undefined ? decodeVideoUrl(videoUrl) : teacher.videoUrl),
+    // A blank profile video field never wipes a submitted application
+    // video: the dashboard always sends the field, and a teacher whose
+    // mirror was empty would otherwise re-blank it on every save,
+    // keeping their submitted upload invisible (Modesayo, 28 Dec 2026).
+    videoUrl: profileYouTubeUrl ? decodeVideoUrl(profileYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : resolveIntroVideoUrl(teacher)),
     classroomLink: classroomLink !== undefined ? classroomLink : teacher.classroomLink,
     recordingTool: recordingTool !== undefined ? recordingTool : teacher.recordingTool,
     availability: availability !== undefined ? (cleanAvailability(availability) ?? teacher.availability) : teacher.availability,
@@ -3793,7 +3810,12 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     introVideoYoutubeUrl: submittedYouTubeUrl || (teacher.introVideoYoutubeUrl || ""),
     introVideoUploadUrl: resolvedUploadUrl,
     introVideoUploadDurationSeconds: resolvedUploadDuration,
-    videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : "")),
+    // Mirror fallback (Modesayo, 28 Dec 2026): a re-submit of the
+    // already-stored upload (uploadIsNew false — e.g. autosave saved
+    // it first) with no client mirror value used to store videoUrl ''
+    // beside a counted, submitted video, hiding it from admin and
+    // parents. The stored application video now mirrors itself.
+    videoUrl: uploadIsNew ? decodeVideoUrl(resolvedUploadUrl) : (submittedYouTubeUrl ? decodeVideoUrl(submittedYouTubeUrl) : (videoUrl ? decodeVideoUrl(videoUrl) : resolveIntroVideoUrl({ introVideoUploadUrl: resolvedUploadUrl, introVideoYoutubeUrl: teacher.introVideoYoutubeUrl }))),
     avatar: avatar || teacher.avatar,
     // Onboarding documents persist (Emmanuel, 4 Dec 2026): a submitted
     // URL replaces the saved document; a blank/absent field KEEPS the
@@ -4753,7 +4775,14 @@ app.get(['/api/admin/applications', '/api/admin/teachers'], authenticateToken, r
         govId: t.govId || t.govIdUrl || '',
         degree: t.degree || t.degreeUrl || '',
         cvUrl: t.cvUrl || '',
-        videoUrl: decodeVideoUrl(t.videoUrl || ''),
+        // Resolved across mirror + submitted application video, so the
+        // vetting dossier plays a submitted upload even when its mirror
+        // was never written (Modesayo, 28 Dec 2026).
+        videoUrl: resolveIntroVideoUrl({
+          videoUrl: decodeVideoUrl(t.videoUrl || ''),
+          introVideoUploadUrl: decodeVideoUrl(t.introVideoUploadUrl),
+          introVideoYoutubeUrl: decodeVideoUrl(t.introVideoYoutubeUrl),
+        }),
         slaHoursElapsed: hoursElapsed,
         submittedTime: `${hoursElapsed}h ago`
         // NOTE: geminiBioScore / idMatch / duplicateCheck were removed —
@@ -5832,7 +5861,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
     // decode it here too, so a legacy-encoded bio shows (and re-saves)
     // as the real characters instead of re-storing the entities.
     // The intro-video URL gets the same treatment for the same reason.
-    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: decodeVideoUrl(teacher.videoUrl), bankAccount: bankAccountView(teacher), applicationStages: applicationStageBooleans(teacher), registrationComplete: isRegistrationComplete(teacher) },
+    teacher: { ...teacherForClient, bio: decodeBioEntities(teacher.bio), videoUrl: resolveIntroVideoUrl({ videoUrl: decodeVideoUrl(teacher.videoUrl), introVideoUploadUrl: decodeVideoUrl(teacher.introVideoUploadUrl), introVideoYoutubeUrl: decodeVideoUrl(teacher.introVideoYoutubeUrl) }), bankAccount: bankAccountView(teacher), applicationStages: applicationStageBooleans(teacher), registrationComplete: isRegistrationComplete(teacher) },
     walletBalance: wallet.balance,
     escrowBalance,
     escrowCount,
