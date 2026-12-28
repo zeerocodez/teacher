@@ -20,6 +20,7 @@ import {
   upsertLessonItem,
   validateLessonDraft,
 } from '../utils/lessonTools';
+import { templateLessonDraft } from '../utils/dngGaps';
 
 // Teacher Lesson Tools (28 Dec 2026): lesson plans, lesson notes and a
 // stationary whiteboard, modelled on the DNG teacher tools.
@@ -57,7 +58,7 @@ function downloadBlob(blob, filename) {
 }
 
 export default function TeacherLessonTools({ teacherId, subjects = [] }) {
-  const [mode, setMode] = useState('plans'); // 'plans' | 'whiteboard'
+  const [mode, setMode] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#lesson-tools-whiteboard' ? 'whiteboard' : 'plans'));
   const [initial] = useState(() => loadLessonTools(teacherId));
   const [items, setItems] = useState(initial.items);
   const [draft, setDraft] = useState(initial.draft || emptyLessonDraft('plan'));
@@ -183,6 +184,28 @@ export default function TeacherLessonTools({ teacherId, subjects = [] }) {
       new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
       'eduvistar-lesson-plans-and-notes.json',
     );
+  };
+
+  const [drafting, setDrafting] = useState(false);
+  const handleAiDraft = async () => {
+    setDrafting(true);
+    const topic = draft.title || draft.subject || 'today’s topic';
+    try {
+      const token = localStorage.getItem('eduvista_token');
+      const res = await fetch('/api/teachers/lesson-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ subject: draft.subject, topic, level: draft.classLevel, kind: draft.kind }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.draft) throw new Error('draft unavailable');
+      setDraft((d) => ({ ...d, ...data.draft, kind: d.kind, id: d.id }));
+      setNotice(data.message || 'Draft loaded — review and edit before saving.');
+    } catch {
+      const fb = templateLessonDraft({ subject: draft.subject, topic, level: draft.classLevel, kind: draft.kind });
+      setDraft((d) => ({ ...d, ...fb.draft, kind: d.kind, id: d.id }));
+      setNotice('AI lesson help could not be reached — template draft loaded instead. Not AI-generated; edit before saving.');
+    } finally { setDrafting(false); }
   };
 
   const visible = filterLessonItems(items, { kind: kindFilter, query });
@@ -353,6 +376,9 @@ export default function TeacherLessonTools({ teacherId, subjects = [] }) {
                   ))}
                 </div>
 
+                <button type="button" disabled={drafting} onClick={handleAiDraft} className="min-h-[44px] px-4 rounded-full bg-concept-deep text-white font-heading font-bold text-[11px] uppercase tracking-wider disabled:opacity-50">
+                  {drafting ? 'Drafting…' : '✨ AI draft from title/subject'}
+                </button>
                 <div>
                   <label htmlFor="lesson-tool-title" className={labelClass}>Title *</label>
                   <input

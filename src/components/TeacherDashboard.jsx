@@ -42,6 +42,7 @@ import { nairaInputToMinor } from '../utils/moneyInput';
 import { goToSection } from '../utils/deepLink';
 import { parentDisplayName } from '../utils/parentName';
 import { useDashboardPolling } from '../utils/useDashboardPolling';
+import { communicationBookSummary, classroomRoom, nextClassroomSession, bioQualityTips, onboardingQuality } from '../utils/dngGaps';
 
 export default function TeacherDashboard({
   currentUser,
@@ -203,6 +204,18 @@ export default function TeacherDashboard({
   const [activeReportStudent, setActiveReportStudent] = useState(null);
   const [aiReportContent, setAiReportContent] = useState('');
   const [aiReportLoading, setAiReportLoading] = useState(false);
+  const [bioHelp, setBioHelp] = useState('');
+  const [bioHelping, setBioHelping] = useState(false);
+  const handleBioHelp = async () => {
+    setBioHelping(true); setBioHelp('');
+    try {
+      const res = await fetch(`${API_BASE}/teachers/optimize-bio`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ bio }) });
+      const data = await res.json().catch(() => ({}));
+      if (data.aiAvailable && data.optimized && data.optimized !== bio) { setBio(data.optimized); setBioHelp(data.message || 'AI suggestion loaded — review before saving.'); }
+      else setBioHelp(data.message || 'AI bio help is unavailable, so your bio is unchanged. Use the quality tips below.');
+    } catch { setBioHelp('AI bio help could not be reached, so your bio is unchanged. Use the quality tips below.'); }
+    finally { setBioHelping(false); }
+  };
 
   // Payout states. The destination is no longer typed per request
   // (Build 4): payouts go to the Paystack-verified bank account on file,
@@ -1471,6 +1484,38 @@ export default function TeacherDashboard({
               }}
               ariaLabel="Teacher overview at a glance"
             />
+            {(() => {
+              const comm = communicationBookSummary(activeSessions, []);
+              const next = nextClassroomSession(activeSessions);
+              const room = next ? classroomRoom(next, teacherProfile || {}) : null;
+              const quality = onboardingQuality({ ...(teacherProfile || {}), bio, subjects: selectedSubjects, gradeLevels: selectedGradeLevels, availability: availabilityGrid, classroomLink, avatar, videoUrl });
+              return (
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="bg-concept-deep text-white rounded-[2rem] p-5 shadow-sm">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-white/60">Classroom room</span>
+                    <h3 className="font-heading font-bold text-base mt-1">{next ? `${next.subject || 'Lesson'} with ${next.studentName || 'your learner'}` : 'No upcoming lesson'}</h3>
+                    <p className="font-sans text-xs text-white/70 mt-1">{room ? room.label : 'Booked lessons appear here with a one-tap room and whiteboard.'}</p>
+                    <div className="flex flex-wrap gap-2 mt-4">
+                      {room?.hasJoinUrl && <a href={room.joinUrl} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center px-4 rounded-full bg-white text-concept-deep font-heading font-bold text-[11px] uppercase tracking-wider">Start classroom room</a>}
+                      <button type="button" onClick={() => { window.location.hash = 'lesson-tools-whiteboard'; setActiveTab('lesson-tools'); }} className="min-h-[44px] px-4 rounded-full border border-white/40 font-heading font-bold text-[11px] uppercase tracking-wider">Open whiteboard</button>
+                    </div>
+                  </div>
+                  <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-5 shadow-sm">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-concept-ink/50">Communication Book</span>
+                    <h3 className="font-heading font-bold text-base text-concept-deep mt-1">{comm.noteCount} parent note{comm.noteCount === 1 ? '' : 's'} · {comm.homeworkCount} homework</h3>
+                    <p className="font-sans text-xs text-concept-ink/65 mt-1">{comm.pendingCount ? `${comm.pendingCount} delivered lesson(s) still need a note/report for parents.` : 'Every delivered lesson has its parent note. Well done.'}</p>
+                    {comm.latest && <p className="font-sans text-xs text-concept-ink/60 mt-2 line-clamp-2">Latest: “{comm.latest.classSummary}”</p>}
+                  </div>
+                  <div className="bg-white border border-concept-deep/10 rounded-[2rem] p-5 shadow-sm">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-concept-ink/50">Profile quality</span>
+                    <h3 className="font-heading font-bold text-base text-concept-deep mt-1">{quality.percent}% ready</h3>
+                    <div className="h-2 rounded-full bg-concept-green/10 mt-2 overflow-hidden"><div className="h-full bg-concept-green" style={{ width: `${quality.percent}%` }} /></div>
+                    <p className="font-sans text-xs text-concept-ink/65 mt-2">{quality.next ? `Next: ${quality.next.label}.` : 'Profile complete — keep availability current.'}</p>
+                    <button type="button" onClick={() => setActiveTab('profile')} className="mt-3 min-h-[44px] px-4 rounded-full bg-concept-green text-white font-heading font-bold text-[11px] uppercase tracking-wider">Improve profile</button>
+                  </div>
+                </div>
+              );
+            })()}
             {/* Lesson-report nudge (Communication Book, spec 7 Dec 2026):
                 ended/completed lessons still missing their structured
                 report, while the edit window is open. Parents read the
@@ -2748,6 +2793,13 @@ export default function TeacherDashboard({
                   </div>
                   {!isBioWithinMax(bio) && (
                     <p className="font-sans text-[11px] text-concept-green mt-1">{bioTooLongMessage(bio)}</p>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button type="button" disabled={bioHelping || !bio.trim()} onClick={handleBioHelp} className="min-h-[44px] px-4 rounded-full bg-concept-deep text-white font-heading font-bold text-[11px] uppercase tracking-wider disabled:opacity-50">{bioHelping ? 'Checking…' : '✨ AI bio help'}</button>
+                    {bioHelp && <span className="font-sans text-[11px] text-concept-ink/70">{bioHelp}</span>}
+                  </div>
+                  {bioQualityTips(bio, { subjects: selectedSubjects, yearsExperience }).length > 0 && (
+                    <ul className="mt-2 space-y-1">{bioQualityTips(bio, { subjects: selectedSubjects, yearsExperience }).map(t => <li key={t} className="font-sans text-[11px] text-concept-ink/60">• {t}</li>)}</ul>
                   )}
                 </div>
 

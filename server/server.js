@@ -29,6 +29,7 @@ import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
+import { templateLessonDraft, communicationBookSummary } from '../src/utils/dngGaps.js';
 import { isLessonDelivered, isLessonReportLocked, validateLessonReportInput, buildLessonReport, LESSON_REPORT_REQUIRED_FIELDS } from './lib/lessonReport.js';
 import { maybeRunWeeklyDigests } from './lib/parentDigest.js';
 import { maybeRunDocReminders, runDocReminders } from './lib/docReminders.js';
@@ -3235,45 +3236,56 @@ app.get('/api/teachers/:uid', (req, res) => {
   }));
 });
 
-// POST optimize bio using Gemini AI
+// POST optimize bio using Gemini AI — graceful (DNG gap): no key,
+// timeout, empty or failed AI returns the bio UNCHANGED with
+// aiAvailable:false, never a 500 and never re-badged as AI.
 app.post('/api/teachers/optimize-bio', authenticateToken, aiRateLimiter, requireRole(['Teacher']), async (req, res) => {
-  const { bio } = req.body;
-  if (!bio) {
-    return res.status(400).json({ error: "Bio content is required." });
-  }
-
+  const bio = typeof req.body?.bio === 'string' ? req.body.bio.slice(0, 4000) : '';
+  if (!bio.trim()) return res.status(400).json({ error: "Bio content is required." });
+  const unchanged = (message) => res.json({ optimized: bio, aiAvailable: false, message });
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    // Honest no-key path: return the teacher's bio UNCHANGED and say plainly
-    // that AI optimization is unavailable. Never re-badge the teacher's own
-    // words as AI-optimized or invent strengths they never wrote.
-    return res.json({
-      optimized: bio,
-      aiAvailable: false,
-      message: "AI bio optimization is currently unavailable, so your bio is unchanged."
-    });
-  }
-
+  if (!apiKey) return unchanged("AI bio help is currently unavailable, so your bio is unchanged. Use the quality tips below it.");
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent`;
-    const response = await fetch(url, {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: `You are an expert profile copywriter for a premium teacher marketplace. Revise and optimize the following teacher bio to sound highly professional, engaging, and trust-building for parents. Keep it under 150 words.\n\nOriginal Bio:\n${bio}`
-          }]
-        }]
-      })
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({ contents: [{ parts: [{ text: `Revise this teacher bio for parents. Keep every fact, invent nothing, under 150 words.\n\n${bio}` }] }] })
     });
-
+    if (!response.ok) return unchanged("AI bio help could not be reached, so your bio is unchanged.");
     const data = await response.json();
-    const optimized = data.candidates?.[0]?.content?.parts?.[0]?.text || bio;
-    res.json({ optimized });
+    const optimized = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!optimized) return unchanged("AI bio help returned nothing, so your bio is unchanged.");
+    return res.json({ optimized, aiAvailable: true, message: "AI suggestion — review it before saving." });
   } catch (err) {
-    console.error("Gemini bio optimization error:", err);
-    res.status(500).json({ error: "Failed to optimize bio with AI." });
+    console.error("Gemini bio optimization error:", err?.message || err);
+    return unchanged("AI bio help could not be reached, so your bio is unchanged.");
+  }
+});
+
+// POST lesson plan/note draft — AI when configured, honest template
+// otherwise. Never saved server-side; teacher edits before saving.
+app.post('/api/teachers/lesson-draft', authenticateToken, aiRateLimiter, requireRole(['Teacher']), async (req, res) => {
+  const { subject, topic, level, kind } = req.body || {};
+  const fallback = templateLessonDraft({ subject, topic, level, kind: kind === 'note' ? 'note' : 'plan' });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.json({ ...fallback, message: "AI lesson help is unavailable — here is a template draft to edit. Not AI-generated." });
+  try {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ contents: [{ parts: [{ text: `Write a concise ${kind === 'note' ? 'lesson note' : 'lesson plan'} as JSON with keys title, objectives, activities, assessment, notes. Subject: ${String(subject||'').slice(0,80)} Topic: ${String(topic||'').slice(0,120)} Level: ${String(level||'').slice(0,60)}. JSON only.` }] }] })
+    });
+    if (!response.ok) throw new Error(`ai ${response.status}`);
+    const data = await response.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const parsed = JSON.parse(text.replace(/^```json\s*|```$/g, '').trim());
+    if (!parsed.title || !parsed.objectives) throw new Error('ai shape');
+    return res.json({ aiAvailable: true, source: 'ai', draft: { ...fallback.draft, ...parsed, subject: fallback.draft.subject, classLevel: fallback.draft.classLevel }, message: "AI draft — review and edit before saving." });
+  } catch (err) {
+    console.error("Lesson draft AI error:", err?.message || err);
+    return res.json({ ...fallback, message: "AI lesson help could not be reached — here is a template draft to edit. Not AI-generated." });
   }
 });
 
@@ -5708,8 +5720,14 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
 app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const { uid } = req.params;
 
-  // Authorization check: User must be Admin or the Teacher themselves
-  if (req.user.role !== 'Admin' && req.user.uid !== uid) {
+  // Authorization: Admin or the teacher themselves — canonicalised,
+  // so the same person in a different uid form (Firebase vs local
+  // record) is not stranded on "could not check your application".
+  const selfRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
+  const selfUid = selfRecord ? canonicalUid(selfRecord) : req.user.uid;
+  const targetRecord = resolveUserRecord(db, { uid });
+  const targetUid = targetRecord ? canonicalUid(targetRecord) : uid;
+  if (req.user.role !== 'Admin' && selfUid !== targetUid && req.user.uid !== uid) {
     return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
   }
 
@@ -5722,7 +5740,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const blind = await refreshDashboardCollections(['teachers', 'users', 'sessions', 'assignments', 'wallets', 'transactions', 'payout_requests', 'platform_config']);
   if (blind.length) return respondDataUnavailable(res, blind, 'The teacher dashboard');
 
-  let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
+  let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid || t.uid === targetUid || t.id === targetUid);
   if (!teacher) {
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
     if (user && (hasCapability(user, 'Teacher') || hasCapability(req.user, 'Teacher'))) {
@@ -5747,7 +5765,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
     }
   }
 
-  const teacherSessions = db.find('sessions', s => s.teacherId === uid);
+  const teacherSessions = db.find('sessions', s => s.teacherId === uid || s.teacherId === targetUid);
   // Assignments by teacherId; the teacherName match survives only for
   // legacy records that carry no teacherId at all (Phase 6, 5 Dec
   // 2026) — a same-named colleague's stamped assignments are not
@@ -12393,7 +12411,9 @@ app.get('/api/communication-books', authenticateToken, async (req, res) => {
     }
 
     entries.sort((a, b) => new Date(b.createdAt || b.submittedAt || 0) - new Date(a.createdAt || a.submittedAt || 0));
-    res.json({ success: true, entries });
+    const mySessions = db.find('sessions', x => x.parentId === userUid || x.teacherId === userUid || req.user.role === 'Admin');
+    const summary = communicationBookSummary(mySessions, entries);
+    res.json({ success: true, entries, summary: { noteCount: summary.noteCount, homeworkCount: summary.homeworkCount, pendingCount: summary.pendingCount } });
   } catch (err) {
     console.error("Failed to fetch communication books:", err);
     res.status(500).json({ error: "Failed to fetch communication book records." });

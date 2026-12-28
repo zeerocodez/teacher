@@ -57,6 +57,7 @@ import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsA
 import { ALL_SUBJECTS, SUBJECT_GROUPS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
 import { isRegistrationComplete } from './utils/teacherApplication';
+import { isTransientGateStatus, gateStatusFromPayload } from './utils/dngGaps';
 
 
 const BookingModal = lazyWithRecovery(() => import('./components/BookingModal'));
@@ -642,20 +643,34 @@ export default function App() {
     && currentView === 'dashboard';
 
   const checkTeacherGate = async (uid) => {
-    try {
-      const res = await fetch(`${API_BASE}/teachers/dashboard/${uid}`, { headers: getAuthHeaders() });
-      if (res.status === 404) {
-        // No teacher record yet — application not started, so incomplete.
-        setTeacherGate({ uid, status: 'incomplete' });
+    // DNG-gap fix: a transient 5xx/429/network blip used to strand a
+    // complete teacher on "We could not check your application".
+    // Retry transient failures (3 attempts, short backoff); auth
+    // failures are not retried. Server registrationComplete wins.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const res = await fetch(`${API_BASE}/teachers/dashboard/${uid}`, { headers: getAuthHeaders() });
+        if (res.status === 404) { setTeacherGate({ uid, status: 'incomplete' }); return; }
+        if (!res.ok) {
+          if (isTransientGateStatus(res.status) && attempt < 2) {
+            await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+            continue;
+          }
+          throw new Error(`gate check ${res.status}`);
+        }
+        const data = await res.json();
+        const verdict = gateStatusFromPayload(data)
+          || (isRegistrationComplete(data.teacher) ? 'complete' : 'incomplete');
+        setTeacherGate({ uid, status: verdict });
+        return;
+      } catch (err) {
+        if (attempt < 2 && !/gate check 40[13]/.test(String(err?.message || ''))) {
+          await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+          continue;
+        }
+        setTeacherGate(prev => (prev && prev.uid === uid && prev.status !== 'checking' && prev.status !== 'error' ? prev : { uid, status: 'error' }));
         return;
       }
-      if (!res.ok) throw new Error(`gate check ${res.status}`);
-      const data = await res.json();
-      setTeacherGate({ uid, status: isRegistrationComplete(data.teacher) ? 'complete' : 'incomplete' });
-    } catch {
-      // Fail closed but never a dead end: the error panel offers retry,
-      // home and sign-out. A cached verdict for this uid stands.
-      setTeacherGate(prev => (prev && prev.uid === uid && prev.status !== 'checking' ? prev : { uid, status: 'error' }));
     }
   };
 
@@ -2381,6 +2396,7 @@ export default function App() {
                         <p className="font-sans text-sm text-concept-ink/70 mb-6">Your teacher dashboard opens once your application is complete. Check your connection and try again — your saved progress is safe.</p>
                         <div className="flex flex-wrap justify-center gap-3">
                           <button type="button" onClick={() => { setTeacherGate({ uid: currentUser.uid, status: 'checking' }); checkTeacherGate(currentUser.uid); }} className="min-h-[48px] px-6 rounded-full bg-[#104760] text-white font-sans font-bold text-sm cursor-pointer">Try again</button>
+                          <button type="button" onClick={() => setTeacherGate({ uid: currentUser.uid, status: 'incomplete' })} className="min-h-[48px] px-6 rounded-full bg-[#EEF4F8] text-concept-deep font-sans font-bold text-sm cursor-pointer">Continue to my application</button>
                           <button type="button" onClick={() => setCurrentView('home')} className="min-h-[48px] px-6 rounded-full bg-[#EEF4F8] text-concept-deep font-sans font-bold text-sm cursor-pointer">Back to Home</button>
                         </div>
                       </div>

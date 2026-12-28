@@ -21,6 +21,7 @@ import { INTERVIEW_QUESTION, INTRO_VIDEO_BRIEF, EXAM_BODIES, APPLICATION_LANGUAG
 import { TOTAL_APPLICATION_STEPS, getApplicationStepGating, isStepReachable, lockedStepReason } from '../utils/applicationSteps';
 import TeacherVideoPlayer from './TeacherVideoPlayer';
 import { isNonNigerianCountry } from '../utils/teacherCountries';
+import { onboardingQuality } from '../utils/dngGaps';
 
 // ── The application (Emmanuel, 5 Dec 2026 — the Tuteria-type process) ───────
 // Seven sections in three stages, mirroring Tuteria's tutor application:
@@ -507,6 +508,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     videoStandardDeclared,
   };
   const formProgress = getApplicationProgress(formRecord);
+  const quality = onboardingQuality({ avatar, bio, subjects: selectedSubjects, gradeLevels: selectedGradeLevels, availability, rate: Math.round((Number(rate)||0)*100), introVideoYoutubeUrl, introVideoUploadUrl, yearsExperience, qualification, classroomLink });
   const stepGating = getApplicationStepGating(formRecord);
 
   // Server autosave + funnel instrumentation (22 Dec 2026): debounced
@@ -963,6 +965,11 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           <p className="font-heading font-bold text-sm text-concept-deep">7 steps, about 10 minutes — do them in any order.</p>
           <p className="font-sans text-xs text-concept-ink/70 mt-1">You will need a clear photo, your qualification, and a 1–2 minute intro video. Your progress saves to your account as you go — use “Save &amp; continue later” anytime and finish when ready. You only appear publicly after every step is complete and approved.</p>
           {autosaveState && <p className="font-sans text-[11px] text-concept-ink/60 mt-2" aria-live="polite">{autosaveState}</p>}
+          <div className="mt-3">
+            <div className="flex items-center justify-between font-sans text-[11px] font-bold text-concept-deep"><span>Profile quality</span><span>{quality.percent}%</span></div>
+            <div className="w-full bg-white rounded-full h-2 overflow-hidden mt-1"><div className="bg-[#DC6733] h-2 rounded-full transition-all" style={{ width: `${quality.percent}%` }} /></div>
+            <p className="font-sans text-[11px] text-concept-ink/65 mt-1">{quality.next ? `Next quality win: ${quality.next.label}.` : 'Profile quality complete — strong first impression for parents.'}</p>
+          </div>
           {stepGating.incompleteSteps?.length === 1 && (
             <p className="font-sans text-xs font-bold text-concept-deep mt-2">Only your {stepGating.steps[stepGating.incompleteSteps[0] - 1].label} step is left.</p>
           )}
