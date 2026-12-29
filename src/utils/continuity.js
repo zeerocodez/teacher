@@ -342,3 +342,41 @@ export function draftWantsAutoresume(draft) {
   if (typeof draft.savedAt !== 'number') return false;
   return Date.now() - draft.savedAt <= AUTORESUME_TTL_MS;
 }
+
+// ------------------------------------------------------------------
+// Onboarding recovery across session expiry (Glory Bassey, 29 Dec
+// 2026): expireSession() wipes continuity, which used to destroy the
+// tutor application draft the expiry message promised was "kept on
+// this device". The draft is stashed separately, stamped with its
+// owner's uid, and only ever handed back to that same account after
+// sign-in. A different account signing in deletes it unread.
+// ------------------------------------------------------------------
+export const ONBOARDING_RECOVERY_KEY = 'eduvista_onboarding_recovery_v1';
+
+export function stashOnboardingRecovery() {
+  const store = storage();
+  if (!store) return false;
+  const ownerUid = currentSessionUid();
+  const draft = getFlowDraft('onboarding');
+  if (!ownerUid || !draft) return false;
+  try {
+    store.setItem(ONBOARDING_RECOVERY_KEY, JSON.stringify({ ownerUid, draft, savedAt: Date.now() }));
+    return true;
+  } catch { return false; }
+}
+
+export function takeOnboardingRecovery(ownerUid) {
+  const store = storage();
+  if (!store || !ownerUid) return null;
+  let raw;
+  try { raw = store.getItem(ONBOARDING_RECOVERY_KEY); } catch { return null; }
+  if (!raw) return null;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  // Consumed or discarded either way: never serve it twice, never
+  // serve it to a different account, never serve it stale.
+  try { store.removeItem(ONBOARDING_RECOVERY_KEY); } catch { /* ignore */ }
+  if (!parsed || parsed.ownerUid !== ownerUid) return null;
+  if (!Number.isFinite(parsed.savedAt) || Date.now() - parsed.savedAt > FLOW_TTL_MS) return null;
+  return parsed.draft && typeof parsed.draft === 'object' ? parsed.draft : null;
+}

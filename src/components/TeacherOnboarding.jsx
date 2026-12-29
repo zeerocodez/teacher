@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft } from '../utils/continuity';
+import { getFlowDraft, saveFlowDraft, patchFlowDraft, clearFlowDraft, takeOnboardingRecovery } from '../utils/continuity';
+import { expireSession, isSessionRejectedResponse } from '../utils/sessionExpiry';
+import { auth } from '../firebase';
 import { ArrowRight, ArrowLeft, CheckCircle, ShieldCheck, GraduationCap, Lock } from 'lucide-react';
 import TutorAgreementModal from './TutorAgreementModal';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar } from '../utils/avatar';
@@ -71,7 +73,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // after — and wins over — the persisted-record prefill below. The
   // agreement checkbox is deliberately NOT part of the draft: the
   // Tutor Agreement attestation is re-ticked every session.
-  const [draft] = useState(() => getFlowDraft('onboarding'));
+  const [draft] = useState(() => getFlowDraft('onboarding') || takeOnboardingRecovery(currentUser?.uid));
   const draftRef = useRef(draft);
   // Draft overlay rule (see draftStrValue in onboardingPrefill.js): a
   // draft field wins only when it carries something — a blank draft
@@ -330,6 +332,23 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     };
   };
 
+  // Firebase ID tokens live one hour; a long application session
+  // outlives the stored copy. Force-refresh from the live Firebase
+  // session (same account only) before declaring the session dead.
+  const refreshFirebaseToken = async () => {
+    try {
+      const fbUser = auth?.currentUser;
+      if (!fbUser) return false;
+      const myEmail = String(currentUser?.email || '').trim().toLowerCase();
+      const fbEmail = String(fbUser.email || '').trim().toLowerCase();
+      if (myEmail && fbEmail && myEmail !== fbEmail) return false;
+      const fresh = await fbUser.getIdToken(true);
+      if (!fresh) return false;
+      localStorage.setItem('eduvista_token', fresh);
+      return true;
+    } catch { return false; }
+  };
+
   // Re-apply the continuity draft over a record prefill: the draft
   // holds edits the teacher made but never submitted, which are
   // strictly newer than anything the record can hold.
@@ -453,7 +472,17 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           return;
         }
         if (res.status === 401 || res.status === 403) {
-          setRecordLoadError('session');
+          const body = await res.json().catch(() => ({}));
+          if (isSessionRejectedResponse(res.status, body)) {
+            // One silent token refresh + retry; only a still-dead
+            // session clears the stale login and opens sign-in,
+            // with the application draft preserved for resume.
+            if (attempt === 0 && await refreshFirebaseToken()) continue;
+            setRecordLoadError('session');
+            expireSession();
+            return;
+          }
+          setRecordLoadError(true);
           return;
         }
         if (![408, 429, 500, 502, 503, 504].includes(res.status) || attempt === 2) {
@@ -854,13 +883,20 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       bankDetails: bankFormState.status === 'verified' ? bankFormState.details : undefined
     }, persistedRecord);
 
+    const postOnboard = () => fetch(`${API_BASE}/teachers/onboard`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
+    });
     try {
-      const response = await fetch(`${API_BASE}/teachers/onboard`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
-      });
+      let response = await postOnboard();
+      if (response.status === 401 || response.status === 403) {
+        const peek = await response.clone().json().catch(() => ({}));
+        if (isSessionRejectedResponse(response.status, peek) && await refreshFirebaseToken()) {
+          response = await postOnboard();
+        }
+      }
 
       if (response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -875,9 +911,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         savedTimerRef.current = setTimeout(() => onComplete(data), 1200);
       } else {
         const err = await response.json().catch(() => ({}));
-        setError(response.status === 401 || response.status === 403
-          ? 'Your session has expired. Please sign in again — your filled application is kept on this device — then submit.'
-          : (err.error || `Submitting failed (${response.status}). Please try again.`));
+        if (isSessionRejectedResponse(response.status, err)) {
+          // Truly dead session: clear the stale login so refresh
+          // cannot loop, preserve the application for this account,
+          // and open sign-in. After signing in, reopen the tutor
+          // application and submit; nothing needs refilling.
+          setError('Your session has expired. Please sign in again — your filled application is kept on this device — then submit.');
+          expireSession();
+        } else {
+          // Ownership/role/other 403s are NOT expiry; show the real
+          // reason instead of sending the tutor in refresh circles.
+          setError(err.error || `Submitting failed (${response.status}). Please try again.`);
+        }
       }
     } catch (err) {
       console.error('Onboarding API error:', err);

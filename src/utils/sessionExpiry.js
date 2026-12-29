@@ -26,7 +26,7 @@
 // sign-in screen is on its way) and false otherwise, leaving all
 // other error handling untouched.
 
-import { clearContinuity } from './continuity.js';
+import { clearContinuity, stashOnboardingRecovery } from './continuity.js';
 
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
 export const SESSION_EXPIRED_EVENT = 'eduvista:session-expired';
@@ -46,6 +46,9 @@ export function isSessionRejectedResponse(status, data) {
 let expiryLatched = false;
 
 export function expireSession() {
+  // Preserve a half-finished tutor application for the same account
+  // to resume after sign-in (owner-stamped; see continuity.js).
+  try { stashOnboardingRecovery(); } catch { /* recovery is best-effort */ }
   localStorage.removeItem('eduvista_user');
   localStorage.removeItem('eduvista_token');
   clearContinuity();

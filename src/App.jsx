@@ -931,7 +931,12 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         const token = await user.getIdToken();
-        localStorage.setItem('eduvista_token', token);
+        // Do NOT overwrite the stored token yet: a Firebase session
+        // whose profile does not resolve (unverified email, server-
+        // generated record uid) used to clobber a working backend
+        // JWT on every refresh, stranding tutors in a session-
+        // expired loop (Glory Bassey, 29 Dec 2026). Adopt the
+        // Firebase token only once the profile load succeeds.
         
         try {
           const response = await fetch(`${API_BASE}/users/${user.uid}`, {
@@ -947,6 +952,7 @@ export default function App() {
               profile.role = 'Admin';
             }
             const fullUser = { ...profile, token };
+            localStorage.setItem('eduvista_token', token);
             localStorage.setItem('eduvista_user', JSON.stringify(fullUser));
             setCurrentUser(fullUser);
           }
@@ -958,8 +964,15 @@ export default function App() {
         if (savedUserStr) {
           try {
             const savedUser = JSON.parse(savedUserStr);
-            if (savedUser && savedUser.uid && (String(savedUser.uid).startsWith('user_') || String(savedUser.uid).includes('_1'))) {
-              // Keep local mock profile
+            const savedToken = localStorage.getItem('eduvista_token');
+            let backendSessionLive = false;
+            try {
+              const payload = JSON.parse(atob(String(savedToken || '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+              backendSessionLive = Number(payload.exp) * 1000 > Date.now();
+            } catch { backendSessionLive = false; }
+            if (savedUser && savedUser.uid && (backendSessionLive || String(savedUser.uid).startsWith('user_') || String(savedUser.uid).includes('_1'))) {
+              // Keep the backend session: Firebase signing out does
+              // not end a still-valid EduVistar JWT session.
             } else {
               localStorage.removeItem('eduvista_user');
               localStorage.removeItem('eduvista_token');
