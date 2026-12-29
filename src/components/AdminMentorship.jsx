@@ -57,13 +57,13 @@ export default function AdminMentorship({ token }) {
         <p className="text-xs text-concept-ink/60 mt-1">
           {data.mentors.filter(m => m.status === 'pending').length} mentor applications waiting ·{' '}
           {data.mentees.filter(m => m.status === 'consent_pending').length} guardian consents to verify ·{' '}
-          {data.bookings.filter(b => b.status === 'pending_confirmation').length} bookings to confirm
+          {data.bookings.filter(b => b.status === 'pending_confirmation').length} bookings to confirm · {(data.recommendations || []).filter(r => r.status === 'new').length} mentor recommendations to review
         </p>
       </div>
       {notice && <p className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm">{notice}</p>}
       {error && <p className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        {[['mentors', `Mentors (${data.mentors.length})`], ['mentees', `Mentees (${data.mentees.length})`], ['bookings', `Bookings (${data.bookings.length})`]].map(([id, label]) => (
+        {[['mentors', `Mentors (${data.mentors.length})`], ['recommendations', `Recommendations (${(data.recommendations || []).length})`], ['mentees', `Mentees (${data.mentees.length})`], ['bookings', `Bookings (${data.bookings.length})`]].map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)}
             className={`${btn} ${tab === id ? 'bg-concept-green text-white' : 'bg-white border border-concept-deep/15 text-concept-deep'}`}>{label}</button>
         ))}
@@ -108,6 +108,7 @@ export default function AdminMentorship({ token }) {
                 <div>Languages: {m.languages || 'Not submitted'}</div>
                 <div>Referee: {m.referenceName}: {m.referenceContact}</div>
                 <div>Applied: {new Date(m.createdAt).toLocaleString()}</div>
+                <div>Source: {m.source === 'recommendation' ? 'Recommended mentor (full vetting still required)' : 'Direct application'}</div>
                 <div>Age: {m.age || 'Not submitted'}</div>
                 <div>Payout: {m.bankName || 'Not submitted'} · {m.accountNumber || 'Not submitted'}</div>
                 <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? `: ${m.portfolioWorks}` : ''}</div>
@@ -144,6 +145,45 @@ export default function AdminMentorship({ token }) {
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+
+      {tab === 'recommendations' && (
+        <div className="space-y-4">
+          <p className="text-sm text-concept-ink/70">Mentor recommendations are introductions only. Invite the nominee to complete the full mentor application; ID, reference, interview and safeguarding vetting still apply before approval.</p>
+          {(data.recommendations || []).length === 0 && <p className="text-sm text-concept-ink/60">No mentor recommendations yet. Next step: share /mentors/recommend.</p>}
+          {(data.recommendations || []).map(r => {
+            const inviteLink = `${window.location.origin}/mentors/apply?recommendation=${encodeURIComponent(r.id)}`;
+            return (
+              <article key={r.id} className="bg-white rounded-3xl border border-concept-deep/10 p-5">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <h4 className="font-heading font-bold text-concept-deep">{r.nomineeName}: {r.nomineeProfession}</h4>
+                  <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-concept-mist">{r.status}</span>
+                </div>
+                <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-concept-ink/80 mt-3">
+                  <div>Nominee: {r.nomineeEmail}{r.nomineePhone ? ` · ${r.nomineePhone}` : ''}</div>
+                  <div>Organisation: {r.nomineeOrganisation || 'Not submitted'} · Experience: {r.yearsExperience} yrs</div>
+                  <div>Pathway: {trackName(r.trackId)}</div>
+                  <div>Profile: {r.profileLink ? <a className="font-bold text-[#DC6733] break-all" href={r.profileLink} target="_blank" rel="noreferrer">{r.profileLink}</a> : 'Not submitted'}</div>
+                  <div>Recommended by: {r.recommenderName} ({r.recommenderRelationship})</div>
+                  <div>Recommender contact: {r.recommenderEmail} · {r.recommenderPhone}{r.recommenderOrganisation ? ` · ${r.recommenderOrganisation}` : ''}</div>
+                  <div>Nominee consent to contact: {r.nomineeConsent ? 'confirmed by recommender' : 'NOT confirmed'}</div>
+                  <div>Submitted: {new Date(r.createdAt).toLocaleString()}</div>
+                  {r.convertedMentorId && <div>Converted mentor application: {r.convertedMentorId}</div>}
+                </dl>
+                <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed"><b>Why recommended:</b> {r.whyRecommend}</p>
+                <p className="text-sm mt-3 break-all"><b>Invite link:</b> {inviteLink}</p>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(inviteLink); setNotice(`Invite link copied for ${r.nomineeName}. Send it to ${r.nomineeEmail}; they must complete full vetting.`); }} className={`${btn} bg-concept-deep text-white`}>Copy invite link</button>
+                  <button type="button" onClick={() => patch('recommendations', r.id, { status: 'contacted' })} className={`${btn} bg-white border border-concept-deep/20 text-concept-deep`}>Mark contacted</button>
+                  <button type="button" onClick={() => patch('recommendations', r.id, { status: 'invited' })} className={`${btn} bg-concept-green text-white`}>Mark invited</button>
+                  <button type="button" onClick={() => patch('recommendations', r.id, { status: 'declined' })} className={`${btn} bg-white border border-rose-200 text-rose-700`}>Decline</button>
+                  <button type="button" onClick={() => patch('recommendations', r.id, { status: 'closed' })} className={`${btn} bg-white border border-concept-deep/20 text-concept-deep`}>Close</button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

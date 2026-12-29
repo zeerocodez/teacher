@@ -293,7 +293,8 @@ export const collections = [
   // approval + slot clash), so HOT by default.
   'mentors',
   'mentees',
-  'mentorship_bookings'
+  'mentorship_bookings',
+  'mentor_recommendations'
 ];
 
 // Startup assertion: fail loudly if code ever uses an unregistered collection.

@@ -9,6 +9,7 @@ import {
   MENTOR_TRACKS, MENTOR_PLANS, validateMenteeRegistration,
   validateMentorApplication, publicMentorView, bookingEligibility,
   planById, MENTOR_STATUSES, MENTEE_STATUSES, BOOKING_STATUSES,
+  validateMentorRecommendation, MENTOR_RECOMMENDATION_STATUSES,
 } from '../../src/utils/mentorship.js';
 
 const publicLimiter = rateLimit({
@@ -95,14 +96,50 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
     const existing = db.findOne('mentors', m => m.email === value.email);
     if (existing) return res.status(409).json({ error: 'This email has already applied as a mentor. EduVistar will be in touch about vetting.' });
+    const recommendationId = typeof req.body.recommendationId === 'string' ? req.body.recommendationId.trim() : '';
+    const recommendation = recommendationId ? db.findOne('mentor_recommendations', r => r.id === recommendationId) : null;
+    if (recommendationId && (!recommendation || recommendation.nomineeEmail !== value.email)) {
+      return res.status(400).json({ error: 'This recommendation invite does not match the application email. Apply with the email that was recommended, or contact EduVistar.' });
+    }
     const now = new Date().toISOString();
     const record = {
       id: uid('mentor'), ...value, status: 'pending', featured: false,
+      source: recommendation ? 'recommendation' : 'direct_application',
+      recommendationId: recommendation ? recommendation.id : null,
       vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
       createdAt: now, updatedAt: now,
     };
     await db.insert('mentors', record);
+    if (recommendation) {
+      await db.update('mentor_recommendations', recommendation.id, {
+        status: 'converted', convertedMentorId: record.id, convertedAt: now, updatedAt: now,
+      });
+    }
     res.status(201).json({ mentorId: record.id, message: 'Application received: free to apply. Vetting: ID check, referee check, interview and safeguarding code before any mentee contact.' });
+  });
+
+  // Mentor recommendation / nomination. This creates an admin queue
+  // item only: it never creates or approves a mentor profile. The
+  // nominee is invited to complete the same full application and
+  // vetting as a direct applicant.
+  router.post('/mentors/recommend', publicLimiter, async (req, res) => {
+    const { errors, value, ok } = validateMentorRecommendation(req.body || {});
+    if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+    const existingMentor = db.findOne('mentors', m => m.email === value.nomineeEmail);
+    if (existingMentor) return res.status(409).json({ error: 'This person has already applied as a mentor. EduVistar will continue with their vetting.' });
+    const open = db.findOne('mentor_recommendations', r => r.nomineeEmail === value.nomineeEmail && ['new', 'contacted', 'invited'].includes(r.status));
+    if (open) return res.status(409).json({ error: 'This person has already been recommended and is in the EduVistar review queue. Thank you.' });
+    const now = new Date().toISOString();
+    const record = {
+      id: uid('mrec'), ...value, status: 'new', adminNotes: '',
+      invitedAt: null, convertedMentorId: null, convertedAt: null,
+      createdAt: now, updatedAt: now,
+    };
+    await db.insert('mentor_recommendations', record);
+    res.status(201).json({
+      recommendationId: record.id,
+      message: 'Recommendation received. EduVistar will review it and invite the nominee to complete the full mentor application and safeguarding vetting. Recommendation alone does not approve a mentor.',
+    });
   });
 
   // Monthly 1:1 booking request. Identity = menteeId + registered email
@@ -150,6 +187,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       mentors: db.find('mentors'),
       mentees: db.find('mentees'),
       bookings: db.find('mentorship_bookings'),
+      recommendations: db.find('mentor_recommendations'),
     });
   });
 
@@ -226,6 +264,23 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     }
     await db.update('mentors', mentor.id, updates);
     res.json({ ok: true, mentor: db.findOne('mentors', m => m.id === mentor.id) });
+  });
+
+  router.patch('/admin/recommendations/:id', ...adminOnly, async (req, res) => {
+    const recommendation = db.findOne('mentor_recommendations', r => r.id === req.params.id);
+    if (!recommendation) return res.status(404).json({ error: 'Recommendation not found.' });
+    const updates = { updatedAt: new Date().toISOString() };
+    if (req.body.status !== undefined) {
+      if (!MENTOR_RECOMMENDATION_STATUSES.includes(req.body.status)) return res.status(400).json({ error: 'Invalid recommendation status.' });
+      if (req.body.status === 'converted' && !recommendation.convertedMentorId) {
+        return res.status(400).json({ error: 'A recommendation converts only when the nominee submits the full mentor application.' });
+      }
+      updates.status = req.body.status;
+      if (req.body.status === 'invited') updates.invitedAt = updates.updatedAt;
+    }
+    if (typeof req.body.adminNotes === 'string') updates.adminNotes = req.body.adminNotes.trim().slice(0, 2000);
+    await db.update('mentor_recommendations', recommendation.id, updates);
+    res.json({ ok: true, recommendation: db.findOne('mentor_recommendations', r => r.id === recommendation.id) });
   });
 
   router.patch('/admin/mentees/:id', ...adminOnly, async (req, res) => {

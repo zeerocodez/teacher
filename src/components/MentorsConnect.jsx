@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Users, CalendarCheck, ArrowLeft, CheckCircle2, Star } from 'lucide-react';
-import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, ageFromDob } from '../utils/mentorship';
+import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, validateMentorRecommendation, ageFromDob } from '../utils/mentorship';
 import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
 import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 import { FALLBACK_BANKS } from '../utils/banks';
@@ -33,7 +33,7 @@ const DEMO_MENTORS = [
 ];
 
 export default function MentorsConnect({ initialSection = 'home' }) {
-  const [section, setSection] = useState(initialSection); // home | register | apply | book
+  const [section, setSection] = useState(initialSection); // home | register | apply | recommend | book
   const [mentors, setMentors] = useState([]);
   const [mentorsState, setMentorsState] = useState('loading');
   const [trackFilter, setTrackFilter] = useState('all');
@@ -86,6 +86,10 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 <button type="button" onClick={() => go('apply', '/mentors/apply')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
                   Apply as Mentor, Free
+                </button>
+                <button type="button" onClick={() => go('recommend', '/mentors/recommend')}
+                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-[#33A8DC]/70 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-[#33A8DC]/20">
+                  Recommend a Mentor
                 </button>
               </div>
               {notice && <p className="mt-6 bg-white/10 border border-white/25 rounded-2xl px-4 py-3 text-sm max-w-2xl">{notice}</p>}
@@ -233,6 +237,10 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
                   Apply as Mentor, Free
                 </button>
+                <button type="button" onClick={() => go('recommend', '/mentors/recommend')}
+                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-[#33A8DC]/70 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-[#33A8DC]/20">
+                  Recommend a Mentor
+                </button>
               </div>
             </div>
           </section>
@@ -240,6 +248,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
       )}
 
       {section === 'register' && <MenteeForm onDone={(msg) => { setNotice(msg); go('book', '/mentors/book'); }} onBack={() => go('home', '/mentors')} />}
+      {section === 'recommend' && <MentorRecommendationForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} onApply={() => go('apply', '/mentors/apply')} />}
       {section === 'apply' && <MentorForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} />}
       {section === 'book' && <BookingForm mentors={mentors} onDone={setNotice} onBack={() => go('home', '/mentors')} onRegister={() => go('register', '/mentors/register')} />}
     </main>
@@ -367,7 +376,9 @@ function MenteeForm({ onDone, onBack }) {
 }
 
 function MentorForm({ onDone, onBack }) {
+  const recommendationId = new URLSearchParams(window.location.search).get('recommendation') || '';
   const [form, setForm] = useState({
+    recommendationId,
     country: 'Nigeria', timezone: 'Africa/Lagos', trackId: '',
     availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {}, identityDocumentType: 'National ID / Passport', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
   });
@@ -471,6 +482,7 @@ function MentorForm({ onDone, onBack }) {
           <p className="text-xs font-medium text-[#c084fc]">Free Mentor Application ($0) · Minimum 90% Assessment Score Required</p>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Apply to Become an EduVistar Mentor</h2>
           <p className="text-sm text-zinc-400 leading-relaxed">Complete every required safeguarding, identity, reference, video, and background step. Only applicants scoring at least 90% on the EduVistar mentor assessment and interview with verified ID and references are approved.</p>
+          {recommendationId && <p className="text-sm text-[#7DD3FC] leading-relaxed">You were recommended to EduVistar. Welcome. Please complete the full application below with the email that was recommended. Recommendation does not bypass ID, reference, interview or safeguarding vetting.</p>}
         </div>
         {formError && <p className="mt-4 bg-red-950/60 border border-red-500/40 rounded-lg px-4 py-3 text-sm text-red-200">{formError}</p>}
         <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
@@ -657,6 +669,98 @@ function MentorForm({ onDone, onBack }) {
           {errors.safeguardingAck && <p className="text-xs text-red-300">{errors.safeguardingAck}</p>}
           <button type="submit" disabled={busy || !!uploading} className="px-7 py-3 text-sm font-semibold text-black bg-[#33A8DC] rounded-lg hover:bg-[#104760] hover:text-white cursor-pointer disabled:opacity-60 transition-colors w-full sm:w-auto min-h-[48px]">
             {busy ? 'Submitting Free Application...' : uploading ? 'Uploading…' : 'Submit Free Mentor Application'}
+          </button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+
+function MentorRecommendationForm({ onDone, onBack, onApply }) {
+  const [form, setForm] = useState({ trackId: '' });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const submit = async (e) => {
+    e.preventDefault();
+    const check = validateMentorRecommendation(form);
+    setErrors(check.errors);
+    if (!check.ok) { setFormError('Please fix the highlighted fields.'); return; }
+    setBusy(true); setFormError('');
+    try {
+      const r = await fetch('/api/mentorship/mentors/recommend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const d = await r.json();
+      if (!r.ok) { setErrors(d.fields || {}); setFormError(d.error || 'Recommendation could not be submitted.'); return; }
+      onDone(d.message);
+    } catch { setFormError('Network error. Please try again.'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
+      <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#33A8DC] hover:text-white cursor-pointer max-w-4xl mx-auto w-full"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
+      <div className="bg-[#141414] border border-white/10 rounded-xl p-6 sm:p-10 space-y-7 max-w-4xl mx-auto mt-4">
+        <div className="space-y-2 border-b border-white/10 pb-5">
+          <p className="text-xs font-medium text-[#33A8DC]">Mentor Recommendation</p>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Recommend a Mentor</h2>
+          <p className="text-sm text-zinc-400 leading-relaxed">Know someone with wisdom, experience and character who should guide a young person? Recommend them here. EduVistar will review your recommendation and invite them to complete the full mentor application. Recommendation does not bypass ID, reference, interview or safeguarding vetting.</p>
+          <button type="button" onClick={onApply} className="min-h-[44px] text-sm font-bold text-[#33A8DC] underline underline-offset-4 cursor-pointer">Applying for yourself? Apply as Mentor</button>
+        </div>
+        {formError && <p className="bg-red-950/60 border border-red-500/40 rounded-lg px-4 py-3 text-sm text-red-200">{formError}</p>}
+        <form onSubmit={submit} className="space-y-7" noValidate>
+          <fieldset className="space-y-4">
+            <legend className="text-base font-bold text-white">About you, the recommender</legend>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field dark label="Your full name *" error={errors.recommenderName}><input className={dngInputCls} value={form.recommenderName || ''} onChange={set('recommenderName')} autoComplete="name" /></Field>
+              <Field dark label="Your email *" error={errors.recommenderEmail}><input type="email" className={dngInputCls} value={form.recommenderEmail || ''} onChange={set('recommenderEmail')} autoComplete="email" /></Field>
+              <Field dark label="Your phone / WhatsApp *" error={errors.recommenderPhone}><input type="tel" className={dngInputCls} value={form.recommenderPhone || ''} onChange={set('recommenderPhone')} autoComplete="tel" /></Field>
+              <Field dark label="Your organisation"><input className={dngInputCls} value={form.recommenderOrganisation || ''} onChange={set('recommenderOrganisation')} /></Field>
+            </div>
+            <Field dark label="How do you know the nominee? *" error={errors.recommenderRelationship}><input className={dngInputCls} value={form.recommenderRelationship || ''} onChange={set('recommenderRelationship')} placeholder="e.g. Former manager, pastor, school principal, colleague" /></Field>
+          </fieldset>
+          <fieldset className="space-y-4">
+            <legend className="text-base font-bold text-white">About the mentor nominee</legend>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field dark label="Nominee full name *" error={errors.nomineeName}><input className={dngInputCls} value={form.nomineeName || ''} onChange={set('nomineeName')} /></Field>
+              <Field dark label="Nominee email *" error={errors.nomineeEmail}><input type="email" className={dngInputCls} value={form.nomineeEmail || ''} onChange={set('nomineeEmail')} /></Field>
+              <Field dark label="Nominee phone / WhatsApp"><input type="tel" className={dngInputCls} value={form.nomineePhone || ''} onChange={set('nomineePhone')} /></Field>
+              <Field dark label="Nominee profession *" error={errors.nomineeProfession}><input className={dngInputCls} value={form.nomineeProfession || ''} onChange={set('nomineeProfession')} /></Field>
+              <Field dark label="Nominee organisation"><input className={dngInputCls} value={form.nomineeOrganisation || ''} onChange={set('nomineeOrganisation')} /></Field>
+              <Field dark label="Years of relevant experience *" error={errors.yearsExperience}><input type="number" min="2" className={dngInputCls} value={form.yearsExperience || ''} onChange={set('yearsExperience')} /></Field>
+            </div>
+            <Field dark label="Recommended mentorship pathway *" error={errors.trackId}>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Recommended mentorship pathway">
+                {MENTOR_TRACKS.map(t => (
+                  <button key={t.id} type="button" role="radio" aria-checked={form.trackId === t.id}
+                    onClick={() => setForm(f => ({ ...f, trackId: t.id }))}
+                    className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#33A8DC] text-black' : 'bg-[#141414] border border-white/15 text-zinc-300'}`}>
+                    {form.trackId === t.id ? '✓ ' : ''}{t.name}
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field dark label="Why do you recommend them? *" error={errors.whyRecommend}>
+              <textarea className={`${dngInputCls} min-h-[120px]`} value={form.whyRecommend || ''} onChange={set('whyRecommend')} placeholder="Their experience, character, work with young people, and why they would guide a mentee well." />
+            </Field>
+            <Field dark label="Nominee LinkedIn or profile link" error={errors.profileLink}><input className={dngInputCls} value={form.profileLink || ''} onChange={set('profileLink')} placeholder="linkedin.com/in/…" /></Field>
+          </fieldset>
+          <div className="space-y-3">
+            {[
+              ['nomineeConsent', 'The nominee knows about this recommendation and agrees that EduVistar may contact them about completing the mentor application. *'],
+              ['accuracyAck', 'These details are accurate to the best of my knowledge. *'],
+              ['safeguardingAck', 'I understand recommendation does not bypass the full application, ID check, references, interview or safeguarding vetting. *'],
+            ].map(([key, label]) => (
+              <div key={key}>
+                <label className="flex gap-3 text-sm text-zinc-300 cursor-pointer">
+                  <input type="checkbox" className="mt-1 w-5 h-5 shrink-0 accent-[#33A8DC]" checked={!!form[key]} onChange={set(key)} />
+                  <span>{label}</span>
+                </label>
+                {errors[key] && <p className="text-xs text-red-300 mt-1">{errors[key]}</p>}
+              </div>
+            ))}
+          </div>
+          <button type="submit" disabled={busy} className="w-full min-h-[54px] rounded-[10px] bg-[#33A8DC] hover:bg-[#104760] hover:text-white text-black font-bold text-sm cursor-pointer disabled:opacity-60">
+            {busy ? 'Submitting recommendation…' : 'Submit Mentor Recommendation'}
           </button>
         </form>
       </div>

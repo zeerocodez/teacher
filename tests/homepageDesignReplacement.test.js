@@ -76,7 +76,10 @@ test('design replacement: hero is the violet panel with the homepage\u2019s own 
 
 test('design replacement: browse grids are catalogue-driven and lead with the youngest learners', () => {
   assert.ok(appJsx.includes('What subject does your child need help with?'), 'subjects grid heading missing');
-  assert.ok(appJsx.includes('What do you want your child to learn?'), 'skills grid heading missing');
+  assert.ok(appJsx.includes('Eduvistar future-ready skills marketplace'), 'skills marketplace heading missing');
+  assert.ok(appJsx.includes('Build real-world skills in AI Automation, Coding, Public Speaking'), 'skills marketplace copy missing');
+  assert.ok(appJsx.includes('Explore Skills Marketplace →'), 'skills marketplace CTA missing');
+  assert.ok(!appJsx.includes('PRACTICAL SKILLS'), 'old practical skills eyebrow must be replaced');
   // Cards derive from the canonical catalogue, never a hand list.
   assert.ok(appJsx.includes('SUBJECT_GROUPS.find'), 'subjects grid must derive from SUBJECT_GROUPS');
   assert.ok(appJsx.includes('SCHOOL_SUBJECT_CARDS'), 'subjects grid cards missing');

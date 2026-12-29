@@ -5428,7 +5428,7 @@ app.get('/tutors', (req, res, next) => {
   return res.send(injectPageMeta(template, buildDirectoryMeta()));
 });
 
-app.get(['/mentors', '/mentors/register', '/mentors/apply', '/mentors/book'], (req, res, next) => {
+app.get(['/mentors', '/mentors/register', '/mentors/apply', '/mentors/recommend', '/mentors/book'], (req, res, next) => {
   const template = readSpaTemplate();
   if (!template) return next();
   res.type('html');

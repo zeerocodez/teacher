@@ -2461,7 +2461,7 @@ export default function App() {
         {currentView === 'mentors' && (
           <Suspense fallback={<LoadingFallback />}>
             <MentorsConnect
-              initialSection={window.location.pathname === '/mentors/register' ? 'register' : window.location.pathname === '/mentors/apply' ? 'apply' : window.location.pathname === '/mentors/book' ? 'book' : 'home'}
+              initialSection={window.location.pathname === '/mentors/register' ? 'register' : window.location.pathname === '/mentors/apply' ? 'apply' : window.location.pathname === '/mentors/recommend' ? 'recommend' : window.location.pathname === '/mentors/book' ? 'book' : 'home'}
               onBack={handleBackToHome}
             />
           </Suspense>
@@ -2699,7 +2699,7 @@ export default function App() {
       </section>
 
       {/* Skills grid (design replacement, 8 Dec 2026): the
-          concept's "What do you want your child to learn?" cards —
+          Modesayo skills marketplace heading (29 Dec 2026) above the cards —
           the child skills first (centre attention applies here
           too), each one a canonical catalogue subject seeding the
           directory's subject filter. A skill nobody teaches yet
@@ -2709,10 +2709,15 @@ export default function App() {
       <section id="practical-skills" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-kid-sky-deep font-bold block mb-3">PRACTICAL SKILLS</span>
             <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              What do you want your child to learn?
+              Eduvistar future-ready skills marketplace
             </h2>
+            <p className="font-sans text-base sm:text-lg text-brand-charcoal/75 mt-4 leading-relaxed">
+              Build real-world skills in AI Automation, Coding, Public Speaking &amp; Creative Craft Skills.
+            </p>
+            <button type="button" onClick={handleOpenSkills} className="mt-5 min-h-[52px] px-6 rounded-full bg-[#104760] text-white font-bold text-sm cursor-pointer hover:bg-[#0B3141]">
+              Explore Skills Marketplace →
+            </button>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {SKILL_CARDS.map(({ label, subject, Icon }) => (

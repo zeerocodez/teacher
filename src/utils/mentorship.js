@@ -348,6 +348,50 @@ export function publicMentorView(m) {
 export const MENTOR_STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
 export const MENTEE_STATUSES = ['registered', 'consent_pending', 'matched', 'active', 'paused', 'completed'];
 export const BOOKING_STATUSES = ['pending_confirmation', 'confirmed', 'completed', 'cancelled', 'no_show'];
+export const MENTOR_RECOMMENDATION_STATUSES = ['new', 'contacted', 'invited', 'declined', 'closed', 'converted'];
+
+// Mentor recommendation / nomination (Modesayo, 29 Dec 2026): a third
+// party may recommend a mentor, but recommendation is only an
+// introduction. The nominee must personally complete the full mentor
+// application and every vetting/safeguarding check; no bypass.
+export function validateMentorRecommendation(input = {}) {
+  const errors = {};
+  const value = {
+    recommenderName: clean(input.recommenderName, 120),
+    recommenderEmail: clean(input.recommenderEmail, 160).toLowerCase(),
+    recommenderPhone: clean(input.recommenderPhone, 40),
+    recommenderRelationship: clean(input.recommenderRelationship, 160),
+    recommenderOrganisation: clean(input.recommenderOrganisation, 160),
+    nomineeName: clean(input.nomineeName, 120),
+    nomineeEmail: clean(input.nomineeEmail, 160).toLowerCase(),
+    nomineePhone: clean(input.nomineePhone, 40),
+    nomineeProfession: clean(input.nomineeProfession, 160),
+    nomineeOrganisation: clean(input.nomineeOrganisation, 160),
+    trackId: canonicalTrackId(clean(input.trackId, 60)),
+    yearsExperience: Number(input.yearsExperience),
+    whyRecommend: clean(input.whyRecommend, 2000),
+    profileLink: normalizeSocialUrl(clean(input.profileLink, 500)),
+    nomineeConsent: input.nomineeConsent === true,
+    accuracyAck: input.accuracyAck === true,
+    safeguardingAck: input.safeguardingAck === true,
+  };
+  if (!value.recommenderName) errors.recommenderName = 'Your full name is required.';
+  if (!isEmail(value.recommenderEmail)) errors.recommenderEmail = 'A valid email address is required.';
+  if (!value.recommenderPhone) errors.recommenderPhone = 'Your phone / WhatsApp number is required.';
+  if (!value.recommenderRelationship) errors.recommenderRelationship = 'Tell us how you know the person you are recommending.';
+  if (!value.nomineeName) errors.nomineeName = 'The mentor nominee name is required.';
+  if (!isEmail(value.nomineeEmail)) errors.nomineeEmail = 'A valid nominee email address is required so EduVistar can invite them.';
+  if (value.nomineeEmail && value.nomineeEmail === value.recommenderEmail) errors.nomineeEmail = 'Recommend someone else, or use Apply as Mentor for yourself.';
+  if (!value.nomineeProfession) errors.nomineeProfession = 'The nominee profession is required.';
+  if (!trackById(value.trackId)) errors.trackId = 'Choose the mentorship pathway you are recommending them for.';
+  if (!Number.isFinite(value.yearsExperience) || value.yearsExperience < 2) errors.yearsExperience = 'Recommended mentors need at least 2 years of professional experience.';
+  if (value.whyRecommend.length < 40) errors.whyRecommend = 'Tell us why you recommend them in at least 40 characters.';
+  if (value.profileLink && !isWebUrl(value.profileLink)) errors.profileLink = 'That profile link does not look like a valid web address.';
+  if (!value.nomineeConsent) errors.nomineeConsent = 'Confirm the nominee knows about this recommendation and agrees to be contacted by EduVistar.';
+  if (!value.accuracyAck) errors.accuracyAck = 'Confirm these details are accurate to the best of your knowledge.';
+  if (!value.safeguardingAck) errors.safeguardingAck = 'Confirm you understand recommendation does not bypass application, ID, reference, interview or safeguarding vetting.';
+  return { errors, value, ok: Object.keys(errors).length === 0 };
+}
 
 // A booking may only be created when: mentee exists, minor consent is on
 // file, mentor is approved, and the slot is in the future.

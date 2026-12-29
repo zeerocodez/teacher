@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {
   MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS,
   validateMenteeRegistration, validateMentorApplication, publicMentorView,
-  bookingEligibility, ageFromDob, sanitizeAvailabilityCalendar,
+  bookingEligibility, ageFromDob, sanitizeAvailabilityCalendar, validateMentorRecommendation,
 } from '../src/utils/mentorship.js';
 import { TUTOR_QUESTIONS } from '../src/utils/teacherApplication.js';
 
@@ -169,7 +169,7 @@ test('booking requires consent on file, approved mentor, future slot', () => {
 
 test('collections registered and routes mounted; admin approval gated on vetting', () => {
   const db = fs.readFileSync(new URL('../server/db.js', import.meta.url), 'utf8');
-  for (const c of ['mentors', 'mentees', 'mentorship_bookings']) assert.ok(db.includes(`'${c}'`), c);
+  for (const c of ['mentors', 'mentees', 'mentorship_bookings', 'mentor_recommendations']) assert.ok(db.includes(`'${c}'`), c);
   const server = fs.readFileSync(new URL('../server/server.js', import.meta.url), 'utf8');
   assert.ok(server.includes("/api/mentorship"));
   const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
@@ -264,4 +264,53 @@ test('Modesayo 29 Dec: EduVistar blue on black, no em dashes, any-device upload'
   for (const f of ['../src/utils/mentorship.js','../server/routes/mentorship.js','../src/components/AdminMentorship.jsx']) {
     assert.ok(!fs.readFileSync(new URL(f, import.meta.url),'utf8').includes('—'), f);
   }
+});
+
+
+test('mentor recommendation requires recommender, nominee consent and safeguarding acknowledgement', () => {
+  const base = {
+    recommenderName: 'Modesayo Okeniyi', recommenderEmail: 'modesayo@example.com',
+    recommenderPhone: '08030000000', recommenderRelationship: 'Former manager',
+    nomineeName: 'Ada Mentor', nomineeEmail: 'ada.mentor@example.com',
+    nomineeProfession: 'Engineer', trackId: 'career', yearsExperience: 8,
+    whyRecommend: 'She has guided young graduates for years with patience, character and practical career wisdom.',
+    nomineeConsent: true, accuracyAck: true, safeguardingAck: true,
+  };
+  assert.equal(validateMentorRecommendation(base).ok, true);
+  for (const [patch, field] of [
+    [{ recommenderName: '' }, 'recommenderName'],
+    [{ nomineeEmail: 'modesayo@example.com' }, 'nomineeEmail'],
+    [{ nomineeConsent: false }, 'nomineeConsent'],
+    [{ safeguardingAck: false }, 'safeguardingAck'],
+    [{ whyRecommend: 'Good person.' }, 'whyRecommend'],
+    [{ yearsExperience: 1 }, 'yearsExperience'],
+  ]) {
+    const r = validateMentorRecommendation({ ...base, ...patch });
+    assert.equal(r.ok, false, JSON.stringify(patch));
+    assert.ok(r.errors[field], field);
+  }
+});
+
+test('mentor recommendation flow: public form, admin queue, invited application, no vetting bypass', () => {
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  for (const text of ['Recommend a Mentor', 'About you, the recommender', 'About the mentor nominee',
+    'nominee knows about this recommendation', 'Submit Mentor Recommendation',
+    '/api/mentorship/mentors/recommend', 'Recommendation does not bypass']) {
+    assert.ok(page.includes(text), text);
+  }
+  const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
+  for (const text of ["router.post('/mentors/recommend'", "router.patch('/admin/recommendations/:id'",
+    "status: 'converted'", "source: recommendation ? 'recommendation'",
+    'A recommendation converts only when the nominee submits the full mentor application']) {
+    assert.ok(routes.includes(text), text);
+  }
+  const admin = fs.readFileSync(new URL('../src/components/AdminMentorship.jsx', import.meta.url), 'utf8');
+  for (const text of ['Recommendations (', 'Copy invite link', 'Mark invited',
+    'full mentor application; ID, reference, interview and safeguarding vetting still apply']) {
+    assert.ok(admin.includes(text), text);
+  }
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.ok(app.includes("'/mentors/recommend'"));
+  assert.ok(app.includes('Eduvistar future-ready skills marketplace'));
+  assert.ok(app.includes('Explore Skills Marketplace →'));
 });
