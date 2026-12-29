@@ -92,20 +92,23 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
   });
 
   router.post('/mentors/apply', publicLimiter, async (req, res) => {
-    const { errors, value, ok } = validateMentorApplication(req.body || {});
-    if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
-    const existing = db.findOne('mentors', m => m.email === value.email);
-    if (existing) return res.status(409).json({ error: 'This email has already applied as a mentor. EduVistar will be in touch about vetting.' });
-    const recommendationId = typeof req.body.recommendationId === 'string' ? req.body.recommendationId.trim() : '';
+    const recommendationId = typeof req.body?.recommendationId === 'string' ? req.body.recommendationId.trim() : '';
     if (!recommendationId) {
       return res.status(403).json({ error: 'Mentors join by recommendation and invitation only. Direct mentor registration is closed. Please ask someone who knows your work to recommend you, or contact EduVistar.' });
     }
     const recommendation = db.findOne('mentor_recommendations', r => r.id === recommendationId);
-    if (!recommendation || recommendation.nomineeEmail !== value.email) {
-      return res.status(400).json({ error: 'This recommendation invite does not match the application email. Apply with the email that was recommended, or contact EduVistar.' });
+    if (!recommendation) {
+      return res.status(400).json({ error: 'This recommendation invite is not valid. Please use the personal invite link EduVistar sent you, or contact EduVistar.' });
     }
     if (recommendation.status !== 'invited') {
       return res.status(403).json({ error: 'This mentor application opens only after EduVistar reviews the recommendation and sends an invitation. Please wait for your invite link, or contact EduVistar.' });
+    }
+    const { errors, value, ok } = validateMentorApplication(req.body || {});
+    if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+    const existing = db.findOne('mentors', m => m.email === value.email);
+    if (existing) return res.status(409).json({ error: 'This email has already applied as a mentor. EduVistar will be in touch about vetting.' });
+    if (recommendation.nomineeEmail !== value.email) {
+      return res.status(400).json({ error: 'This recommendation invite does not match the application email. Apply with the email that was recommended, or contact EduVistar.' });
     }
     const now = new Date().toISOString();
     const record = {
