@@ -169,6 +169,7 @@ export default function AdminMentorship({ token }) {
                   <div>Recommended by: {r.recommenderName} ({r.recommenderRelationship})</div>
                   <div>Recommender contact: {r.recommenderEmail} · {r.recommenderPhone}{r.recommenderOrganisation ? ` · ${r.recommenderOrganisation}` : ''}</div>
                   <div>Nominee consent to contact: {r.nomineeConsent ? 'confirmed by recommender' : 'NOT confirmed'}</div>
+                  <div>Recommender declaration: {r.declarationConsent ? 'confirmed (true/accurate/complete, no acceptance guarantee, independent review and final approval, contact for verification consented)' : 'NOT confirmed'}</div>
                   <div>Submitted: {new Date(r.createdAt).toLocaleString()}</div>
                   {r.convertedMentorId && <div>Converted mentor application: {r.convertedMentorId}</div>}
                 </dl>

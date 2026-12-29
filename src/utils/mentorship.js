@@ -354,6 +354,11 @@ export const MENTOR_RECOMMENDATION_STATUSES = ['new', 'contacted', 'invited', 'd
 // party may recommend a mentor, but recommendation is only an
 // introduction. The nominee must personally complete the full mentor
 // application and every vetting/safeguarding check; no bypass.
+// Exact recommender declaration supplied by Emmanuel, 29 Dec 2026.
+// Shown verbatim as a required checkbox and stored with the record so
+// admin can audit precisely what the recommender confirmed.
+export const MENTOR_RECOMMENDATION_DECLARATION = "I hereby confirm that the information provided in this recommendation is true, accurate and complete to the best of my knowledge. I understand that submitting this recommendation does not guarantee the candidate's acceptance into Mentors Connect. I acknowledge that all recommended individuals are subject to independent review, verification, screening and final approval by the Mentors Connect team before admission. I also consent to being contacted for further clarification or verification of the information provided.";
+
 export function validateMentorRecommendation(input = {}) {
   const errors = {};
   const value = {
@@ -372,7 +377,8 @@ export function validateMentorRecommendation(input = {}) {
     whyRecommend: clean(input.whyRecommend, 2000),
     profileLink: normalizeSocialUrl(clean(input.profileLink, 500)),
     nomineeConsent: input.nomineeConsent === true,
-    accuracyAck: input.accuracyAck === true,
+    declarationConsent: input.declarationConsent === true,
+    declarationText: input.declarationConsent === true ? MENTOR_RECOMMENDATION_DECLARATION : '',
     safeguardingAck: input.safeguardingAck === true,
   };
   if (!value.recommenderName) errors.recommenderName = 'Your full name is required.';
@@ -388,7 +394,7 @@ export function validateMentorRecommendation(input = {}) {
   if (value.whyRecommend.length < 40) errors.whyRecommend = 'Tell us why you recommend them in at least 40 characters.';
   if (value.profileLink && !isWebUrl(value.profileLink)) errors.profileLink = 'That profile link does not look like a valid web address.';
   if (!value.nomineeConsent) errors.nomineeConsent = 'Confirm the nominee knows about this recommendation and agrees to be contacted by EduVistar.';
-  if (!value.accuracyAck) errors.accuracyAck = 'Confirm these details are accurate to the best of your knowledge.';
+  if (!value.declarationConsent) errors.declarationConsent = 'Please confirm the declaration: the information is true, accurate and complete, acceptance is not guaranteed, the candidate is subject to independent review, verification, screening and final approval, and you consent to being contacted for clarification or verification.';
   if (!value.safeguardingAck) errors.safeguardingAck = 'Confirm you understand recommendation does not bypass application, ID, reference, interview or safeguarding vetting.';
   return { errors, value, ok: Object.keys(errors).length === 0 };
 }

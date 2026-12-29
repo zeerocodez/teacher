@@ -5,6 +5,7 @@ import {
   MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS,
   validateMenteeRegistration, validateMentorApplication, publicMentorView,
   bookingEligibility, ageFromDob, sanitizeAvailabilityCalendar, validateMentorRecommendation,
+  MENTOR_RECOMMENDATION_DECLARATION,
 } from '../src/utils/mentorship.js';
 import { TUTOR_QUESTIONS } from '../src/utils/teacherApplication.js';
 
@@ -274,13 +275,18 @@ test('mentor recommendation requires recommender, nominee consent and safeguardi
     nomineeName: 'Ada Mentor', nomineeEmail: 'ada.mentor@example.com',
     nomineeProfession: 'Engineer', trackId: 'career', yearsExperience: 8,
     whyRecommend: 'She has guided young graduates for years with patience, character and practical career wisdom.',
-    nomineeConsent: true, accuracyAck: true, safeguardingAck: true,
+    nomineeConsent: true, declarationConsent: true, safeguardingAck: true,
   };
-  assert.equal(validateMentorRecommendation(base).ok, true);
+  assert.equal(MENTOR_RECOMMENDATION_DECLARATION, "I hereby confirm that the information provided in this recommendation is true, accurate and complete to the best of my knowledge. I understand that submitting this recommendation does not guarantee the candidate's acceptance into Mentors Connect. I acknowledge that all recommended individuals are subject to independent review, verification, screening and final approval by the Mentors Connect team before admission. I also consent to being contacted for further clarification or verification of the information provided.");
+  const accepted = validateMentorRecommendation(base);
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.value.declarationText, MENTOR_RECOMMENDATION_DECLARATION);
   for (const [patch, field] of [
     [{ recommenderName: '' }, 'recommenderName'],
     [{ nomineeEmail: 'modesayo@example.com' }, 'nomineeEmail'],
     [{ nomineeConsent: false }, 'nomineeConsent'],
+    [{ declarationConsent: false }, 'declarationConsent'],
+    [{ declarationConsent: undefined }, 'declarationConsent'],
     [{ safeguardingAck: false }, 'safeguardingAck'],
     [{ whyRecommend: 'Good person.' }, 'whyRecommend'],
     [{ yearsExperience: 1 }, 'yearsExperience'],
@@ -295,6 +301,7 @@ test('mentor recommendation flow: public form, admin queue, invited application,
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
   for (const text of ['Recommend a Mentor', 'About you, the recommender', 'About the mentor nominee',
     'nominee knows about this recommendation', 'Submit Mentor Recommendation',
+    'MENTOR_RECOMMENDATION_DECLARATION', 'declarationConsent',
     '/api/mentorship/mentors/recommend', 'Recommendation does not bypass']) {
     assert.ok(page.includes(text), text);
   }

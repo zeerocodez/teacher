@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Users, CalendarCheck, ArrowLeft, CheckCircle2, Star } from 'lucide-react';
-import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, validateMentorRecommendation, ageFromDob } from '../utils/mentorship';
+import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, validateMentorRecommendation, MENTOR_RECOMMENDATION_DECLARATION, ageFromDob } from '../utils/mentorship';
 import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
 import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 import { FALLBACK_BANKS } from '../utils/banks';
@@ -753,8 +753,8 @@ function MentorRecommendationForm({ onDone, onBack }) {
           <div className="space-y-3">
             {[
               ['nomineeConsent', 'The nominee knows about this recommendation and agrees that EduVistar may contact them about completing the mentor application. *'],
-              ['accuracyAck', 'These details are accurate to the best of my knowledge. *'],
               ['safeguardingAck', 'I understand recommendation does not bypass the full application, ID check, references, interview or safeguarding vetting. *'],
+              ['declarationConsent', `${MENTOR_RECOMMENDATION_DECLARATION} *`],
             ].map(([key, label]) => (
               <div key={key}>
                 <label className="flex gap-3 text-sm text-zinc-300 cursor-pointer">
