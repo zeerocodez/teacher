@@ -467,7 +467,7 @@ test('AuthModal: documents/video are out of sign-up; the full payload and userna
 
 test('TeacherOnboarding: prefill + protected submit are wired to the persisted record', () => {
   const src = fs.readFileSync(new URL('../src/components/TeacherOnboarding.jsx', import.meta.url), 'utf8');
-  assert.ok(src.includes('/teachers/dashboard/'), 'the form loads the persisted teacher record');
+  assert.ok(src.includes('/teachers/application-record'), 'the form loads the persisted teacher record');
   assert.ok(src.includes('onboardingStateFromTeacher'), 'prefill goes through the field mapper');
   assert.ok(src.includes('buildOnboardPayload'), 'submit goes through the no-clobber payload builder');
   assert.ok(src.includes('!recordLoaded'), 'submit stays disabled until the saved record has loaded');

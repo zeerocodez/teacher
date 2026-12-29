@@ -28,6 +28,7 @@ import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normal
 import { getFxRates } from './lib/fxRates.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
+import { resolveOwnTeacherRecord, canonicaliseRequestedUid } from './lib/teacherRecordResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
 import { matchTutorsForRequest } from './lib/matching.js';
 import { generateCommBookDraft, findStalePlaceholders } from './lib/commbookDraft.js';
@@ -849,8 +850,21 @@ function requireOwnerOrAdmin(req, res, next) {
     return res.status(400).json({ error: "User identity parameter is required." });
   }
   if (req.user.role === 'Admin') return next();
-  if (req.user.uid !== requestedUid) {
+  // Identity variants: the client may present a Firebase uid while
+  // the record/token carry a server-generated canonical uid (Joy
+  // Akhaze submit lock, 29 Dec 2026). Deny only when the presented
+  // uid provably belongs to another user; otherwise canonicalise
+  // every uid-shaped field so downstream lookups hit the record.
+  const verdict = canonicaliseRequestedUid(db, req.user, requestedUid, resolveUserRecord);
+  if (!verdict.ok) {
     return res.status(403).json({ error: "Access forbidden. Resource ownership mismatch." });
+  }
+  if (verdict.uid !== requestedUid) {
+    if (req.params.uid === requestedUid) req.params.uid = verdict.uid;
+    if (req.body && req.body.uid === requestedUid) req.body.uid = verdict.uid;
+    if (req.body && req.body.parentId === requestedUid) req.body.parentId = verdict.uid;
+    if (req.body && req.body.userId === requestedUid) req.body.userId = verdict.uid;
+    if (req.query.uid === requestedUid) req.query.uid = verdict.uid;
   }
   next();
 }
@@ -3237,6 +3251,17 @@ function teacherTeachingStats(teacher) {
   }
   return { completedSessionsCount: completed.length, studentsTaught: studentKeys.size };
 }
+
+// GET the signed-in tutor's own application record, resolved from
+// the token identity alone (no client-presented uid): identity
+// variants can never 403 a tutor out of their saved details.
+app.get('/api/teachers/application-record', authenticateToken, async (req, res) => {
+  const blind = await refreshDashboardCollections(['teachers', 'users']);
+  if (blind.length) return respondDataUnavailable(res, blind, 'Your application record');
+  const teacher = resolveOwnTeacherRecord(db, req.user);
+  if (!teacher) return res.status(404).json({ error: "No teacher record yet." });
+  res.json({ teacher });
+});
 
 app.get('/api/teachers/:uid', (req, res) => {
   const { uid } = req.params;
@@ -5794,7 +5819,9 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const selfUid = selfRecord ? canonicalUid(selfRecord) : req.user.uid;
   const targetRecord = resolveUserRecord(db, { uid });
   const targetUid = targetRecord ? canonicalUid(targetRecord) : uid;
-  if (req.user.role !== 'Admin' && selfUid !== targetUid && req.user.uid !== uid) {
+  // An unresolved presented uid is the caller's alternate identifier
+  // form, not another person: serve the caller's own dashboard.
+  if (req.user.role !== 'Admin' && targetRecord && selfUid !== targetUid && req.user.uid !== uid) {
     return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
   }
 
@@ -5807,7 +5834,8 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const blind = await refreshDashboardCollections(['teachers', 'users', 'sessions', 'assignments', 'wallets', 'transactions', 'payout_requests', 'platform_config']);
   if (blind.length) return respondDataUnavailable(res, blind, 'The teacher dashboard');
 
-  let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid || t.uid === targetUid || t.id === targetUid);
+  let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid || t.uid === targetUid || t.id === targetUid)
+    || (req.user.role !== 'Admin' ? resolveOwnTeacherRecord(db, req.user) : null);
   if (!teacher) {
     const user = db.findOne('users', u => u.uid === uid || u.id === uid);
     if (user && (hasCapability(user, 'Teacher') || hasCapability(req.user, 'Teacher'))) {

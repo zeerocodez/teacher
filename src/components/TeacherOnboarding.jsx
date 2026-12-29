@@ -429,29 +429,37 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       setRecordLoaded(true);
       return;
     }
-    try {
-      const res = await fetch(`${API_BASE}/teachers/dashboard/${currentUser.uid}`, {
-        headers: getAuthHeaders(),
-        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.teacher) {
-          setPersistedRecord(data.teacher);
-          applyPersistedRecord(data.teacher);
+    // Token-resolved record (no client uid): identity variants
+    // cannot lock submit. Transient failures retry 3x.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const res = await fetch(`${API_BASE}/teachers/application-record`, {
+          headers: getAuthHeaders(),
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.teacher) {
+            setPersistedRecord(data.teacher);
+            applyPersistedRecord(data.teacher);
+          }
+          setRecordLoaded(true);
+          setRecordLoadError(false);
+          return;
         }
-        setRecordLoaded(true);
-        setRecordLoadError(false);
-      } else if (res.status === 404) {
-        // No teacher record yet (e.g. a parent becoming a tutor): the
-        // blank form is correct — submitting onboarding creates it.
-        setRecordLoaded(true);
-        setRecordLoadError(false);
-      } else {
-        setRecordLoadError(true);
+        if (res.status === 404) {
+          setRecordLoaded(true);
+          setRecordLoadError(false);
+          return;
+        }
+        if (![408, 429, 500, 502, 503, 504].includes(res.status) || attempt === 2) {
+          setRecordLoadError(true);
+          return;
+        }
+      } catch {
+        if (attempt === 2) { setRecordLoadError(true); return; }
       }
-    } catch {
-      setRecordLoadError(true);
+      await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
     }
   };
 
