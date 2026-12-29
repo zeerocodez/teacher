@@ -36,7 +36,29 @@ export function resolveUserByVerifiedEmail(db, email) {
   if (!email || typeof email !== 'string') return null;
   const needle = email.trim().toLowerCase();
   if (!needle) return null;
-  return db.findOne('users', u => (u.email || '').toLowerCase() === needle) || null;
+  const matches = typeof db.find === 'function'
+    ? db.find('users', u => (u.email || '').trim().toLowerCase() === needle)
+    : [db.findOne('users', u => (u.email || '').toLowerCase() === needle)].filter(Boolean);
+  if (matches.length <= 1) return matches[0] || null;
+  // Duplicate records under one email (Joy Akhaze, 29 Dec 2026): a
+  // bare findOne picks whichever the instance cache orders first, so
+  // auth, application-record and submit can each resolve to a
+  // different duplicate and strand the tutor. Pick deterministically,
+  // mirroring the login path's canonical order: a record that can
+  // actually sign in (password credential) first, then a Teacher
+  // record (the live tutor account over a disposable duplicate),
+  // then the earliest registration, then the lowest uid.
+  const credentialRank = (u) => (u.passwordHash && u.salt) ? 0 : 1;
+  const teacherRank = (u) => (u.role === 'Teacher'
+    || (Array.isArray(u.roles) && u.roles.includes('Teacher'))) ? 0 : 1;
+  const createdKey = (u) => (typeof u.createdAt === 'string' && u.createdAt) ? u.createdAt : '9999';
+  const uidKey = (u) => String(u.uid || u.id || '');
+  return [...matches].sort((a, b) =>
+    (credentialRank(a) - credentialRank(b))
+    || (teacherRank(a) - teacherRank(b))
+    || (createdKey(a) < createdKey(b) ? -1 : createdKey(a) > createdKey(b) ? 1 : 0)
+    || (uidKey(a) < uidKey(b) ? -1 : uidKey(a) > uidKey(b) ? 1 : 0)
+  )[0];
 }
 
 // Resolve from any subset of { uid, email }: identifier forms first (uid,

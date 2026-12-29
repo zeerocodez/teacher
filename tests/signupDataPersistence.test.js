@@ -413,6 +413,7 @@ test('POST /api/teachers/onboard updates the register-created record in place', 
   const persisted = dash.json.teacher;
   const payload = buildOnboardPayload({
     uid: savedUid,
+    agreedToTerms: true,
     name: persisted.name,
     username: '', // blank form state — must not clobber
     location: '',

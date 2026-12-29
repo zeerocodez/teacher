@@ -73,7 +73,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
   // after — and wins over — the persisted-record prefill below. The
   // agreement checkbox is deliberately NOT part of the draft: the
   // Tutor Agreement attestation is re-ticked every session.
-  const [draft] = useState(() => getFlowDraft('onboarding') || takeOnboardingRecovery(currentUser?.uid));
+  const [draft] = useState(() => getFlowDraft('onboarding') || takeOnboardingRecovery(currentUser?.uid, currentUser?.email));
   const draftRef = useRef(draft);
   // Draft overlay rule (see draftStrValue in onboardingPrefill.js): a
   // draft field wins only when it carries something — a blank draft
@@ -570,11 +570,18 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
         interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl,
         introVideoUploadUrl, introVideoUploadDurationSeconds, avatar,
       }, persistedRecord);
-      const res = await fetch(`${API_BASE}/teachers/application-autosave`, {
+      const postAutosave = () => fetch(`${API_BASE}/teachers/application-autosave`, {
         method: 'POST', headers: getAuthHeaders(),
         body: JSON.stringify({ ...payload, event: event || { type: 'autosave', step } }),
         signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
       });
+      let res = await postAutosave();
+      if (res.status === 401 || res.status === 403) {
+        const peek = await res.clone().json().catch(() => ({}));
+        if (isSessionRejectedResponse(res.status, peek) && await refreshFirebaseToken()) {
+          res = await postAutosave();
+        }
+      }
       setAutosaveState(res.ok ? 'Saved ✓ — continue on any device' : 'Save failed — kept on this device, will retry');
     } catch { setAutosaveState('Save failed — kept on this device, will retry'); }
   };
@@ -844,6 +851,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     // teacher saved at sign-up (the endpoint overwrites blanks).
     const payload = buildOnboardPayload({
       uid: currentUser.uid,
+      agreedToTerms,
       name,
       username,
       location,

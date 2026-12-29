@@ -41,3 +41,50 @@ test('autosave and submit resolve same own record as application-record (Glory)'
   const jsx = fs.readFileSync(new URL('../src/components/TeacherOnboarding.jsx', import.meta.url), 'utf8');
   assert.match(jsx, /session has expired/);
 });
+
+test('duplicate user records under one email canonicalise (Joy submit)', () => {
+  const db = { findOne: (col, fn) => ({ users: [
+    { uid: 'user_A', id: 'user_A', email: 'joy@example.com', role: 'Teacher' },
+    { uid: 'user_B', id: 'user_B', email: 'Joy@Example.com', role: 'Teacher' },
+    { uid: 'user_X', id: 'user_X', email: 'other@example.com' },
+  ], teachers: [] }[col] || []).find(fn) || null,
+  find: (col, fn) => ({ users: [], teachers: [] }[col] || []).filter(fn || (() => true)) };
+  const caller = { uid: 'user_A', email: 'joy@example.com' };
+  assert.deepEqual(canonicaliseRequestedUid(db, caller, 'user_B', resolveUserRecord), { ok: true, uid: 'user_A' });
+  assert.equal(canonicaliseRequestedUid(db, caller, 'user_X', resolveUserRecord).ok, false);
+});
+
+test('own teacher storage id canonicalises, another tutor record denied', () => {
+  const teachers = [
+    { uid: 'user_A', id: 'docJoy', email: 'joy@example.com', name: 'Joy' },
+    { uid: 'user_X', id: 'docX', email: 'other@example.com', name: 'X' },
+  ];
+  const db = { findOne: (col, fn) => (col === 'teachers' ? teachers : []).find(fn) || null,
+    find: (col, fn) => (col === 'teachers' ? teachers : []).filter(fn || (() => true)) };
+  const caller = { uid: 'user_A', email: 'joy@example.com' };
+  assert.deepEqual(canonicaliseRequestedUid(db, caller, 'docJoy', resolveUserRecord), { ok: true, uid: 'user_A' });
+  assert.equal(canonicaliseRequestedUid(db, caller, 'docX', resolveUserRecord).ok, false);
+});
+
+test('duplicate teacher records resolve deterministically to the completed one', () => {
+  const blank = { uid: 'user_B', id: 'docBlank', email: 'joy@example.com', status: 'onboarding' };
+  const complete = { uid: 'user_A', id: 'docFull', email: 'joy@example.com', name: 'Akhaze Joy', username: 'joy', whatsapp: '0803', bio: 'x'.repeat(80), rate: 400000, subjects: ['Maths'], qualification: 'B.Ed', interviewAnswer: 'y'.repeat(80), introVideoUploadUrl: 'https://x/v.mp4', avatar: 'https://x/a.jpg', status: 'pending_approval' };
+  for (const order of [[blank, complete], [complete, blank]]) {
+    const db = { find: (col, fn) => (col === 'teachers' ? order : []).filter(fn || (() => true)),
+      findOne: (col, fn) => (col === 'teachers' ? order : []).find(fn) || null };
+    assert.equal(resolveOwnTeacherRecord(db, { uid: 'firebaseXYZ', email: 'joy@example.com' }).id, 'docFull');
+  }
+});
+
+test('submit/autosave/profile trust token identity, agreement recorded', () => {
+  const server = fs.readFileSync(new URL('../server/server.js', import.meta.url), 'utf8');
+  for (const route of ['/api/teachers/profile', '/api/teachers/application-autosave', '/api/teachers/onboard']) {
+    const line = server.split('\n').find(l => l.includes(`'${route}'`));
+    assert.ok(line && line.includes('requireOwnerOrAdmin'), `${route} keeps ownership guard`);
+  }
+  assert.match(server, /const uid = req\.user\.role === 'Admin' \? req\.body\?\.uid : req\.user\.uid/);
+  assert.match(server, /agreedToTerms === false/);
+  assert.match(server, /agreementAcceptedAt/);
+  const jsx = fs.readFileSync(new URL('../src/components/TeacherOnboarding.jsx', import.meta.url), 'utf8');
+  assert.match(jsx, /agreedToTerms,\n/);
+});

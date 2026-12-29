@@ -357,15 +357,17 @@ export function stashOnboardingRecovery() {
   const store = storage();
   if (!store) return false;
   const ownerUid = currentSessionUid();
+  let ownerEmail = '';
+  try { ownerEmail = String(JSON.parse(store.getItem('eduvista_user') || '{}').email || '').trim().toLowerCase(); } catch { /* ignore */ }
   const draft = getFlowDraft('onboarding');
   if (!ownerUid || !draft) return false;
   try {
-    store.setItem(ONBOARDING_RECOVERY_KEY, JSON.stringify({ ownerUid, draft, savedAt: Date.now() }));
+    store.setItem(ONBOARDING_RECOVERY_KEY, JSON.stringify({ ownerUid, ownerEmail, draft, savedAt: Date.now() }));
     return true;
   } catch { return false; }
 }
 
-export function takeOnboardingRecovery(ownerUid) {
+export function takeOnboardingRecovery(ownerUid, ownerEmail) {
   const store = storage();
   if (!store || !ownerUid) return null;
   let raw;
@@ -376,7 +378,9 @@ export function takeOnboardingRecovery(ownerUid) {
   // Consumed or discarded either way: never serve it twice, never
   // serve it to a different account, never serve it stale.
   try { store.removeItem(ONBOARDING_RECOVERY_KEY); } catch { /* ignore */ }
-  if (!parsed || parsed.ownerUid !== ownerUid) return null;
+  const emailMatch = parsed && parsed.ownerEmail && ownerEmail
+    && String(parsed.ownerEmail).trim().toLowerCase() === String(ownerEmail).trim().toLowerCase();
+  if (!parsed || (parsed.ownerUid !== ownerUid && !emailMatch)) return null;
   if (!Number.isFinite(parsed.savedAt) || Date.now() - parsed.savedAt > FLOW_TTL_MS) return null;
   return parsed.draft && typeof parsed.draft === 'object' ? parsed.draft : null;
 }

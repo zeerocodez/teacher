@@ -136,6 +136,7 @@ test('admin applications payload carries the onboarded documents, bio and video'
   const form = {
     ...onboardingStateFromTeacher(persisted, null),
     uid: teacherUid,
+    agreedToTerms: true,
     name: 'Dossier Teacher',
     bio: BIO_169,
     subjects: ['Mathematics'],

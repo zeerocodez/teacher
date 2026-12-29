@@ -80,7 +80,12 @@ async function serverUpload(file, { type, purpose }) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.url) {
     if (res.status === 413) throw new Error('That file is too large for direct upload here. Please use a smaller/compressed file.');
-    if (res.status === 401 || res.status === 403) throw new Error('Your session has expired. Please sign in again, then upload the file.');
+    // Only a true token rejection is expiry; ownership/role 403s must
+    // show their real reason, not send the tutor to sign in again.
+    if ((res.status === 403 && /invalid or expired token/i.test(data.error || ''))
+      || (res.status === 401 && /access token required/i.test(data.error || ''))) {
+      throw new Error('Your session has expired. Please sign in again, then upload the file.');
+    }
     throw new Error(data.error || `Upload failed (${res.status}). Please try again.`);
   }
   return data.url;

@@ -187,6 +187,7 @@ export function buildOnboardPayload(form, persisted) {
 
   return {
     uid: f.uid,
+    agreedToTerms: f.agreedToTerms === true,
     name: f.name,
     username: keepStr(f.username, p.username),
     location: keepStr(f.location, p.location),

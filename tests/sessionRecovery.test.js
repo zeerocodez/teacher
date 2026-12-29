@@ -52,7 +52,7 @@ test('onboarding refreshes Firebase token and expires honestly', () => {
   const src = fs.readFileSync(new URL('../src/components/TeacherOnboarding.jsx', import.meta.url), 'utf8');
   assert.match(src, /getIdToken\(true\)/);
   assert.match(src, /isSessionRejectedResponse\(response\.status, err\)/);
-  assert.match(src, /takeOnboardingRecovery\(currentUser\?\.uid\)/);
+  assert.match(src, /takeOnboardingRecovery\(currentUser\?\.uid, currentUser\?\.email\)/);
   assert.doesNotMatch(src, /response\.status === 401 \|\| response\.status === 403\s*\n?\s*\? 'Your session has expired/);
 });
 

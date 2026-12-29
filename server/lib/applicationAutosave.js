@@ -1,7 +1,11 @@
 // Server-side application autosave + funnel instrumentation (22 Dec 2026).
 // Pure helpers: merge only meaningful submitted values (never blank-wipe),
 // and fold funnel events into a capped summary on the teacher record.
-const TEXT_FIELDS = ['name','location','whatsapp','linkedin','timezone','classroomLink','recordingTool','bio','qualification','qualificationInstitution','interviewAnswer','introVideoYoutubeUrl','introVideoUploadUrl','avatar','currency'];
+// 'username' belongs here: it is chosen on step 1, and without
+// autosave a tutor who switched device (or whose submit failed)
+// lost it and could find it taken on return (29 Dec 2026 audit).
+// The endpoint still validates shape/uniqueness before storing it.
+const TEXT_FIELDS = ['name','username','location','whatsapp','linkedin','timezone','classroomLink','recordingTool','bio','qualification','qualificationInstitution','interviewAnswer','introVideoYoutubeUrl','introVideoUploadUrl','avatar','currency'];
 const ARRAY_FIELDS = ['subjects','curricula','gradeLevels','languages','lessonModes','cities','neighborhoods','examBodies'];
 const OBJECT_FIELDS = ['socialLinks','availability','subjectQualifications','tutorQuestionAnswers'];
 const EVENT_TYPES = new Set(['step_viewed','step_completed','validation_error','upload_failure','autosave','submitted']);

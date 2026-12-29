@@ -20,3 +20,6 @@ test('endpoint and client wiring present, status untouched', () => {
   assert.match(client, /step_viewed/); assert.match(client, /upload_failure/);
   assert.match(client, /Saved ✓/);
 });
+test('autosave carries username chosen on step 1', () => {
+  assert.equal(autosavePatch({ username: ' joy-tutor ' }).username, 'joy-tutor');
+});

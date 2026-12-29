@@ -3366,7 +3366,12 @@ app.post('/api/teachers/lesson-draft', authenticateToken, aiRateLimiter, require
 
 // POST Update teacher profile (builder)
 app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl } = req.body;
+  // Token identity governs (Joy Akhaze, 29 Dec 2026): a client-presented
+  // uid in any variant form (Firebase, duplicate record, storage id)
+  // must never 403 a tutor out of their own application. Only an Admin
+  // may act on a presented uid; everyone else writes to their own record.
+  const uid = req.user.role === 'Admin' ? req.body?.uid : req.user.uid;
+  const { name, username, location, rate, rateUsd, subjects, curricula, gradeLevels, languages, bio, avatar, videoUrl, classroomLink, recordingTool, availability, socialLinks, videoStandardMet, photoStandardMet, govIdUrl, degreeUrl, cvUrl, yearsExperience, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl } = req.body;
   // The application (5 Dec 2026): a submitted intro-video link must be
   // a playable YouTube URL — refused at capture, never stored.
   const profileYouTubeUrl = typeof introVideoYoutubeUrl === 'string' ? introVideoYoutubeUrl.trim() : '';
@@ -3412,7 +3417,8 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
   // Canonical numeric years of experience when a sane value was submitted;
   // null means "not provided / not usable" and never overwrites the record.
   const submittedYears = normalizeYearsExperience(yearsExperience);
-  let teacher = db.findOne('teachers', t => t.uid === uid || t.id === uid);
+  let teacher = (req.user.role === 'Admin' ? null : resolveOwnTeacherRecord(db, req.user))
+    || db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     // A first profile save that CLAIMS a public username must pass the
     // same share-kit rules as a rename (src/utils/teacherUsername.js):
@@ -3607,7 +3613,8 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 // blank-wipes, never changes status/approval), so progress survives
 // device/browser loss and admin can see where a teacher is stuck.
 app.post('/api/teachers/application-autosave', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, event } = req.body || {};
+  const { event } = req.body || {};
+  const uid = req.user.role === 'Admin' ? req.body?.uid : req.user.uid;
   // Identity variants (Glory Bassey, 29 Dec 2026): the record found by
   // application-record may carry a storage id / email variant, not the
   // token uid. Resolve the same way here or autosave creates a duplicate
@@ -3624,9 +3631,19 @@ app.post('/api/teachers/application-autosave', authenticateToken, requireRole(['
   if (patch.curricula) patch.curricula = sanitizeTeacherCurricula(patch.curricula) ?? teacher.curricula;
   if (patch.gradeLevels) patch.gradeLevels = sanitizeGradeLevels(patch.gradeLevels) ?? teacher.gradeLevels;
   if (patch.availability) patch.availability = cleanAvailability(patch.availability) ?? teacher.availability;
-  if (patch.socialLinks) patch.socialLinks = cleanSocialLinks(patch.socialLinks) ?? teacher.socialLinks;
-  if (patch.subjectQualifications) patch.subjectQualifications = sanitizeSubjectQualifications(patch.subjectQualifications) ?? teacher.subjectQualifications;
-  if (patch.tutorQuestionAnswers) patch.tutorQuestionAnswers = sanitizeTutorQuestionAnswers(patch.tutorQuestionAnswers) ?? teacher.tutorQuestionAnswers;
+  if (patch.username) {
+    // Autosaved username: store only a valid, unclaimed one. An invalid
+    // or taken name is dropped from the patch (submit still validates
+    // and explains) rather than failing the whole autosave.
+    const verdict = validateUsername(patch.username);
+    if (!verdict.ok || isUsernameTaken(db.find('teachers'), verdict.username, teacher.id)) delete patch.username;
+    else patch.username = verdict.username;
+  }
+  // Merge, never replace: a partial object from one step must not wipe
+  // links/answers saved from another (29 Dec 2026 audit).
+  if (patch.socialLinks) patch.socialLinks = { ...(teacher.socialLinks || {}), ...(cleanSocialLinks(patch.socialLinks) ?? {}) };
+  if (patch.subjectQualifications) patch.subjectQualifications = { ...(teacher.subjectQualifications || {}), ...(sanitizeSubjectQualifications(patch.subjectQualifications) ?? {}) };
+  if (patch.tutorQuestionAnswers) patch.tutorQuestionAnswers = { ...(teacher.tutorQuestionAnswers || {}), ...(sanitizeTutorQuestionAnswers(patch.tutorQuestionAnswers) ?? {}) };
   if (patch.examBodies) patch.examBodies = sanitizeExamBodies(patch.examBodies) ?? teacher.examBodies;
   for (const f of ['name','location','whatsapp','bio','qualification','qualificationInstitution','interviewAnswer']) if (patch[f]) patch[f] = sanitizeText(patch[f]);
   const updated = await db.update('teachers', teacher.id, {
@@ -3640,7 +3657,8 @@ app.post('/api/teachers/application-autosave', authenticateToken, requireRole(['
 
 // POST onboarding submissions (Teacher Onboarding)
 app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
-  const { uid, name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds } = req.body;
+  const uid = req.user.role === 'Admin' ? req.body?.uid : req.user.uid;
+  const { name, username: requestedUsername, location, whatsapp, linkedin, socialLinks, videoStandardMet, photoStandardMet, currency, rate, rateUsd, timezone, classroomLink, recordingTool, bio, subjects, curricula, gradeLevels, languages, availability, videoUrl, avatar, govIdUrl, degreeUrl, cvUrl, lessonModes, cities, neighborhoods, yearsExperience, bankDetails, qualification, qualificationInstitution, subjectQualifications, examBodies, interviewAnswer, tutorQuestionAnswers, introVideoYoutubeUrl, introVideoUploadUrl, introVideoUploadDurationSeconds, agreedToTerms } = req.body;
   // The application (5 Dec 2026 verification model): the intro video
   // is submitted as a YouTube link. A provided link that is not a
   // playable YouTube URL is refused at capture — never stored — with
@@ -3679,6 +3697,15 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   }
   if (!uid || !name) {
     return res.status(400).json({ error: "Teacher UID and Display Name are required." });
+  }
+  // Tutor Independent Contractor Agreement: the checkbox was
+  // client-only, so acceptance was never recorded and a direct API
+  // submit skipped it entirely (29 Dec 2026 audit). The form now
+  // sends agreedToTerms; an explicit false is refused, and a true is
+  // stamped on the record below. Absent = a legacy client that
+  // predates the field; it is not stamped as acceptance.
+  if (agreedToTerms === false) {
+    return res.status(400).json({ error: "Please agree to the Tutor Independent Contractor Agreement before submitting." });
   }
   // Shared bio rule (src/utils/bioRule.js): the About/bio is mandatory and
   // must meet the same minimum the marketplace uses to list a teacher, so
@@ -3896,8 +3923,13 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     // any write); an absent field keeps the account already on record.
     ...(verifiedBankDetails ? { bankDetails: verifiedBankDetails } : {}),
     status: "pending_approval", // Submitting onboarding triggers review status
-    verified: false
+    verified: false,
+    ...(agreedToTerms === true ? { agreementAcceptedAt: new Date().toISOString(), agreementVersion: 'tutor-independent-contractor-v1' } : {})
   });
+
+  const submittedRecord = await db.update('teachers', teacher.id, {
+    applicationFunnel: applyFunnelEvent(updated.applicationFunnel, { type: 'submitted' }),
+  }) || updated;
 
   // Re-featuring (5 Dec 2026): a teacher the purge unfeatured is
   // re-featured automatically the moment their saved record is
@@ -3905,9 +3937,9 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   // never by a client claim. (The public pool ALSO requires the
   // admin-approved status this submit just reset to pending_approval,
   // so the teacher surfaces only once approval lands, as before.)
-  let finalRecord = updated;
-  if (updated && updated.featured === false && isRegistrationComplete(updated)) {
-    finalRecord = await db.update('teachers', teacher.id, { featured: true, unfeaturedAt: null }) || updated;
+  let finalRecord = submittedRecord;
+  if (submittedRecord && submittedRecord.featured === false && isRegistrationComplete(submittedRecord)) {
+    finalRecord = await db.update('teachers', teacher.id, { featured: true, unfeaturedAt: null }) || submittedRecord;
   }
 
   // Notify Admins of the new registration: in-app for every Admin
@@ -3931,7 +3963,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   const { bankDetails: _onboardBankDetails, ...updatedForClient } = finalRecord;
   const updatedWithBankView = { ...updatedForClient, bankAccount: bankAccountView(finalRecord) };
 
-  const accountUser = db.findOne('users', u => u.uid === uid);
+  const accountUser = resolveUserRecord(db, { uid, email: req.user?.email });
   if (accountUser && !hasCapability(accountUser, 'Teacher')) {
     const newRoles = [...capabilitiesFor(accountUser), 'Teacher'];
     const grantedUser = await db.update('users', accountUser.id, { roles: newRoles });
