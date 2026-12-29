@@ -78,14 +78,11 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 One-on-one monthly online mentorship connecting young people aged 15 to 19 with
                 experienced African mentors across six dedicated tracks.
               </p>
+              <p className="mt-4 max-w-2xl text-sm text-white/85">Mentors join by recommendation and invitation only. There is no open mentor registration.</p>
               <div className="flex w-full max-w-[360px] flex-col items-stretch gap-3 mt-7">
                 <button type="button" onClick={() => go('register', '/mentors/register')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
                   Register as Mentee (15–19)
-                </button>
-                <button type="button" onClick={() => go('apply', '/mentors/apply')}
-                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
-                  Apply as Mentor, Free
                 </button>
                 <button type="button" onClick={() => go('recommend', '/mentors/recommend')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-[#33A8DC]/70 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-[#33A8DC]/20">
@@ -233,10 +230,6 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                   className="min-h-[52px] w-full px-5 rounded-[10px] bg-[#DC6733] text-white font-bold text-base cursor-pointer hover:opacity-90">
                   Register as Mentee (15–19)
                 </button>
-                <button type="button" onClick={() => go('apply', '/mentors/apply')}
-                  className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
-                  Apply as Mentor, Free
-                </button>
                 <button type="button" onClick={() => go('recommend', '/mentors/recommend')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-[#33A8DC]/70 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-[#33A8DC]/20">
                   Recommend a Mentor
@@ -248,8 +241,8 @@ export default function MentorsConnect({ initialSection = 'home' }) {
       )}
 
       {section === 'register' && <MenteeForm onDone={(msg) => { setNotice(msg); go('book', '/mentors/book'); }} onBack={() => go('home', '/mentors')} />}
-      {section === 'recommend' && <MentorRecommendationForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} onApply={() => go('apply', '/mentors/apply')} />}
-      {section === 'apply' && <MentorForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} />}
+      {section === 'recommend' && <MentorRecommendationForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} />}
+      {section === 'apply' && <MentorForm onDone={(msg) => { setNotice(msg); go('home', '/mentors'); }} onBack={() => go('home', '/mentors')} onRecommend={() => go('recommend', '/mentors/recommend')} onRegister={() => go('register', '/mentors/register')} />}
       {section === 'book' && <BookingForm mentors={mentors} onDone={setNotice} onBack={() => go('home', '/mentors')} onRegister={() => go('register', '/mentors/register')} />}
     </main>
   );
@@ -375,7 +368,7 @@ function MenteeForm({ onDone, onBack }) {
   );
 }
 
-function MentorForm({ onDone, onBack }) {
+function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
   const recommendationId = new URLSearchParams(window.location.search).get('recommendation') || '';
   const [form, setForm] = useState({
     recommendationId,
@@ -474,12 +467,26 @@ function MentorForm({ onDone, onBack }) {
       onDone(d.message);
     } catch { setFormError('Network error. Please try again.'); } finally { setBusy(false); }
   };
+  if (!recommendationId) return (
+    <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
+      <div className="bg-[#141414] border border-white/10 rounded-xl p-6 sm:p-10 max-w-2xl mx-auto space-y-5">
+        <p className="text-xs font-medium text-[#33A8DC]">Mentors Connect</p>
+        <h2 className="text-2xl sm:text-3xl font-bold text-white">Mentors join by recommendation only</h2>
+        <p className="text-sm text-zinc-300 leading-relaxed">We do not accept random or direct mentor registrations. A mentor must first be recommended, reviewed by EduVistar, and invited with a personal application link. Full ID, reference, interview and safeguarding vetting still apply.</p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button type="button" onClick={onRecommend} className="min-h-[52px] px-6 rounded-[10px] bg-[#33A8DC] text-black font-bold text-sm cursor-pointer">Recommend a Mentor</button>
+          <button type="button" onClick={onRegister} className="min-h-[52px] px-6 rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>
+          <button type="button" onClick={onBack} className="min-h-[52px] px-6 rounded-[10px] border border-white/30 text-white font-bold text-sm cursor-pointer">Back to Mentors Connect</button>
+        </div>
+      </div>
+    </section>
+  );
   return (
     <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
-      <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#c084fc] hover:text-white cursor-pointer max-w-4xl mx-auto w-full"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
+      <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#33A8DC] hover:text-white cursor-pointer max-w-4xl mx-auto w-full"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
       <div className="bg-[#141414] border border-white/10 rounded-xl p-6 sm:p-10 space-y-7 max-w-4xl mx-auto mt-4">
         <div className="space-y-2 border-b border-white/10 pb-5">
-          <p className="text-xs font-medium text-[#c084fc]">Free Mentor Application ($0) · Minimum 90% Assessment Score Required</p>
+          <p className="text-xs font-medium text-[#33A8DC]">Free Mentor Application ($0) · Minimum 90% Assessment Score Required</p>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Apply to Become an EduVistar Mentor</h2>
           <p className="text-sm text-zinc-400 leading-relaxed">Complete every required safeguarding, identity, reference, video, and background step. Only applicants scoring at least 90% on the EduVistar mentor assessment and interview with verified ID and references are approved.</p>
           {recommendationId && <p className="text-sm text-[#7DD3FC] leading-relaxed">You were recommended to EduVistar. Welcome. Please complete the full application below with the email that was recommended. Recommendation does not bypass ID, reference, interview or safeguarding vetting.</p>}
@@ -630,7 +637,7 @@ function MentorForm({ onDone, onBack }) {
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-white">References (minimum 2 required) *</p>
               <button type="button" onClick={() => setForm(f => ({ ...f, references: [...(f.references || []), {name:'',relationship:'',contact:''}] }))}
-                className="text-xs font-semibold text-[#c084fc] hover:underline cursor-pointer min-h-[44px]">+ Add Reference</button>
+                className="text-xs font-semibold text-[#33A8DC] hover:underline cursor-pointer min-h-[44px]">+ Add Reference</button>
             </div>
             {(form.references || []).map((r, i) => (
               <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -677,7 +684,7 @@ function MentorForm({ onDone, onBack }) {
 }
 
 
-function MentorRecommendationForm({ onDone, onBack, onApply }) {
+function MentorRecommendationForm({ onDone, onBack }) {
   const [form, setForm] = useState({ trackId: '' });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -704,7 +711,6 @@ function MentorRecommendationForm({ onDone, onBack, onApply }) {
           <p className="text-xs font-medium text-[#33A8DC]">Mentor Recommendation</p>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Recommend a Mentor</h2>
           <p className="text-sm text-zinc-400 leading-relaxed">Know someone with wisdom, experience and character who should guide a young person? Recommend them here. EduVistar will review your recommendation and invite them to complete the full mentor application. Recommendation does not bypass ID, reference, interview or safeguarding vetting.</p>
-          <button type="button" onClick={onApply} className="min-h-[44px] text-sm font-bold text-[#33A8DC] underline underline-offset-4 cursor-pointer">Applying for yourself? Apply as Mentor</button>
         </div>
         {formError && <p className="bg-red-950/60 border border-red-500/40 rounded-lg px-4 py-3 text-sm text-red-200">{formError}</p>}
         <form onSubmit={submit} className="space-y-7" noValidate>

@@ -106,7 +106,7 @@ test('taxonomy: request-a-tutor suggestions include the new subjects', () => {
   }
 });
 
-test('taxonomy: homepage offers the new subjects via the canonical catalogue (hero select + grid dropdown)', () => {
+test('taxonomy: homepage offers the new subjects via the canonical catalogue (grid dropdown)', () => {
   // RE-PINNED 4 Dec 2026 (homepage prune, Emmanuel: "repeats makes
   // the place crowded"): the homepage "Subjects our tutors teach"
   // chip wall was removed — it was the subject list's third
@@ -119,7 +119,7 @@ test('taxonomy: homepage offers the new subjects via the canonical catalogue (he
   const catalogue = readSrc('src/utils/subjectCatalogue.js');
   const app = readSrc('src/App.jsx');
   const grid = readSrc('src/components/HomeTutorGrid.jsx');
-  assert.ok(app.includes('ALL_SUBJECTS.map'), 'hero subject select must render the canonical subjects');
+  assert.ok(!app.includes('All subjects'), 'hero subject filter removed by Modesayo');
   assert.ok(grid.includes('SUBJECT_GROUPS'), 'grid subject dropdown must render the canonical groups');
   for (const s of NEW_SUBJECTS) {
     assert.ok(catalogue.includes(`'${s}'`), `canonical catalogue is missing '${s}' (offered on the homepage)`);

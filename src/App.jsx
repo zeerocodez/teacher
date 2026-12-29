@@ -45,7 +45,6 @@ import HomeStatsBand from './components/HomeStatsBand';
 import Reveal from './components/Reveal';
 import HomePhoto from './components/HomePhoto';
 import BrandLogo from './components/BrandLogo';
-import { HOME_LEVELS, GRADE_LEVEL_OPTIONS } from './utils/homeLevels';
 import { getTeacherAvatar, resolveIntroVideoUrl } from './utils/avatar';
 import { detectDefaultCurrency } from './utils/timezone';
 import { isInternationalCountry } from './utils/dualPricing';
@@ -54,7 +53,7 @@ import { lazyWithRecovery } from './utils/chunkRecovery';
 import { fetchFreshTeacherRecord } from './utils/freshTeacherRecord';
 import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './utils/sessionExpiry';
 import { getRestoredNav, saveNavState, getFlowDraft, patchFlowDraft, draftWantsAutoresume, clearContinuity } from './utils/continuity';
-import { ALL_SUBJECTS, SUBJECT_GROUPS } from './utils/subjectCatalogue';
+import { SUBJECT_GROUPS } from './utils/subjectCatalogue';
 import { bioExcerpt } from './utils/bioText';
 import { isRegistrationComplete } from './utils/teacherApplication';
 import { isTransientGateStatus, gateStatusFromPayload } from './utils/dngGaps';
@@ -1312,15 +1311,7 @@ export default function App() {
   // the reference-concept homepage redesign — the grid has filtered
   // server-side by class since 4 Dec; the hero now seeds it too.
   // Every field in the bar is a real filter, never decoration.)
-  const [heroSubject, setHeroSubject] = useState('All');
-  const [heroLevel, setHeroLevel] = useState('All');
-  const [heroClass, setHeroClass] = useState('All');
-  const [homeGridSeed, setHomeGridSeed] = useState(null);
-  const handleHeroSearch = (e) => {
-    if (e) e.preventDefault();
-    setHomeGridSeed({ subject: heroSubject, level: heroLevel, class: heroClass, at: Date.now() });
-    scrollToHomeSection('marketplace');
-  };
+  const [homeGridSeed] = useState(null);
   const handleTutorProfileSelect = (username) => {
     const basePath = window.location.pathname.startsWith('/EduVista') ? '/EduVista' : '';
     window.history.pushState({}, '', `${basePath}/teacher/${username}`);
@@ -2546,58 +2537,6 @@ export default function App() {
               </div>
             </div>
           </div>
-          <form
-            onSubmit={handleHeroSearch}
-            className="hero-fade mt-10 bg-white border border-black/10 rounded-[1.5rem] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 shadow-lg shadow-[#104760]/10 text-left max-w-4xl mx-auto"
-          >
-            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px]">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Subject</span>
-              <select
-                value={heroSubject}
-                onChange={(e) => setHeroSubject(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
-                aria-label="Subject"
-              >
-                <option value="All">All subjects</option>
-                {ALL_SUBJECTS.map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-black/10">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Level</span>
-              <select
-                value={heroLevel}
-                onChange={(e) => setHeroLevel(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
-                aria-label="Level"
-              >
-                {HOME_LEVELS.map(l => (
-                  <option key={l.id} value={l.id}>{l.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex-1 flex flex-col justify-center px-4 py-1.5 min-h-[52px] border-t sm:border-t-0 sm:border-l border-black/10">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-brand-charcoal/50 font-bold">Grade Level</span>
-              <select
-                value={heroClass}
-                onChange={(e) => setHeroClass(e.target.value)}
-                className="bg-transparent font-sans font-semibold text-sm text-[#104760] outline-none cursor-pointer py-1 w-full"
-                aria-label="Grade Level"
-              >
-                {GRADE_LEVEL_OPTIONS.map(o => (
-                  <option key={o.id} value={o.id}>{o.label}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="submit"
-              className="btn-magnetic min-h-[52px] shrink-0 font-sans font-bold text-xs uppercase tracking-wider bg-[#104760] text-white hover:bg-[#0B3141] px-7 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-md shadow-black/15"
-            >
-              <Search className="w-4 h-4" />
-              <span>Find Tutors</span>
-            </button>
-          </form>
         </div>
       </section>
 
@@ -2608,15 +2547,6 @@ export default function App() {
           carried over, and the band renders nothing until real
           data lands. */}
       <HomeStatsBand />
-      {/* Homepage story (Modesayo, 29 Dec 2026): one journey, like DNG.
-          Hero promise, parent problem, solution, then each page in order. */}
-      <nav aria-label="EduVistar journey" className="bg-white border-b border-black/5 px-5 sm:px-6 md:px-16 lg:px-24 py-4">
-        <div className="max-w-6xl mx-auto flex gap-2 overflow-x-auto pb-1">
-          {[['Tutors','marketplace'],['Exam Prep','exam-prep'],['Skills','practical-skills'],['Mentors','mentors-connect'],['How it works','how-it-works']].map(([label,id]) => (
-            <button key={id} type="button" onClick={() => id==='exam-prep' ? handleOpenExamPrep() : scrollToHomeSection(id)} className="min-h-[44px] shrink-0 rounded-full border border-[#33A8DC]/50 px-4 text-sm font-bold text-[#104760] cursor-pointer">{label}</button>
-          ))}
-        </div>
-      </nav>
 
 
       {/* Peace-of-mind section (Modesayo, 28 Dec 2026): her copy was
@@ -2803,7 +2733,7 @@ export default function App() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              Digital Natives: Eduvistar future-ready skills marketplace
+              Digital Natives future-ready skills marketplace
             </h2>
             <p className="font-sans text-base sm:text-lg text-brand-charcoal/75 mt-4 leading-relaxed">
               Build real-world skills in AI Automation, Coding, Public Speaking &amp; Creative Craft Skills.

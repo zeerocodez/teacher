@@ -146,12 +146,9 @@ test('italki homepage: structure order — hero, grid, how it works, reviews, ba
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });
 
-test('italki homepage: hero search — subject + level from the canonical lists', () => {
-  assert.ok(appJsx.includes('handleHeroSearch'), 'hero search handler missing');
-  assert.ok(appJsx.includes('ALL_SUBJECTS.map'), 'hero subject select must render the canonical subjects');
-  assert.ok(appJsx.includes('HOME_LEVELS.map'), 'hero level select must render the shared level buckets');
-  assert.ok(appJsx.includes('homeGridSeed'), 'hero search must seed the grid');
-  // No stock/cinematic hero imagery remains on the homepage.
+test('italki homepage: hero filters removed (Modesayo 29 Dec 2026)', () => {
+  assert.ok(!appJsx.includes('handleHeroSearch'), 'hero search handler must stay removed');
+  assert.ok(!appJsx.includes('All subjects'), 'hero subject filter must stay removed');
   assert.ok(!appJsx.includes('heroImage'), 'cinematic hero photo is back');
 });
 

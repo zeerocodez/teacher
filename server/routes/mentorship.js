@@ -97,24 +97,28 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     const existing = db.findOne('mentors', m => m.email === value.email);
     if (existing) return res.status(409).json({ error: 'This email has already applied as a mentor. EduVistar will be in touch about vetting.' });
     const recommendationId = typeof req.body.recommendationId === 'string' ? req.body.recommendationId.trim() : '';
-    const recommendation = recommendationId ? db.findOne('mentor_recommendations', r => r.id === recommendationId) : null;
-    if (recommendationId && (!recommendation || recommendation.nomineeEmail !== value.email)) {
+    if (!recommendationId) {
+      return res.status(403).json({ error: 'Mentors join by recommendation and invitation only. Direct mentor registration is closed. Please ask someone who knows your work to recommend you, or contact EduVistar.' });
+    }
+    const recommendation = db.findOne('mentor_recommendations', r => r.id === recommendationId);
+    if (!recommendation || recommendation.nomineeEmail !== value.email) {
       return res.status(400).json({ error: 'This recommendation invite does not match the application email. Apply with the email that was recommended, or contact EduVistar.' });
+    }
+    if (recommendation.status !== 'invited') {
+      return res.status(403).json({ error: 'This mentor application opens only after EduVistar reviews the recommendation and sends an invitation. Please wait for your invite link, or contact EduVistar.' });
     }
     const now = new Date().toISOString();
     const record = {
       id: uid('mentor'), ...value, status: 'pending', featured: false,
-      source: recommendation ? 'recommendation' : 'direct_application',
-      recommendationId: recommendation ? recommendation.id : null,
+      source: 'recommendation',
+      recommendationId: recommendation.id,
       vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
       createdAt: now, updatedAt: now,
     };
     await db.insert('mentors', record);
-    if (recommendation) {
-      await db.update('mentor_recommendations', recommendation.id, {
-        status: 'converted', convertedMentorId: record.id, convertedAt: now, updatedAt: now,
-      });
-    }
+    await db.update('mentor_recommendations', recommendation.id, {
+      status: 'converted', convertedMentorId: record.id, convertedAt: now, updatedAt: now,
+    });
     res.status(201).json({ mentorId: record.id, message: 'Application received: free to apply. Vetting: ID check, referee check, interview and safeguarding code before any mentee contact.' });
   });
 

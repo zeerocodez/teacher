@@ -76,7 +76,7 @@ test('design replacement: hero is the violet panel with the homepage\u2019s own 
 
 test('design replacement: browse grids are catalogue-driven and lead with the youngest learners', () => {
   assert.ok(appJsx.includes('What subject does your child need help with?'), 'subjects grid heading missing');
-  assert.ok(appJsx.includes('Eduvistar future-ready skills marketplace'), 'skills marketplace heading missing');
+  assert.ok(appJsx.includes('Digital Natives future-ready skills marketplace'), 'skills marketplace heading missing');
   assert.ok(appJsx.includes('Build real-world skills in AI Automation, Coding, Public Speaking'), 'skills marketplace copy missing');
   assert.ok(appJsx.includes('Explore Skills Marketplace →'), 'skills marketplace CTA missing');
   assert.ok(!appJsx.includes('PRACTICAL SKILLS'), 'old practical skills eyebrow must be replaced');

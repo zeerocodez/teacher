@@ -84,7 +84,7 @@ export default function AdminMentorship({ token }) {
               onSaved={(msg) => { setEditingMentor(null); setNotice(msg); load(); }}
             />
           )}
-          {data.mentors.length === 0 && <p className="text-sm text-concept-ink/60">No mentor applications yet. Next step: share the Apply as Mentor link (/mentors/apply).</p>}
+          {data.mentors.length === 0 && <p className="text-sm text-concept-ink/60">No mentor applications yet. Mentors join by recommendation and invitation only. Next step: review recommendations and copy an invite link.</p>}
           {data.mentors.map(m => (
             <article key={m.id} className="bg-white rounded-3xl border border-concept-deep/10 p-5">
               <div className="flex flex-wrap justify-between gap-3">
@@ -175,7 +175,7 @@ export default function AdminMentorship({ token }) {
                 <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed"><b>Why recommended:</b> {r.whyRecommend}</p>
                 <p className="text-sm mt-3 break-all"><b>Invite link:</b> {inviteLink}</p>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <button type="button" onClick={() => { navigator.clipboard?.writeText(inviteLink); setNotice(`Invite link copied for ${r.nomineeName}. Send it to ${r.nomineeEmail}; they must complete full vetting.`); }} className={`${btn} bg-concept-deep text-white`}>Copy invite link</button>
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(inviteLink); patch('recommendations', r.id, { status: 'invited' }); setNotice(`Invite link copied for ${r.nomineeName} and marked invited. Send it to ${r.nomineeEmail}; they must complete full vetting.`); }} className={`${btn} bg-concept-deep text-white`}>Copy invite link</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'contacted' })} className={`${btn} bg-white border border-concept-deep/20 text-concept-deep`}>Mark contacted</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'invited' })} className={`${btn} bg-concept-green text-white`}>Mark invited</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'declined' })} className={`${btn} bg-white border border-rose-200 text-rose-700`}>Decline</button>
