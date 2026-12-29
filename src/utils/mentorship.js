@@ -232,6 +232,14 @@ export function validateMentorApplication(input = {}) {
     maxMentees: Number(input.maxMentees) || 3,
     referenceName: clean(input.referenceName, 120),
     referenceContact: clean(input.referenceContact, 200),
+    references: (Array.isArray(input.references) ? input.references : [])
+      .slice(0, 5)
+      .map(r => ({ name: clean(r?.name, 120), relationship: clean(r?.relationship, 120), contact: clean(r?.contact, 200) }))
+      .filter(r => r.name || r.relationship || r.contact),
+    identityDocumentType: clean(input.identityDocumentType, 60),
+    identityDocumentRef: clean(input.identityDocumentRef, 80),
+    cvUrl: clean(input.cvUrl, 1000),
+    cvFileName: clean(input.cvFileName, 200),
     codeOfConductAck: input.codeOfConductAck === true,
     safeguardingAck: input.safeguardingAck === true,
   };
@@ -286,7 +294,24 @@ export function validateMentorApplication(input = {}) {
       || introVideoDurationSeconds > MENTOR_INTRO_VIDEO_MAX_SECONDS) {
     errors.introVideoUrl = `Your intro video should be about 1 minute (${MENTOR_INTRO_VIDEO_MIN_SECONDS}–${MENTOR_INTRO_VIDEO_MAX_SECONDS} seconds). This one is ${Math.round(introVideoDurationSeconds)} seconds.`;
   }
+  // DNG wording/order (29 Dec 2026): References (minimum 2 required).
+  // Legacy single referee fields stay synced from reference 1.
+  if (value.references.length >= 1 && !value.referenceName) {
+    value.referenceName = value.references[0].name;
+    value.referenceContact = value.references[0].contact;
+  }
+  const completeRefs = value.references.filter(r => r.name && r.relationship && r.contact);
+  if (completeRefs.length < 2) errors.references = 'Add at least two references — name, relationship and email or phone contact for each.';
   if (!value.referenceName || !value.referenceContact) errors.referenceName = 'A referee name and contact are required for vetting.';
+  if (!['National ID / Passport', 'International Passport', "Driver's Licence"].includes(value.identityDocumentType)) {
+    errors.identityDocumentType = 'Choose your identity document type.';
+  }
+  if (!value.identityDocumentRef) errors.identityDocumentRef = 'Enter your identity document reference number.';
+  // C.V. upload (Emmanuel, 29 Dec 2026: "They should upload their
+  // C.V mbok") — hosted/protected document URL only, never blob:/data:.
+  if (!isHostedMediaUrl(value.cvUrl) || !/\.(pdf|docx?)(\?|$)/i.test(value.cvUrl)) {
+    errors.cvUrl = 'Upload your C.V. (PDF or DOC/DOCX, up to 5MB).';
+  }
   if (!value.codeOfConductAck) errors.codeOfConductAck = 'Please agree to the mentor code of conduct.';
   if (!value.safeguardingAck) errors.safeguardingAck = 'Please confirm the safeguarding rules: scheduled links only, guardian notified, no private contact with minors.';
   if (value.maxMentees < 1 || value.maxMentees > 20) value.maxMentees = 3;

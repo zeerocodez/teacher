@@ -19,7 +19,7 @@ const publicLimiter = rateLimit({
 
 const uid = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-export function createMentorshipRoutes({ authenticateToken, requireRole }) {
+export function createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv }) {
   const router = express.Router();
   const adminOnly = [authenticateToken, requireRole(['Admin'])];
 
@@ -55,6 +55,19 @@ export function createMentorshipRoutes({ authenticateToken, requireRole }) {
         ? 'Registration received. We will verify parent/guardian consent by email/phone before matching and booking.'
         : 'Registration received. Choose a mentor and book your first session.',
     });
+  });
+
+  // C.V. upload for mentor applicants (29 Dec 2026). Public but
+  // rate-limited; PDF/DOC/DOCX only, 5MB cap, magic bytes checked in
+  // the injected store; stored as a protected document (admin-only
+  // serving), never a public URL.
+  router.post('/mentors/cv-upload', publicLimiter, async (req, res) => {
+    if (!storeMentorCv) return res.status(503).json({ error: 'C.V. upload is not available right now. Please try again shortly.' });
+    try {
+      const out = await storeMentorCv(req.body || {});
+      if (out.error) return res.status(out.status || 400).json({ error: out.error });
+      res.json(out);
+    } catch { res.status(500).json({ error: 'C.V. upload failed. Please try again.' }); }
   });
 
   router.post('/mentors/apply', publicLimiter, async (req, res) => {
@@ -176,7 +189,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole }) {
     if (typeof req.body.featured === 'boolean') updates.featured = req.body.featured;
     // Full profile edit: any submitted profile field revalidates the
     // merged record with the same rules as a public application.
-    const profileKeys = ['firstName','lastName','email','phone','age','photoUrl','country','city','headline','profession','organisation','yearsExperience','trackId','trackIds','expertise','bio','qualifications','portfolioUrl','portfolioWorks','socialLinks','linkedin','languages','availabilityCalendar','availability','timezone','bankName','accountNumber','interviewAnswers','introVideoUrl','introVideoDurationSeconds','maxMentees','referenceName','referenceContact','codeOfConductAck','safeguardingAck'];
+    const profileKeys = ['firstName','lastName','email','phone','age','photoUrl','country','city','headline','profession','organisation','yearsExperience','trackId','trackIds','expertise','bio','qualifications','portfolioUrl','portfolioWorks','socialLinks','linkedin','languages','availabilityCalendar','availability','timezone','bankName','accountNumber','interviewAnswers','introVideoUrl','introVideoDurationSeconds','maxMentees','referenceName','referenceContact','references','identityDocumentType','identityDocumentRef','cvUrl','cvFileName','codeOfConductAck','safeguardingAck'];
     if (profileKeys.some(k => req.body[k] !== undefined)) {
       const merged = { ...mentor, ...Object.fromEntries(profileKeys.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]])) };
       // A single-track edit must not fight the stored legacy array

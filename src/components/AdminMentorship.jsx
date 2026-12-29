@@ -113,6 +113,9 @@ export default function AdminMentorship({ token }) {
                 <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? ` — ${m.portfolioWorks}` : ''}</div>
                 <div>Social: {Object.entries(m.socialLinks || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || m.linkedin || 'Not submitted'}</div>
                 <div>Weekly availability: {availabilityCalendarSummary(m.availabilityCalendar) || m.availability || 'Not submitted'}{m.timezone ? ` (${m.timezone})` : ''}</div>
+                <div>C.V.: {m.cvUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.cvUrl.startsWith('/uploads/') ? `${m.cvUrl}?token=${encodeURIComponent(localStorage.getItem('eduvista_token') || '')}` : m.cvUrl} target="_blank" rel="noreferrer">{m.cvFileName || 'View C.V.'}</a> : 'Not submitted'}</div>
+                <div>Identity: {m.identityDocumentType || 'Not submitted'} {m.identityDocumentRef || ''}</div>
+                <div>References: {(m.references || []).map(r => `${r.name} (${r.relationship}) — ${r.contact}`).join(' · ') || `${m.referenceName || ''} — ${m.referenceContact || ''}`}</div>
                 <div>Intro video: {m.introVideoUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.introVideoUrl} target="_blank" rel="noreferrer">{m.introVideoUrl}</a> : 'Not submitted'}{m.introVideoDurationSeconds ? ` (${Math.round(m.introVideoDurationSeconds)}s)` : ''}</div>
               </dl>
               <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed">{m.bio}</p>
@@ -207,7 +210,7 @@ const EMPTY_MENTOR = {
   socialLinks: {}, linkedin: '', languages: '', availabilityCalendar: {}, availability: '',
   timezone: 'Africa/Lagos', bankName: '', accountNumber: '', interviewAnswers: {},
   introVideoUrl: '', introVideoDurationSeconds: '',
-  maxMentees: 3, referenceName: '', referenceContact: '', photoUrl: '',
+  maxMentees: 3, referenceName: '', referenceContact: '', photoUrl: '', cvUrl: '', cvFileName: '', identityDocumentType: 'National ID / Passport', identityDocumentRef: '', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
   status: 'pending', featured: false,
   codeOfConductAck: true, safeguardingAck: true,
   vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
@@ -336,6 +339,20 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         {text('Bank name *', 'bankName')}{text('Account number *', 'accountNumber', { inputMode: 'numeric' })}
         {text('Max mentees', 'maxMentees', { type: 'number', min: 1, max: 20 })}
         {text('Referee name *', 'referenceName')}{text('Referee contact *', 'referenceContact')}
+        {text('C.V. URL * (PDF/DOC)', 'cvUrl')}{text('C.V. file name', 'cvFileName')}
+        {text('Identity document type *', 'identityDocumentType')}{text('Identity document reference *', 'identityDocumentRef')}
+      </div>
+      <div className="space-y-2">
+        <span className={MENTOR_LABEL_CLS}>References (minimum 2 required) *</span>
+        {(form.references && form.references.length ? form.references : [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}]).map((r, i) => (
+          <div key={i} className="grid sm:grid-cols-3 gap-2">
+            {['name','relationship','contact'].map(k => (
+              <input key={k} className={MENTOR_INPUT_CLS} placeholder={`Reference ${i+1} ${k}`} value={r[k] || ''}
+                onChange={e => setForm(f => { const refs=[...(f.references?.length?f.references:[{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}])]; refs[i]={...refs[i],[k]:e.target.value}; return {...f,references:refs}; })} />
+            ))}
+          </div>
+        ))}
+        {errors.references && <span className="block text-xs text-rose-600">{errors.references}</span>}
       </div>
       <MentorField label="Portfolio works" name="portfolioWorks" errors={errors}>
         <textarea className={`${MENTOR_INPUT_CLS} min-h-[70px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} />

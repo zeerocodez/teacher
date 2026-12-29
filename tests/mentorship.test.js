@@ -66,6 +66,12 @@ const baseMentor = {
   introVideoUrl: 'https://res.cloudinary.com/eduvistar/video/upload/intro.mp4',
   introVideoDurationSeconds: 60,
   referenceName: 'Ref', referenceContact: 'ref@a.com',
+  references: [
+    { name: 'Ref One', relationship: 'Principal', contact: 'one@a.com' },
+    { name: 'Ref Two', relationship: 'Manager', contact: 'two@a.com' },
+  ],
+  identityDocumentType: 'National ID / Passport', identityDocumentRef: 'NGN-123',
+  cvUrl: '/uploads/doc-mentorcv-1-cv.pdf', cvFileName: 'cv.pdf',
   codeOfConductAck: true, safeguardingAck: true,
 };
 
@@ -208,10 +214,10 @@ test('admin mentor CRUD + photo upload; visual fixes locked in', () => {
 test('mentor application surface: new fields, one track, removed sentence', () => {
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
   assert.ok(!page.includes('Share your experience with a young person aged 15–19 in one monthly online session. Every mentor is vetted — ID, referee, interview, safeguarding code — before any mentee contact.'));
-  for (const s of ['Upload profile picture', 'uploadFileHosted', 'Weekly availability calendar',
+  for (const s of ['Upload profile picture', 'uploadFileHosted', 'Weekly Availability Calendar',
     'MENTOR_AVAILABILITY_DAYS', 'Bank name', 'Account number', 'Portfolio link', 'Your works',
-    'Social / LinkedIn profile', 'Interview questions', 'MENTOR_INTERVIEW_QUESTIONS',
-    'Upload 1-minute intro video', 'probeVideoDuration', 'Mentorship track — choose ONE',
+    'Social / LinkedIn Profile', 'Interview Questions', 'MENTOR_INTERVIEW_QUESTIONS',
+    'Upload 1-minute intro video', 'probeVideoDuration', 'Area of Mentorship',
     'role="radio"']) {
     assert.ok(page.includes(s), s);
   }
@@ -223,4 +229,25 @@ test('mentor application surface: new fields, one track, removed sentence', () =
   for (const s of ["'age'", "'availabilityCalendar'", "'bankName'", "'accountNumber'", "'interviewAnswers'", "'introVideoUrl'", "'socialLinks'", "'portfolioUrl'"]) {
     assert.ok(routes.includes(s), s);
   }
+});
+
+test('mentor application requires C.V. upload, two references and ID (DNG exact, 29 Dec 2026)', () => {
+  const noCv = validateMentorApplication({ ...baseMentor, cvUrl: '' });
+  assert.equal(noCv.ok, false); assert.ok(noCv.errors.cvUrl);
+  const badCv = validateMentorApplication({ ...baseMentor, cvUrl: 'blob:http://x/cv.pdf' });
+  assert.equal(badCv.ok, false);
+  const oneRef = validateMentorApplication({ ...baseMentor, references: [baseMentor.references[0]] });
+  assert.equal(oneRef.ok, false); assert.ok(oneRef.errors.references);
+  const noId = validateMentorApplication({ ...baseMentor, identityDocumentRef: '' });
+  assert.equal(noId.ok, false); assert.ok(noId.errors.identityDocumentRef);
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  for (const t of ['Free Mentor Application ($0) · Minimum 90% Assessment Score Required',
+    'Apply to Become an EduVistar Mentor', 'Upload Your C.V.', 'Upload C.V.',
+    'References (minimum 2 required)', 'Identity Document Type',
+    'Submit Free Mentor Application', 'bg-[#141414]', 'max-w-4xl mx-auto', '#7e22ce']) {
+    assert.ok(page.includes(t), t);
+  }
+  const pub = publicMentorView({ ...baseMentor, status: 'approved' });
+  assert.equal(pub.cvUrl, undefined, 'C.V. never in public view');
+  assert.equal(pub.identityDocumentRef, undefined);
 });

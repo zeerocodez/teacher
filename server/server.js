@@ -712,7 +712,30 @@ function requireRole(roles) {
   };
 }
 
-app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole }));
+app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv: async ({ fileData, fileName, fileType }) => {
+  const ALLOWED = { '.pdf': 'application/pdf', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+  const rawName = typeof fileName === 'string' && fileName ? fileName : 'cv.pdf';
+  const ext = ('.' + (rawName.split('.').pop() || '')).toLowerCase();
+  if (!ALLOWED[ext]) return { error: 'Upload your C.V. as PDF or DOC/DOCX.' };
+  if (fileType && fileType !== ALLOWED[ext] && fileType !== 'application/octet-stream') return { error: 'File type does not match its extension.' };
+  if (!fileData || typeof fileData !== 'string') return { error: 'No file data provided.' };
+  const base64Clean = String(fileData).replace(/^data:[^;]+;base64,/, '');
+  if (base64Clean.length > Math.ceil(5 * 1024 * 1024 * 4 / 3) + 1024) return { error: 'C.V. exceeds the 5MB limit.' };
+  const buffer = Buffer.from(base64Clean, 'base64');
+  if (!buffer.length) return { error: 'File is empty.' };
+  if (buffer.length > 5 * 1024 * 1024) return { error: 'C.V. exceeds the 5MB limit.' };
+  if (!uploadMagicOk(ext, buffer)) return { error: 'File contents do not match its type. Upload rejected.' };
+  const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = `doc-mentorcv-${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${cleanBaseName}`;
+  if (isBlobStorageEnabled()) {
+    try {
+      const blobUrl = await storeDocumentBlob(safeName, buffer, ALLOWED[ext]);
+      return { success: true, url: blobUrl, fileName: rawName, fileSize: buffer.length };
+    } catch (e) { console.error('Mentor CV blob store failed; local fallback:', e); }
+  }
+  fs.writeFileSync(path.join(uploadsDir, safeName), buffer);
+  return { success: true, url: `/uploads/${safeName}`, fileName: rawName, fileSize: buffer.length };
+} }));
 
 // Academy launch gate (Emmanuel, 1 Dec 2026): the Academy is not yet
 // active. While ACADEMY_ACTIVE is not exactly "true", every Academy
@@ -10343,6 +10366,8 @@ function protectedUploadOwnerUid(fileName) {
     if (owner) return owner;
   }
   const suffix = `/uploads/${fileName}`;
+  const mentorCv = db.findOne('mentors', m => typeof m.cvUrl === 'string' && m.cvUrl.endsWith(suffix));
+  if (mentorCv) return 'mentorcv';
   const teacher = db.findOne('teachers', t =>
     DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)) ||
     // Durable-storage mode: the vetting field holds a private Blob URL
@@ -10354,6 +10379,8 @@ function protectedUploadOwnerUid(fileName) {
 // The private Blob URL a teacher record references for this file name,
 // or null. Used only AFTER uploadsGuard has authorised the request.
 function teacherBlobDocumentUrl(fileName) {
+  const mentor = db.findOne('mentors', m => isBlobUrl(m.cvUrl) && blobFileNameFromUrl(m.cvUrl) === fileName);
+  if (mentor) return mentor.cvUrl;
   const teacher = db.findOne('teachers', t =>
     DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
   if (!teacher) return null;

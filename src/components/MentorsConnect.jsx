@@ -7,13 +7,17 @@ import { FALLBACK_BANKS } from '../utils/banks';
 
 const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm text-concept-ink outline-none focus:border-[#DC6733]';
 const labelCls = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
+// DNG Hub mentor-application surface (Emmanuel, 29 Dec 2026: exactly
+// as DNG — same wording, colour, content, width and attitude).
+const dngInputCls = 'mt-1.5 w-full min-h-[48px] rounded-lg border border-white/15 bg-[#0b0b0b] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#7e22ce]';
+const dngLabelCls = 'block text-xs font-medium text-zinc-300 mb-1.5';
 
-function Field({ label, error, children }) {
+function Field({ label, error, children, dark = false }) {
   return (
     <label className="block">
-      <span className={labelCls}>{label}</span>
+      <span className={dark ? dngLabelCls : labelCls}>{label}</span>
       {children}
-      {error && <span className="block text-xs text-rose-600 mt-1">{error}</span>}
+      {error && <span className={`block text-xs mt-1 ${dark ? 'text-red-300' : 'text-rose-600'}`}>{error}</span>}
     </label>
   );
 }
@@ -365,7 +369,7 @@ function MenteeForm({ onDone, onBack }) {
 function MentorForm({ onDone, onBack }) {
   const [form, setForm] = useState({
     country: 'Nigeria', timezone: 'Africa/Lagos', trackId: '',
-    availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {},
+    availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {}, identityDocumentType: 'National ID / Passport', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
   });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -426,6 +430,25 @@ function MentorForm({ onDone, onBack }) {
     finally { setUploading(''); }
   };
 
+  // C.V. upload (Emmanuel, 29 Dec 2026) — PDF/DOC/DOCX, 5MB, stored
+  // as a protected document; admin-only viewing.
+  const uploadCv = async (file) => {
+    if (!file) return;
+    setFormError('');
+    if (!/\.(pdf|docx?)$/i.test(file.name || '')) { setFormError('Upload your C.V. as PDF or DOC/DOCX.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setFormError(`That C.V. is ${(file.size/(1024*1024)).toFixed(1)}MB — the limit is 5MB. Please compress it and try again.`); return; }
+    setUploading('cv');
+    try {
+      const fileData = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); });
+      const r = await fetch('/api/mentorship/mentors/cv-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type }) });
+      const d = await r.json();
+      if (!r.ok || !d.url) throw new Error(d.error || 'C.V. upload failed — please try again.');
+      setForm(f => ({ ...f, cvUrl: d.url, cvFileName: d.fileName || file.name }));
+      setErrors(e => ({ ...e, cvUrl: undefined }));
+    } catch (err) { setFormError(err.message || 'C.V. upload failed — please try again.'); }
+    finally { setUploading(''); }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const check = validateMentorApplication(form);
@@ -440,94 +463,97 @@ function MentorForm({ onDone, onBack }) {
     } catch { setFormError('Network error — please try again.'); } finally { setBusy(false); }
   };
   return (
-    <section className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
-      <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-[17px] font-bold text-[#DC6733] cursor-pointer"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
-      <div className="bg-white rounded-[20px] border border-black/10 p-6 sm:p-8 mt-4 shadow-sm">
-        <h2 className="font-heading font-extrabold tracking-tight text-[36px] min-[390px]:text-[40px] leading-[1.08] sm:text-5xl text-[#C2511F]">Apply as a Mentor — Free</h2>
-        <p className="font-heading font-bold text-[22px] leading-snug text-[#0E7C6B] mt-4">Connecting you to wisdom, experience and opportunity.</p>
-        {formError && <p className="mt-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{formError}</p>}
+    <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
+      <button type="button" onClick={onBack} className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#c084fc] hover:text-white cursor-pointer max-w-4xl mx-auto w-full"><ArrowLeft className="w-5 h-5" /> Back to Mentors Connect</button>
+      <div className="bg-[#141414] border border-white/10 rounded-xl p-6 sm:p-10 space-y-7 max-w-4xl mx-auto mt-4">
+        <div className="space-y-2 border-b border-white/10 pb-5">
+          <p className="text-xs font-medium text-[#c084fc]">Free Mentor Application ($0) · Minimum 90% Assessment Score Required</p>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Apply to Become an EduVistar Mentor</h2>
+          <p className="text-sm text-zinc-400 leading-relaxed">Complete every required safeguarding, identity, reference, video, and background step. Only applicants scoring at least 90% on the EduVistar mentor assessment and interview with verified ID and references are approved.</p>
+        </div>
+        {formError && <p className="mt-4 bg-red-950/60 border border-red-500/40 rounded-lg px-4 py-3 text-sm text-red-200">{formError}</p>}
         <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
           <div className="flex flex-wrap items-center gap-4">
             {form.photoUrl
               ? <img src={form.photoUrl} alt="Your profile" className="w-24 h-24 rounded-3xl object-cover object-top" />
-              : <span className="w-24 h-24 rounded-3xl bg-[#DC6733]/10 flex items-center justify-center text-xs font-bold text-concept-deep text-center px-2">No photo yet</span>}
+              : <span className="w-24 h-24 rounded-3xl bg-white/10 flex items-center justify-center text-xs font-bold text-zinc-300 text-center px-2">No photo yet</span>}
             <div className="space-y-1.5 min-w-[220px] flex-1">
-              <span className={labelCls}>Profile picture *</span>
-              <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+              <span className={dngLabelCls}>Profile picture *</span>
+              <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
                 {uploading === 'photo' ? 'Uploading…' : form.photoUrl ? 'Change profile picture' : 'Upload profile picture'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!!uploading}
                   onChange={e => { uploadPhoto(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
-              <p className="text-xs text-concept-ink/60">A clear photo of you alone — shown on your mentor profile.</p>
-              {errors.photoUrl && <p className="text-xs text-rose-600">{errors.photoUrl}</p>}
+              <p className="text-xs text-zinc-400">A clear photo of you alone — shown on your mentor profile.</p>
+              {errors.photoUrl && <p className="text-xs text-red-300">{errors.photoUrl}</p>}
             </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="First name *" error={errors.firstName}><input className={inputCls} value={form.firstName || ''} onChange={set('firstName')} /></Field>
-            <Field label="Last name *" error={errors.lastName}><input className={inputCls} value={form.lastName || ''} onChange={set('lastName')} /></Field>
-            <Field label="Email *" error={errors.email}><input type="email" className={inputCls} value={form.email || ''} onChange={set('email')} /></Field>
-            <Field label="Phone / WhatsApp *" error={errors.phone}><input type="tel" className={inputCls} value={form.phone || ''} onChange={set('phone')} /></Field>
-            <Field label={`Age (mentors are ${MENTOR_MIN_AGE}+) *`} error={errors.age}><input type="number" min={MENTOR_MIN_AGE} max="100" className={inputCls} value={form.age || ''} onChange={set('age')} placeholder="e.g. 34" /></Field>
-            <Field label="Country"><input className={inputCls} value={form.country || ''} onChange={set('country')} /></Field>
-            <Field label="City"><input className={inputCls} value={form.city || ''} onChange={set('city')} /></Field>
-            <Field label="Professional headline *" error={errors.headline}><input className={inputCls} value={form.headline || ''} onChange={set('headline')} placeholder="e.g. Senior Software Engineer & Tech Lead" /></Field>
-            <Field label="Profession *" error={errors.profession}><input className={inputCls} value={form.profession || ''} onChange={set('profession')} /></Field>
-            <Field label="Organisation"><input className={inputCls} value={form.organisation || ''} onChange={set('organisation')} /></Field>
-            <Field label="Years of experience *" error={errors.yearsExperience}><input type="number" min="0" className={inputCls} value={form.yearsExperience || ''} onChange={set('yearsExperience')} /></Field>
+            <Field dark label="First Name *" error={errors.firstName}><input className={dngInputCls} value={form.firstName || ''} onChange={set('firstName')} /></Field>
+            <Field dark label="Last Name *" error={errors.lastName}><input className={dngInputCls} value={form.lastName || ''} onChange={set('lastName')} /></Field>
+            <Field dark label="Contact Email *" error={errors.email}><input type="email" className={dngInputCls} value={form.email || ''} onChange={set('email')} /></Field>
+            <Field dark label="Contact Phone *" error={errors.phone}><input type="tel" className={dngInputCls} value={form.phone || ''} onChange={set('phone')} /></Field>
+            <Field dark label={`Age (mentors are ${MENTOR_MIN_AGE}+) *`} error={errors.age}><input type="number" min={MENTOR_MIN_AGE} max="100" className={dngInputCls} value={form.age || ''} onChange={set('age')} placeholder="e.g. 34" /></Field>
+            <Field dark label="Country"><input className={dngInputCls} value={form.country || ''} onChange={set('country')} /></Field>
+            <Field dark label="City"><input className={dngInputCls} value={form.city || ''} onChange={set('city')} /></Field>
+            <Field dark label="Professional headline *" error={errors.headline}><input className={dngInputCls} value={form.headline || ''} onChange={set('headline')} placeholder="e.g. Senior Software Engineer & Tech Lead" /></Field>
+            <Field dark label="Profession *" error={errors.profession}><input className={dngInputCls} value={form.profession || ''} onChange={set('profession')} /></Field>
+            <Field dark label="Organisation"><input className={dngInputCls} value={form.organisation || ''} onChange={set('organisation')} /></Field>
+            <Field dark label="Years of Relevant Experience" error={errors.yearsExperience}><input type="number" min="0" className={dngInputCls} value={form.yearsExperience || ''} onChange={set('yearsExperience')} /></Field>
           </div>
-          <Field label="Mentorship track — choose ONE *" error={errors.trackIds}>
+          <Field dark label="Area of Mentorship *" error={errors.trackIds}>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Mentorship track">
               {MENTOR_TRACKS.map(t => (
                 <button key={t.id} type="button" role="radio" aria-checked={form.trackId === t.id}
                   onClick={() => setForm(f => ({ ...f, trackId: t.id }))}
-                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#DC6733] text-white' : 'bg-white border border-concept-deep/20 text-concept-deep'}`}>
+                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#7e22ce] text-white' : 'bg-[#141414] border border-white/15 text-zinc-300'}`}>
                   {form.trackId === t.id ? '✓ ' : ''}{t.name}
                 </button>
               ))}
             </div>
           </Field>
-          <Field label="Areas of expertise"><textarea className={`${inputCls} min-h-[80px]`} value={form.expertise || ''} onChange={set('expertise')} /></Field>
-          <Field label="Bio — your story, and why you mentor *" error={errors.bio}><textarea className={`${inputCls} min-h-[130px]`} value={form.bio || ''} onChange={set('bio')} /></Field>
+          <Field dark label="Key Expertise Areas (comma-separated)"><textarea className={`${dngInputCls} min-h-[80px]`} value={form.expertise || ''} onChange={set('expertise')} /></Field>
+          <Field dark label="Public Biography (minimum 30 characters) *" error={errors.bio}><textarea className={`${dngInputCls} min-h-[130px]`} value={form.bio || ''} onChange={set('bio')} /></Field>
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Qualifications"><input className={inputCls} value={form.qualifications || ''} onChange={set('qualifications')} /></Field>
-            <Field label="Languages"><input className={inputCls} value={form.languages || ''} onChange={set('languages')} /></Field>
-            <Field label="Max mentees"><input type="number" min="1" max="20" className={inputCls} value={form.maxMentees || ''} onChange={set('maxMentees')} placeholder="3" /></Field>
+            <Field dark label="Educational Background (where applicable)"><input className={dngInputCls} value={form.qualifications || ''} onChange={set('qualifications')} /></Field>
+            <Field dark label="Languages"><input className={dngInputCls} value={form.languages || ''} onChange={set('languages')} /></Field>
+            <Field dark label="Max mentees"><input type="number" min="1" max="20" className={dngInputCls} value={form.maxMentees || ''} onChange={set('maxMentees')} placeholder="3" /></Field>
           </div>
-          <Field label="Portfolio link" error={errors.portfolioUrl}>
-            <input className={inputCls} value={form.portfolioUrl || ''} onChange={set('portfolioUrl')} placeholder="yourwebsite.com/work" />
+          <Field dark label="Portfolio link" error={errors.portfolioUrl}>
+            <input className={dngInputCls} value={form.portfolioUrl || ''} onChange={set('portfolioUrl')} placeholder="yourwebsite.com/work" />
           </Field>
-          <Field label="Your works — projects, publications, achievements">
-            <textarea className={`${inputCls} min-h-[80px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} placeholder="Tell us about work you have done that a young person could learn from. A portfolio link or this description is required." />
+          <Field dark label="Your works — projects, publications, achievements">
+            <textarea className={`${dngInputCls} min-h-[80px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} placeholder="Tell us about work you have done that a young person could learn from. A portfolio link or this description is required." />
           </Field>
-          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
-            <legend className="px-2 font-heading font-bold text-concept-deep">Social / LinkedIn profile *</legend>
-            <p className="text-xs text-concept-ink/60">At least one active profile is required — any platform counts.</p>
+          <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-4">
+            <legend className="px-2 text-xs font-semibold text-white">Social / LinkedIn Profile *</legend>
+            <p className="text-xs text-zinc-400">At least one active profile is required — any platform counts.</p>
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="LinkedIn"><input className={inputCls} value={form.socialLinks.linkedin || ''} onChange={setSocial('linkedin')} placeholder="linkedin.com/in/…" /></Field>
-              <Field label="Instagram"><input className={inputCls} value={form.socialLinks.instagram || ''} onChange={setSocial('instagram')} placeholder="@yourhandle" /></Field>
-              <Field label="X (Twitter)"><input className={inputCls} value={form.socialLinks.x || ''} onChange={setSocial('x')} placeholder="@yourhandle" /></Field>
-              <Field label="Facebook"><input className={inputCls} value={form.socialLinks.facebook || ''} onChange={setSocial('facebook')} placeholder="facebook.com/…" /></Field>
+              <Field dark label="LinkedIn"><input className={dngInputCls} value={form.socialLinks.linkedin || ''} onChange={setSocial('linkedin')} placeholder="linkedin.com/in/…" /></Field>
+              <Field dark label="Instagram"><input className={dngInputCls} value={form.socialLinks.instagram || ''} onChange={setSocial('instagram')} placeholder="@yourhandle" /></Field>
+              <Field dark label="X (Twitter)"><input className={dngInputCls} value={form.socialLinks.x || ''} onChange={setSocial('x')} placeholder="@yourhandle" /></Field>
+              <Field dark label="Facebook"><input className={dngInputCls} value={form.socialLinks.facebook || ''} onChange={setSocial('facebook')} placeholder="facebook.com/…" /></Field>
             </div>
-            {errors.socialLinks && <p className="text-xs text-rose-600">{errors.socialLinks}</p>}
+            {errors.socialLinks && <p className="text-xs text-red-300">{errors.socialLinks}</p>}
           </fieldset>
-          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
-            <legend className="px-2 font-heading font-bold text-concept-deep">Weekly availability calendar *</legend>
-            <p className="text-xs text-concept-ink/60">Pick the days and start times you can mentor each week. Sessions are 60 minutes.</p>
-            <Field label="Timezone">
-              <select className={inputCls} value={form.timezone} onChange={set('timezone')}>
+          <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-4">
+            <legend className="px-2 text-xs font-semibold text-white">Weekly Availability Calendar *</legend>
+            <p className="text-xs text-zinc-400">Pick the days and start times you can mentor each week. Sessions are 60 minutes.</p>
+            <Field dark label="Timezone">
+              <select className={dngInputCls} value={form.timezone} onChange={set('timezone')}>
                 {['Africa/Lagos', 'Africa/Accra', 'Africa/Nairobi', 'Africa/Johannesburg', 'Europe/London', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Dubai'].map(tz => <option key={tz} value={tz}>{tz}</option>)}
               </select>
             </Field>
-            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-concept-deep/10 rounded-2xl p-4 bg-[#F7F8FA]">
+            <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 border border-white/10 rounded-xl p-4 bg-[#0b0b0b]">
               {MENTOR_AVAILABILITY_DAYS.map(day => (
-                <div key={day} className="border-b border-concept-deep/5 pb-3 last:border-b-0 last:pb-0">
-                  <span className="font-heading font-bold text-xs text-concept-deep block mb-2">{day}</span>
+                <div key={day} className="border-b border-white/10 pb-3 last:border-b-0 last:pb-0">
+                  <span className="text-xs font-semibold text-white block mb-2">{day}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {MENTOR_AVAILABILITY_SLOTS.map(slot => {
                       const selected = (form.availabilityCalendar[day] || []).includes(slot);
                       return (
                         <button key={slot} type="button" aria-pressed={selected} onClick={() => toggleSlot(day, slot)}
-                          className={`min-h-[36px] py-1.5 px-3 rounded-lg border text-[11px] font-mono tracking-tight cursor-pointer ${selected ? 'bg-[#DC6733] text-white border-[#DC6733] font-bold' : 'bg-white border-concept-deep/15 text-concept-ink/70'}`}>
+                          className={`min-h-[36px] py-1.5 px-3 rounded-lg border text-[11px] font-mono tracking-tight cursor-pointer ${selected ? 'bg-[#7e22ce] text-white border-[#7e22ce] font-bold' : 'bg-[#141414] border-white/15 text-zinc-300'}`}>
                           {slot}
                         </button>
                       );
@@ -536,62 +562,100 @@ function MentorForm({ onDone, onBack }) {
                 </div>
               ))}
             </div>
-            {errors.availabilityCalendar && <p className="text-xs text-rose-600">{errors.availabilityCalendar}</p>}
+            {errors.availabilityCalendar && <p className="text-xs text-red-300">{errors.availabilityCalendar}</p>}
           </fieldset>
-          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-4">
-            <legend className="px-2 font-heading font-bold text-concept-deep">Payout bank account *</legend>
+          <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-4">
+            <legend className="px-2 text-xs font-semibold text-white">Payout Bank Account *</legend>
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="Bank name *" error={errors.bankName}>
-                <input className={inputCls} value={form.bankName || ''} onChange={set('bankName')} list="mentor-banks" placeholder="e.g. Guaranty Trust Bank (GTBank)" />
+              <Field dark label="Bank name *" error={errors.bankName}>
+                <input className={dngInputCls} value={form.bankName || ''} onChange={set('bankName')} list="mentor-banks" placeholder="e.g. Guaranty Trust Bank (GTBank)" />
                 <datalist id="mentor-banks">{FALLBACK_BANKS.map(b => <option key={b.code} value={b.name} />)}</datalist>
               </Field>
-              <Field label="Account number *" error={errors.accountNumber}>
-                <input className={inputCls} value={form.accountNumber || ''} onChange={set('accountNumber')} inputMode="numeric" autoComplete="off" placeholder="0123456789" />
+              <Field dark label="Account number *" error={errors.accountNumber}>
+                <input className={dngInputCls} value={form.accountNumber || ''} onChange={set('accountNumber')} inputMode="numeric" autoComplete="off" placeholder="0123456789" />
               </Field>
             </div>
-            <p className="text-xs text-concept-ink/60">Used only for your mentor payouts — never shown on your public profile.</p>
+            <p className="text-xs text-zinc-400">Used only for your mentor payouts — never shown on your public profile.</p>
           </fieldset>
-          <fieldset className="border border-concept-deep/15 rounded-3xl p-5 space-y-5">
-            <legend className="px-2 font-heading font-bold text-concept-deep">Interview questions *</legend>
+          <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-5">
+            <legend className="px-2 text-xs font-semibold text-white">Interview Questions *</legend>
             {MENTOR_INTERVIEW_QUESTIONS.map(({ key, question }, i) => (
               <Field key={key} label={`${i + 1}. ${question}`} error={errors[`interviewAnswers.${key}`]}>
-                <textarea className={`${inputCls} min-h-[90px]`} value={form.interviewAnswers[key] || ''} onChange={setAnswer(key)} />
-                <span className="block text-[11px] text-concept-ink/55 mt-1">
+                <textarea className={`${dngInputCls} min-h-[90px]`} value={form.interviewAnswers[key] || ''} onChange={setAnswer(key)} />
+                <span className="block text-[11px] text-zinc-500 mt-1">
                   {(form.interviewAnswers[key] || '').trim().length} / {MIN_MENTOR_INTERVIEW_ANSWER_CHARS}+ characters
                 </span>
               </Field>
             ))}
           </fieldset>
           <div className="space-y-2">
-            <span className={labelCls}>1-minute intro video *</span>
-            <p className="text-xs text-concept-ink/60">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 20MB.</p>
+            <span className={dngLabelCls}>1-minute intro video *</span>
+            <p className="text-xs text-zinc-400">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 20MB.</p>
             {form.introVideoUrl && (
               <video src={form.introVideoUrl} controls className="w-full max-w-md rounded-2xl bg-black" />
             )}
-            <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-concept-deep text-white text-sm font-bold cursor-pointer">
+            <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
               {uploading === 'video' ? 'Uploading…' : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
               <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" className="hidden" disabled={!!uploading}
                 onChange={e => { uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
-            {form.introVideoUrl && <p className="text-xs font-semibold text-[#0E7C6B]">✓ Video uploaded{form.introVideoDurationSeconds ? ` — ${Math.round(form.introVideoDurationSeconds)} seconds` : ''}.</p>}
-            {errors.introVideoUrl && <p className="text-xs text-rose-600">{errors.introVideoUrl}</p>}
+            {form.introVideoUrl && <p className="text-xs font-semibold text-emerald-300">✓ Video uploaded{form.introVideoDurationSeconds ? ` — ${Math.round(form.introVideoDurationSeconds)} seconds` : ''}.</p>}
+            {errors.introVideoUrl && <p className="text-xs text-red-300">{errors.introVideoUrl}</p>}
+          </div>
+          <div className="space-y-2">
+            <span className={dngLabelCls}>Upload Your C.V. *</span>
+            <p className="text-xs text-zinc-400">PDF or DOC/DOCX, up to 5MB. Seen only by the EduVistar vetting team — never shown on your public profile.</p>
+            <label className="inline-flex min-h-[48px] items-center px-5 rounded-lg bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
+              {uploading === 'cv' ? 'Uploading C.V.…' : form.cvUrl ? 'Replace C.V.' : 'Upload C.V.'}
+              <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={!!uploading}
+                onChange={e => { uploadCv(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {form.cvUrl && <p className="text-xs font-semibold text-emerald-300">✓ C.V. uploaded{form.cvFileName ? ` — ${form.cvFileName}` : ''}.</p>}
+            {errors.cvUrl && <p className="text-xs text-red-300">{errors.cvUrl}</p>}
+          </div>
+          <div className="space-y-3 bg-[#0b0b0b] border border-white/10 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-white">References (minimum 2 required) *</p>
+              <button type="button" onClick={() => setForm(f => ({ ...f, references: [...(f.references || []), {name:'',relationship:'',contact:''}] }))}
+                className="text-xs font-semibold text-[#c084fc] hover:underline cursor-pointer min-h-[44px]">+ Add Reference</button>
+            </div>
+            {(form.references || []).map((r, i) => (
+              <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input type="text" placeholder={`Reference ${i+1} Full Name`} value={r.name}
+                  onChange={e => setForm(f => ({ ...f, references: f.references.map((x,j) => j===i ? {...x,name:e.target.value} : x) }))}
+                  className="px-3 py-2 text-xs bg-[#141414] text-white placeholder:text-zinc-500 border border-white/15 rounded-lg min-h-[44px]" />
+                <input type="text" placeholder="Relationship (e.g. Principal, Manager)" value={r.relationship}
+                  onChange={e => setForm(f => ({ ...f, references: f.references.map((x,j) => j===i ? {...x,relationship:e.target.value} : x) }))}
+                  className="px-3 py-2 text-xs bg-[#141414] text-white placeholder:text-zinc-500 border border-white/15 rounded-lg min-h-[44px]" />
+                <input type="text" placeholder="Email or Phone Contact" value={r.contact}
+                  onChange={e => setForm(f => ({ ...f, references: f.references.map((x,j) => j===i ? {...x,contact:e.target.value} : x) }))}
+                  className="px-3 py-2 text-xs bg-[#141414] text-white placeholder:text-zinc-500 border border-white/15 rounded-lg min-h-[44px]" />
+              </div>
+            ))}
+            {errors.references && <p className="text-xs text-red-300">{errors.references}</p>}
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Referee name *" error={errors.referenceName}><input className={inputCls} value={form.referenceName || ''} onChange={set('referenceName')} /></Field>
-            <Field label="Referee contact (email/phone) *"><input className={inputCls} value={form.referenceContact || ''} onChange={set('referenceContact')} /></Field>
+            <Field dark label="Identity Document Type *" error={errors.identityDocumentType}>
+              <select className={dngInputCls} value={form.identityDocumentType} onChange={set('identityDocumentType')}>
+                <option>National ID / Passport</option><option>International Passport</option><option>Driver's Licence</option>
+              </select>
+            </Field>
+            <Field dark label="Identity Document Reference Number *" error={errors.identityDocumentRef}>
+              <input className={dngInputCls} value={form.identityDocumentRef || ''} onChange={set('identityDocumentRef')} placeholder="e.g. NGN-PASS-99102" />
+            </Field>
           </div>
-          <label className="flex gap-3 text-sm text-concept-ink/85 cursor-pointer">
-            <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={!!form.codeOfConductAck} onChange={set('codeOfConductAck')} />
-            <span>I agree to the EduVistar mentor code of conduct and vetting (ID check, referee check, interview). *</span>
+          <label className="flex gap-3 text-xs text-zinc-300 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 accent-[#7e22ce] w-5 h-5 shrink-0" checked={!!form.codeOfConductAck} onChange={set('codeOfConductAck')} />
+            <span>I agree to EduVistar's Mentor Code of Conduct, including zero private unrestricted messaging with underage mentees (under 18). *</span>
           </label>
-          {errors.codeOfConductAck && <p className="text-xs text-rose-600">{errors.codeOfConductAck}</p>}
-          <label className="flex gap-3 text-sm text-concept-ink/85 cursor-pointer">
-            <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={!!form.safeguardingAck} onChange={set('safeguardingAck')} />
-            <span>I confirm safeguarding rules: scheduled EduVistar links only, guardian notified for under-18s, no private messaging or personal contact exchange with minors. *</span>
+          {errors.codeOfConductAck && <p className="text-xs text-red-300">{errors.codeOfConductAck}</p>}
+          <label className="flex gap-3 text-xs text-zinc-300 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 accent-[#7e22ce] w-5 h-5 shrink-0" checked={!!form.safeguardingAck} onChange={set('safeguardingAck')} />
+            <span>I confirm completion of mandatory EduVistar Child & Youth Safeguarding Training and consent to identity, reference, and interview checks (90% minimum score). *</span>
           </label>
-          {errors.safeguardingAck && <p className="text-xs text-rose-600">{errors.safeguardingAck}</p>}
-          <button type="submit" disabled={busy || !!uploading} className="w-full min-h-[54px] rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer disabled:opacity-60">
-            {busy ? 'Submitting…' : uploading ? 'Uploading…' : 'Submit Mentor Application — Free'}
+          {errors.safeguardingAck && <p className="text-xs text-red-300">{errors.safeguardingAck}</p>}
+          <button type="submit" disabled={busy || !!uploading} className="px-7 py-3 text-sm font-semibold text-white bg-[#7e22ce] rounded-lg hover:bg-[#6b21a8] cursor-pointer disabled:opacity-60 transition-colors w-full sm:w-auto min-h-[48px]">
+            {busy ? 'Submitting Free Application...' : uploading ? 'Uploading…' : 'Submit Free Mentor Application'}
           </button>
         </form>
       </div>
