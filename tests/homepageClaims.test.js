@@ -280,8 +280,10 @@ test('directory & showcase: no blanket verification claims (A2 honesty)', () => 
   // machinery. The header now states the two facts that remain true
   // and sufficient: every listed tutor completed the full
   // application, and payment runs through escrow.
-  assert.ok(directory.includes('Every tutor here completed the full application'), 'directory header must state the completion truth');
-  assert.ok(directory.includes('released only after the lesson happens'), 'directory header must state the escrow mechanism');
+  // 29 Dec 2026 (Modesayo): the DATABASE REGISTRY / Tutor Directory
+  // heading block was removed entirely — it must not return.
+  assert.ok(!directory.includes('DATABASE REGISTRY'), 'removed directory heading eyebrow is back');
+  assert.ok(!directory.includes('Every tutor here completed the full application'), 'removed directory heading copy is back');
   assert.ok(!directory.includes('We show you the checklist'), 'the retired checklist framing must not return');
   assert.ok(!directory.includes('Grades in the Open'), 'the retired grades headline must not return');
 });

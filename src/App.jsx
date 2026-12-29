@@ -1784,10 +1784,10 @@ export default function App() {
                 setIsAccountMenuOpen(false);
                 setCurrentView('home');
               }}
-              className="cursor-pointer select-none shrink min-w-0 overflow-hidden max-[429px]:max-w-[132px] max-[359px]:max-w-[112px]"
+              className="cursor-pointer select-none shrink-0"
             >
               {/* The real EduVistar logo (BrandLogo lockup: emblem +
-                  EDUVISTA / AFRICA) restored in place of the concept
+                  EDUVISTAR / AFRICA) restored in place of the concept
                   text wordmark (Emmanuel, 7 Dec 2026: "use our
                   eduvistar logo"). Two mounts, the same pattern as
                   the header's selector pairs: the full lockup from lg
@@ -1801,7 +1801,7 @@ export default function App() {
                 <BrandLogo className="h-11" />
               </span>
               <span className="block 2xl:hidden">
-                <BrandLogo compact className="h-9 min-[390px]:h-10 min-[430px]:h-12 max-w-full" />
+                <BrandLogo compact className="h-8 min-[390px]:h-9 min-[430px]:h-11" />
               </span>
             </div>
 

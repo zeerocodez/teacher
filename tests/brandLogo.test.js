@@ -41,8 +41,11 @@ test('brand: BrandLogo is the real emblem lockup (colours + stacked text)', () =
 test('brand: header mounts the real logo, not the concept text wordmark', () => {
   assert.ok(appJsx.includes("import BrandLogo from './components/BrandLogo';"), 'App must import BrandLogo');
   assert.ok(appJsx.includes('<BrandLogo className="h-11" />'), 'full lockup mount (lg+) missing');
-  assert.ok(appJsx.includes('<BrandLogo compact className="h-9 min-[390px]:h-10 min-[430px]:h-12 max-w-full" />'), 'compact lockup mount (below lg) missing');
+  assert.ok(appJsx.includes('<BrandLogo compact className="h-8 min-[390px]:h-9 min-[430px]:h-11" />'), 'compact lockup mount (below lg) missing');
   assert.ok(!appJsx.includes('>Eduvistar</span>'), 'the concept text wordmark must stay gone');
+  // 29 Dec 2026: the header wrapper capped the lockup at 132px with
+  // overflow-hidden, clipping EDUVISTAR to EDUVIST on phones.
+  assert.ok(!appJsx.includes('max-[429px]:max-w-[132px]'), 'logo-clipping header cap must stay gone');
 });
 
 test('brand: footer mounts the light-variant logo on the dark band', () => {

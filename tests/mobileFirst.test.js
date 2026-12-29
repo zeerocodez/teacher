@@ -58,7 +58,7 @@ test('mobile-first hero: headline fits phones without overflow (re-pinned 25 Dec
   assert.ok(span[0].includes('text-[2rem]'), 'phone headline must be 32px for the longer 25 Dec copy');
   assert.ok(span[0].includes('min-[480px]:text-4xl'), '36px from 480px');
   assert.ok(span[0].includes('md:text-5xl'), 'desktop scale for the longer copy');
-  assert.ok(appJsx.includes('<BrandLogo compact className="h-9 min-[390px]:h-10 min-[430px]:h-12 max-w-full"'), 'mobile logo sized without header overflow');
+  assert.ok(appJsx.includes('<BrandLogo compact className="h-8 min-[390px]:h-9 min-[430px]:h-11"'), 'mobile logo sized without header overflow');
 });
 
 test('mobile-first header: bell is a 44px target and its panel cannot clip off a phone screen', () => {

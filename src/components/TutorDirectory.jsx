@@ -679,19 +679,10 @@ export default function TutorDirectory({
         Behaviour — filters, search, sort, pagination — is unchanged. */}
     <div className={`${isNested ? 'pt-4 pb-16' : 'py-16 sm:py-20'} px-4 sm:px-8 md:px-16 lg:px-24 max-w-7xl mx-auto`}>
 
-      {/* Directory Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-black/10">
-        <div>
-          <span className="font-mono text-xs uppercase tracking-widest text-concept-green font-bold block mb-3">
-            DATABASE REGISTRY
-          </span>
-          <h2 className="font-heading font-bold text-3xl sm:text-4xl text-concept-ink tracking-tight">
-            Tutor Directory
-          </h2>
-          <p className="font-sans text-xs sm:text-sm text-brand-charcoal/70 mt-1 max-w-xl leading-relaxed">
-            Every tutor here completed the full application — the staged questions, a written interview answer and an intro video. Every lesson is paid through escrow, released only after the lesson happens.
-          </p>
-        </div>
+      {/* Directory controls (Modesayo feedback, 29 Dec 2026: the
+          directory heading block was
+          removed entirely; cards, filters and these controls stay). */}
+      <div className="flex items-center justify-end gap-3 mb-6">
 
         {/* View Toggle & Count Pill */}
         <div className="flex items-center gap-3 shrink-0">
