@@ -153,10 +153,10 @@ test('alignment: featured checklist rows use fixed tick slots and left-aligned t
   }
 });
 
-test('alignment: exam-prep bullets carry the same fixed-slot treatment', () => {
+test('alignment: exam-prep region cards replace bullets (Modesayo exact, 29 Dec 2026)', () => {
   const app = readSrc('src/App.jsx');
-  assert.ok(app.includes('flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center'),
-    'exam-prep ticks must sit in fixed slots matched to the line height');
+  assert.ok(app.includes('Explore Examination Systems Across All 54 African Countries'),
+    'Modesayo exact examinations heading must render');
   assert.ok(!app.includes('text-kid-gold shrink-0 mt-0.5'), 'the mt-0.5 tick fudge must not return');
 });
 

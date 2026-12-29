@@ -50,6 +50,36 @@ test('exam directory: regional tabs, country subtabs, 54 countries + internation
   assert.match(pages, /all 54 African countries plus Cambridge IGCSE, Cambridge A Level, Pearson Edexcel, and IB/);
   assert.match(pages, /role="tablist"/);
 });
+test('homepage examinations section is Modesayo exact wording, photo preserved', () => {
+  for (const s of [
+    'Prepare for examinations across all 54 African countries',
+    'Search verified specialists by exact national board or international syllabus.',
+    'Explore Examination Systems Across All 54 African Countries',
+    'West Africa',
+    'WAEC WASSCE · NECO SSCE · BECE · NABTEB · Senegal BFEM & Bac',
+    'East Africa & Horn',
+    'Kenya KCSE & KJSEA · Uganda UCE/UACE · NECTA · Rwanda NESA',
+    'Southern Africa',
+    'South Africa NSC Matric & IEB · ZIMSEC · BGCSE · ECZ',
+    'North & Central Africa',
+    'Egypt Thanaweya Amma · Morocco Bac · Cameroon GCE · EXETAT',
+    'International Boards',
+    'Cambridge IGCSE · Cambridge A Level · Pearson Edexcel · IB',
+    'Find verified exam tutors →',
+  ]) assert.ok(app.includes(s), `missing exact examinations copy: ${s}`);
+  assert.doesNotMatch(app, /54 African countries\. Every region, every board\./);
+  assert.match(app, /base="exam-prep-study"/);
+  // Screenshot layout: left heading, right purple Explore pill to
+  // /exam-prep, five region cards in a row.
+  assert.match(app, /lg:flex-row lg:items-start lg:justify-between/);
+  assert.match(app, /bg-\[#7C3AED\][\s\S]{0,400}Explore Examination Systems Across All 54 African Countries/);
+  assert.match(app, /onClick=\{handleOpenExamPrep\}[\s\S]{0,400}Explore Examination Systems/);
+  assert.match(app, /lg:grid-cols-5/);
+  // /exam-prep directory: tabs, search, cards, named boards.
+  assert.match(pages, /African & International Examination Directory/);
+  assert.match(pages, /Search country or examination board/);
+  for (const b of ['NESA', 'NECTA', 'EXETAT', 'ZIMSEC', 'BGCSE', 'ECZ']) assert.ok(pages.includes(b), `exam directory missing ${b}`);
+});
 test('skills grouped tabs/subtabs incl wig, hair, barbing, cake, event', () => {
   for (const s of ['Wig Making','Hair Making','Hair Barbing','Cake Making','Event Decoration','Beauty & Hair','Culinary & Events']) assert.match(pages, new RegExp(s));
 });

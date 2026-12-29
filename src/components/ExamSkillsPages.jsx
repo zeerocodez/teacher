@@ -10,9 +10,9 @@ import { ArrowRight, CheckCircle2 } from 'lucide-react';
 // the real directory (empty state routes to Request a Tutor).
 const EXAM_DIRECTORY = {
   'West Africa': [['Benin','CEP, BEPC, Bac'],['Burkina Faso','CEP, BEPC, Bac'],['Cabo Verde','National examinations'],['Côte d’Ivoire','CEPE, BEPC, Bac'],['Gambia','WAEC, WASSCE'],['Ghana','BECE, WASSCE'],['Guinea','CEE, BEPC, Bac'],['Guinea-Bissau','National examinations'],['Liberia','WAEC, WASSCE'],['Mali','DEF, Bac'],['Mauritania','BEPC, Bac'],['Niger','BEPC, Bac'],['Nigeria','Common Entrance, BECE, WAEC, NECO, JAMB, NABTEB'],['Senegal','CFEE, BFEM, Bac'],['Sierra Leone','NPSE, BECE, WASSCE'],['Togo','CEPD, BEPC, BAC I, BAC II']],
-  'East Africa': [['Burundi','National examinations'],['Comoros','BEPC, Bac'],['Djibouti','BEPC, Bac'],['Eritrea','National examinations'],['Ethiopia','Grade 8, Grade 12 National Exam'],['Kenya','KJSEA, KCSE'],['Madagascar','CEPE, BEPC, Bac'],['Malawi','PSLCE, JCE, MSCE'],['Mauritius','PSAC, NCE, SC, HSC'],['Mozambique','National examinations'],['Rwanda','National examinations'],['Seychelles','National examinations'],['Somalia','National examinations'],['South Sudan','Primary Leaving, Certificate of Secondary Education'],['Tanzania','FTNA, CSEE, ACSEE'],['Uganda','PLE, UCE, UACE'],['Zambia','Grade 7, Grade 9, ECZ Grade 12'],['Zimbabwe','ZIMSEC O Level, ZIMSEC A Level']],
+  'East Africa': [['Burundi','National examinations'],['Comoros','BEPC, Bac'],['Djibouti','BEPC, Bac'],['Eritrea','National examinations'],['Ethiopia','Grade 8, Grade 12 National Exam'],['Kenya','KJSEA, KCSE'],['Madagascar','CEPE, BEPC, Bac'],['Malawi','PSLCE, JCE, MSCE'],['Mauritius','PSAC, NCE, SC, HSC'],['Mozambique','National examinations'],['Rwanda','NESA'],['Seychelles','National examinations'],['Somalia','National examinations'],['South Sudan','Primary Leaving, Certificate of Secondary Education'],['Tanzania','NECTA, FTNA, CSEE, ACSEE'],['Uganda','PLE, UCE, UACE'],['Zambia','Grade 7, Grade 9, ECZ Grade 12'],['Zimbabwe','ZIMSEC O Level, ZIMSEC A Level']],
   'North Africa': [['Algeria','BEM, Bac'],['Egypt','Thanaweya Amma'],['Libya','National examinations'],['Morocco','Regional Exam, National Bac'],['Sudan','Sudan School Certificate'],['Tunisia','Bac']],
-  'Central Africa': [['Angola','National examinations'],['Cameroon','CEP, BEPC, Probatoire, Bac, GCE O/A Level'],['Central African Republic','BEPC, Bac'],['Chad','BEPC, Bac'],['Congo','BEPC, Bac'],['DR Congo','TENAFEP, Examen d’État'],['Equatorial Guinea','National examinations'],['Gabon','CEP, BEPC, Bac'],['São Tomé and Príncipe','National examinations']],
+  'Central Africa': [['Angola','National examinations'],['Cameroon','CEP, BEPC, Probatoire, Bac, GCE O/A Level'],['Central African Republic','BEPC, Bac'],['Chad','BEPC, Bac'],['Congo','BEPC, Bac'],['DR Congo','TENAFEP, EXETAT'],['Equatorial Guinea','National examinations'],['Gabon','CEP, BEPC, Bac'],['São Tomé and Príncipe','National examinations']],
   'Southern Africa': [['Botswana','PSLE, JCE, BGCSE'],['Eswatini','EPC, JC, EGCSE'],['Lesotho','PSLE, JC, LGCSE'],['Namibia','NSSCO, NSSCAS'],['South Africa','NSC, IEB']],
   'International': [['Cambridge','Cambridge Checkpoint, Cambridge IGCSE, Cambridge A Level'],['Pearson Edexcel','Pearson Edexcel GCSE, Pearson Edexcel A Level'],['IB','IB PYP, IB MYP, IB Diploma'],['University & English','SAT, IELTS, TOEFL']],
 };
@@ -66,6 +66,9 @@ export function ExamPrepPage({ onBrowse, onMentors }) {
   const regions = Object.keys(EXAM_DIRECTORY);
   const [region, setRegion] = useState('West Africa');
   const [country, setCountry] = useState('Nigeria');
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = q ? Object.entries(EXAM_DIRECTORY).flatMap(([r, list]) => list.filter(([c, b]) => `${c} ${b} ${r}`.toLowerCase().includes(q)).map(([c, b]) => ({ region: r, country: c, boards: b }))) : [];
   const entries = EXAM_DIRECTORY[region];
   const selected = entries.find(([c]) => c === country) || entries[0];
   const pickRegion = r => { setRegion(r); setCountry(EXAM_DIRECTORY[r][0][0]); };
@@ -78,6 +81,27 @@ export function ExamPrepPage({ onBrowse, onMentors }) {
       <section className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-12">
         <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-4xl text-concept-ink">Choose your region, then your country</h2>
         <p className="text-[15px] text-concept-ink/80 mt-3 max-w-2xl">West, East, North, Central and Southern Africa, plus international examination boards. Under each tab are the countries and boards in that region.</p>
+        <div className="mt-7">
+          <label className="block max-w-xl">
+            <span className="font-sans text-sm font-bold text-[#104760]">Search country or examination board</span>
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search WAEC, KCSE, NESA, Cambridge IGCSE…"
+              className="mt-2 w-full min-h-[52px] rounded-full border border-black/15 bg-white px-5 font-sans text-sm outline-none focus:border-[#33A8DC]" />
+          </label>
+          {q && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
+              {matches.length === 0 && <p className="text-sm text-concept-ink/80">No country or board matches that search yet. Try WAEC, KCSE or IGCSE.</p>}
+              {matches.map(m => (
+                <button key={`${m.region}-${m.country}`} type="button"
+                  onClick={() => { setRegion(m.region); setCountry(m.country); setQuery(''); }}
+                  className="text-left bg-white border border-black/10 rounded-[14px] p-5 shadow-sm hover:border-[#33A8DC]/60 cursor-pointer min-h-[48px]">
+                  <span className="block text-xs font-bold text-[#DC6733]">{m.region}</span>
+                  <span className="block font-heading font-bold text-lg text-[#104760] mt-1">{m.country}</span>
+                  <span className="block text-sm text-concept-ink/80 mt-1.5">{m.boards}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="mt-7"><Tabs tabs={regions} active={region} onChange={pickRegion} label="Examination regions" /></div>
         <div className="mt-4"><Tabs tabs={entries.map(([c]) => c)} active={selected[0]} onChange={setCountry} label={`${region} countries and boards`} /></div>
         <article className="bg-white border border-black/10 rounded-[14px] p-6 sm:p-8 shadow-sm mt-6">

@@ -2674,62 +2674,56 @@ export default function App() {
           is one filter change away. */}
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
         <div className="max-w-6xl mx-auto">
-          <div className="max-w-2xl mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-kid-leaf font-bold block mb-3">Prepare for examinations</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              54 African countries. Every region, every board.
-            </h2>
-          </div>
-          <div className="bg-gradient-to-br from-kid-leaf to-kid-leaf-deep text-white rounded-[2.5rem] p-8 sm:p-12 shadow-xl shadow-kid-leaf/20">
-            <h3 className="font-heading font-bold text-2xl sm:text-3xl tracking-tight leading-tight max-w-2xl">
-              Find verified exam tutors for your country and board.
-            </h3>
-            {/* Same fixed-slot tick treatment as the featured-tutors
-                checklist (alignment fix, Emmanuel, 8 Dec 2026): the
-                slot matches the line height (h-5 at text-sm, h-6 at
-                text-base) so the tick centres on the first line of
-                each row instead of floating on an mt-0.5 fudge. */}
-            <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>West, East, North, Central and Southern Africa, plus international boards</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>One-hour live lessons, one-to-one with a tutor you choose</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>After the lesson, your tutor can leave a written report of what was covered</span>
-              </li>
-            </ul>
+          {/* Modesayo exact examinations layout (29 Dec 2026):
+              left heading/subtitle, right purple Explore pill to
+              /exam-prep, five region cards in a row, exact
+              wording/boards/CTAs as supplied. Photo preserved. */}
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+            <div className="max-w-2xl">
+              <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+                Prepare for examinations across all 54 African countries
+              </h2>
+              <p className="font-sans text-base sm:text-lg text-brand-charcoal/75 mt-4 leading-relaxed">
+                Search verified specialists by exact national board or international syllabus.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => handleBrowseDirectory({ examBody: 'WAEC' })}
-              className="btn-magnetic min-h-[52px] mt-9 font-sans font-bold text-sm bg-white text-kid-leaf-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
+              onClick={handleOpenExamPrep}
+              className="shrink-0 self-start lg:mt-2 min-h-[52px] max-w-full rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-sans text-sm font-bold px-6 py-3.5 leading-snug text-center cursor-pointer transition-colors shadow-lg shadow-[#7C3AED]/25"
             >
-              <span>Find verified exam tutors</span>
-              <ArrowRight className="w-4 h-4" />
+              Explore Examination Systems Across All 54 African Countries
             </button>
-            {/* Photo strip at the card's foot (Emmanuel, 8 Dec
-                2026): a new licensed exam-preparation scene used
-                nowhere else on this page — see the section comment
-                above and public/images/home/CREDITS.md. */}
-            <div className="mt-9 overflow-hidden rounded-3xl">
-              <HomePhoto
-                base="exam-prep-study"
-                widths={[800, 1200]}
-                alt="Students in school uniform revising together at their classroom desk, an open book in front of them"
-                sizes="(min-width: 1152px) 1024px, 100vw"
-                imgClassName="h-44 w-full object-cover sm:h-60"
-              />
-            </div>
+          </div>
+          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {[
+              { region: 'West Africa', boards: 'WAEC WASSCE · NECO SSCE · BECE · NABTEB · Senegal BFEM & Bac', examBody: 'WAEC' },
+              { region: 'East Africa & Horn', boards: 'Kenya KCSE & KJSEA · Uganda UCE/UACE · NECTA · Rwanda NESA', examBody: 'KCSE' },
+              { region: 'Southern Africa', boards: 'South Africa NSC Matric & IEB · ZIMSEC · BGCSE · ECZ', examBody: 'NSC' },
+              { region: 'North & Central Africa', boards: 'Egypt Thanaweya Amma · Morocco Bac · Cameroon GCE · EXETAT', examBody: 'Thanaweya Amma' },
+              { region: 'International Boards', boards: 'Cambridge IGCSE · Cambridge A Level · Pearson Edexcel · IB', examBody: 'IGCSE' },
+            ].map(({ region, boards, examBody }) => (
+              <div key={region} className="rounded-3xl bg-white border border-black/10 shadow-sm p-5 flex flex-col">
+                <h3 className="font-heading font-bold text-base text-kid-ink tracking-tight">{region}</h3>
+                <p className="font-sans text-[13px] text-brand-charcoal/70 mt-3 leading-relaxed">{boards}</p>
+                <button
+                  type="button"
+                  onClick={() => handleBrowseDirectory({ examBody })}
+                  className="mt-auto pt-5 text-left font-sans text-[13px] font-bold text-[#7C3AED] hover:text-[#6D28D9] inline-flex items-center gap-1.5 cursor-pointer min-h-[44px]"
+                >
+                  Find verified exam tutors →
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 overflow-hidden rounded-3xl">
+            <HomePhoto
+              base="exam-prep-study"
+              widths={[800, 1200]}
+              alt="Students in school uniform revising together at their classroom desk, an open book in front of them"
+              sizes="(min-width: 1152px) 1024px, 100vw"
+              imgClassName="h-44 w-full object-cover sm:h-60"
+            />
           </div>
         </div>
       </section>
