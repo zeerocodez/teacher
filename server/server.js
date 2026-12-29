@@ -19,6 +19,8 @@ import { buildDemoPurgeManifest, applyDemoPurge } from './lib/demoPurge.js';
 import paymentRoutes, { processSuccessfulCharge } from './routes/payments.js';
 import b2bRoutes from './routes/b2b.js';
 import { createMentorshipRoutes } from './routes/mentorship.js';
+import { handleUpload as handleBlobClientUpload } from '@vercel/blob/client';
+import { mentorMediaTokenOptions } from './lib/mentorMediaUpload.js';
 import { createVerificationRoutes } from './routes/verification.js';
 import { sendTransactionalEmail, readSentEmails, sendAdminNotificationEmail } from './services/email.js';
 import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersistableUrl, assertPersistableUrls, parsePagination, paginate, withLock, claimIdempotencyKey, hashApiKey, escapeHtml, findDangerousKey, uploadMagicOk, lockMiddleware, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, slotIntervalMs, validateProposedSlot } from './lib/security.js';
@@ -712,7 +714,16 @@ function requireRole(roles) {
   };
 }
 
-app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv: async ({ fileData, fileName, fileType }) => {
+app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole,
+  // Direct-to-Blob client-token minting for public mentor media
+  // (intro video / profile photo). See lib/mentorMediaUpload.js.
+  handleMentorMediaUpload: isBlobStorageEnabled() ? async (req) => handleBlobClientUpload({
+    body: req.body,
+    request: req,
+    onBeforeGenerateToken: async (pathname, clientPayload) => mentorMediaTokenOptions(pathname, clientPayload),
+    onUploadCompleted: async () => {},
+  }) : null,
+  storeMentorCv: async ({ fileData, fileName, fileType }) => {
   const ALLOWED = { '.pdf': 'application/pdf', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
   const rawName = typeof fileName === 'string' && fileName ? fileName : 'cv.pdf';
   const ext = ('.' + (rawName.split('.').pop() || '')).toLowerCase();
@@ -10439,7 +10450,7 @@ async function blobDocumentFallback(req, res, next) {
     if (doc.size != null) res.setHeader('Content-Length', doc.size);
     // Mirror express.static's headers below: never let an uploaded file
     // execute/render as a page on our domain.
-    if (!/\.(png|jpe?g|webp|gif)$/i.test(fileName)) res.setHeader('Content-Disposition', 'attachment');
+    if (!/\.(png|jpe?g|webp|gif|mp4|webm|mov|m4v)$/i.test(fileName)) res.setHeader('Content-Disposition', 'attachment');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (req.method === 'HEAD') return res.end();
     Readable.fromWeb(doc.stream).pipe(res);

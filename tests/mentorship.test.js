@@ -214,7 +214,7 @@ test('admin mentor CRUD + photo upload; visual fixes locked in', () => {
 test('mentor application surface: new fields, one track, removed sentence', () => {
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
   assert.ok(!page.includes('Share your experience with a young person aged 15–19 in one monthly online session. Every mentor is vetted — ID, referee, interview, safeguarding code — before any mentee contact.'));
-  for (const s of ['Upload profile picture', 'uploadFileHosted', 'Weekly Availability Calendar',
+  for (const s of ['Upload profile picture', 'uploadMentorMedia', 'Weekly Availability Calendar',
     'MENTOR_AVAILABILITY_DAYS', 'Bank name', 'Account number', 'Portfolio link', 'Your works',
     'Social / LinkedIn Profile', 'Interview Questions', 'MENTOR_INTERVIEW_QUESTIONS',
     'Upload 1-minute intro video', 'probeVideoDuration', 'Area of Mentorship',

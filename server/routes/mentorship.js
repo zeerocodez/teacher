@@ -19,7 +19,7 @@ const publicLimiter = rateLimit({
 
 const uid = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-export function createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv }) {
+export function createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv, handleMentorMediaUpload }) {
   const router = express.Router();
   const adminOnly = [authenticateToken, requireRole(['Admin'])];
 
@@ -68,6 +68,26 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       if (out.error) return res.status(out.status || 400).json({ error: out.error });
       res.json(out);
     } catch { res.status(500).json({ error: 'C.V. upload failed. Please try again.' }); }
+  });
+
+  // Intro-video / profile-photo upload for mentor applicants (29 Dec
+  // 2026 fix). Public + rate-limited; mints a scoped Vercel Blob
+  // client token so the browser uploads directly to Blob — no
+  // account needed and large phone videos are not squeezed through
+  // our function. Validation lives in lib/mentorMediaUpload.js.
+  const mediaLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, max: 20,
+    message: { error: 'Too many upload attempts, please wait a few minutes and try again.' },
+    standardHeaders: true, legacyHeaders: false,
+  });
+  router.post('/mentors/media-upload', mediaLimiter, async (req, res) => {
+    if (!handleMentorMediaUpload) return res.status(503).json({ error: 'Video upload is not available right now. Please try again shortly.' });
+    try {
+      const out = await handleMentorMediaUpload(req);
+      res.json(out);
+    } catch (e) {
+      res.status(400).json({ error: e.message || 'Upload could not start. Please try again.' });
+    }
   });
 
   router.post('/mentors/apply', publicLimiter, async (req, res) => {

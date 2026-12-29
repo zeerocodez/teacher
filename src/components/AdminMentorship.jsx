@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { trackById, MENTOR_TRACKS, MENTOR_STATUSES, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, availabilityCalendarSummary } from '../utils/mentorship';
-import { uploadFileHosted } from '../utils/upload';
-import { probeVideoDuration, checkVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
+import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
+import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 
 // Admin vetting for Mentors Connect: every submitted field visible,
 // grouped as collected. Approval is gated server-side on the four
@@ -260,11 +260,11 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
     if (!file) return;
     setUploading(true); setFormError('');
     try {
-      if (file.size > INTRO_VIDEO_UPLOAD_MAX_BYTES) throw new Error('That video is over the 20MB upload limit — compress it and try again.');
+      if (file.size > MENTOR_VIDEO_MAX_BYTES) throw new Error('That video is over the 100MB upload limit — record at 720p or compress it and try again.');
       const seconds = await probeVideoDuration(file);
       const verdict = checkVideoDuration(seconds);
       if (!verdict.ok) throw new Error(verdict.message);
-      const url = await uploadFileHosted(file, { type: 'video' });
+      const url = await uploadMentorMedia(file, 'video');
       setForm(f => ({ ...f, introVideoUrl: url, introVideoDurationSeconds: Math.round(seconds * 10) / 10 }));
     } catch (e) { setFormError(e.message || 'Video upload failed.'); }
     finally { setUploading(false); }

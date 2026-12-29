@@ -164,7 +164,7 @@ export function applyPhotoEdit(file, { zoom = 1, rotation = 0 } = {}) {
 }
 
 export function checkVideoDuration(seconds) {
-  if (!Number.isFinite(seconds)) return { ok: false, message: 'Could not read the video length. Please choose a video of about 1 minute.' };
+  if (!Number.isFinite(seconds)) return { ok: false, message: 'This phone/browser could not read that video file (common with some MOV recordings). Please convert it to MP4, or record again in MP4, and upload that — about 1 minute long.' };
   if (seconds < VIDEO_STANDARD.minSeconds) return { ok: false, message: `This video is ${Math.round(seconds)}s — too short. Your intro video should be about 1 minute (45–75 seconds).` };
   if (seconds > VIDEO_STANDARD.maxSeconds) return { ok: false, message: `This video is ${Math.round(seconds)}s — too long. Please trim it to about 1 minute (45–75 seconds).` };
   return { ok: true, message: `Video length ${Math.round(seconds)}s — within the 45–75 second standard.` };
@@ -179,14 +179,24 @@ export function checkPhotoDimensions(width, height) {
 }
 
 // Read a selected video file's duration via metadata (browser only).
+// Some phone recordings (WebM, some MOV) report duration=Infinity
+// until seeked — seek far ahead and read the real duration from the
+// timeupdate, instead of rejecting a good 1-minute video.
 export function probeVideoDuration(file) {
   return new Promise((resolve) => {
     try {
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
       v.preload = 'metadata';
-      v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(url); resolve(d); };
-      v.onerror = () => { URL.revokeObjectURL(url); resolve(NaN); };
+      let done = false;
+      const finish = (d) => { if (!done) { done = true; URL.revokeObjectURL(url); resolve(d); } };
+      v.onloadedmetadata = () => {
+        if (Number.isFinite(v.duration)) { finish(v.duration); return; }
+        v.ontimeupdate = () => { if (Number.isFinite(v.duration)) finish(v.duration); };
+        try { v.currentTime = Number.MAX_SAFE_INTEGER; } catch { finish(NaN); }
+        setTimeout(() => finish(Number.isFinite(v.duration) ? v.duration : NaN), 4000);
+      };
+      v.onerror = () => finish(NaN);
       v.src = url;
     } catch { resolve(NaN); }
   });

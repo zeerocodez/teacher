@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Users, CalendarCheck, ArrowLeft, CheckCircle2, Star } from 'lucide-react';
 import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, ageFromDob } from '../utils/mentorship';
-import { uploadFileHosted } from '../utils/upload';
-import { probeVideoDuration, checkVideoDuration, INTRO_VIDEO_UPLOAD_MAX_BYTES } from '../utils/mediaStandards';
+import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
+import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 import { FALLBACK_BANKS } from '../utils/banks';
 
 const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm text-concept-ink outline-none focus:border-[#DC6733]';
@@ -374,7 +374,8 @@ function MentorForm({ onDone, onBack }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(''); // '' | 'photo' | 'video'
+  const [uploading, setUploading] = useState(''); // '' | 'photo' | 'video' | 'cv'
+  const [uploadPct, setUploadPct] = useState(0);
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const setSocial = (k) => (e) => setForm(f => ({ ...f, socialLinks: { ...f.socialLinks, [k]: e.target.value } }));
   const setAnswer = (k) => (e) => setForm(f => ({ ...f, interviewAnswers: { ...f.interviewAnswers, [k]: e.target.value } }));
@@ -399,7 +400,7 @@ function MentorForm({ onDone, onBack }) {
       canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
       if (!blob) throw new Error('Could not prepare that photo — try a JPG or PNG.');
-      const url = await uploadFileHosted(new File([blob], 'mentor-profile.jpg', { type: 'image/jpeg' }), { type: 'image' });
+      const url = await uploadMentorMedia(new File([blob], 'mentor-profile.jpg', { type: 'image/jpeg' }), 'photo');
       setForm(f => ({ ...f, photoUrl: url }));
       setErrors(e => ({ ...e, photoUrl: undefined }));
     } catch (err) { setFormError(err.message || 'Photo upload failed — try a JPG/PNG photo.'); }
@@ -415,15 +416,15 @@ function MentorForm({ onDone, onBack }) {
     if (!/^video\//.test(file.type || '') && !/\.(mp4|webm|mov|m4v)$/i.test(file.name || '')) {
       setFormError('Please choose a video file (MP4, WebM or MOV) for your intro video.'); return;
     }
-    if (file.size > INTRO_VIDEO_UPLOAD_MAX_BYTES) {
-      setFormError(`That file is ${Math.round(file.size / (1024 * 1024))}MB — the upload limit is 20MB. Please compress the video and try again.`); return;
+    if (file.size > MENTOR_VIDEO_MAX_BYTES) {
+      setFormError(`That file is ${Math.round(file.size / (1024 * 1024))}MB — the upload limit is 100MB. Please record at 720p or compress the video, then try again.`); return;
     }
     const seconds = await probeVideoDuration(file);
     const verdict = checkVideoDuration(seconds);
     if (!verdict.ok) { setFormError(verdict.message); return; }
-    setUploading('video');
+    setUploading('video'); setUploadPct(0);
     try {
-      const url = await uploadFileHosted(file, { type: 'video' });
+      const url = await uploadMentorMedia(file, 'video', setUploadPct);
       setForm(f => ({ ...f, introVideoUrl: url, introVideoDurationSeconds: Math.round(seconds * 10) / 10 }));
       setErrors(e => ({ ...e, introVideoUrl: undefined }));
     } catch (err) { setFormError(err.message || 'Video upload failed — please try again.'); }
@@ -590,12 +591,12 @@ function MentorForm({ onDone, onBack }) {
           </fieldset>
           <div className="space-y-2">
             <span className={dngLabelCls}>1-minute intro video *</span>
-            <p className="text-xs text-zinc-400">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 20MB.</p>
+            <p className="text-xs text-zinc-400">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 100MB. Uploads directly from your phone — keep this page open until it reaches 100%.</p>
             {form.introVideoUrl && (
               <video src={form.introVideoUrl} controls className="w-full max-w-md rounded-2xl bg-black" />
             )}
             <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
-              {uploading === 'video' ? 'Uploading…' : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
+              {uploading === 'video' ? `Uploading video… ${uploadPct}%` : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
               <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" className="hidden" disabled={!!uploading}
                 onChange={e => { uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
