@@ -321,3 +321,23 @@ test('mentor recommendation flow: public form, admin queue, invited application,
   assert.ok(app.includes('Digital Natives future-ready skills marketplace'));
   assert.ok(app.includes('Explore Skills Marketplace →'));
 });
+
+test('Mentors Connect FAQ: exact questions, vetting, sessions and safety (29 Dec 2026)', () => {
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  for (const text of [
+    'Frequently asked questions',
+    'Who can join Mentors Connect as a mentee?',
+    'Mentors Connect is built exclusively for young people aged 15 to 19. Mentees aged 18–19 can register independently, while mentees under 18 require verified parent or guardian consent before booking sessions.',
+    'How are Eduvistar mentors vetted before going live?',
+    'Mentors join by recommendation and invitation only.',
+    'at least two references',
+    'Only mentors approved by the Mentors Connect team go live',
+    'How do monthly mentorship sessions work?',
+    'Starter is $30 for 3 sessions a month, Growth is $60 for 5 sessions a month, and Intensive is $90 for 9 sessions a month.',
+    'written goals plan and progress tracker',
+    'How are young people kept safe during mentorship?',
+    'Private unrestricted messaging and personal contact exchange with minors are strictly prohibited.',
+    'id="mentors-faq"',
+  ]) assert.ok(page.includes(text), text);
+  assert.ok(!page.includes('—'), 'no em dashes on mentors pages');
+});

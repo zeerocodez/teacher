@@ -216,6 +216,42 @@ export default function MentorsConnect({ initialSection = 'home' }) {
             </div>
           </section>
 
+          {/* Frequently asked questions (Emmanuel, 29 Dec 2026) */}
+          <section className="bg-[#F7F8FA] border-t border-black/5" id="mentors-faq">
+            <div className="max-w-4xl mx-auto px-5 sm:px-6 lg:px-8 py-12">
+              <p className="text-[15px] font-semibold text-[#DC6733]">Mentors Connect</p>
+              <h2 className="font-heading font-extrabold tracking-tight text-3xl sm:text-4xl text-concept-ink mt-1.5">Frequently asked questions</h2>
+              <div className="mt-7 space-y-3">
+                {[
+                  {
+                    q: 'Who can join Mentors Connect as a mentee?',
+                    a: 'Mentors Connect is built exclusively for young people aged 15 to 19. Mentees aged 18–19 can register independently, while mentees under 18 require verified parent or guardian consent before booking sessions.',
+                  },
+                  {
+                    q: 'How are Eduvistar mentors vetted before going live?',
+                    a: 'Mentors join by recommendation and invitation only. There is no open mentor registration, and a recommendation does not guarantee acceptance. Every invited mentor must complete the full application, including a C.V., identity details, at least two references, interview questions and a one-minute intro video. EduVistar then completes independent review, identity, reference and interview checks, and the mentor must agree to the code of conduct and safeguarding rules. Only mentors approved by the Mentors Connect team go live and can be booked.',
+                  },
+                  {
+                    q: 'How do monthly mentorship sessions work?',
+                    a: 'Choose a monthly plan and pathway, register as a mentee, and we match you with an approved mentor. Starter is $30 for 3 sessions a month, Growth is $60 for 5 sessions a month, and Intensive is $90 for 9 sessions a month. Each session is a scheduled 60-minute one-on-one online meeting on an EduVistar-issued link. Every plan includes a written goals plan and progress tracker, with session summaries for the parent or guardian.',
+                  },
+                  {
+                    q: 'How are young people kept safe during mentorship?',
+                    a: 'Mentees under 18 need verified parent or guardian consent before booking, and guardians receive schedule notifications and session summaries. Sessions happen only through scheduled EduVistar-issued links. Private unrestricted messaging and personal contact exchange with minors are strictly prohibited. Mentors are vetted before going live and must follow our safeguarding rules. Parents, guardians and mentees can raise a concern with EduVistar for review.',
+                  },
+                ].map(item => (
+                  <details key={item.q} className="group rounded-[14px] border border-black/10 bg-white px-5 py-1 open:border-[#DC6733]/50">
+                    <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 py-3 font-heading text-[16px] font-bold leading-snug text-concept-ink [&::-webkit-details-marker]:hidden">
+                      <span>{item.q}</span>
+                      <span aria-hidden="true" className="shrink-0 text-xl leading-none text-[#DC6733] transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="pb-5 text-[15px] leading-relaxed text-concept-ink/85">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+
           {/* Closing CTA: same black band as the hero */}
           <section className="relative bg-[#0B0B0C] text-white overflow-hidden">
             <img src="/mentors/demo-1.jpg" alt="" className="absolute right-0 top-0 hidden h-full w-[38%] object-cover object-[50%_15%] opacity-50 md:block" loading="lazy" />
