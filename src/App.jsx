@@ -2932,101 +2932,6 @@ export default function App() {
           from the live teacher records; the section renders nothing
           at all until a parent has actually written one. */}
       <HomeReviews />
-
-      {/* FAQ — the six questions parents and adult learners ask most */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white">
-        <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">COMMON QUESTIONS</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              Questions, answered plainly
-            </h2>
-            <p className="font-sans text-brand-charcoal/70 mt-4 text-sm leading-relaxed">
-              Still unsure about something?{' '}
-              <a
-                href="https://wa.me/2348136451607"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-kid-violet underline underline-offset-2"
-              >
-                Message us on WhatsApp
-              </a>
-              {' '}and talk to a real person on our team.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {[
-              {
-                q: "What happens if the tutor doesn't show up?",
-                a: "You don't lose your money. If your tutor hasn't arrived 20 minutes after the lesson's start time, a \"Report no-show\" option appears on the lesson in your parent dashboard. Report it, and the full amount held for that lesson goes straight back to your wallet — automatically. The tutor is not paid for a lesson that never happened, and the no-show goes on their record."
-              },
-              {
-                q: "How do I pay?",
-                a: "Top up your EduVistar wallet using Paystack — card or bank transfer. You can view prices in your own currency and top up in naira or USD; lessons themselves are always charged in naira from your wallet. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
-              },
-              {
-                q: "How do I know the tutor is really qualified?",
-                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the two facts behind it. Grade B means the tutor completed the full application — the staged questions, a written interview answer and an intro video — and was approved. Grade A means all of that, plus they completed the EduVistar Academy course. EduVistar does not vet by documents, which can be faked — the application and the video are the verification. A teacher whose application is not complete holds no grade yet — their profile says so openly, with the checklist of what is still outstanding, until they finish and are approved."
-              },
-              {
-                q: "Can I change my child's tutor?",
-                a: "Yes — at any time. You are never on a contract with one tutor. Simply book your next lesson with someone else, or use Request a Tutor and tell us what your child needs: our education advisors will review your request and contact you with vetted matches."
-              },
-              {
-                q: "Are lessons online, or can the tutor come to my home?",
-                a: "Live online, as standard — and some tutors also offer home lessons. Each tutor's profile and rate card show the modes they offer — online, home lessons, or both — and the areas they cover, so you can check before you book. If a tutor comes to you, they tap to say they have arrived, and you confirm the lesson start with one tap in your dashboard — the arrival PIN on your dashboard is there as the alternative. The lesson is reported afterwards like any other."
-              },
-              {
-                q: "Can I book lessons for myself, as an adult?",
-                a: "Yes — EduVistar is not only for parents. When you request a tutor or sign up, the first question is who the lessons are for: choose 'Myself' and your own learner profile is created on your account. From there you book, pay and follow your lessons the same way a parent does — the difference is that the reports are about your progress."
-              }
-            ].map((item, idx) => {
-              const isOpen = openFaqIdx === idx;
-              return (
-                <Reveal key={idx} delay={idx * 60}>
-                <div
-                  className="bg-kid-cream border border-black/5 rounded-[1.5rem] overflow-hidden transition-all duration-300"
-                >
-                  <button
-                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-kid-ink text-base hover:bg-kid-violet/5 transition-colors cursor-pointer"
-                  >
-                    <span>{item.q}</span>
-                    <span className={`text-kid-violet font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
-                      +
-                    </span>
-                  </button>
-                  {/* Smooth accordion (premium polish, 4 Dec 2026):
-                      the answer stays mounted and animates on the
-                      grid-rows axis (.faq-answer in index.css)
-                      instead of snapping in and out of the DOM. */}
-                  <div className={`faq-answer ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen}>
-                    <div>
-                      <div className="py-4 px-6 border-t border-brand-moss/5 bg-white font-sans text-sm text-brand-charcoal/80 leading-relaxed">
-                        {item.a}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Parent testimonials — the reference concept's parent-voices
-          section (added 7 Dec 2026 at Emmanuel's explicit direction:
-          "add them as-is", 12:45 WAT, go-ahead confirmed 12:48).
-          Eyebrow, headline and the three quotes are carried over
-          exactly as the concept presents them, in the concept's
-          position: ahead of the closing two-panel CTA section. This is fixed copy, deliberately separate from
-          HomeReviews above — that component renders only real
-          reviews pulled from live teacher records and remains the
-          data-driven path; nothing here reads from or feeds into
-          it. */}
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
         <div className="max-w-6xl mx-auto">
           <div className="max-w-2xl mb-12">
@@ -3139,6 +3044,101 @@ export default function App() {
 
         </div>
       </div>
+
+      {/* FAQ — the six questions parents and adult learners ask most */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-10">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-violet font-bold block mb-3">COMMON QUESTIONS</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+              Questions, answered plainly
+            </h2>
+            <p className="font-sans text-brand-charcoal/70 mt-4 text-sm leading-relaxed">
+              Still unsure about something?{' '}
+              <a
+                href="https://wa.me/2348136451607"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-kid-violet underline underline-offset-2"
+              >
+                Message us on WhatsApp
+              </a>
+              {' '}and talk to a real person on our team.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {[
+              {
+                q: "What happens if the tutor doesn't show up?",
+                a: "You don't lose your money. If your tutor hasn't arrived 20 minutes after the lesson's start time, a \"Report no-show\" option appears on the lesson in your parent dashboard. Report it, and the full amount held for that lesson goes straight back to your wallet — automatically. The tutor is not paid for a lesson that never happened, and the no-show goes on their record."
+              },
+              {
+                q: "How do I pay?",
+                a: "Top up your EduVistar wallet using Paystack — card or bank transfer. You can view prices in your own currency and top up in naira or USD; lessons themselves are always charged in naira from your wallet. When you book, that lesson's fee moves into escrow, and it is released only after the lesson happens. You always see the tutor's rate on their profile before you book."
+              },
+              {
+                q: "How do I know the tutor is really qualified?",
+                a: "Don't take our word for it — check the grade. Every profile shows the tutor's EduVistar grade and the two facts behind it. Grade B means the tutor completed the full application — the staged questions, a written interview answer and an intro video — and was approved. Grade A means all of that, plus they completed the EduVistar Academy course. EduVistar does not vet by documents, which can be faked — the application and the video are the verification. A teacher whose application is not complete holds no grade yet — their profile says so openly, with the checklist of what is still outstanding, until they finish and are approved."
+              },
+              {
+                q: "Can I change my child's tutor?",
+                a: "Yes — at any time. You are never on a contract with one tutor. Simply book your next lesson with someone else, or use Request a Tutor and tell us what your child needs: our education advisors will review your request and contact you with vetted matches."
+              },
+              {
+                q: "Are lessons online, or can the tutor come to my home?",
+                a: "Live online, as standard — and some tutors also offer home lessons. Each tutor's profile and rate card show the modes they offer — online, home lessons, or both — and the areas they cover, so you can check before you book. If a tutor comes to you, they tap to say they have arrived, and you confirm the lesson start with one tap in your dashboard — the arrival PIN on your dashboard is there as the alternative. The lesson is reported afterwards like any other."
+              },
+              {
+                q: "Can I book lessons for myself, as an adult?",
+                a: "Yes — EduVistar is not only for parents. When you request a tutor or sign up, the first question is who the lessons are for: choose 'Myself' and your own learner profile is created on your account. From there you book, pay and follow your lessons the same way a parent does — the difference is that the reports are about your progress."
+              }
+            ].map((item, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <Reveal key={idx} delay={idx * 60}>
+                <div
+                  className="bg-kid-cream border border-black/5 rounded-[1.5rem] overflow-hidden transition-all duration-300"
+                >
+                  <button
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full text-left py-5 px-6 min-h-[44px] flex items-center justify-between gap-4 font-heading font-bold text-kid-ink text-base hover:bg-kid-violet/5 transition-colors cursor-pointer"
+                  >
+                    <span>{item.q}</span>
+                    <span className={`text-kid-violet font-bold text-xl transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}>
+                      +
+                    </span>
+                  </button>
+                  {/* Smooth accordion (premium polish, 4 Dec 2026):
+                      the answer stays mounted and animates on the
+                      grid-rows axis (.faq-answer in index.css)
+                      instead of snapping in and out of the DOM. */}
+                  <div className={`faq-answer ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen}>
+                    <div>
+                      <div className="py-4 px-6 border-t border-brand-moss/5 bg-white font-sans text-sm text-brand-charcoal/80 leading-relaxed">
+                        {item.a}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Parent testimonials — the reference concept's parent-voices
+          section (added 7 Dec 2026 at Emmanuel's explicit direction:
+          "add them as-is", 12:45 WAT, go-ahead confirmed 12:48).
+          Eyebrow, headline and the three quotes are carried over
+          exactly as the concept presents them, in the concept's
+          position: ahead of the closing two-panel CTA section. This is fixed copy, deliberately separate from
+          HomeReviews above — that component renders only real
+          reviews pulled from live teacher records and remains the
+          data-driven path; nothing here reads from or feeds into
+          it. */}
 
       {/* Universal Footer */}
       <footer className={`bg-concept-deep text-white pt-14 sm:pt-16 pb-12 border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
