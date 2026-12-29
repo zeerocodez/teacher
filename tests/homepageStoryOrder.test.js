@@ -8,3 +8,9 @@ test('homepage story order tutors exam skills mentors trust',()=>{
  assert.ok(idx('id="mentors-connect"')<idx('id="how-it-works"')); assert.ok(idx('id="how-it-works"')<idx('id="marketplace"')); assert.ok(!app.includes('id="beyond-classroom"'));
  assert.ok(app.includes('EduVistar journey'));
 });
+test('homepage child safeguarding before teach section',()=>{
+ const idx=s=>app.indexOf(s);
+ assert.ok(idx('Verified Parent Voices')<idx('Child Safeguarding First'));
+ assert.ok(idx('Child Safeguarding First')<idx('Make a living by teaching learners across the world'));
+ for(const s of ['Our students&rsquo; safety comes first.','Every learner account is managed under parent supervision, backed by human vetting and auditable platform communication.','Tutor Verification','Teachers are thoroughly verified','Auditable Chat','Parent-supervised messaging keeps every exchange transparent','Dedicated Escalation','Direct Safeguarding Officer reporting in every portal']) assert.ok(app.includes(s),s);
+});

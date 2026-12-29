@@ -2975,6 +2975,52 @@ export default function App() {
         </div>
       </section>
 
+      {/* Child safeguarding (Modesayo, 29 Dec 2026): sits before the
+          teach-with-us section 8, after Verified Parent Voices. */}
+      <section id="child-safeguarding" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-[#104760] scroll-mt-24">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mb-12">
+            <span className="font-sans text-sm font-bold text-[#33A8DC] block mb-3">Child Safeguarding First</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-white tracking-tight">
+              Our students&rsquo; safety comes first.
+            </h2>
+            <p className="font-sans text-white/80 mt-4 text-base leading-relaxed">
+              Every learner account is managed under parent supervision, backed by human vetting and auditable platform communication.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                icon: ShieldCheck,
+                title: 'Tutor Verification',
+                body: 'Teachers are thoroughly verified',
+              },
+              {
+                icon: MessageSquare,
+                title: 'Auditable Chat',
+                body: 'Parent-supervised messaging keeps every exchange transparent',
+              },
+              {
+                icon: Shield,
+                title: 'Dedicated Escalation',
+                body: 'Direct Safeguarding Officer reporting in every portal',
+              },
+            ].map(({ icon: Icon, title, body }, idx) => (
+              <Reveal key={title} delay={idx * 120} className="h-full">
+                <div className="h-full bg-white/[0.07] border border-white/15 rounded-[2rem] p-8 shadow-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-[#33A8DC] text-[#104760] flex items-center justify-center mb-5">
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-heading font-bold text-xl text-white mb-2">{title}</h3>
+                  <p className="font-sans text-[15px] text-white/80 leading-relaxed">{body}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Closing CTA panels (Emmanuel, 7 Dec 2026: "add these as it
           is" — the reference concept's two-panel close): LEFT invites
           teachers, RIGHT invites parents. These panels REPLACE the
