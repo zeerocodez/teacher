@@ -2608,6 +2608,16 @@ export default function App() {
           carried over, and the band renders nothing until real
           data lands. */}
       <HomeStatsBand />
+      {/* Homepage story (Modesayo, 29 Dec 2026): one journey, like DNG.
+          Hero promise, parent problem, solution, then each page in order. */}
+      <nav aria-label="EduVistar journey" className="bg-white border-b border-black/5 px-5 sm:px-6 md:px-16 lg:px-24 py-4">
+        <div className="max-w-6xl mx-auto flex gap-2 overflow-x-auto pb-1">
+          {[['Tutors','marketplace'],['Exam Prep','exam-prep'],['Skills','practical-skills'],['Mentors','mentors-connect'],['How it works','how-it-works']].map(([label,id]) => (
+            <button key={id} type="button" onClick={() => id==='exam-prep' ? handleOpenExamPrep() : scrollToHomeSection(id)} className="min-h-[44px] shrink-0 rounded-full border border-[#33A8DC]/50 px-4 text-sm font-bold text-[#104760] cursor-pointer">{label}</button>
+          ))}
+        </div>
+      </nav>
+
 
       {/* Peace-of-mind section (Modesayo, 28 Dec 2026): her copy was
           not meant to replace the hero — it lives here as its own
@@ -2698,6 +2708,89 @@ export default function App() {
         </div>
       </section>
 
+      {/* Exam-prep pathway (design replacement, 8 Dec 2026): the
+          concept's green pathway card, sitting after the primary
+          centre as the post-primary route. Its copy is held to the
+          platform's real model: the exam bodies are the ones the
+          application actually collects, lessons are one hour, and
+          the lesson report is stated as what it is — something
+          your tutor can leave after the lesson. The concept's
+          mock-drill feature claim, its four-curricula claim and
+          its blanket verified-educators line are NOT carried over.
+          The concept's photo strip was omitted in the first build
+          (the only exam-adjacent scene on file already illustrated
+          How It Works, and the same image never appears twice on
+          one page); Emmanuel reversed that on 8 Dec 2026 ("Add an
+          appropriate HD images here"), so the strip now runs a NEW
+          licensed scene sourced for this card — students revising
+          at their classroom desk (exam-prep-study, credited in
+          public/images/home/CREDITS.md) — used nowhere else on the
+          page. The button opens the directory on the WAEC
+          exam-body filter —
+          the first body named on the card — where every other body
+          is one filter change away. */}
+      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-2xl mb-10">
+            <span className="font-mono text-xs uppercase tracking-widest text-kid-leaf font-bold block mb-3">Prepare for examinations</span>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
+              54 African countries. Every region, every board.
+            </h2>
+          </div>
+          <div className="bg-gradient-to-br from-kid-leaf to-kid-leaf-deep text-white rounded-[2.5rem] p-8 sm:p-12 shadow-xl shadow-kid-leaf/20">
+            <h3 className="font-heading font-bold text-2xl sm:text-3xl tracking-tight leading-tight max-w-2xl">
+              Find verified exam tutors for your country and board.
+            </h3>
+            {/* Same fixed-slot tick treatment as the featured-tutors
+                checklist (alignment fix, Emmanuel, 8 Dec 2026): the
+                slot matches the line height (h-5 at text-sm, h-6 at
+                text-base) so the tick centres on the first line of
+                each row instead of floating on an mt-0.5 fudge. */}
+            <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
+              <li className="flex items-start gap-3">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-white" />
+                </span>
+                <span>West, East, North, Central and Southern Africa, plus international boards</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-white" />
+                </span>
+                <span>One-hour live lessons, one-to-one with a tutor you choose</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
+                  <CheckCircle2 className="h-5 w-5 text-white" />
+                </span>
+                <span>After the lesson, your tutor can leave a written report of what was covered</span>
+              </li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => handleBrowseDirectory({ examBody: 'WAEC' })}
+              className="btn-magnetic min-h-[52px] mt-9 font-sans font-bold text-sm bg-white text-kid-leaf-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
+            >
+              <span>Find verified exam tutors</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            {/* Photo strip at the card's foot (Emmanuel, 8 Dec
+                2026): a new licensed exam-preparation scene used
+                nowhere else on this page — see the section comment
+                above and public/images/home/CREDITS.md. */}
+            <div className="mt-9 overflow-hidden rounded-3xl">
+              <HomePhoto
+                base="exam-prep-study"
+                widths={[800, 1200]}
+                alt="Students in school uniform revising together at their classroom desk, an open book in front of them"
+                sizes="(min-width: 1152px) 1024px, 100vw"
+                imgClassName="h-44 w-full object-cover sm:h-60"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Skills grid (design replacement, 8 Dec 2026): the
           Modesayo skills marketplace heading (29 Dec 2026) above the cards —
           the child skills first (centre attention applies here
@@ -2710,7 +2803,7 @@ export default function App() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              Eduvistar future-ready skills marketplace
+              Digital Natives: Eduvistar future-ready skills marketplace
             </h2>
             <p className="font-sans text-base sm:text-lg text-brand-charcoal/75 mt-4 leading-relaxed">
               Build real-world skills in AI Automation, Coding, Public Speaking &amp; Creative Craft Skills.
@@ -2738,110 +2831,15 @@ export default function App() {
         </div>
       </section>
 
-      {/* Exam-prep pathway (design replacement, 8 Dec 2026): the
-          concept's green pathway card, sitting after the primary
-          centre as the post-primary route. Its copy is held to the
-          platform's real model: the exam bodies are the ones the
-          application actually collects, lessons are one hour, and
-          the lesson report is stated as what it is — something
-          your tutor can leave after the lesson. The concept's
-          mock-drill feature claim, its four-curricula claim and
-          its blanket verified-educators line are NOT carried over.
-          The concept's photo strip was omitted in the first build
-          (the only exam-adjacent scene on file already illustrated
-          How It Works, and the same image never appears twice on
-          one page); Emmanuel reversed that on 8 Dec 2026 ("Add an
-          appropriate HD images here"), so the strip now runs a NEW
-          licensed scene sourced for this card — students revising
-          at their classroom desk (exam-prep-study, credited in
-          public/images/home/CREDITS.md) — used nowhere else on the
-          page. The button opens the directory on the WAEC
-          exam-body filter —
-          the first body named on the card — where every other body
-          is one filter change away. */}
-      <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
-        <div className="max-w-6xl mx-auto">
-          <div className="max-w-2xl mb-10">
-            <span className="font-mono text-xs uppercase tracking-widest text-kid-leaf font-bold block mb-3">Academic &amp; Exam Prep</span>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl text-kid-ink tracking-tight">
-              Get top grades in tests &amp; exams
-            </h2>
-          </div>
-          <div className="bg-gradient-to-br from-kid-leaf to-kid-leaf-deep text-white rounded-[2.5rem] p-8 sm:p-12 shadow-xl shadow-kid-leaf/20">
-            <h3 className="font-heading font-bold text-2xl sm:text-3xl tracking-tight leading-tight max-w-2xl">
-              Prepare for Entrance Exams, WAEC, Checkpoint &amp; IGCSE with Confidence
-            </h3>
-            {/* Same fixed-slot tick treatment as the featured-tutors
-                checklist (alignment fix, Emmanuel, 8 Dec 2026): the
-                slot matches the line height (h-5 at text-sm, h-6 at
-                text-base) so the tick centres on the first line of
-                each row instead of floating on an mt-0.5 fudge. */}
-            <ul className="mt-7 space-y-3.5 font-sans text-sm sm:text-base text-white/90">
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>Exam preparation across WAEC, NECO, JAMB, Common Entrance, IGCSE and Cambridge Checkpoint</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>One-hour live lessons, one-to-one with a tutor you choose</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center" aria-hidden="true">
-                  <CheckCircle2 className="h-5 w-5 text-white" />
-                </span>
-                <span>After the lesson, your tutor can leave a written report of what was covered</span>
-              </li>
-            </ul>
-            <button
-              type="button"
-              onClick={() => handleBrowseDirectory({ examBody: 'WAEC' })}
-              className="btn-magnetic min-h-[52px] mt-9 font-sans font-bold text-sm bg-white text-kid-leaf-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
-            >
-              <span>Find Academic Tutors</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            {/* Photo strip at the card's foot (Emmanuel, 8 Dec
-                2026): a new licensed exam-preparation scene used
-                nowhere else on this page — see the section comment
-                above and public/images/home/CREDITS.md. */}
-            <div className="mt-9 overflow-hidden rounded-3xl">
-              <HomePhoto
-                base="exam-prep-study"
-                widths={[800, 1200]}
-                alt="Students in school uniform revising together at their classroom desk, an open book in front of them"
-                sizes="(min-width: 1152px) 1024px, 100vw"
-                imgClassName="h-44 w-full object-cover sm:h-60"
-              />
-            </div>
-          </div>
+      <section id="mentors-connect" className="py-14 sm:py-16 px-5 sm:px-6 md:px-16 lg:px-24 bg-concept-deep text-white scroll-mt-24">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-concept-gold">Youth Mentorship · Ages 15–19</p>
+        <h2 className="font-heading font-extrabold text-3xl sm:text-4xl mt-2">Mentors Connect</h2>
+        <p className="text-white/80 mt-3 max-w-2xl text-sm sm:text-base leading-relaxed">Connecting you to wisdom, experience and opportunity. Six tracks: Career, Business, Academic, Life Skills, Boys, and Girls. Guardian consent and safeguarding built in.</p>
+        <div className="flex flex-col sm:flex-row gap-3 mt-6">
+          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full bg-brand-flame text-white font-bold text-sm cursor-pointer">Explore Mentors Connect</button>
+          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full border border-white/40 text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>
         </div>
       </section>
-
-      {/* The tutor grid IS the homepage (italki pattern): the live
-          catalogue, on the landing page itself, under the
-          #marketplace anchor. The full directory view (currentView
-          'tutors') remains one click away for deep filtering. */}
-      <div id="marketplace" className="scroll-mt-24">
-        <Suspense fallback={<LoadingFallback />}>
-          <HomeTutorGrid
-            selectedCurrency={selectedCurrency}
-            formatCurrency={formatCurrency}
-            convertMinor={convertMinor}
-            onBookClick={handleBookClick}
-            onTeacherSelect={handleTutorProfileSelect}
-            onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
-            onRequestTutor={(seed) => openRequestTutor(seed)}
-            onViewAll={handleViewAllTutors}
-            searchSeed={homeGridSeed}
-            viewerInternational={viewerInternational}
-          />
-        </Suspense>
-      </div>
-
       {/* How It Works — exactly four steps */}
       <section id="how-it-works" className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5 scroll-mt-24">
         <div className="max-w-6xl mx-auto">
@@ -2909,48 +2907,31 @@ export default function App() {
         </div>
       </section>
 
+      {/* The tutor grid IS the homepage (italki pattern): the live
+          catalogue, on the landing page itself, under the
+          #marketplace anchor. The full directory view (currentView
+          'tutors') remains one click away for deep filtering. */}
+      <div id="marketplace" className="scroll-mt-24">
+        <Suspense fallback={<LoadingFallback />}>
+          <HomeTutorGrid
+            selectedCurrency={selectedCurrency}
+            formatCurrency={formatCurrency}
+            convertMinor={convertMinor}
+            onBookClick={handleBookClick}
+            onTeacherSelect={handleTutorProfileSelect}
+            onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
+            onRequestTutor={(seed) => openRequestTutor(seed)}
+            onViewAll={handleViewAllTutors}
+            searchSeed={homeGridSeed}
+            viewerInternational={viewerInternational}
+          />
+        </Suspense>
+      </div>
+
       {/* Parent reviews — real reviews only, rendered by HomeReviews
           from the live teacher records; the section renders nothing
           at all until a parent has actually written one. */}
       <HomeReviews />
-
-      {/* Learning From Abroad — slim banner (4 Dec 2026): the former
-          full international section shrinks to one strip — eyebrow,
-          one line, one link into the same Request a Tutor flow (which
-          asks curriculum + timezone). The pillar copy stays in i18n
-          for the surfaces that still use it. */}
-      <section id="beyond-classroom" className="bg-kid-sky text-kid-ink px-6 md:px-16 lg:px-24 py-10 border-b border-black/5 scroll-mt-24">
-        <Reveal>
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          {/* Supporting photo (licensed, CREDITS.md): learning at a
-              table with a laptop — the online end of the banner's
-              promise. Hidden on the smallest screens so the strip
-              stays slim there. */}
-          <HomePhoto
-            base="diaspora-online-lesson"
-            widths={[480, 800]}
-            sizes="(max-width: 1024px) 208px, 256px"
-            alt="A young pupil at her desk in a video lesson, her tutor smiling on the laptop screen"
-            className="hidden sm:block relative w-52 lg:w-64 shrink-0 overflow-hidden rounded-[1.5rem] ring-1 ring-white/15 aspect-[4/3]"
-            imgClassName="absolute inset-0 h-full w-full object-cover"
-          />
-          <div className="text-center sm:text-left sm:flex-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-kid-ink/70 font-bold block mb-2">{t('intlEyebrow')}</span>
-            <p className="font-heading font-bold text-xl sm:text-2xl text-kid-ink leading-snug">
-              {t('intlTitleFirst')} {t('intlTitleSecond')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => openRequestTutor()}
-            className="btn-magnetic shrink-0 min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-white text-kid-sky-deep hover:bg-kid-cream px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-black/15"
-          >
-            <Globe className="w-4 h-4" />
-            <span>{t('intlCta')}</span>
-          </button>
-        </div>
-        </Reveal>
-      </section>
 
       {/* FAQ — the six questions parents and adult learners ask most */}
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-white">
@@ -3102,15 +3083,6 @@ export default function App() {
           nothing here promises pay "directly after" a lesson.
           Buttons keep the destinations the replaced blocks used:
           the teacher signup flow and the tutor grid. */}
-      <section id="mentors-connect" className="py-14 sm:py-16 px-5 sm:px-6 md:px-16 lg:px-24 bg-concept-deep text-white scroll-mt-24">
-        <p className="font-mono text-[11px] uppercase tracking-widest text-concept-gold">Youth Mentorship · Ages 15–19</p>
-        <h2 className="font-heading font-extrabold text-3xl sm:text-4xl mt-2">Mentors Connect</h2>
-        <p className="text-white/80 mt-3 max-w-2xl text-sm sm:text-base leading-relaxed">Monthly one-on-one online mentorship with vetted EduVistar mentors across six pathways — Career, Business, Academic, Life Skills, Boys, and Girls. Guardian consent and safeguarding built in.</p>
-        <div className="flex flex-col sm:flex-row gap-3 mt-6">
-          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full bg-brand-flame text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>
-          <button type="button" onClick={handleOpenMentors} className="min-h-[52px] px-6 rounded-full border border-white/40 text-white font-bold text-sm cursor-pointer">Apply as Mentor — Free</button>
-        </div>
-      </section>
       <section id="for-teachers" className="py-14 sm:py-20 px-5 sm:px-6 md:px-16 lg:px-24 bg-white scroll-mt-24">
         <div className="max-w-3xl mx-auto">
           <h2 className="font-heading font-extrabold text-[38px] leading-[1.08] sm:text-5xl text-kid-ink tracking-tight">
