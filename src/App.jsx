@@ -3164,7 +3164,7 @@ export default function App() {
       </div>
 
       {/* Universal Footer */}
-      <footer className={`bg-concept-deep text-white pt-24 pb-12 rounded-t-[4rem] border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
+      <footer className={`bg-concept-deep text-white pt-14 sm:pt-16 pb-12 border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
           <div className="space-y-4">
             {/* Real logo, light variant on the dark footer (7 Dec

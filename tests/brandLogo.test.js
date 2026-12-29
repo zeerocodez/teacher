@@ -50,6 +50,11 @@ test('brand: header mounts the real logo, not the concept text wordmark', () => 
 
 test('brand: footer mounts the light-variant logo on the dark band', () => {
   assert.ok(appJsx.includes('<BrandLogo light className="h-11" />'), 'footer light lockup missing');
+  // Modesayo, 29 Dec 2026: make the footer line straight. The curved
+  // rounded top edge (and the oversized padding it needed, which
+  // pushed the logo down the band) must stay gone.
+  assert.ok(!appJsx.includes('rounded-t-[4rem]'), 'curved footer top edge must stay gone');
+  assert.ok(appJsx.includes('bg-concept-deep text-white pt-14 sm:pt-16 pb-12 border-t'), 'straight footer edge missing');
 });
 
 test('brand: loading fallbacks carry the emblem, not the EB monogram', () => {
