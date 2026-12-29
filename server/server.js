@@ -3608,9 +3608,13 @@ app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
 // device/browser loss and admin can see where a teacher is stuck.
 app.post('/api/teachers/application-autosave', authenticateToken, requireRole(['Teacher', 'Parent']), requireOwnerOrAdmin, async (req, res) => {
   const { uid, event } = req.body || {};
-  let teacher = db.findOne('teachers', t => t.uid === uid);
+  // Identity variants (Glory Bassey, 29 Dec 2026): the record found by
+  // application-record may carry a storage id / email variant, not the
+  // token uid. Resolve the same way here or autosave creates a duplicate
+  // / 404s while the form shows the saved record.
+  let teacher = resolveOwnTeacherRecord(db, req.user) || db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
-    const accountUser = db.findOne('users', u => u.uid === uid);
+    const accountUser = resolveUserRecord(db, { uid, email: req.user?.email });
     if (!accountUser) return res.status(404).json({ error: "Teacher profile not found." });
     teacher = await db.insert('teachers', { uid, name: accountUser.displayName || '', subjects: [], curricula: [], rate: 0, bio: '', avatar: '', availability: {}, languages: ['English'], verified: false, status: 'onboarding' });
   }
@@ -3711,7 +3715,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     }
   }
 
-  let teacher = db.findOne('teachers', t => t.uid === uid);
+  let teacher = resolveOwnTeacherRecord(db, req.user) || db.findOne('teachers', t => t.uid === uid || t.id === uid);
   if (!teacher) {
     // Same account, both functions: a Parent account starting teacher
     // onboarding has no teachers record yet (records are created at
@@ -3720,7 +3724,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     // onboarding form, and the account is granted the Teacher capability
     // after a successful submit. A uid with no user account at all keeps
     // the historical 404.
-    const accountUser = db.findOne('users', u => u.uid === uid);
+    const accountUser = resolveUserRecord(db, { uid, email: req.user?.email });
     if (!accountUser) {
       return res.status(404).json({ error: "Teacher profile not found." });
     }
@@ -3779,7 +3783,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     if (cleanUsername.length < 3) {
       return res.status(400).json({ error: "Username must be at least 3 characters long." });
     }
-    const existing = db.findOne('teachers', t => (t.username === cleanUsername || teacherHasAlias(t, cleanUsername)) && t.uid !== uid);
+    const existing = db.findOne('teachers', t => (t.username === cleanUsername || teacherHasAlias(t, cleanUsername)) && t.uid !== uid && t.id !== teacher.id);
     if (existing) {
       return res.status(400).json({ error: "This username is already taken. Please choose another." });
     }
@@ -3789,7 +3793,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
     let baseUsername = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     finalUsername = baseUsername;
     let counter = 1;
-    while (db.findOne('teachers', t => (t.username === finalUsername || teacherHasAlias(t, finalUsername)) && t.uid !== uid)) {
+    while (db.findOne('teachers', t => (t.username === finalUsername || teacherHasAlias(t, finalUsername)) && t.uid !== uid && t.id !== teacher.id)) {
       finalUsername = `${baseUsername}-${counter}`;
       counter++;
     }

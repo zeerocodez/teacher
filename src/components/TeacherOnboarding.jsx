@@ -452,6 +452,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
           setRecordLoadError(false);
           return;
         }
+        if (res.status === 401 || res.status === 403) {
+          setRecordLoadError('session');
+          return;
+        }
         if (![408, 429, 500, 502, 503, 504].includes(res.status) || attempt === 2) {
           setRecordLoadError(true);
           return;
@@ -997,7 +1001,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
 
         {recordLoadError && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs py-3 px-4 rounded-xl mb-6 font-sans flex items-center justify-between gap-3">
-            <span>We could not load the details you saved at sign-up. To protect them, submitting is paused until they load.</span>
+            <span>{recordLoadError === 'session' ? 'Your session has expired. Sign out and sign in again, then reopen your tutor application. Your saved details are safe.' : 'We could not load the details you saved at sign-up. To protect them, submitting is paused until they load.'}</span>
             <button
               type="button"
               onClick={() => { setRecordLoadError(false); loadPersistedRecord(); }}

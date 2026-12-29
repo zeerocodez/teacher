@@ -30,3 +30,14 @@ test('onboarding loads token-resolved record, server exposes it', () => {
   assert.match(server, /\/api\/teachers\/application-record/);
   assert.match(server, /canonicaliseRequestedUid/);
 });
+
+test('autosave and submit resolve same own record as application-record (Glory)', () => {
+  const server = fs.readFileSync(new URL('../server/server.js', import.meta.url), 'utf8');
+  const autosave = server.slice(server.indexOf("/api/teachers/application-autosave"), server.indexOf("/api/teachers/onboard"));
+  assert.match(autosave, /resolveOwnTeacherRecord\(db, req\.user\)/);
+  const onboard = server.slice(server.indexOf("/api/teachers/onboard"), server.indexOf("/api/teachers/onboard") + 12000);
+  assert.match(onboard, /resolveOwnTeacherRecord\(db, req\.user\)/);
+  assert.match(onboard, /t\.id !== teacher\.id/);
+  const jsx = fs.readFileSync(new URL('../src/components/TeacherOnboarding.jsx', import.meta.url), 'utf8');
+  assert.match(jsx, /session has expired/);
+});
