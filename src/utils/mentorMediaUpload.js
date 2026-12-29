@@ -1,6 +1,6 @@
 // Mentor-application media upload (public form, no account yet).
 // Uploads DIRECTLY from the browser to Vercel Blob using a scoped
-// client token from /api/mentorship/mentors/media-upload — the file
+// client token from /api/mentorship/mentors/media-upload: the file
 // never passes through our server function, so large phone videos
 // work and no sign-in is needed. Returns the /uploads/<pathname>
 // serving path (streamed from the private Blob store by the server).
@@ -38,6 +38,6 @@ export async function uploadMentorMedia(file, kind, onProgress) {
         ? 'That video format is not supported. Please upload MP4, WebM or MOV.'
         : 'That photo format is not supported. Please upload JPG or PNG.', { cause: err });
     }
-    throw new Error('Upload did not finish — check your connection and try again. Your other answers on this form are safe.', { cause: err });
+    throw new Error('Upload did not finish: check your connection and try again. Your other answers on this form are safe.', { cause: err });
   }
 }

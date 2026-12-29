@@ -2,7 +2,7 @@
 //
 // ROOT CAUSE of "I am unable to upload my video on the mentors
 // application": the form is public (no account yet), but it used the
-// shared uploadFileHosted helper — Cloudinary env is not configured in
+// shared uploadFileHosted helper: Cloudinary env is not configured in
 // the live bundle, so it fell back to POST /api/upload, which requires
 // a signed-in session and refuses files over ~3.2MB (base64 through a
 // Vercel function). Every public applicant's video (and photo) failed.

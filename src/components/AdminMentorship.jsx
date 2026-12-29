@@ -92,13 +92,13 @@ export default function AdminMentorship({ token }) {
                   {m.photoUrl
                     ? <img src={m.photoUrl} alt={`${m.firstName} ${m.lastName}`} className="w-14 h-14 rounded-2xl object-cover object-top shrink-0" />
                     : <span className="w-14 h-14 rounded-2xl bg-concept-mist flex items-center justify-center font-heading font-extrabold text-concept-deep shrink-0">{(m.firstName || '?')[0]}{(m.lastName || '')[0] || ''}</span>}
-                  <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName} — {m.headline}</h4>
+                  <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName}: {m.headline}</h4>
                 </div>
                 <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-concept-mist">{m.status}</span>
               </div>
               <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-concept-ink/80 mt-3">
                 <div>Email: {m.email}</div><div>Phone: {m.phone}</div>
-                <div>Profession: {m.profession} · {m.organisation || '—'}</div>
+                <div>Profession: {m.profession} · {m.organisation || 'Not submitted'}</div>
                 <div>Experience: {m.yearsExperience} yrs · {m.city}, {m.country}</div>
                 <div>Tracks: {(m.trackIds || []).map(trackName).join(', ')}</div>
                 <div>Availability: {m.availability || 'Not submitted'} · Max mentees: {m.maxMentees}</div>
@@ -106,16 +106,16 @@ export default function AdminMentorship({ token }) {
                 <div>Qualifications: {m.qualifications || 'Not submitted'}</div>
                 <div>LinkedIn: {m.linkedin || 'Not submitted'}</div>
                 <div>Languages: {m.languages || 'Not submitted'}</div>
-                <div>Referee: {m.referenceName} — {m.referenceContact}</div>
+                <div>Referee: {m.referenceName}: {m.referenceContact}</div>
                 <div>Applied: {new Date(m.createdAt).toLocaleString()}</div>
                 <div>Age: {m.age || 'Not submitted'}</div>
-                <div>Payout: {m.bankName || 'Not submitted'} · {m.accountNumber || '—'}</div>
-                <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? ` — ${m.portfolioWorks}` : ''}</div>
+                <div>Payout: {m.bankName || 'Not submitted'} · {m.accountNumber || 'Not submitted'}</div>
+                <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? `: ${m.portfolioWorks}` : ''}</div>
                 <div>Social: {Object.entries(m.socialLinks || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || m.linkedin || 'Not submitted'}</div>
                 <div>Weekly availability: {availabilityCalendarSummary(m.availabilityCalendar) || m.availability || 'Not submitted'}{m.timezone ? ` (${m.timezone})` : ''}</div>
                 <div>C.V.: {m.cvUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.cvUrl.startsWith('/uploads/') ? `${m.cvUrl}?token=${encodeURIComponent(localStorage.getItem('eduvista_token') || '')}` : m.cvUrl} target="_blank" rel="noreferrer">{m.cvFileName || 'View C.V.'}</a> : 'Not submitted'}</div>
                 <div>Identity: {m.identityDocumentType || 'Not submitted'} {m.identityDocumentRef || ''}</div>
-                <div>References: {(m.references || []).map(r => `${r.name} (${r.relationship}) — ${r.contact}`).join(' · ') || `${m.referenceName || ''} — ${m.referenceContact || ''}`}</div>
+                <div>References: {(m.references || []).map(r => `${r.name} (${r.relationship}): ${r.contact}`).join(' · ') || `${m.referenceName || ''}: ${m.referenceContact || ''}`}</div>
                 <div>Intro video: {m.introVideoUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.introVideoUrl} target="_blank" rel="noreferrer">{m.introVideoUrl}</a> : 'Not submitted'}{m.introVideoDurationSeconds ? ` (${Math.round(m.introVideoDurationSeconds)}s)` : ''}</div>
               </dl>
               <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed">{m.bio}</p>
@@ -153,18 +153,18 @@ export default function AdminMentorship({ token }) {
           {data.mentees.map(m => (
             <article key={m.id} className="bg-white rounded-3xl border border-concept-deep/10 p-5">
               <div className="flex flex-wrap justify-between gap-2">
-                <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName}, {m.age} — {trackName(m.trackId)}</h4>
+                <h4 className="font-heading font-bold text-concept-deep">{m.firstName} {m.lastName}, {m.age}: {trackName(m.trackId)}</h4>
                 <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-concept-mist">{m.status}</span>
               </div>
               <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-concept-ink/80 mt-3">
                 <div>ID: {m.id}</div><div>Email: {m.email} · {m.phone}</div>
-                <div>DOB: {m.dateOfBirth} · {m.gender || '—'} · {m.city}, {m.country}</div>
-                <div>School: {m.school || 'Not submitted'} · {m.classLevel || '—'}</div>
+                <div>DOB: {m.dateOfBirth} · {m.gender || 'Not submitted'} · {m.city}, {m.country}</div>
+                <div>School: {m.school || 'Not submitted'} · {m.classLevel || 'Not submitted'}</div>
                 <div>Plan: {m.planId} · Mentor preference: {m.preferredMentorGender}</div>
                 <div>Availability: {m.availability || 'Not submitted'}</div>
                 <div>Interests: {m.interests || 'Not submitted'}</div>
                 <div>Heard via: {m.howHeard || 'Not submitted'}</div>
-                {m.isMinor && <div>Guardian: {m.guardianName} ({m.guardianRelationship}) — {m.guardianEmail} · {m.guardianPhone}</div>}
+                {m.isMinor && <div>Guardian: {m.guardianName} ({m.guardianRelationship}): {m.guardianEmail} · {m.guardianPhone}</div>}
                 {m.isMinor && <div>Consent: {m.guardianConsent ? 'given' : 'NOT given'} · Verified: {m.consentVerifiedAt ? new Date(m.consentVerifiedAt).toLocaleString() : 'not yet'}</div>}
               </dl>
               <p className="text-sm text-concept-ink/75 mt-3"><b>Goals:</b> {m.goals}</p>
@@ -260,7 +260,7 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
     if (!file) return;
     setUploading(true); setFormError('');
     try {
-      if (file.size > MENTOR_VIDEO_MAX_BYTES) throw new Error('That video is over the 100MB upload limit — record at 720p or compress it and try again.');
+      if (file.size > MENTOR_VIDEO_MAX_BYTES) throw new Error('That video is over the 100MB upload limit: record at 720p or compress it and try again.');
       const seconds = await probeVideoDuration(file);
       const verdict = checkVideoDuration(seconds);
       if (!verdict.ok) throw new Error(verdict.message);
@@ -289,7 +289,7 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
       const d = await r.json();
       if (!r.ok || !d.url) throw new Error(d.error || 'Photo upload failed.');
       setForm(f => ({ ...f, photoUrl: d.url }));
-    } catch (e) { setFormError(e.message || 'Photo upload failed — try a JPG/PNG photo.'); }
+    } catch (e) { setFormError(e.message || 'Photo upload failed: try a JPG/PNG photo.'); }
     finally { setUploading(false); }
   };
 
@@ -304,13 +304,13 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
       const d = await r.json();
       if (!r.ok) { setErrors(d.fields || {}); setFormError(d.error || 'Save failed.'); return; }
       onSaved(mentor ? `Saved ${form.firstName} ${form.lastName}.` : `Added ${form.firstName} ${form.lastName} (${form.status}).`);
-    } catch { setFormError('Network error — please try again.'); }
+    } catch { setFormError('Network error: please try again.'); }
     finally { setBusy(false); }
   };
 
   return (
     <form onSubmit={submit} className="bg-white rounded-3xl border-2 border-[#DC6733]/40 p-5 space-y-4">
-      <h4 className="font-heading font-extrabold text-lg text-concept-deep">{mentor ? `Edit mentor — ${mentor.firstName} ${mentor.lastName}` : 'Add mentor'}</h4>
+      <h4 className="font-heading font-extrabold text-lg text-concept-deep">{mentor ? `Edit mentor: ${mentor.firstName} ${mentor.lastName}` : 'Add mentor'}</h4>
       {formError && <p className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{formError}</p>}
       <div className="flex flex-wrap items-center gap-4">
         {form.photoUrl
@@ -412,7 +412,7 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         <textarea className={`${MENTOR_INPUT_CLS} min-h-[110px]`} value={form.bio || ''} onChange={set('bio')} />
       </MentorField>
       <div>
-        <span className={MENTOR_LABEL_CLS}>Pathway — choose ONE *</span>
+        <span className={MENTOR_LABEL_CLS}>Pathway: choose ONE *</span>
         <div className="flex flex-wrap gap-2">
           {MENTOR_TRACKS.map(t => {
             const on = form.trackId === t.id;

@@ -8,8 +8,8 @@ import { FALLBACK_BANKS } from '../utils/banks';
 const inputCls = 'w-full min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 py-2.5 text-sm text-concept-ink outline-none focus:border-[#DC6733]';
 const labelCls = 'block text-xs font-bold uppercase tracking-wider text-concept-deep mb-1.5';
 // DNG Hub mentor-application surface (Emmanuel, 29 Dec 2026: exactly
-// as DNG — same wording, colour, content, width and attitude).
-const dngInputCls = 'mt-1.5 w-full min-h-[48px] rounded-lg border border-white/15 bg-[#0b0b0b] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#7e22ce]';
+// as DNG: same wording, colour, content, width and attitude).
+const dngInputCls = 'mt-1.5 w-full min-h-[48px] rounded-lg border border-white/15 bg-[#0b0b0b] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#33A8DC]';
 const dngLabelCls = 'block text-xs font-medium text-zinc-300 mb-1.5';
 
 function Field({ label, error, children, dark = false }) {
@@ -57,7 +57,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
 
   return (
     <main className="bg-[#F7F8FA] min-h-screen">
-      {/* Mentors Connect home — layout/sections/order as seen on DNG Hub
+      {/* Mentors Connect home: layout/sections/order as seen on DNG Hub
           (Emmanuel, 25 Dec 2026: "exactly as seen"), EduVistar logo in the
           site header above, EduVistar orange #DC6733 in place of DNG purple,
           sample names shown until real mentors complete vetting. */}
@@ -85,7 +85,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 </button>
                 <button type="button" onClick={() => go('apply', '/mentors/apply')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
-                  Apply as Mentor — Free
+                  Apply as Mentor, Free
                 </button>
               </div>
               {notice && <p className="mt-6 bg-white/10 border border-white/25 rounded-2xl px-4 py-3 text-sm max-w-2xl">{notice}</p>}
@@ -106,7 +106,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                   </button>
                 )}
                 {mentorsState === 'loading' && <p className="text-sm text-white/90 py-6">Loading mentors…</p>}
-                {mentorsState === 'error' && <p className="text-sm text-rose-300 py-6">We could not load mentors just now. Please refresh — registration still works.</p>}
+                {mentorsState === 'error' && <p className="text-sm text-rose-300 py-6">We could not load mentors just now. Please refresh. Registration still works.</p>}
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 mt-5">
                   {shownMentors.map(m => (
                     <article key={m.id} className="bg-white text-concept-ink rounded-[10px] overflow-hidden">
@@ -129,7 +129,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                   ))}
                 </div>
                 {shownMentors.length === 0 && mentorsState === 'ready' && (
-                  <p className="text-sm text-white/90 py-6">No mentors listed on this pathway yet — register and we will match you as it opens.</p>
+                  <p className="text-sm text-white/90 py-6">No mentors listed on this pathway yet. Register and we will match you as it opens.</p>
                 )}
               </div>
             </div>
@@ -192,7 +192,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 <ul className="mt-5 space-y-3 text-[15px] text-concept-ink/85 leading-relaxed">
                   <li><b className="text-concept-ink">Age 15–17 vs. Age 18–19.</b> Applicants under 18 require verified parental or legal guardian consent before booking sessions. Applicants aged 18–19 may register independently.</li>
                   <li>All sessions take place via scheduled EduVistar-issued video links with guardian notifications for under-18 mentees.</li>
-                  <li>Private unrestricted messaging with minors is strictly prohibited — no personal contact exchange, ever.</li>
+                  <li>Private unrestricted messaging with minors is strictly prohibited: no personal contact exchange, ever.</li>
                   <li>Every mentor passes ID, referee and interview checks and signs our safeguarding code before listing.</li>
                   <li>Parents/guardians receive a written summary and goals plan after every session.</li>
                 </ul>
@@ -215,7 +215,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
             </div>
           </section>
 
-          {/* Closing CTA — same black band as the hero */}
+          {/* Closing CTA: same black band as the hero */}
           <section className="relative bg-[#0B0B0C] text-white overflow-hidden">
             <img src="/mentors/demo-1.jpg" alt="" className="absolute right-0 top-0 hidden h-full w-[38%] object-cover object-[50%_15%] opacity-50 md:block" loading="lazy" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#0B0B0C] via-[#0B0B0C]/95 to-[#0B0B0C]/50" />
@@ -231,7 +231,7 @@ export default function MentorsConnect({ initialSection = 'home' }) {
                 </button>
                 <button type="button" onClick={() => go('apply', '/mentors/apply')}
                   className="min-h-[52px] w-full px-5 rounded-[10px] border border-white/60 bg-black/40 text-white font-bold text-base cursor-pointer hover:bg-white/10">
-                  Apply as Mentor — Free
+                  Apply as Mentor, Free
                 </button>
               </div>
             </div>
@@ -266,7 +266,7 @@ function MenteeForm({ onDone, onBack }) {
       if (!r.ok) { setErrors(d.fields || {}); setNoticeError(d.error); return; }
       localStorage.setItem('eduvistar_mentee_id', d.menteeId);
       onDone(`${d.message} Your registration ID: ${d.menteeId}`);
-    } catch { setNoticeError('Network error — please try again.'); } finally { setBusy(false); }
+    } catch { setNoticeError('Network error. Please try again.'); } finally { setBusy(false); }
   };
   const [formError, setNoticeError] = useState('');
 
@@ -311,14 +311,14 @@ function MenteeForm({ onDone, onBack }) {
             <Field label="School"><input className={inputCls} value={form.school || ''} onChange={set('school')} /></Field>
             <Field label="Class / level"><input className={inputCls} value={form.classLevel || ''} onChange={set('classLevel')} placeholder="SS2, Year 12, 100 level…" /></Field>
           </div>
-          {age !== null && <p className="text-xs font-semibold text-[#DC6733]">Age: {age}{isMinor ? ' — parent/guardian details required below.' : ' — you may register independently.'}</p>}
+          {age !== null && <p className="text-xs font-semibold text-[#DC6733]">Age: {age}{isMinor ? ': parent/guardian details required below.' : ': you may register independently.'}</p>}
           <Field label="Mentorship track *" error={errors.trackId}>
             <select className={inputCls} value={form.trackId || ''} onChange={set('trackId')}>
               <option value="">Choose your track</option>
               {MENTOR_TRACKS.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>
-          <Field label="Your goals — what do you want from mentorship? *" error={errors.goals}>
+          <Field label="Your goals: what do you want from mentorship? *" error={errors.goals}>
             <textarea className={`${inputCls} min-h-[110px]`} value={form.goals || ''} onChange={set('goals')} placeholder="Subjects, exams, career questions, skills you want to build…" />
           </Field>
           <Field label="Interests & strengths"><textarea className={`${inputCls} min-h-[80px]`} value={form.interests || ''} onChange={set('interests')} /></Field>
@@ -332,7 +332,7 @@ function MenteeForm({ onDone, onBack }) {
           </div>
           <Field label="Subscription plan *" error={errors.planId}>
             <select className={inputCls} value={form.planId} onChange={set('planId')}>
-              {MENTOR_PLANS.map(p => <option key={p.id} value={p.id}>{p.name} — ${p.priceUsd}/month · {p.sessionsPerMonth} session{p.sessionsPerMonth > 1 ? 's' : ''}</option>)}
+              {MENTOR_PLANS.map(p => <option key={p.id} value={p.id}>{p.name}: ${p.priceUsd}/month · {p.sessionsPerMonth} session{p.sessionsPerMonth > 1 ? 's' : ''}</option>)}
             </select>
           </Field>
           {(isMinor || age === null) && (
@@ -387,7 +387,7 @@ function MentorForm({ onDone, onBack }) {
 
   // Profile picture: resized in-browser (max 1000px JPEG, as in the
   // admin mentor editor) then stored via the shared hosted-upload
-  // helper — a real hosted URL only, never blob:/data:.
+  // helper: a real hosted URL only, never blob:/data:.
   const uploadPhoto = async (file) => {
     if (!file) return;
     setUploading('photo'); setFormError('');
@@ -399,11 +399,11 @@ function MentorForm({ onDone, onBack }) {
       canvas.height = Math.round(bitmap.height * scale);
       canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
-      if (!blob) throw new Error('Could not prepare that photo — try a JPG or PNG.');
+      if (!blob) throw new Error('Could not prepare that photo. Try a JPG or PNG.');
       const url = await uploadMentorMedia(new File([blob], 'mentor-profile.jpg', { type: 'image/jpeg' }), 'photo');
       setForm(f => ({ ...f, photoUrl: url }));
       setErrors(e => ({ ...e, photoUrl: undefined }));
-    } catch (err) { setFormError(err.message || 'Photo upload failed — try a JPG/PNG photo.'); }
+    } catch (err) { setFormError(err.message || 'Photo upload failed. Try a JPG/PNG photo.'); }
     finally { setUploading(''); }
   };
 
@@ -417,7 +417,7 @@ function MentorForm({ onDone, onBack }) {
       setFormError('Please choose a video file (MP4, WebM or MOV) for your intro video.'); return;
     }
     if (file.size > MENTOR_VIDEO_MAX_BYTES) {
-      setFormError(`That file is ${Math.round(file.size / (1024 * 1024))}MB — the upload limit is 100MB. Please record at 720p or compress the video, then try again.`); return;
+      setFormError(`That file is ${Math.round(file.size / (1024 * 1024))}MB. The upload limit is 100MB. Please record at 720p or compress the video, then try again.`); return;
     }
     const seconds = await probeVideoDuration(file);
     const verdict = checkVideoDuration(seconds);
@@ -427,26 +427,26 @@ function MentorForm({ onDone, onBack }) {
       const url = await uploadMentorMedia(file, 'video', setUploadPct);
       setForm(f => ({ ...f, introVideoUrl: url, introVideoDurationSeconds: Math.round(seconds * 10) / 10 }));
       setErrors(e => ({ ...e, introVideoUrl: undefined }));
-    } catch (err) { setFormError(err.message || 'Video upload failed — please try again.'); }
+    } catch (err) { setFormError(err.message || 'Video upload failed. Please try again.'); }
     finally { setUploading(''); }
   };
 
-  // C.V. upload (Emmanuel, 29 Dec 2026) — PDF/DOC/DOCX, 5MB, stored
+  // C.V. upload (Emmanuel, 29 Dec 2026): PDF/DOC/DOCX, 5MB, stored
   // as a protected document; admin-only viewing.
   const uploadCv = async (file) => {
     if (!file) return;
     setFormError('');
     if (!/\.(pdf|docx?)$/i.test(file.name || '')) { setFormError('Upload your C.V. as PDF or DOC/DOCX.'); return; }
-    if (file.size > 5 * 1024 * 1024) { setFormError(`That C.V. is ${(file.size/(1024*1024)).toFixed(1)}MB — the limit is 5MB. Please compress it and try again.`); return; }
+    if (file.size > 5 * 1024 * 1024) { setFormError(`That C.V. is ${(file.size/(1024*1024)).toFixed(1)}MB. The limit is 5MB. Please compress it and try again.`); return; }
     setUploading('cv');
     try {
       const fileData = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); });
       const r = await fetch('/api/mentorship/mentors/cv-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type }) });
       const d = await r.json();
-      if (!r.ok || !d.url) throw new Error(d.error || 'C.V. upload failed — please try again.');
+      if (!r.ok || !d.url) throw new Error(d.error || 'C.V. upload failed. Please try again.');
       setForm(f => ({ ...f, cvUrl: d.url, cvFileName: d.fileName || file.name }));
       setErrors(e => ({ ...e, cvUrl: undefined }));
-    } catch (err) { setFormError(err.message || 'C.V. upload failed — please try again.'); }
+    } catch (err) { setFormError(err.message || 'C.V. upload failed. Please try again.'); }
     finally { setUploading(''); }
   };
 
@@ -461,7 +461,7 @@ function MentorForm({ onDone, onBack }) {
       const d = await r.json();
       if (!r.ok) { setErrors(d.fields || {}); setFormError(d.error); return; }
       onDone(d.message);
-    } catch { setFormError('Network error — please try again.'); } finally { setBusy(false); }
+    } catch { setFormError('Network error. Please try again.'); } finally { setBusy(false); }
   };
   return (
     <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
@@ -480,12 +480,12 @@ function MentorForm({ onDone, onBack }) {
               : <span className="w-24 h-24 rounded-3xl bg-white/10 flex items-center justify-center text-xs font-bold text-zinc-300 text-center px-2">No photo yet</span>}
             <div className="space-y-1.5 min-w-[220px] flex-1">
               <span className={dngLabelCls}>Profile picture *</span>
-              <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
+              <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#33A8DC] hover:bg-[#104760] hover:text-white text-black text-sm font-semibold cursor-pointer">
                 {uploading === 'photo' ? 'Uploading…' : form.photoUrl ? 'Change profile picture' : 'Upload profile picture'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!!uploading}
                   onChange={e => { uploadPhoto(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
-              <p className="text-xs text-zinc-400">A clear photo of you alone — shown on your mentor profile.</p>
+              <p className="text-xs text-zinc-400">A clear photo of you alone, shown on your mentor profile.</p>
               {errors.photoUrl && <p className="text-xs text-red-300">{errors.photoUrl}</p>}
             </div>
           </div>
@@ -507,7 +507,7 @@ function MentorForm({ onDone, onBack }) {
               {MENTOR_TRACKS.map(t => (
                 <button key={t.id} type="button" role="radio" aria-checked={form.trackId === t.id}
                   onClick={() => setForm(f => ({ ...f, trackId: t.id }))}
-                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#7e22ce] text-white' : 'bg-[#141414] border border-white/15 text-zinc-300'}`}>
+                  className={`min-h-[44px] px-4 rounded-full text-xs font-bold cursor-pointer ${form.trackId === t.id ? 'bg-[#33A8DC] text-black' : 'bg-[#141414] border border-white/15 text-zinc-300'}`}>
                   {form.trackId === t.id ? '✓ ' : ''}{t.name}
                 </button>
               ))}
@@ -523,12 +523,12 @@ function MentorForm({ onDone, onBack }) {
           <Field dark label="Portfolio link" error={errors.portfolioUrl}>
             <input className={dngInputCls} value={form.portfolioUrl || ''} onChange={set('portfolioUrl')} placeholder="yourwebsite.com/work" />
           </Field>
-          <Field dark label="Your works — projects, publications, achievements">
+          <Field dark label="Your works: projects, publications, achievements">
             <textarea className={`${dngInputCls} min-h-[80px]`} value={form.portfolioWorks || ''} onChange={set('portfolioWorks')} placeholder="Tell us about work you have done that a young person could learn from. A portfolio link or this description is required." />
           </Field>
           <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-4">
             <legend className="px-2 text-xs font-semibold text-white">Social / LinkedIn Profile *</legend>
-            <p className="text-xs text-zinc-400">At least one active profile is required — any platform counts.</p>
+            <p className="text-xs text-zinc-400">At least one active profile is required. Any platform counts.</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field dark label="LinkedIn"><input className={dngInputCls} value={form.socialLinks.linkedin || ''} onChange={setSocial('linkedin')} placeholder="linkedin.com/in/…" /></Field>
               <Field dark label="Instagram"><input className={dngInputCls} value={form.socialLinks.instagram || ''} onChange={setSocial('instagram')} placeholder="@yourhandle" /></Field>
@@ -554,7 +554,7 @@ function MentorForm({ onDone, onBack }) {
                       const selected = (form.availabilityCalendar[day] || []).includes(slot);
                       return (
                         <button key={slot} type="button" aria-pressed={selected} onClick={() => toggleSlot(day, slot)}
-                          className={`min-h-[36px] py-1.5 px-3 rounded-lg border text-[11px] font-mono tracking-tight cursor-pointer ${selected ? 'bg-[#7e22ce] text-white border-[#7e22ce] font-bold' : 'bg-[#141414] border-white/15 text-zinc-300'}`}>
+                          className={`min-h-[36px] py-1.5 px-3 rounded-lg border text-[11px] font-mono tracking-tight cursor-pointer ${selected ? 'bg-[#33A8DC] text-black border-[#33A8DC] font-bold' : 'bg-[#141414] border-white/15 text-zinc-300'}`}>
                           {slot}
                         </button>
                       );
@@ -576,7 +576,7 @@ function MentorForm({ onDone, onBack }) {
                 <input className={dngInputCls} value={form.accountNumber || ''} onChange={set('accountNumber')} inputMode="numeric" autoComplete="off" placeholder="0123456789" />
               </Field>
             </div>
-            <p className="text-xs text-zinc-400">Used only for your mentor payouts — never shown on your public profile.</p>
+            <p className="text-xs text-zinc-400">Used only for your mentor payouts, never shown on your public profile.</p>
           </fieldset>
           <fieldset className="bg-[#0b0b0b] border border-white/10 rounded-xl p-4 space-y-5">
             <legend className="px-2 text-xs font-semibold text-white">Interview Questions *</legend>
@@ -591,27 +591,27 @@ function MentorForm({ onDone, onBack }) {
           </fieldset>
           <div className="space-y-2">
             <span className={dngLabelCls}>1-minute intro video *</span>
-            <p className="text-xs text-zinc-400">Introduce yourself — your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 100MB. Uploads directly from your phone — keep this page open until it reaches 100%.</p>
+            <p className="text-xs text-zinc-400">Introduce yourself: your name, your experience, and how you will guide a young person. About 1 minute (45–75 seconds), MP4/WebM/MOV, up to 100MB. You can upload from your phone or computer. Keep this page open until it reaches 100%.</p>
             {form.introVideoUrl && (
               <video src={form.introVideoUrl} controls className="w-full max-w-md rounded-2xl bg-black" />
             )}
-            <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
+            <label className="inline-flex min-h-[48px] items-center px-5 rounded-full bg-[#33A8DC] hover:bg-[#104760] hover:text-white text-black text-sm font-semibold cursor-pointer">
               {uploading === 'video' ? `Uploading video… ${uploadPct}%` : form.introVideoUrl ? 'Replace intro video' : 'Upload 1-minute intro video'}
               <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.m4v" className="hidden" disabled={!!uploading}
                 onChange={e => { uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
-            {form.introVideoUrl && <p className="text-xs font-semibold text-emerald-300">✓ Video uploaded{form.introVideoDurationSeconds ? ` — ${Math.round(form.introVideoDurationSeconds)} seconds` : ''}.</p>}
+            {form.introVideoUrl && <p className="text-xs font-semibold text-emerald-300">✓ Video uploaded{form.introVideoDurationSeconds ? `: ${Math.round(form.introVideoDurationSeconds)} seconds` : ''}.</p>}
             {errors.introVideoUrl && <p className="text-xs text-red-300">{errors.introVideoUrl}</p>}
           </div>
           <div className="space-y-2">
             <span className={dngLabelCls}>Upload Your C.V. *</span>
-            <p className="text-xs text-zinc-400">PDF or DOC/DOCX, up to 5MB. Seen only by the EduVistar vetting team — never shown on your public profile.</p>
-            <label className="inline-flex min-h-[48px] items-center px-5 rounded-lg bg-[#7e22ce] hover:bg-[#6b21a8] text-white text-sm font-semibold cursor-pointer">
+            <p className="text-xs text-zinc-400">PDF or DOC/DOCX, up to 5MB. Seen only by the EduVistar vetting team, never shown on your public profile.</p>
+            <label className="inline-flex min-h-[48px] items-center px-5 rounded-lg bg-[#33A8DC] hover:bg-[#104760] hover:text-white text-black text-sm font-semibold cursor-pointer">
               {uploading === 'cv' ? 'Uploading C.V.…' : form.cvUrl ? 'Replace C.V.' : 'Upload C.V.'}
               <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={!!uploading}
                 onChange={e => { uploadCv(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
-            {form.cvUrl && <p className="text-xs font-semibold text-emerald-300">✓ C.V. uploaded{form.cvFileName ? ` — ${form.cvFileName}` : ''}.</p>}
+            {form.cvUrl && <p className="text-xs font-semibold text-emerald-300">✓ C.V. uploaded{form.cvFileName ? `: ${form.cvFileName}` : ''}.</p>}
             {errors.cvUrl && <p className="text-xs text-red-300">{errors.cvUrl}</p>}
           </div>
           <div className="space-y-3 bg-[#0b0b0b] border border-white/10 rounded-xl p-4">
@@ -646,16 +646,16 @@ function MentorForm({ onDone, onBack }) {
             </Field>
           </div>
           <label className="flex gap-3 text-xs text-zinc-300 cursor-pointer">
-            <input type="checkbox" className="mt-0.5 accent-[#7e22ce] w-5 h-5 shrink-0" checked={!!form.codeOfConductAck} onChange={set('codeOfConductAck')} />
+            <input type="checkbox" className="mt-0.5 accent-[#33A8DC] w-5 h-5 shrink-0" checked={!!form.codeOfConductAck} onChange={set('codeOfConductAck')} />
             <span>I agree to EduVistar's Mentor Code of Conduct, including zero private unrestricted messaging with underage mentees (under 18). *</span>
           </label>
           {errors.codeOfConductAck && <p className="text-xs text-red-300">{errors.codeOfConductAck}</p>}
           <label className="flex gap-3 text-xs text-zinc-300 cursor-pointer">
-            <input type="checkbox" className="mt-0.5 accent-[#7e22ce] w-5 h-5 shrink-0" checked={!!form.safeguardingAck} onChange={set('safeguardingAck')} />
+            <input type="checkbox" className="mt-0.5 accent-[#33A8DC] w-5 h-5 shrink-0" checked={!!form.safeguardingAck} onChange={set('safeguardingAck')} />
             <span>I confirm completion of mandatory EduVistar Child & Youth Safeguarding Training and consent to identity, reference, and interview checks (90% minimum score). *</span>
           </label>
           {errors.safeguardingAck && <p className="text-xs text-red-300">{errors.safeguardingAck}</p>}
-          <button type="submit" disabled={busy || !!uploading} className="px-7 py-3 text-sm font-semibold text-white bg-[#7e22ce] rounded-lg hover:bg-[#6b21a8] cursor-pointer disabled:opacity-60 transition-colors w-full sm:w-auto min-h-[48px]">
+          <button type="submit" disabled={busy || !!uploading} className="px-7 py-3 text-sm font-semibold text-black bg-[#33A8DC] rounded-lg hover:bg-[#104760] hover:text-white cursor-pointer disabled:opacity-60 transition-colors w-full sm:w-auto min-h-[48px]">
             {busy ? 'Submitting Free Application...' : uploading ? 'Uploading…' : 'Submit Free Mentor Application'}
           </button>
         </form>
@@ -679,7 +679,7 @@ function BookingForm({ mentors, onDone, onBack, onRegister }) {
       if (!r.ok) { setError(d.error); return; }
       onDone(`${d.message} Booking ID: ${d.bookingId}`);
       onBack();
-    } catch { setError('Network error — please try again.'); } finally { setBusy(false); }
+    } catch { setError('Network error. Please try again.'); } finally { setBusy(false); }
   };
   return (
     <section className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-10">
@@ -689,7 +689,7 @@ function BookingForm({ mentors, onDone, onBack, onRegister }) {
         <p className="text-sm text-concept-ink/75 mt-3">60-minute one-on-one online session. Under-18 mentees need verified guardian consent on file before booking.</p>
         {mentors.length === 0 && (
           <p className="mt-4 bg-concept-mist border border-concept-deep/10 rounded-2xl px-4 py-3 text-sm">
-            No approved mentors are listed yet — vetting is in progress. <button type="button" onClick={onRegister} className="font-bold text-[#DC6733] cursor-pointer">Register as a mentee</button> and we will match you as your track opens.
+            No approved mentors are listed yet. Vetting is in progress. <button type="button" onClick={onRegister} className="font-bold text-[#DC6733] cursor-pointer">Register as a mentee</button> and we will match you as your track opens.
           </p>
         )}
         {error && <p className="mt-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm">{error}</p>}
@@ -699,7 +699,7 @@ function BookingForm({ mentors, onDone, onBack, onRegister }) {
           <Field label="Mentor *">
             <select className={inputCls} value={form.mentorId || ''} onChange={set('mentorId')} required>
               <option value="">Choose your mentor</option>
-              {mentors.map(m => <option key={m.id} value={m.id}>{m.name} — {m.headline}</option>)}
+              {mentors.map(m => <option key={m.id} value={m.id}>{m.name}: {m.headline}</option>)}
             </select>
           </Field>
           <div className="grid sm:grid-cols-2 gap-4">

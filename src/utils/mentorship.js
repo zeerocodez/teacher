@@ -1,4 +1,4 @@
-// EduVistar Mentors Connect (25 Dec 2026) — shared constants and pure
+// EduVistar Mentors Connect (25 Dec 2026): shared constants and pure
 // validation used by BOTH the React surface and the Express routes, so
 // the form a family fills and the gate the server enforces can never
 // drift apart. Original EduVistar copy; structure follows the brief in
@@ -46,13 +46,13 @@ export const MENTOR_PLANS = [
 
 export const MENTEE_MIN_AGE = 15;
 export const MENTEE_MAX_AGE = 19;
-// Mentors must be at least 25 (28 Dec 2026) — enforced here, so the
+// Mentors must be at least 25 (28 Dec 2026): enforced here, so the
 // form and the server route share the one rule.
 export const MENTOR_MIN_AGE = 25;
 export const MENTOR_MAX_AGE = 100;
 
 // Four interview questions, reused verbatim from the teacher
-// application (TUTOR_QUESTIONS in teacherApplication.js — the first
+// application (TUTOR_QUESTIONS in teacherApplication.js: the first
 // four of its five staged questions), with the teacher answer floor.
 export const MENTOR_INTERVIEW_QUESTIONS = TUTOR_QUESTIONS.slice(0, 4);
 export const MIN_MENTOR_INTERVIEW_ANSWER_CHARS = MIN_TUTOR_QUESTION_ANSWER_CHARS;
@@ -62,7 +62,7 @@ export const MIN_MENTOR_INTERVIEW_ANSWER_CHARS = MIN_TUTOR_QUESTION_ANSWER_CHARS
 export const MENTOR_INTRO_VIDEO_MIN_SECONDS = VIDEO_STANDARD.minSeconds;
 export const MENTOR_INTRO_VIDEO_MAX_SECONDS = VIDEO_STANDARD.maxSeconds;
 
-// Weekly availability calendar — same day/slot shape as the teacher
+// Weekly availability calendar: same day/slot shape as the teacher
 // onboarding "Weekly Booking Hours Calendar" (on-the-hour and
 // half-hour starts, 9:00 AM–6:30 PM).
 export const MENTOR_AVAILABILITY_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -151,7 +151,7 @@ export function validateMenteeRegistration(input = {}) {
   if (value.isMinor) {
     if (!value.guardianName) errors.guardianName = 'Parent/guardian name is required for under-18 mentees.';
     if (!value.guardianRelationship) errors.guardianRelationship = 'Relationship to the mentee is required.';
-    if (!isEmail(value.guardianEmail)) errors.guardianEmail = 'A valid parent/guardian email is required — consent and session summaries go there.';
+    if (!isEmail(value.guardianEmail)) errors.guardianEmail = 'A valid parent/guardian email is required: consent and session summaries go there.';
     if (!value.guardianPhone) errors.guardianPhone = 'Parent/guardian phone / WhatsApp is required.';
     if (!value.guardianConsent) errors.guardianConsent = 'Parent/guardian consent is required before an under-18 mentee can be matched or booked.';
   }
@@ -251,22 +251,22 @@ export function validateMentorApplication(input = {}) {
     errors.age = `Mentors must be at least ${MENTOR_MIN_AGE} years old. Please enter your age.`;
   }
   if (!isHostedMediaUrl(value.photoUrl)) {
-    errors.photoUrl = 'Upload a clear profile picture — it is shown on your mentor profile.';
+    errors.photoUrl = 'Upload a clear profile picture: it is shown on your mentor profile.';
   }
   if (!value.headline) errors.headline = 'A short professional headline is required (shown on your mentor profile).';
   if (!value.profession) errors.profession = 'Your profession is required.';
   if (!Number.isFinite(value.yearsExperience) || value.yearsExperience < 2) errors.yearsExperience = 'Mentors need at least 2 years of professional experience.';
-  if (requestedTracks.length === 0) errors.trackIds = 'Choose your mentorship track — one track only.';
+  if (requestedTracks.length === 0) errors.trackIds = 'Choose your mentorship track: one track only.';
   else if (requestedTracks.length > 1) errors.trackIds = 'Choose only ONE mentorship track.';
-  else if (!trackById(trackId)) errors.trackIds = 'Choose your mentorship track — one track only.';
-  if (value.bio.length < 120) errors.bio = 'Your bio needs a little more detail (at least 120 characters) — families read this before choosing.';
+  else if (!trackById(trackId)) errors.trackIds = 'Choose your mentorship track: one track only.';
+  if (value.bio.length < 120) errors.bio = 'Your bio needs a little more detail (at least 120 characters): families read this before choosing.';
   if (!value.portfolioUrl && !value.portfolioWorks) {
     errors.portfolioUrl = 'Add a portfolio link, or describe your works, so families can see what you have done.';
   } else if (value.portfolioUrl && !isWebUrl(value.portfolioUrl)) {
     errors.portfolioUrl = 'That portfolio link does not look like a valid web address.';
   }
   const socialCheck = validateSocialLinks(socialLinks);
-  if (!socialCheck.valid) errors.socialLinks = 'Add at least one social media or LinkedIn profile link — any platform counts.';
+  if (!socialCheck.valid) errors.socialLinks = 'Add at least one social media or LinkedIn profile link: any platform counts.';
   if (!value.availability) {
     errors.availabilityCalendar = 'Pick at least one day and time on the weekly availability calendar.';
   }
@@ -289,7 +289,7 @@ export function validateMentorApplication(input = {}) {
   if (!introVideoUrl) {
     errors.introVideoUrl = 'Upload your 1-minute intro video.';
   } else if (!videoCheck.ok) {
-    errors.introVideoUrl = 'Upload the intro video file itself (MP4, WebM or MOV) — a link to a video page cannot be accepted.';
+    errors.introVideoUrl = 'Upload the intro video file itself (MP4, WebM or MOV): a link to a video page cannot be accepted.';
   } else if (introVideoDurationSeconds < MENTOR_INTRO_VIDEO_MIN_SECONDS
       || introVideoDurationSeconds > MENTOR_INTRO_VIDEO_MAX_SECONDS) {
     errors.introVideoUrl = `Your intro video should be about 1 minute (${MENTOR_INTRO_VIDEO_MIN_SECONDS}–${MENTOR_INTRO_VIDEO_MAX_SECONDS} seconds). This one is ${Math.round(introVideoDurationSeconds)} seconds.`;
@@ -301,14 +301,14 @@ export function validateMentorApplication(input = {}) {
     value.referenceContact = value.references[0].contact;
   }
   const completeRefs = value.references.filter(r => r.name && r.relationship && r.contact);
-  if (completeRefs.length < 2) errors.references = 'Add at least two references — name, relationship and email or phone contact for each.';
+  if (completeRefs.length < 2) errors.references = 'Add at least two references: name, relationship and email or phone contact for each.';
   if (!value.referenceName || !value.referenceContact) errors.referenceName = 'A referee name and contact are required for vetting.';
   if (!['National ID / Passport', 'International Passport', "Driver's Licence"].includes(value.identityDocumentType)) {
     errors.identityDocumentType = 'Choose your identity document type.';
   }
   if (!value.identityDocumentRef) errors.identityDocumentRef = 'Enter your identity document reference number.';
   // C.V. upload (Emmanuel, 29 Dec 2026: "They should upload their
-  // C.V mbok") — hosted/protected document URL only, never blob:/data:.
+  // C.V mbok"): hosted/protected document URL only, never blob:/data:.
   if (!isHostedMediaUrl(value.cvUrl) || !/\.(pdf|docx?)(\?|$)/i.test(value.cvUrl)) {
     errors.cvUrl = 'Upload your C.V. (PDF or DOC/DOCX, up to 5MB).';
   }
@@ -318,7 +318,7 @@ export function validateMentorApplication(input = {}) {
   return { errors, value, ok: Object.keys(errors).length === 0 };
 }
 
-// Public mentor view — never leaks contact details or vetting internals.
+// Public mentor view: never leaks contact details or vetting internals.
 export function publicMentorView(m) {
   if (!m) return null;
   return {

@@ -25,7 +25,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
 
   router.get('/tracks', (req, res) => res.json({ tracks: MENTOR_TRACKS, plans: MENTOR_PLANS }));
 
-  // Approved mentors only — pending/rejected/suspended never display.
+  // Approved mentors only: pending/rejected/suspended never display.
   router.get('/mentors', (req, res) => {
     const track = typeof req.query.track === 'string' ? req.query.track : '';
     let mentors = db.find('mentors', m => m.status === 'approved');
@@ -72,7 +72,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
 
   // Intro-video / profile-photo upload for mentor applicants (29 Dec
   // 2026 fix). Public + rate-limited; mints a scoped Vercel Blob
-  // client token so the browser uploads directly to Blob — no
+  // client token so the browser uploads directly to Blob: no
   // account needed and large phone videos are not squeezed through
   // our function. Validation lives in lib/mentorMediaUpload.js.
   const mediaLimiter = rateLimit({
@@ -102,12 +102,12 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       createdAt: now, updatedAt: now,
     };
     await db.insert('mentors', record);
-    res.status(201).json({ mentorId: record.id, message: 'Application received — free to apply. Vetting: ID check, referee check, interview and safeguarding code before any mentee contact.' });
+    res.status(201).json({ mentorId: record.id, message: 'Application received: free to apply. Vetting: ID check, referee check, interview and safeguarding code before any mentee contact.' });
   });
 
   // Monthly 1:1 booking request. Identity = menteeId + registered email
   // (guardian email also accepted for minors). Payment is confirmed by
-  // EduVistar before the session link is issued — no fake checkout.
+  // EduVistar before the session link is issued: no fake checkout.
   router.post('/bookings', publicLimiter, async (req, res) => {
     const { menteeId, email, mentorId, startsAt, notes } = req.body || {};
     const mentee = db.findOne('mentees', m => m.id === menteeId);
@@ -156,7 +156,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
 
   // Admin CRUD: add a mentor directly (same validation as public apply),
   // edit every profile field, or remove the record. Approval still
-  // requires all four vetting checks — admin creation is not a bypass.
+  // requires all four vetting checks: admin creation is not a bypass.
   router.post('/admin/mentors', ...adminOnly, async (req, res) => {
     const { errors, value, ok } = validateMentorApplication(req.body || {});
     if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
@@ -172,7 +172,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     };
     if (status === 'approved') {
       const missing = Object.entries(vetting).filter(([, v]) => v !== true).map(([k]) => k);
-      if (missing.length) return res.status(400).json({ error: `Complete vetting before approval — missing: ${missing.join(', ')}.` });
+      if (missing.length) return res.status(400).json({ error: `Complete vetting before approval: missing: ${missing.join(', ')}.` });
     }
     const now = new Date().toISOString();
     const record = {
@@ -200,7 +200,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       if (req.body.status === 'approved') {
         const v = { ...(mentor.vetting || {}), ...(req.body.vetting || {}) };
         const missing = ['idChecked', 'referenceChecked', 'interviewDone', 'safeguardingSigned'].filter(k => v[k] !== true);
-        if (missing.length) return res.status(400).json({ error: `Complete vetting before approval — missing: ${missing.join(', ')}.` });
+        if (missing.length) return res.status(400).json({ error: `Complete vetting before approval: missing: ${missing.join(', ')}.` });
         updates.vetting = v;
       }
       updates.status = req.body.status;
@@ -257,7 +257,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     if (typeof req.body.sessionSummary === 'string') updates.sessionSummary = req.body.sessionSummary.trim().slice(0, 4000);
     if (typeof req.body.guardianNotified === 'boolean') updates.guardianNotified = req.body.guardianNotified;
     if ((updates.status === 'confirmed') && !(updates.meetingLink || booking.meetingLink)) {
-      return res.status(400).json({ error: 'Add the scheduled session link before confirming — sessions happen only on EduVistar-issued links.' });
+      return res.status(400).json({ error: 'Add the scheduled session link before confirming: sessions happen only on EduVistar-issued links.' });
     }
     await db.update('mentorship_bookings', booking.id, updates);
     res.json({ ok: true, booking: db.findOne('mentorship_bookings', b => b.id === booking.id) });

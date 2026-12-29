@@ -186,7 +186,7 @@ test('surfaces are findable: nav, homepage band, routes, admin tab', () => {
   const admin = fs.readFileSync(new URL('../src/components/AdminDashboard.jsx', import.meta.url), 'utf8');
   assert.ok(admin.includes('AdminMentorship'));
   const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
-  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor — Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans', 'bg-[#DC6733]', 'Browse all tracks', 'Connecting you to wisdom', 'Mandatory Youth Safeguarding', 'View Subscription Plans']) {
+  for (const s of ['Register as Mentee (15–19)', 'Apply as Mentor, Free', 'Featured Mentors', 'Mentee Registration', 'Mandatory youth safeguarding', 'Subscription plans', 'bg-[#DC6733]', 'Browse all tracks', 'Connecting you to wisdom', 'Mandatory Youth Safeguarding', 'View Subscription Plans']) {
     assert.ok(page.includes(s), s);
   }
   assert.ok(!page.includes('#7c1de0'), 'DNG purple must not remain on Mentors Connect');
@@ -222,7 +222,7 @@ test('mentor application surface: new fields, one track, removed sentence', () =
     assert.ok(page.includes(s), s);
   }
   const admin = fs.readFileSync(new URL('../src/components/AdminMentorship.jsx', import.meta.url), 'utf8');
-  for (const s of ['Pathway — choose ONE', 'Weekly availability calendar', 'Interview questions', 'Account number', 'Upload 1-minute intro video']) {
+  for (const s of ['Pathway: choose ONE', 'Weekly availability calendar', 'Interview questions', 'Account number', 'Upload 1-minute intro video']) {
     assert.ok(admin.includes(s), s);
   }
   const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
@@ -244,10 +244,24 @@ test('mentor application requires C.V. upload, two references and ID (DNG exact,
   for (const t of ['Free Mentor Application ($0) · Minimum 90% Assessment Score Required',
     'Apply to Become an EduVistar Mentor', 'Upload Your C.V.', 'Upload C.V.',
     'References (minimum 2 required)', 'Identity Document Type',
-    'Submit Free Mentor Application', 'bg-[#141414]', 'max-w-4xl mx-auto', '#7e22ce']) {
+    'Submit Free Mentor Application', 'bg-[#141414]', 'max-w-4xl mx-auto', '#33A8DC']) {
     assert.ok(page.includes(t), t);
   }
   const pub = publicMentorView({ ...baseMentor, status: 'approved' });
   assert.equal(pub.cvUrl, undefined, 'C.V. never in public view');
   assert.equal(pub.identityDocumentRef, undefined);
+});
+
+
+test('Modesayo 29 Dec: EduVistar blue on black, no em dashes, any-device upload', () => {
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  assert.ok(!page.includes('#7e22ce') && !page.includes('#6b21a8'), 'DNG purple gone');
+  assert.ok(page.includes('bg-[#33A8DC]'), 'EduVistar sky blue buttons');
+  assert.ok(page.includes('bg-[#141414]') || page.includes('bg-[#0b0b0b]'), 'black card kept');
+  assert.ok(!page.includes('—'), 'no em dashes on mentors pages');
+  assert.ok(page.includes('You can upload from your phone or computer.'));
+  assert.ok(!page.includes('Uploads directly from your phone'));
+  for (const f of ['../src/utils/mentorship.js','../server/routes/mentorship.js','../src/components/AdminMentorship.jsx']) {
+    assert.ok(!fs.readFileSync(new URL(f, import.meta.url),'utf8').includes('—'), f);
+  }
 });
