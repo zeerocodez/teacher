@@ -123,7 +123,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
-          <span>👨‍👩‍👦</span> My child
+          My child
         </button>
         <button
           type="button"
@@ -134,7 +134,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               : 'border-black/10 bg-white hover:border-concept-green/50'
           }`}
         >
-          <span>🙋</span> Myself
+          Myself
         </button>
       </div>
       {learnerType === 'self' && (
@@ -814,7 +814,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
-                  <span>👨‍👩‍👦</span> Parent
+                  Parent
                 </button>
                 <button
                   type="button"
@@ -825,7 +825,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
-                  <span>👨‍🏫</span> Teacher
+                  Tutor
                 </button>
                 <button
                   type="button"
@@ -836,7 +836,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                       : 'border-black/10 bg-white hover:border-concept-green/50'
                   }`}
                 >
-                  <span>🎓</span> Student
+                  Student
                 </button>
               </div>
             </div>
@@ -1093,7 +1093,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
         <form onSubmit={handleSubmit} className="space-y-3.5 font-sans text-xs">
           {activeTab === 'register' && role === 'Teacher' && (
             <div className="flex items-center justify-between mb-2 border-b border-black/5 pb-3">
-              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold">Teacher Application</span>
+              <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold">Tutor Application</span>
               <span className="bg-concept-green/10 text-concept-deep text-[10px] font-bold font-mono px-2 py-0.5 rounded-full">Step {signupStep} of 3</span>
             </div>
           )}
@@ -1240,7 +1240,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
-                    <span>👨‍👩‍👦</span> Parent
+                    Parent
                   </button>
                   <button
                     type="button"
@@ -1251,7 +1251,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
-                    <span>👨‍🏫</span> Teacher
+                    Tutor
                   </button>
                   <button
                     type="button"
@@ -1262,7 +1262,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
                         : 'border-black/10 bg-white hover:border-concept-green/50'
                     }`}
                   >
-                    <span>🎓</span> Student
+                    Student
                   </button>
                 </div>
               </div>
@@ -1432,7 +1432,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess, initialTab = 'lo
               </div>
 
               <p className="text-[11px] text-brand-charcoal/60 bg-concept-mist border border-black/5 rounded-xl px-3 py-2.5">
-                After your account is created, you will land on your teacher dashboard. From there you can finish your application: add your bio, subjects and availability, then add your intro video — paste a YouTube link or upload the video file directly (up to 2 minutes). No document uploads are needed — you will never be asked for a CV, ID or degree certificate. Nothing you have entered here will be asked again.
+                After your account is created, you will land on your tutor dashboard. From there you can finish your application: add your bio, subjects and availability, then add your intro video — paste a YouTube link or upload the video file directly (up to 2 minutes). No document uploads are needed — you will never be asked for a CV, ID or degree certificate. Nothing you have entered here will be asked again.
               </p>
             </div>
           )}

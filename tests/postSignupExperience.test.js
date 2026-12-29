@@ -344,7 +344,7 @@ test('B: onboarding stays deliberately reachable, including from the dashboard',
 
 test('B: sign-up copy promises the dashboard, not an immediate onboarding screen', () => {
   const auth = readSrc('src/components/AuthModal.jsx');
-  assert.match(auth, /you will land on your teacher dashboard/);
+  assert.match(auth, /you will land on your tutor dashboard/);
   assert.equal(auth.includes('Next, after your account is created:'), false);
 });
 

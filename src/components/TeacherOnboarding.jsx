@@ -1006,7 +1006,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <div>
               <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 1 of 5 · ~2 mins</span>
               <h2 className="font-heading font-bold text-2xl text-concept-deep">Personal information</h2>
-              <p className="font-sans text-xs text-concept-ink/70 mt-1">Tell us about yourself. This information will be displayed publicly on your teacher profile page.</p>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Tell us about yourself. This information will be displayed publicly on your tutor profile page.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -1235,7 +1235,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
             <div>
               <span className="font-mono text-2xs uppercase tracking-widest text-concept-green font-bold block mb-1">Stage 1 · Section 3 of 5 · ~3 mins</span>
               <h2 className="font-heading font-bold text-2xl text-concept-deep">Your qualifications</h2>
-              <p className="font-sans text-xs text-concept-ink/70 mt-1">Answer in your own words — we verify teachers by their answers and their video, never by uploaded documents, which can be faked.</p>
+              <p className="font-sans text-xs text-concept-ink/70 mt-1">Answer in your own words — we verify tutors by their answers and their video, never by uploaded documents, which can be faked.</p>
             </div>
 
             <div className="space-y-4 font-sans text-xs">
@@ -1742,10 +1742,10 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
                 <div className="flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-amber-600" />
-                  <span className="font-heading font-bold text-sm text-concept-deep">Become a Grade A teacher — the Academy course</span>
+                  <span className="font-heading font-bold text-sm text-concept-deep">Become a Grade A tutor — the Academy course</span>
                 </div>
                 <p className="font-sans text-xs text-concept-ink/75 leading-relaxed mt-2">
-                  Submitting this application makes you a <b>Grade B</b> teacher once approved. The only step up is the
+                  Submitting this application makes you a <b>Grade B</b> tutor once approved. The only step up is the
                   EduVistar Academy course (₦50,000 certification): complete it and you become <b>Grade A</b> — the
                   highest grade. It is optional, it never blocks your bookings as Grade B, and you can take it any
                   time from your dashboard's AI Academy tab.
@@ -1863,7 +1863,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
               disabled={loading || submitSaved || !recordLoaded || !agreedToTerms || youtubeInvalid || interviewTooShort}
               className="flex-1 py-3 px-6 rounded-full bg-concept-green hover:bg-concept-deep/95 text-white font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-concept-green/10 transition-all disabled:opacity-40"
             >
-              {loading ? 'Submitting Application...' : submitSaved ? '✓ Application Saved' : 'Submit Teacher Application'} <CheckCircle className="w-4 h-4" />
+              {loading ? 'Submitting Application...' : submitSaved ? '✓ Application Saved' : 'Submit Tutor Application'} <CheckCircle className="w-4 h-4" />
             </button>
           )}
         </div>

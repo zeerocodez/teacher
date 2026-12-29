@@ -130,7 +130,7 @@ test('feedback: the submit verdict renders beside the footer buttons, not only a
 });
 
 test('feedback: a successful submit shows its saved state at the button before hand-over', () => {
-  assert.match(onboarding, /submitSaved \? '✓ Application Saved' : 'Submit Teacher Application'/);
+  assert.match(onboarding, /submitSaved \? '✓ Application Saved' : 'Submit Tutor Application'/);
   assert.match(onboarding, /✓ Application saved — submitted for review/);
   assert.match(onboarding, /setSubmitSaved\(true\)/);
 });
