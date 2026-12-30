@@ -2973,7 +2973,7 @@ export default function App() {
           <div className="mt-10 overflow-hidden rounded-[1.5rem]">
             <HomePhoto
               base="diaspora-online-lesson"
-              widths={[800, 1200]}
+              widths={[480, 800]}
               alt="A young pupil at her desk in a video lesson, her tutor smiling on the laptop screen"
               sizes="(min-width: 768px) 768px, 100vw"
               imgClassName="h-56 sm:h-72 w-full object-cover"

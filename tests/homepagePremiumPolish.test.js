@@ -61,6 +61,39 @@ test('premium polish: image variants exist and stay inside the weight budget', (
   assert.ok(heroWebp < 120 * 1024, `hero WebP is ${heroWebp} bytes — the LCP budget blew out`);
 });
 
+test('premium polish: every placed HomePhoto width exists on disk (30 Dec 2026 broken pupil photo)', () => {
+  // The pupil-at-desk scene was placed with widths [800, 1200]
+  // while only 480/800 files exist: browsers picking 1200w got a
+  // 404 and rendered broken alt text. Pin EVERY placement's widths
+  // to real files so no scene can promise a variant that is not
+  // in public/images/home.
+  const placements = [];
+  for (const src of [appJsx, grid]) {
+    for (const match of src.matchAll(/<HomePhoto[^>]*?base="([^"]+)"[^>]*?widths=\{\[([0-9,\s]+)\]\}/gs)) {
+      placements.push({ base: match[1], widths: match[2].split(',').map((w) => Number(w.trim())) });
+    }
+    for (const match of src.matchAll(/<HomePhoto[^>]*?widths=\{\[([0-9,\s]+)\]\}[^>]*?base="([^"]+)"/gs)) {
+      placements.push({ base: match[2], widths: match[1].split(',').map((w) => Number(w.trim())) });
+    }
+  }
+  assert.ok(placements.length >= 3, `expected placed HomePhotos, found ${placements.length}`);
+  for (const { base, widths } of placements) {
+    for (const w of widths) {
+      for (const ext of ['jpg', 'webp']) {
+        const file = path.join(ROOT, 'public', 'images', 'home', `${base}-${w}.${ext}`);
+        assert.ok(fs.existsSync(file), `${base} placed at ${w}w but ${base}-${w}.${ext} does not exist — broken photo`);
+      }
+    }
+  }
+  const pupil = placements.find((p) => p.base === 'diaspora-online-lesson');
+  assert.deepEqual(pupil?.widths, [480, 800], 'pupil photo must use its real 480/800 variants');
+  // Belt-and-braces: a failed candidate falls back to the largest
+  // local JPEG instead of leaving broken alt text.
+  const photo = readSrc('src/components/HomePhoto.jsx');
+  assert.ok(photo.includes('onError={handleError}'), 'HomePhoto must fall back on image error');
+  assert.ok(photo.includes('fallbackApplied'), 'HomePhoto fallback must be loop-guarded');
+});
+
 test('premium polish: hero photo is eager + preloaded; everything else lazy', () => {
   // RE-PINNED 7 Dec 2026 (concept visual match, Emmanuel: "use the
   // images as in the eduvistar.ai.studio — make it look identical"):
