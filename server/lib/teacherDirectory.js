@@ -18,10 +18,10 @@
 // (src/utils/tutorExperience.js).
 import { applicationYearsExperience } from '../../src/utils/yearsExperience.js';
 import { ALL_SUBJECTS } from '../../src/utils/subjectCatalogue.js';
-import { EXAM_BODIES } from '../../src/utils/teacherApplication.js';
 import { matchesAvailability, parseAvailabilityParam } from '../../src/utils/availability.js';
 import { matchesHomeLevel, matchesGradeLevel, declaredGradeLevels } from '../../src/utils/homeLevels.js';
 import { effectiveRateUsdMinor } from './dualPricing.js';
+import { matchesCountryFilter, matchesExamFilter, matchesCurriculumFilter, matchesLanguageOption, matchesSpecialNeedsFilter } from '../../src/utils/directoryTaxonomy.js';
 
 // ── Seeded PRNG (mulberry32 over an FNV-1a string hash) ─────────────────────
 export function hashSeedString(str) {
@@ -142,11 +142,13 @@ export function matchesSubjectFilter(teacher, subject) {
 // matches nobody, and a teacher with no declared bodies matches no
 // exam-body filter — the honest empty state, never an error.
 export function matchesExamBodyFilter(teacher, examBody) {
-  if (!examBody || examBody === 'All') return true;
-  const wanted = EXAM_BODIES.find((b) => b.toLowerCase() === String(examBody).toLowerCase());
-  if (!wanted) return false;
-  const bodies = Array.isArray(teacher?.examBodies) ? teacher.examBodies : [];
-  return bodies.some((b) => String(b).toLowerCase() === wanted.toLowerCase());
+  // Modesayo (30 Dec 2026): the Find Tutors Curriculum / Exam select
+  // carries every board in the 54-country examination directory, not
+  // only the 13 canonical application bodies. Matching lives in
+  // src/utils/directoryTaxonomy.js (declared examBodies first, then
+  // the tutor's own curricula/subjects words); an unknown body still
+  // matches nobody unless a record actually states it.
+  return matchesExamFilter(teacher, examBody);
 }
 
 // ── Photo filter (8 Dec 2026, Emmanuel: "Remove any teacher card from
@@ -327,16 +329,23 @@ export function matchesSearchQuery(teacher, q) {
 // teacher's own declared languages array — the field onboarding
 // collects and every live record carries.
 export function matchesLanguageFilter(teacher, language) {
-  if (!language || language === 'All') return true;
-  const wanted = String(language).trim().toLowerCase();
-  const langs = Array.isArray(teacher?.languages) ? teacher.languages : (teacher?.languages ? [teacher.languages] : []);
-  return langs.some((l) => String(l).trim().toLowerCase() === wanted);
+  // Exact declared-language membership, with the taxonomy aliases
+  // (Kiswahili = Swahili, Pidgin = Nigerian Pidgin) so the dropdown
+  // name and the record's own spelling meet.
+  return matchesLanguageOption(teacher, language);
 }
 
 export function filterDirectoryTeachers(pool, query = {}, { gradeOf, usdPerNgn } = {}) {
   let list = Array.isArray(pool) ? [...pool] : [];
   if (query.subject) list = list.filter((t) => matchesSubjectFilter(t, query.subject));
   if (query.examBody) list = list.filter((t) => matchesExamBodyFilter(t, query.examBody));
+  // Find Tutors DNG bar (Modesayo, 30 Dec 2026): tutor country (all
+  // 54 African countries + world), curriculum, and special-needs
+  // support — each matched only on what the record itself states
+  // (src/utils/directoryTaxonomy.js).
+  if (query.country) list = list.filter((t) => matchesCountryFilter(t, query.country));
+  if (query.curriculum) list = list.filter((t) => matchesCurriculumFilter(t, query.curriculum));
+  if (query.specialNeeds === '1' || query.specialNeeds === 'true') list = list.filter((t) => matchesSpecialNeedsFilter(t));
   // Homepage photo-only selection (8 Dec 2026): runs with the other
   // filters, BEFORE pagination, so the homepage grid's total and pages
   // reflect the photo-carrying set exactly (see hasRealTeacherPhoto).
@@ -474,7 +483,7 @@ export const SLIM_TEACHER_FIELDS = [
   // does, so a slim card record must carry both or the two disagree.
   'gradeLevels', 'examBodies',
   'languages',
-  'cities', 'location',
+  'cities', 'location', 'country',
   'rate', 'rateUsd', 'rating', 'reviewsCount', 'completedSessionsCount', 'studentsTaught',
   'avatar', 'photoURL', 'photo', 'photoStandardMet',
   'videoUrl', 'videoStandardMet', 'videoMeetsStandard',

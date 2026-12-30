@@ -75,7 +75,13 @@ test('TutorDirectory has no parent-facing grade filter; the canonical module kee
   // surfaces. (This replaces the pin that required the filter.)
   const dir = readSrc('src/components/TutorDirectory.jsx');
   assert.ok(!dir.includes('GRADE_EXPLAINER'), 'TutorDirectory must not import or render GRADE_EXPLAINER');
-  assert.ok(!dir.includes('All Grades'), 'the grade filter control must not return');
+  // RE-PINNED 30 Dec 2026 (Modesayo Find Tutors DNG bar): the
+  // directory now carries a learner "Class / Grade" select ("All
+  // Grades & Levels" = the child's class, homeLevels) — that is not
+  // the teacher-grading machinery this pin guards. The teacher-grade
+  // filter labels must still never return.
+  assert.ok(!dir.includes('Teacher Grade'), 'the teacher grade filter control must not return');
+  assert.ok(dir.includes('Class / Grade'), 'the learner class select is the DNG bar axis');
   assert.ok(!dir.includes('★ Grade A — Elite Verified</option>'), 'hand-written grade option labels must not return');
   const shared = readSrc('src/utils/teacherGrade.js');
   assert.ok(shared.includes('GRADE_EXPLAINER'), 'the canonical explainer data stays in the shared module');

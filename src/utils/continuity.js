@@ -265,6 +265,11 @@ export function getDirectoryFilters() {
   if (typeof saved.searchQuery === 'string') out.searchQuery = cleanString(saved.searchQuery, 120);
   if (typeof saved.selectedGrade === 'string') out.selectedGrade = cleanString(saved.selectedGrade, 40);
   if (typeof saved.selectedExamBody === 'string') out.selectedExamBody = cleanString(saved.selectedExamBody, 40);
+  if (typeof saved.selectedCountry === 'string') out.selectedCountry = cleanString(saved.selectedCountry, 60);
+  if (typeof saved.selectedCurriculum === 'string') out.selectedCurriculum = cleanString(saved.selectedCurriculum, 80);
+  if (typeof saved.selectedClass === 'string') out.selectedClass = cleanString(saved.selectedClass, 20);
+  if (typeof saved.selectedLanguage === 'string') out.selectedLanguage = cleanString(saved.selectedLanguage, 60);
+  if (saved.specialNeedsOnly === true) out.specialNeedsOnly = true;
   if (Number.isFinite(saved.maxHourlyRate)) {
     out.maxHourlyRate = Math.min(Math.max(Math.round(saved.maxHourlyRate), 0), 1000000);
   }
@@ -290,6 +295,11 @@ export function saveDirectoryFilters(filters, page) {
       sortBy: filters.sortBy,
       viewMode: filters.viewMode,
       selectedAvailability: Array.isArray(filters.selectedAvailability) ? filters.selectedAvailability : [],
+      selectedCountry: filters.selectedCountry,
+      selectedCurriculum: filters.selectedCurriculum,
+      selectedClass: filters.selectedClass,
+      selectedLanguage: filters.selectedLanguage,
+      specialNeedsOnly: filters.specialNeedsOnly === true,
     },
     page: Number.isFinite(page) ? Math.floor(page) : 1,
   });

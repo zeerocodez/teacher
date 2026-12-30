@@ -111,9 +111,15 @@ test('wiring: an examBody-only request engages the server-paginated directory mo
 });
 
 test('wiring: TutorDirectory renders the exam-body filter from EXAM_BODIES and sends it end to end', () => {
+  // RE-PINNED 30 Dec 2026 (Modesayo: Find Tutors exactly like DNG,
+  // all exams): the Curriculum / Exam select now renders every board
+  // in the 54-country directory from directoryTaxonomy (which merges
+  // the canonical EXAM_BODIES in), not only the 13 application bodies.
   const src = readSrc('src/components/TutorDirectory.jsx');
-  assert.ok(src.includes("from '../utils/teacherApplication'"), 'TutorDirectory must import EXAM_BODIES from the application module');
-  assert.ok(src.includes('EXAM_BODIES.map'), 'the filter control must render the canonical bodies');
+  assert.ok(src.includes("from '../utils/directoryTaxonomy'"), 'TutorDirectory must import the exam taxonomy');
+  assert.ok(src.includes('EXAM_OPTION_GROUPS.map'), 'the filter control must render every examination group');
+  const taxonomy = readSrc('src/utils/directoryTaxonomy.js');
+  assert.ok(taxonomy.includes('EXAM_BODIES'), 'canonical application bodies stay merged into the options');
   assert.ok(src.includes("params.set('examBody', selectedExamBody)"), 'server mode must send the examBody param');
   assert.ok(src.includes('selectedExamBody'), 'the filter must be stateful like the subject filter');
 });

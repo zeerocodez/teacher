@@ -2487,6 +2487,7 @@ export default function App() {
                 onWatchVideo={(teacher) => setWatchingTeacherVideo(teacher)}
                 onRequestTutor={(seed) => openRequestTutor(seed)}
                 viewerInternational={viewerInternational}
+                onCurrencyChange={handleCurrencyChange}
               />
             </Suspense>
           </div>

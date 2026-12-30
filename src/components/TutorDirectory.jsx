@@ -3,24 +3,14 @@ import {
   Search, 
   Filter, 
   Star, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Award, 
-  Clock, 
+  ShieldCheck,    
   Calendar, 
   X, 
   RotateCcw,
   Play,
   LayoutGrid,
   List,
-  BookOpen,
-  Briefcase,
-  Home,
-  Laptop,
-  MapPin,
-  Sparkles,
-  GraduationCap,
-  Languages
+  Sparkles
 } from 'lucide-react';
 import { getTeacherAvatar, handleAvatarError, isRealTeacherAvatar, getInitials } from '../utils/avatar';
 import ScrollSliderRow from './ScrollSliderRow';
@@ -30,7 +20,13 @@ import { hasPlayableIntroVideo } from '../utils/teacherGrade';
 import { getTutorExperience } from '../utils/tutorExperience';
 import { getTeacherQualificationLine } from '../utils/teacherQualification';
 import { SUBJECT_GROUPS, ALL_SUBJECTS } from '../utils/subjectCatalogue';
-import { EXAM_BODIES } from '../utils/teacherApplication';
+import { CURRICULA } from '../utils/curricula';
+import { GRADE_LEVEL_OPTIONS, matchesGradeLevel } from '../utils/homeLevels';
+import {
+  AFRICAN_COUNTRY_OPTIONS, WORLD_COUNTRY_OPTIONS, EXAM_OPTION_GROUPS,
+  LANGUAGE_OPTIONS, matchesCountryFilter, matchesExamFilter,
+  matchesCurriculumFilter, matchesLanguageOption, matchesSpecialNeedsFilter,
+} from '../utils/directoryTaxonomy';
 import { AVAILABILITY_FACETS, matchesAvailability } from '../utils/availability';
 import { requestLevelForStage } from '../utils/goals';
 import { GroupClassesSection } from './GroupLessons';
@@ -67,7 +63,8 @@ export default function TutorDirectory({
   // USD. Classification is computed by the app shell from the account
   // country / display currency — the same rule the server prices
   // bookings by.
-  viewerInternational = false
+  viewerInternational = false,
+  onCurrencyChange,
 }) {
   const [teachers, setTeachers] = useState(() => (Array.isArray(initialTeachers) && initialTeachers.length > 0) ? initialTeachers : []);
   const [loading, setLoading] = useState(false);
@@ -92,6 +89,11 @@ export default function TutorDirectory({
   const [selectedMode, setSelectedMode] = useState(() => savedFilters?.selectedMode ?? 'all'); // 'all' | 'home' | 'online'
   const [selectedCity, setSelectedCity] = useState(() => savedFilters?.selectedCity ?? 'All'); // 'All' | 'Lagos_Island' | 'Lagos_Mainland' | 'Abuja' | 'PortHarcourt' | 'Online'
   const [selectedLanguage, setSelectedLanguage] = useState(() => savedFilters?.selectedLanguage ?? 'All'); // 'All' | a language the listed teachers declare
+  const [selectedCountry, setSelectedCountry] = useState(() => savedFilters?.selectedCountry ?? 'All');
+  const [selectedCurriculum, setSelectedCurriculum] = useState(() => savedFilters?.selectedCurriculum ?? 'All');
+  const [selectedClass, setSelectedClass] = useState(() => savedFilters?.selectedClass ?? 'All');
+  const [specialNeedsOnly, setSpecialNeedsOnly] = useState(() => savedFilters?.specialNeedsOnly ?? false);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [selectedStage, setSelectedStage] = useState(() => savedFilters?.selectedStage ?? 'All'); // 'All' | 'Primary' | 'WAEC_JAMB' | 'Phonics' | 'STEM' | 'Commercial'
   const [selectedSubject, setSelectedSubject] = useState(() => savedFilters?.selectedSubject ?? 'All');
   // Exam-body filter (7 Dec 2026): a SEPARATE axis from subjects — the
@@ -105,7 +107,6 @@ export default function TutorDirectory({
   const [maxHourlyRate, setMaxHourlyRate] = useState(() => savedFilters?.maxHourlyRate ?? 15000); // in standard NGN units
   const [sortBy, setSortBy] = useState(() => savedFilters?.sortBy ?? 'recommended'); // 'recommended' | 'rate_asc' | 'rate_desc' | 'rating' | 'experience'
   const [viewMode, setViewMode] = useState(() => savedFilters?.viewMode ?? 'grid'); // 'grid' | 'list'
-  const [showFiltersMobile, setShowFiltersMobile] = useState(false);
 
   // Goal seed application: each seed identity applies exactly once —
   // the filter set resets to defaults, then the goal's subject or
@@ -126,6 +127,11 @@ export default function TutorDirectory({
     setSelectedStage('All');
     setSelectedSubject('All');
     setSelectedExamBody('All');
+    setSelectedCountry('All');
+    setSelectedCurriculum('All');
+    setSelectedClass('All');
+    setSelectedLanguage('All');
+    setSpecialNeedsOnly(false);
     setSelectedExperience('All');
     setSelectedGrade('All');
     setSelectedAvailability([]);
@@ -240,11 +246,13 @@ export default function TutorDirectory({
     saveDirectoryFilters({
       searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy, viewMode,
-      selectedAvailability, selectedLanguage,
+      selectedAvailability, selectedLanguage, selectedCountry,
+      selectedCurriculum, selectedClass, specialNeedsOnly,
     }, directoryPage);
   }, [searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject,
       selectedExperience, selectedGrade, selectedExamBody, rateFilterTier, maxHourlyRate, sortBy,
-      viewMode, directoryPage, selectedAvailability, selectedLanguage]);
+      viewMode, directoryPage, selectedAvailability, selectedLanguage,
+      selectedCountry, selectedCurriculum, selectedClass, specialNeedsOnly]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchQuery), 350);
@@ -274,7 +282,8 @@ export default function TutorDirectory({
   const directoryFilterKey = JSON.stringify([
     debouncedSearch, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody,
     selectedExperience, selectedGrade, effectiveRateTier, debouncedMaxRate, sortBy,
-    selectedAvailability.join(','), viewerInternational, selectedLanguage
+    selectedAvailability.join(','), viewerInternational, selectedLanguage,
+    selectedCountry, selectedCurriculum, selectedClass, specialNeedsOnly
   ]);
 
   useEffect(() => {
@@ -302,6 +311,10 @@ export default function TutorDirectory({
         if (selectedMode !== 'all') params.set('mode', selectedMode);
         if (selectedCity !== 'All') params.set('city', selectedCity);
         if (selectedLanguage !== 'All') params.set('language', selectedLanguage);
+        if (selectedCountry !== 'All') params.set('country', selectedCountry);
+        if (selectedCurriculum !== 'All') params.set('curriculum', selectedCurriculum);
+        if (selectedClass !== 'All') params.set('class', selectedClass);
+        if (specialNeedsOnly) params.set('specialNeeds', '1');
         if (selectedStage !== 'All') params.set('stage', selectedStage);
         if (selectedExperience !== 'All') params.set('experience', selectedExperience);
         if (selectedGrade !== 'All') params.set('grade', selectedGrade);
@@ -434,12 +447,22 @@ export default function TutorDirectory({
   // declare on their own records (never a hardcoded list — a language
   // nobody teaches in must not appear).
   const languageOptions = useMemo(() => {
-    const set = new Set();
+    // Every teaching language in the taxonomy (with its countries
+    // shown in the label), plus any language a listed tutor declares
+    // that the taxonomy does not name yet.
+    const known = new Set(LANGUAGE_OPTIONS.map((l) => l.name.toLowerCase()));
+    const extras = new Set();
     (Array.isArray(teachers) ? teachers : []).forEach(t => {
       const langs = Array.isArray(t?.languages) ? t.languages : (t?.languages ? [t.languages] : []);
-      langs.forEach(l => { const v = String(l || '').trim(); if (v) set.add(v); });
+      langs.forEach(l => {
+        const v = String(l || '').trim();
+        if (v && !known.has(v.toLowerCase())) extras.add(v);
+      });
     });
-    return [...set].sort((a, b) => a.localeCompare(b));
+    return [
+      ...LANGUAGE_OPTIONS,
+      ...[...extras].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, countries: '' })),
+    ];
   }, [teachers]);
 
   const filteredAndSortedTutors = useMemo(() => {
@@ -503,15 +526,28 @@ export default function TutorDirectory({
       });
     }
 
-    // 0.75. Filter by declared language (SabiTeach adoption, 9 Dec
-    // 2026): the record's own languages array, matched exactly
-    // (case-insensitive) — the same semantics the server applies.
+    // 0.75. Find Tutors DNG bar axes (Modesayo, 30 Dec 2026):
+    // tutor country, curriculum, class/grade, teaching language and
+    // special-needs support — the same taxonomy matchers the server
+    // applies, so legacy and server-paginated modes agree.
+    if (selectedCountry !== 'All') {
+      list = list.filter(t => matchesCountryFilter(t, selectedCountry));
+    }
+    if (selectedCurriculum !== 'All') {
+      list = list.filter(t => matchesCurriculumFilter(t, selectedCurriculum));
+    }
+    if (selectedClass !== 'All') {
+      list = list.filter(t => matchesGradeLevel({
+        curricula: Array.isArray(t.curricula) ? t.curricula : [],
+        subjects: Array.isArray(t.subjects) ? t.subjects : [],
+        gradeLevels: Array.isArray(t.gradeLevels) ? t.gradeLevels : [],
+      }, selectedClass));
+    }
+    if (specialNeedsOnly) {
+      list = list.filter(t => matchesSpecialNeedsFilter(t));
+    }
     if (selectedLanguage !== 'All') {
-      const wanted = selectedLanguage.trim().toLowerCase();
-      list = list.filter(t => {
-        const langs = Array.isArray(t.languages) ? t.languages : (t.languages ? [t.languages] : []);
-        return langs.some(l => String(l).trim().toLowerCase() === wanted);
-      });
+      list = list.filter(t => matchesLanguageOption(t, selectedLanguage));
     }
 
     // 1. Text Search across name, bio, subjects, curricula, location
@@ -567,15 +603,11 @@ export default function TutorDirectory({
       });
     }
 
-    // 2.5. Filter by Exam Body — the teacher's declared preparation
-    // bodies (record field examBodies), the same exact-per-body rule
-    // the server applies (server/lib/teacherDirectory.js). A teacher
-    // with no declared bodies matches no exam-body filter.
+    // 2.5. Filter by examination — every board in the 54-country
+    // directory (directoryTaxonomy), matched on declared exam bodies
+    // then the tutor's own curricula/subjects words, as server-side.
     if (selectedExamBody !== 'All') {
-      list = list.filter(t => {
-        if (!Array.isArray(t.examBodies)) return false;
-        return t.examBodies.some(b => String(b).toLowerCase() === selectedExamBody.toLowerCase());
-      });
+      list = list.filter(t => matchesExamFilter(t, selectedExamBody));
     }
 
     // 3. Filter by Experience Level
@@ -648,7 +680,7 @@ export default function TutorDirectory({
     });
 
     return list;
-  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, selectedLanguage, fx]);
+  }, [teachers, searchQuery, selectedMode, selectedCity, selectedStage, selectedSubject, selectedExamBody, selectedExperience, selectedGrade, effectiveRateTier, viewerInternational, maxHourlyRate, sortBy, serverPaginated, selectedAvailability, selectedLanguage, selectedCountry, selectedCurriculum, selectedClass, specialNeedsOnly, fx]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -658,6 +690,11 @@ export default function TutorDirectory({
     setSelectedStage('All');
     setSelectedSubject('All');
     setSelectedExamBody('All');
+    setSelectedCountry('All');
+    setSelectedCurriculum('All');
+    setSelectedClass('All');
+    setSelectedLanguage('All');
+    setSpecialNeedsOnly(false);
     setSelectedExperience('All');
     setSelectedGrade('All');
     setSelectedAvailability([]);
@@ -666,7 +703,15 @@ export default function TutorDirectory({
     setSortBy('recommended');
   };
 
-  const isFiltered = searchQuery !== '' || selectedMode !== 'all' || selectedCity !== 'All' || selectedStage !== 'All' || selectedSubject !== 'All' || selectedExamBody !== 'All' || selectedExperience !== 'All' || selectedGrade !== 'All' || effectiveRateTier !== 'All' || (!viewerInternational && maxHourlyRate < 15000) || selectedAvailability.length > 0 || selectedLanguage !== 'All';
+  const activeFilterCount = [
+    searchQuery !== '', selectedMode !== 'all', selectedCity !== 'All',
+    selectedStage !== 'All', selectedSubject !== 'All', selectedExamBody !== 'All',
+    selectedCountry !== 'All', selectedCurriculum !== 'All', selectedClass !== 'All',
+    selectedExperience !== 'All', selectedGrade !== 'All', effectiveRateTier !== 'All',
+    (!viewerInternational && maxHourlyRate < 15000),
+    selectedAvailability.length > 0, selectedLanguage !== 'All', specialNeedsOnly,
+  ].filter(Boolean).length;
+  const isFiltered = activeFilterCount > 0;
 
   return (
     <section id="directory" className={`${isNested ? '' : 'bg-white'} scroll-mt-24`}>
@@ -679,54 +724,38 @@ export default function TutorDirectory({
         Behaviour — filters, search, sort, pagination — is unchanged. */}
     <div className={`${isNested ? 'pt-4 pb-16' : 'py-16 sm:py-20'} px-4 sm:px-8 md:px-16 lg:px-24 max-w-7xl mx-auto`}>
 
-      {/* Directory controls (Modesayo feedback, 29 Dec 2026: the
-          directory heading block was
-          removed entirely; cards, filters and these controls stay). */}
-      <div className="flex items-center justify-end gap-3 mb-6">
-
-        {/* View Toggle & Count Pill */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="hidden sm:flex items-center bg-white border border-black/10 rounded-full p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-full text-xs transition-colors cursor-pointer ${
-                viewMode === 'grid' 
-                  ? 'bg-concept-green text-white shadow-sm' 
-                  : 'text-brand-charcoal/60 hover:text-concept-green hover:bg-concept-mist'
-              }`}
-              title="Grid view"
-              aria-label="Grid view"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`p-2 rounded-full text-xs transition-colors cursor-pointer ${
-                viewMode === 'list' 
-                  ? 'bg-concept-green text-white shadow-sm' 
-                  : 'text-brand-charcoal/60 hover:text-concept-green hover:bg-concept-mist'
-              }`}
-              title="List view"
-              aria-label="List view"
-            >
-              <List className="w-4 h-4" />
-            </button>
+      {/* Find Tutors page (Modesayo Okeniyi, 30 Dec 2026: exactly
+          like DNG — heading, filter simultaneously by country,
+          curriculum, examination board, skills, USD rate and special
+          needs support; all countries, all exams, all languages).
+          EduVistar colours only: deep blue #104760 actions, sky blue
+          #33A8DC accents, black ink. */}
+      {!isNested && (
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div className="min-w-0">
+            <h1 className="font-heading font-extrabold tracking-tight text-4xl sm:text-5xl text-concept-ink">
+              Meet our verified African tutors
+            </h1>
+            <p className="font-sans text-base sm:text-lg text-brand-charcoal/70 mt-3 max-w-3xl">
+              Filter simultaneously by country, curriculum, examination board, skills, USD rate, and special needs support.
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 min-h-[44px] max-sm:min-w-[44px] px-3 py-2 bg-white border border-black/15 rounded-full text-xs font-sans font-bold text-brand-charcoal hover:border-black/30 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
-            title="Refresh database records"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 text-concept-green ${loading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          <label className="flex items-center gap-2 shrink-0">
+            <span className="font-sans text-sm text-brand-charcoal/70">Indicative currency:</span>
+            <select
+              value={selectedCurrency}
+              onChange={(e) => onCurrencyChange && onCurrencyChange(e.target.value)}
+              disabled={!onCurrencyChange}
+              aria-label="Indicative currency"
+              className="min-h-[48px] rounded-xl border border-black/15 bg-white px-3 py-2.5 font-sans text-sm font-bold text-concept-ink focus:outline-none focus:border-[#33A8DC] cursor-pointer disabled:cursor-default"
+            >
+              {['NGN', 'USD', 'GBP', 'EUR', 'GHS', 'CAD'].map(code => (
+                <option key={code} value={code}>{code}</option>
+              ))}
+            </select>
+          </label>
         </div>
-      </div>
+      )}
 
       {/* Database Fetch Warning Notice if any */}
       {fetchError && (
@@ -742,140 +771,20 @@ export default function TutorDirectory({
         </div>
       )}
 
-      {/* Control Strip: Search Bar, Filters & Sort */}
-      <div className="bg-white border border-black/5 rounded-[2rem] p-5 sm:p-6 mb-8 shadow-sm space-y-5">
-        
-        {/* Primary Delivery Mode Switcher (Home vs Online) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-concept-mist border border-black/5 rounded-2xl">
-          <ScrollSliderRow rowClassName="grid grid-cols-1 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto scrollbar-none">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/60 font-bold mr-1 hidden sm:inline">
-              Mode:
-            </span>
-            {[
-              { id: 'all', label: '🌐 All Tutors' },
-              { id: 'home', label: '🏡 Home Tutoring (In-Person)' },
-              { id: 'online', label: '💻 Online Classes (Global)' }
-            ].map(mode => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setSelectedMode(mode.id)}
-                className={`min-h-[44px] flex items-center justify-center sm:justify-start py-2 px-2.5 sm:px-3.5 rounded-xl font-heading font-bold text-xs uppercase tracking-wider whitespace-normal text-center sm:whitespace-nowrap sm:text-left transition-all cursor-pointer ${
-                  selectedMode === mode.id
-                    ? 'bg-concept-green text-white shadow-sm'
-                    : 'bg-white text-brand-charcoal hover:bg-concept-green/10 border border-black/10'
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </ScrollSliderRow>
-
-          {/* Quick Concierge Match Callout Button */}
-          {onRequestTutor && (
-            <button
-              type="button"
-              onClick={() => onRequestTutor()}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2 px-3.5 bg-concept-green hover:bg-concept-deep text-white rounded-full font-sans font-bold text-xs uppercase tracking-wider shadow-md shadow-concept-green/25 transition-all cursor-pointer shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Request a Tutor Match
-            </button>
-          )}
-        </div>
-
-        {/* Top Search & Toggle Row */}
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          
-          {/* Main Search Input */}
-          <div className="relative flex-1">
-            <Search className="w-4.5 h-4.5 text-concept-green/70 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by tutor name, subject (e.g. Mathematics, WAEC), or keyword..."
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl pl-11 pr-12 py-3 text-xs sm:text-sm text-brand-charcoal placeholder:text-brand-charcoal/40 focus:outline-none focus:border-concept-green transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-brand-charcoal/40 hover:text-brand-charcoal cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Sort By Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="font-mono text-2xs uppercase tracking-wider text-brand-charcoal/50 font-bold hidden md:inline">Sort:</span>
+      {/* Primary filter bar: Subject or Skill · Tutor Country ·
+          Curriculum / Exam · Class / Grade · Teaching Language ·
+          Search Tutors */}
+      <div className="bg-white border border-black/10 rounded-[1.75rem] p-4 sm:p-5 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto] gap-3 items-end">
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="find-tutors-subject" className="block font-sans text-[13px] font-semibold text-[#104760]">Subject or Skill</label>
             <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-3 text-xs font-sans text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
-            >
-              <option value="recommended">Recommended</option>
-              <option value="rate_asc">Rate: Low to High</option>
-              <option value="rate_desc">Rate: High to Low</option>
-              <option value="rating">Highest Rated</option>
-              <option value="experience">Most Experienced</option>
-            </select>
-
-            {/* Mobile filters drawer toggle */}
-            <button
-              type="button"
-              onClick={() => setShowFiltersMobile(!showFiltersMobile)}
-              className={`sm:hidden min-w-[48px] min-h-[48px] p-3 rounded-xl border flex items-center justify-center transition-colors ${
-                isFiltered || showFiltersMobile ? 'bg-concept-green text-white border-concept-green' : 'bg-concept-mist/70 border-black/10 text-brand-charcoal'
-              }`}
-              aria-label="Toggle filters"
-            >
-              <Filter className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Quick Stage / Level Category Pills */}
-        <ScrollSliderRow rowClassName="flex flex-wrap items-center gap-2 pb-1 pt-1 sm:flex-nowrap sm:overflow-x-auto scrollbar-none">
-          {[
-            { id: 'All', label: 'All Educators' },
-            { id: 'Primary', label: '🎒 Primary (Ages 6-11)' },
-            { id: 'WAEC_JAMB', label: '🎓 WAEC & JAMB Prep' },
-            { id: 'Phonics', label: '📖 Phonics & Early Reading' },
-            { id: 'STEM', label: '🔬 Sciences & STEM' },
-            { id: 'Commercial', label: '📈 Commercial & Arts' }
-          ].map(pill => (
-            <button
-              key={pill.id}
-              type="button"
-              onClick={() => setSelectedStage(pill.id)}
-              className={`min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-full font-heading font-bold text-[11px] uppercase tracking-wider whitespace-nowrap transition-all duration-200 cursor-pointer ${
-                selectedStage === pill.id
-                  ? 'bg-concept-green text-white shadow-sm'
-                  : 'bg-concept-mist hover:bg-concept-green/10 text-brand-charcoal/80 border border-black/5'
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </ScrollSliderRow>
-
-        {/* Filter Controls Row (Responsive Grid: 4 Pillars) */}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-black/5 ${showFiltersMobile ? 'block' : 'hidden sm:grid'}`}>
-          
-          {/* 1. Filter by Subject */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-concept-green" /> Subject Track
-            </label>
-            <select
+              id="find-tutors-subject"
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
+              className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
             >
-              <option value="All">All Specialized Subjects</option>
+              <option value="All">All Subjects &amp; Skills</option>
               {subjectOptionGroups.map(group => (
                 <optgroup key={group.label} label={group.label}>
                   {group.subjects.map(sub => (
@@ -889,259 +798,426 @@ export default function TutorDirectory({
             </select>
           </div>
 
-          {/* 1b. Filter by Exam Body — a separate axis from subjects:
-              the exam bodies the teacher declared preparation for in
-              their application (EXAM_BODIES, utils/teacherApplication).
-              This is where exam prep (WAEC, JAMB, IGCSE…) is filtered —
-              never as a subject. */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <GraduationCap className="w-3.5 h-3.5 text-concept-green" /> Exam Preparation
-            </label>
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="find-tutors-country" className="block font-sans text-[13px] font-semibold text-[#104760]">Tutor Country</label>
             <select
-              value={selectedExamBody}
-              onChange={(e) => setSelectedExamBody(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
+              id="find-tutors-country"
+              value={selectedCountry}
+              onChange={(e) => setSelectedCountry(e.target.value)}
+              className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
             >
-              <option value="All">All Exam Bodies</option>
-              {EXAM_BODIES.map(body => (
-                <option key={body} value={body}>{body}</option>
+              <option value="All">All Countries</option>
+              <optgroup label="Africa — all 54 countries">
+                {AFRICAN_COUNTRY_OPTIONS.map(country => (
+                  <option key={country} value={country}>{country}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Rest of the world">
+                {WORLD_COUNTRY_OPTIONS.map(country => (
+                  <option key={country} value={country}>{country}</option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="find-tutors-curriculum-exam" className="block font-sans text-[13px] font-semibold text-[#104760]">Curriculum / Exam</label>
+            <select
+              id="find-tutors-curriculum-exam"
+              value={selectedExamBody !== 'All' ? `exam:${selectedExamBody}` : (selectedCurriculum !== 'All' ? `curr:${selectedCurriculum}` : 'All')}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v.startsWith('exam:')) { setSelectedExamBody(v.slice(5)); setSelectedCurriculum('All'); }
+                else if (v.startsWith('curr:')) { setSelectedCurriculum(v.slice(5)); setSelectedExamBody('All'); }
+                else { setSelectedExamBody('All'); setSelectedCurriculum('All'); }
+              }}
+              className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
+            >
+              <option value="All">All Curricula &amp; Exams</option>
+              <optgroup label="Curricula">
+                {CURRICULA.filter(c => c !== 'Not sure').map(curr => (
+                  <option key={curr} value={`curr:${curr}`}>{curr}</option>
+                ))}
+              </optgroup>
+              {EXAM_OPTION_GROUPS.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.exams.map(exam => (
+                    <option key={exam} value={`exam:${exam}`}>{exam}</option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
 
-          {/* 2. Filter by Experience Level */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5 text-concept-green" /> Experience Tier
-            </label>
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="find-tutors-class" className="block font-sans text-[13px] font-semibold text-[#104760]">Class / Grade</label>
             <select
-              value={selectedExperience}
-              onChange={(e) => setSelectedExperience(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
+              id="find-tutors-class"
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
             >
-              <option value="All">All Experience Levels</option>
-              <option value="senior">Master / Senior (5+ Years / Grade A)</option>
-              <option value="intermediate">Senior Educator (3-5 Years / Grade B)</option>
-              <option value="foundation">Foundation Tutor (1-2 Years)</option>
+              {GRADE_LEVEL_OPTIONS.map(option => (
+                <option key={option.id} value={option.id}>
+                  {option.id === 'All' ? 'All Grades & Levels' : option.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* No parent-facing grade filter (Emmanuel, 9 Dec 2026):
-              the grading machinery is not parent content. Every tutor
-              listed already completed the full application, so there
-              is nothing to filter by — the selectedGrade plumbing
-              stays at its 'All' default and the derivation is
-              untouched for admin/teacher surfaces. */}
-
-          {/* 3. Filter by Hourly Rate Tier */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-concept-green" /> Hourly Rate Budget
-            </label>
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="find-tutors-language" className="block font-sans text-[13px] font-semibold text-[#104760]">Teaching Language</label>
             <select
-              value={effectiveRateTier}
-              onChange={(e) => setRateFilterTier(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
+              id="find-tutors-language"
+              value={selectedLanguage}
+              onChange={(e) => setSelectedLanguage(e.target.value)}
+              className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
             >
-              <option value="All">Any Hourly Rate</option>
-              {viewerInternational ? (
-                <>
-                  <option value="under_15">Under $15 / hr</option>
-                  <option value="15_30">$15 – $30 / hr</option>
-                  <option value="above_30">Above $30 / hr</option>
-                </>
-              ) : (
-                <>
-                  <option value="under_3500">Under ₦3,500 / hr</option>
-                  <option value="3500_5000">₦3,500 – ₦5,000 / hr</option>
-                  <option value="above_5000">₦5,000+ / hr (Master Tier)</option>
-                  <option value="custom">Custom Maximum Slider</option>
-                </>
-              )}
+              <option value="All">Any Language</option>
+              {languageOptions.map(lang => (
+                <option key={lang.name} value={lang.name}>
+                  {lang.countries ? `${lang.name} — ${lang.countries}` : lang.name}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* 4. Filter by City & Neighborhood Hub */}
-          <div className="space-y-1.5">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-concept-green" /> Location Hub
-            </label>
-            <select
-              value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
-            >
-              <option value="All">All Locations & Hubs</option>
-              <option value="Lagos_Island">Lagos: Island (Lekki / Ikoyi / Ajah)</option>
-              <option value="Lagos_Mainland">Lagos: Mainland (Ikeja / Gbagada / Yaba)</option>
-              <option value="Abuja">Abuja (Wuse / Maitama / Gwarinpa)</option>
-              <option value="PortHarcourt">Port Harcourt (GRA / Peter Odili)</option>
-              <option value="Online">Online Only (Worldwide)</option>
-            </select>
-          </div>
-
-          {/* 4b. Filter by Language (SabiTeach adoption, 9 Dec 2026):
-              options are the languages the currently listed teachers
-              actually declare — the filter renders only when at least
-              one listed teacher declares a language, so it can never
-              be an empty control. */}
-          {languageOptions.length > 0 && (
-            <div className="space-y-1.5">
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5">
-                <Languages className="w-3.5 h-3.5 text-concept-green" /> Language
-              </label>
-              <select
-                value={selectedLanguage}
-                onChange={(e) => setSelectedLanguage(e.target.value)}
-                className="w-full min-h-[48px] bg-concept-mist/70 border-black/10 rounded-xl px-3 py-2.5 text-xs text-brand-charcoal focus:outline-none focus:border-concept-green cursor-pointer"
-              >
-                <option value="All">All Languages</option>
-                {languageOptions.map(lang => (
-                  <option key={lang} value={lang}>{lang}</option>
-                ))}
-              </select>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              handleRefresh();
+              const el = document.getElementById('find-tutors-results');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="min-h-[52px] w-full lg:w-auto px-6 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans font-bold text-sm shadow-md transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+          >
+            <Search className="w-4 h-4" /> Search Tutors
+          </button>
         </div>
+      </div>
 
-        {/* Availability facets (Phase 6): evenings / weekends, read from
-            each tutor's own published weekly schedule — the grid they
-            set in onboarding and their dashboard. A tutor who has not
-            published times for a facet never appears under it. */}
-        <div className={`pt-2 border-t border-black/5 ${showFiltersMobile ? 'block' : 'hidden sm:block'}`}>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-brand-charcoal/70 font-bold flex items-center gap-1.5 shrink-0">
-              <Calendar className="w-3.5 h-3.5 text-concept-green" /> Availability
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {AVAILABILITY_FACETS.map(facet => {
-                const active = selectedAvailability.includes(facet.id);
-                return (
-                  <button
-                    key={facet.id}
-                    type="button"
-                    onClick={() => toggleAvailabilityFacet(facet.id)}
-                    aria-pressed={active}
-                    className={`min-h-[44px] py-2 px-4 rounded-xl font-heading font-bold text-xs uppercase tracking-wider transition-all cursor-pointer ${
-                      active
-                        ? 'bg-concept-green text-white shadow-sm'
-                        : 'bg-concept-mist text-brand-charcoal hover:bg-concept-green/10 border border-black/5'
-                    }`}
-                  >
-                    {facet.id === 'evenings' ? '🌙' : '📅'} {facet.label} <span className="normal-case font-sans font-medium opacity-80">({facet.detail})</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <p className="font-sans text-[11px] text-brand-charcoal/55 mt-2 leading-relaxed">
-            Availability filters only show tutors who published these times in their weekly schedule — a tutor who has not published a schedule is never listed as available.
-          </p>
-        </div>
-
-        {/* Custom Rate Slider Drawer when "custom" is picked */}
-        {effectiveRateTier === 'custom' && (
-          <div className="p-4 bg-concept-mist border border-black/5 rounded-2xl animate-fade-in flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="w-full sm:w-2/3 space-y-1">
-              <div className="flex justify-between text-xs font-sans">
-                <span className="text-brand-charcoal/70">Max Budget Limit:</span>
-                <span className="font-heading font-extrabold text-concept-ink">
-                  {safeFormatCurrency(safeConvertMinor(maxHourlyRate * 100, selectedCurrency))} / hour
-                </span>
-              </div>
-              <input
-                type="range"
-                min="2000"
-                max="15000"
-                step="500"
-                value={maxHourlyRate}
-                onChange={(e) => setMaxHourlyRate(parseInt(e.target.value, 10))}
-                className="w-full accent-concept-green cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] font-mono text-brand-charcoal/40">
-                <span>₦2,000/hr</span>
-                <span>₦8,500/hr</span>
-                <span>₦15,000/hr</span>
-              </div>
-            </div>
-            <span className="text-2xs font-sans text-brand-charcoal/60 sm:text-right max-w-xs">
-              Filtering educators matching up to {safeFormatCurrency(safeConvertMinor(maxHourlyRate * 100, selectedCurrency))} per hour.
-            </span>
-          </div>
-        )}
-
-        {/* Active Filter Chips Bar & Results Count */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-black/5 text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-sans text-xs text-brand-charcoal/60">
-              {serverPaginated ? (
-                <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> of <b className="text-concept-ink font-bold">{directoryTotal}</b> available {directoryTotal === 1 ? 'tutor' : 'tutors'}</>
-              ) : (
-                <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}</>
-              )}
-            </span>
-
-            {isFiltered && (
-              <>
-                <span className="text-brand-charcoal/30">·</span>
-                {selectedMode !== 'all' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
-                    Mode: {selectedMode === 'home' ? 'Home Tutoring' : 'Online Classes'}
-                    <button type="button" onClick={() => setSelectedMode('all')} className="hover:text-concept-green cursor-pointer">×</button>
-                  </span>
-                )}
-                {selectedCity !== 'All' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
-                    Hub: {selectedCity.replace('_', ' ')}
-                    <button type="button" onClick={() => setSelectedCity('All')} className="hover:text-concept-green cursor-pointer">×</button>
-                  </span>
-                )}
-                {selectedStage !== 'All' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
-                    Stage: {selectedStage.replace('_', ' & ')}
-                    <button type="button" onClick={() => setSelectedStage('All')} className="hover:text-concept-green cursor-pointer">×</button>
-                  </span>
-                )}
-                {selectedSubject !== 'All' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    Subject: {selectedSubject}
-                    <button type="button" onClick={() => setSelectedSubject('All')} className="hover:text-concept-green cursor-pointer">×</button>
-                  </span>
-                )}
-                {selectedExperience !== 'All' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    Exp: {selectedExperience}
-                    <button type="button" onClick={() => setSelectedExperience('All')} className="hover:text-concept-green">×</button>
-                  </span>
-                )}
-                {effectiveRateTier !== 'All' && (
-                  <span className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    Rate: {effectiveRateTier.replace('_', ' ')}
-                    <button type="button" onClick={() => setRateFilterTier('All')} className="hover:text-concept-green">×</button>
-                  </span>
-                )}
-                {selectedAvailability.map(facetId => (
-                  <span key={facetId} className="bg-concept-green/10 text-concept-deep text-[11px] font-medium px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                    Available: {facetId === 'evenings' ? 'Evenings' : 'Weekends'}
-                    <button type="button" onClick={() => toggleAvailabilityFacet(facetId)} className="hover:text-concept-green">×</button>
-                  </span>
-                ))}
-              </>
-            )}
-          </div>
-
-          {isFiltered && (
+      {/* Second row: search by name · Price · More filters · AI
+          Tutor Matchmaker · Reset Filters (n) · Sort by */}
+      <div className="flex flex-wrap items-center gap-3 mt-4">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-brand-charcoal/40 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name or keyword"
+            aria-label="Search by name or keyword"
+            className="w-full min-h-[52px] rounded-full border border-black/15 bg-white pl-11 pr-12 py-3 font-sans text-sm text-brand-charcoal placeholder:text-brand-charcoal/45 focus:outline-none focus:border-[#33A8DC]"
+          />
+          {searchQuery && (
             <button
               type="button"
-              onClick={handleResetFilters}
-              className="text-xs text-concept-green hover:underline font-bold flex items-center gap-1 cursor-pointer min-h-[44px] px-2 -my-2"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-brand-charcoal/40 hover:text-brand-charcoal cursor-pointer"
+              aria-label="Clear search"
             >
-              <RotateCcw className="w-3 h-3" /> Reset Filters
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
+        <select
+          value={effectiveRateTier}
+          onChange={(e) => setRateFilterTier(e.target.value)}
+          aria-label="Price"
+          className="min-h-[52px] rounded-full border border-black/15 bg-white px-4 py-3 font-sans text-sm font-semibold text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
+        >
+          <option value="All">{viewerInternational ? 'Price: Any ($5 – $150)' : 'Price: Any'}</option>
+          {viewerInternational ? (
+            <>
+              <option value="under_15">Price: Under $15 / hr</option>
+              <option value="15_30">Price: $15 – $30 / hr</option>
+              <option value="above_30">Price: Above $30 / hr</option>
+            </>
+          ) : (
+            <>
+              <option value="under_3500">Price: Under ₦3,500 / hr</option>
+              <option value="3500_5000">Price: ₦3,500 – ₦5,000 / hr</option>
+              <option value="above_5000">Price: ₦5,000+ / hr</option>
+              <option value="custom">Price: Custom maximum</option>
+            </>
+          )}
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setShowMoreFilters(v => !v)}
+          aria-expanded={showMoreFilters}
+          className={`min-h-[52px] px-4 rounded-full border font-sans text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+            showMoreFilters
+              ? 'bg-[#104760] text-white border-[#104760]'
+              : 'bg-white text-brand-charcoal border-black/15 hover:border-[#33A8DC]'
+          }`}
+        >
+          <Filter className="w-4 h-4" /> More filters
+        </button>
+
+        {onRequestTutor && (
+          <button
+            type="button"
+            onClick={() => onRequestTutor(selectedSubject !== 'All' && selectedSubject !== 'Others' ? selectedSubject : undefined)}
+            className="min-h-[52px] px-4 rounded-full border border-[#33A8DC]/60 bg-[#EAF6FC] hover:bg-[#33A8DC]/20 text-[#104760] font-sans text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Sparkles className="w-4 h-4 text-[#104760]" /> AI Tutor Matchmaker
+          </button>
+        )}
+
+        {isFiltered && (
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="min-h-[52px] px-2 font-sans text-sm font-bold text-[#104760] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Filters ({activeFilterCount})
+          </button>
+        )}
+
+        <label className="flex items-center gap-2 ml-auto">
+          <span className="font-sans text-sm text-brand-charcoal/70">Sort by:</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort by"
+            className="min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm font-semibold text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
+          >
+            <option value="recommended">Our top picks</option>
+            <option value="rate_asc">Rate: Low to High</option>
+            <option value="rate_desc">Rate: High to Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="experience">Most Experienced</option>
+          </select>
+        </label>
+      </div>
+
+      {/* More filters: delivery mode, stage, experience, location
+          hub, availability, special needs support, view + refresh */}
+      {showMoreFilters && (
+        <div className="bg-white border border-black/10 rounded-[1.75rem] p-4 sm:p-5 shadow-sm mt-4 space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-sans text-[13px] font-semibold text-[#104760] mr-1">Mode:</span>
+            {[
+              { id: 'all', label: 'All Tutors' },
+              { id: 'home', label: 'Home Tutoring (In-Person)' },
+              { id: 'online', label: 'Online Classes (Global)' },
+            ].map(mode => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setSelectedMode(mode.id)}
+                aria-pressed={selectedMode === mode.id}
+                className={`min-h-[48px] px-4 rounded-full font-sans font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors ${
+                  selectedMode === mode.id
+                    ? 'bg-[#104760] text-white'
+                    : 'bg-concept-mist text-brand-charcoal border border-black/10 hover:border-[#33A8DC]'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSpecialNeedsOnly(v => !v)}
+              aria-pressed={specialNeedsOnly}
+              className={`min-h-[48px] px-4 rounded-full font-sans font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors ${
+                specialNeedsOnly
+                  ? 'bg-[#104760] text-white'
+                  : 'bg-[#EAF6FC] text-[#104760] border border-[#33A8DC]/60 hover:bg-[#33A8DC]/20'
+              }`}
+            >
+              Special needs support
+            </button>
+          </div>
+
+          <ScrollSliderRow rowClassName="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:overflow-x-auto scrollbar-none">
+            {[
+              { id: 'All', label: 'All Educators' },
+              { id: 'Primary', label: 'Primary (Ages 6-11)' },
+              { id: 'WAEC_JAMB', label: 'WAEC & JAMB Prep' },
+              { id: 'Phonics', label: 'Phonics & Early Reading' },
+              { id: 'STEM', label: 'Sciences & STEM' },
+              { id: 'Commercial', label: 'Commercial & Arts' },
+            ].map(pill => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setSelectedStage(pill.id)}
+                aria-pressed={selectedStage === pill.id}
+                className={`min-h-[48px] inline-flex items-center px-4 rounded-full font-sans font-bold text-[11px] uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors ${
+                  selectedStage === pill.id
+                    ? 'bg-[#104760] text-white'
+                    : 'bg-concept-mist text-brand-charcoal/80 border border-black/5 hover:border-[#33A8DC]'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </ScrollSliderRow>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="find-tutors-experience" className="block font-sans text-[13px] font-semibold text-[#104760]">Experience Tier</label>
+              <select
+                id="find-tutors-experience"
+                value={selectedExperience}
+                onChange={(e) => setSelectedExperience(e.target.value)}
+                className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
+              >
+                <option value="All">All Experience Levels</option>
+                <option value="senior">Master / Senior (5+ Years)</option>
+                <option value="intermediate">Senior Educator (3-5 Years)</option>
+                <option value="foundation">Foundation Tutor (1-2 Years)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="find-tutors-hub" className="block font-sans text-[13px] font-semibold text-[#104760]">Location Hub</label>
+              <select
+                id="find-tutors-hub"
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
+                className="w-full min-h-[52px] rounded-xl border border-black/15 bg-white px-3 py-3 font-sans text-sm text-brand-charcoal focus:outline-none focus:border-[#33A8DC] cursor-pointer"
+              >
+                <option value="All">All Locations &amp; Hubs</option>
+                <option value="Lagos_Island">Lagos: Island (Lekki / Ikoyi / Ajah)</option>
+                <option value="Lagos_Mainland">Lagos: Mainland (Ikeja / Gbagada / Yaba)</option>
+                <option value="Abuja">Abuja (Wuse / Maitama / Gwarinpa)</option>
+                <option value="PortHarcourt">Port Harcourt (GRA / Peter Odili)</option>
+                <option value="Online">Online Only (Worldwide)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <span className="block font-sans text-[13px] font-semibold text-[#104760]">Availability</span>
+              <div className="flex flex-wrap gap-2">
+                {AVAILABILITY_FACETS.map(facet => {
+                  const active = selectedAvailability.includes(facet.id);
+                  return (
+                    <button
+                      key={facet.id}
+                      type="button"
+                      onClick={() => toggleAvailabilityFacet(facet.id)}
+                      aria-pressed={active}
+                      className={`min-h-[52px] px-4 rounded-xl font-sans font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#104760] text-white'
+                          : 'bg-concept-mist text-brand-charcoal border border-black/5 hover:border-[#33A8DC]'
+                      }`}
+                    >
+                      {facet.label} <span className="normal-case font-medium opacity-80">({facet.detail})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <p className="font-sans text-[11px] text-brand-charcoal/55 leading-relaxed">
+            Availability and special needs support only show tutors whose own profile states them. A tutor who has not published a schedule is never listed as available.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-black/5">
+            <div className="flex items-center bg-white border border-black/10 rounded-full p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`min-w-[44px] min-h-[44px] p-2 rounded-full transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-[#104760] text-white' : 'text-brand-charcoal/60 hover:bg-concept-mist'}`}
+                title="Grid view"
+                aria-label="Grid view"
+              >
+                <LayoutGrid className="w-4 h-4 mx-auto" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`min-w-[44px] min-h-[44px] p-2 rounded-full transition-colors cursor-pointer ${viewMode === 'list' ? 'bg-[#104760] text-white' : 'text-brand-charcoal/60 hover:bg-concept-mist'}`}
+                title="List view"
+                aria-label="List view"
+              >
+                <List className="w-4 h-4 mx-auto" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={loading}
+              className="min-h-[48px] px-4 rounded-full bg-white border border-black/15 font-sans text-xs font-bold text-brand-charcoal inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className={`w-3.5 h-3.5 text-[#104760] ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+            {onRequestTutor && (
+              <button
+                type="button"
+                onClick={() => onRequestTutor()}
+                className="min-h-[48px] px-4 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Request a Tutor Match
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Custom rate slider when "custom" price is picked */}
+      {effectiveRateTier === 'custom' && (
+        <div className="mt-4 p-4 bg-concept-mist border border-black/5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="w-full sm:w-2/3 space-y-1">
+            <div className="flex justify-between text-xs font-sans">
+              <span className="text-brand-charcoal/70">Max Budget Limit:</span>
+              <span className="font-heading font-extrabold text-concept-ink">
+                {safeFormatCurrency(safeConvertMinor(maxHourlyRate * 100, selectedCurrency))} / hour
+              </span>
+            </div>
+            <input
+              type="range"
+              min="2000"
+              max="15000"
+              step="500"
+              value={maxHourlyRate}
+              onChange={(e) => setMaxHourlyRate(parseInt(e.target.value, 10))}
+              className="w-full accent-[#104760] cursor-pointer"
+              aria-label="Maximum hourly rate"
+            />
+            <div className="flex justify-between text-[10px] font-mono text-brand-charcoal/40">
+              <span>₦2,000/hr</span>
+              <span>₦8,500/hr</span>
+              <span>₦15,000/hr</span>
+            </div>
+          </div>
+          <span className="text-2xs font-sans text-brand-charcoal/60 sm:text-right max-w-xs">
+            Filtering educators matching up to {safeFormatCurrency(safeConvertMinor(maxHourlyRate * 100, selectedCurrency))} per hour.
+          </span>
+        </div>
+      )}
+
+      {/* Results count */}
+      <div id="find-tutors-results" className="flex flex-wrap items-center gap-2 mt-6 mb-6 scroll-mt-28">
+        <span className="font-sans text-sm text-brand-charcoal/70">
+          {serverPaginated ? (
+            <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> of <b className="text-concept-ink font-bold">{directoryTotal}</b> available {directoryTotal === 1 ? 'tutor' : 'tutors'}</>
+          ) : (
+            <>Showing <b className="text-concept-ink font-bold">{filteredAndSortedTutors.length}</b> available {filteredAndSortedTutors.length === 1 ? 'tutor' : 'tutors'}</>
+          )}
+        </span>
+        {selectedCountry !== 'All' && (
+          <span className="bg-[#EAF6FC] text-[#104760] text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+            {selectedCountry}
+            <button type="button" onClick={() => setSelectedCountry('All')} aria-label="Clear country filter" className="cursor-pointer min-w-[24px] min-h-[24px]">×</button>
+          </span>
+        )}
+        {selectedExamBody !== 'All' && (
+          <span className="bg-[#EAF6FC] text-[#104760] text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+            {selectedExamBody}
+            <button type="button" onClick={() => setSelectedExamBody('All')} aria-label="Clear exam filter" className="cursor-pointer min-w-[24px] min-h-[24px]">×</button>
+          </span>
+        )}
+        {selectedLanguage !== 'All' && (
+          <span className="bg-[#EAF6FC] text-[#104760] text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1">
+            {selectedLanguage}
+            <button type="button" onClick={() => setSelectedLanguage('All')} aria-label="Clear language filter" className="cursor-pointer min-w-[24px] min-h-[24px]">×</button>
+          </span>
+        )}
       </div>
 
       {/* Tutor Cards Display View */}

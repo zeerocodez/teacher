@@ -2346,7 +2346,7 @@ app.get('/api/teachers', async (req, res) => {
   // server-only filter such as q/experience/grade/stage/rateMin/sort/
   // level/class); subject/city/mode on their own keep the legacy
   // behaviour below.
-  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level', 'class', 'rateCurrency', 'examBody', 'photoOnly']
+  const wantsDirectoryPage = ['page', 'pageSize', 'experience', 'q', 'grade', 'stage', 'rateMin', 'sort', 'availability', 'level', 'class', 'rateCurrency', 'examBody', 'photoOnly', 'country', 'curriculum', 'specialNeeds', 'language']
     .some(k => req.query[k] !== undefined);
   if (wantsDirectoryPage) {
     const { page, pageSize } = parseDirectoryPagination(req.query);

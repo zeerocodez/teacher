@@ -76,5 +76,9 @@ test('the audited filter/action rows render through ScrollSliderRow too', () => 
   const market = readSrc('src/components/Marketplace.jsx');
   assert.equal((market.match(/<ScrollSliderRow/g) || []).length, 2, 'subject + curriculum filter rows');
   const dir = readSrc('src/components/TutorDirectory.jsx');
-  assert.equal((dir.match(/<ScrollSliderRow/g) || []).length, 2, 'delivery-mode switcher + stage pills');
+  // RE-PINNED 30 Dec 2026 (Modesayo Find Tutors DNG bar): the
+  // delivery-mode switcher moved into More filters as a wrapping row
+  // (every button visible, nothing hidden off-screen); the stage
+  // pills remain the directory's one slider row.
+  assert.equal((dir.match(/<ScrollSliderRow/g) || []).length, 1, 'stage pills slider row');
 });
