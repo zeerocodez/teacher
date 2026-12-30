@@ -82,9 +82,15 @@ test('premium polish: hero photo is eager + preloaded; everything else lazy', ()
   for (const base of ['concept-beyond-classroom', 'diaspora-online-lesson']) {
     assert.ok(appJsx.includes(`base="${base}"`), `${base} missing from App.jsx`);
   }
-  assert.ok(grid.includes('base="concierge-high-five"'), 'concierge photo missing from the grid');
+  // The "Not sure who to pick?" concierge card (and its photo) was
+  // removed 30 Dec 2026; the Find Tutors page does that job. The
+  // View All Tutors button and the subject-request line stay.
+  assert.ok(!grid.includes('base="concierge-high-five"'), 'concierge card photo must stay removed from the grid');
+  assert.ok(!grid.includes('>Not sure who to pick?</h3>'), 'concierge card heading must stay removed');
+  assert.ok(grid.includes('View All Tutors'), 'View All Tutors button must stay');
+  assert.ok(grid.includes("Don't see your subject?"), 'subject-request line must stay');
   const altCount = (appJsx.match(/alt="/g) || []).length + (grid.match(/alt="/g) || []).length;
-  assert.ok(altCount >= 4, `expected alt text on all four placed photos, found ${altCount}`);
+  assert.ok(altCount >= 3, `expected alt text on all placed photos, found ${altCount}`);
 });
 
 test('premium polish: reveal-on-scroll is once-only and reduced-motion safe', () => {

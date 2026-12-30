@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Search, ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
+import { Search, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { TeacherCard } from './TutorDirectory';
-import HomePhoto from './HomePhoto';
 
 import { formatIndicativeEquivalent } from '../utils/fxEquivalents';
 import { useFxRates } from '../utils/useFxRates';
@@ -483,7 +482,7 @@ export default function HomeTutorGrid({
             : 'Rates are charged in ₦. Where a £ / $ figure appears beside a rate, it is an approximate equivalent, for guidance only.'}
         </p>
 
-        {/* Full directory + concierge paths */}
+        {/* Full directory path (the "Not sure who to pick?" card was removed 30 Dec 2026; Find Tutors does that job) */}
         <div className="mt-12 flex flex-col items-center gap-8">
           {!loading && hasMore && (
             <button
@@ -507,33 +506,6 @@ export default function HomeTutorGrid({
             </button>
           )}
 
-          <div className="bg-white border border-brand-moss/10 rounded-[2rem] p-6 sm:p-8 max-w-2xl w-full shadow-sm flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-            {/* Licensed scene (CREDITS.md): the moment the card is
-                about — a lesson landing well. Atmosphere only; the
-                advisors' promise in the text is the platform's own. */}
-            <HomePhoto
-              base="concierge-high-five"
-              widths={[480, 800]}
-              sizes="(max-width: 640px) 100vw, 224px"
-              alt="A young pupil high-fiving his tutor over an open workbook"
-              className="relative block w-full sm:w-56 shrink-0 overflow-hidden rounded-[1.5rem] aspect-[4/3]"
-              imgClassName="absolute inset-0 h-full w-full object-cover"
-            />
-            <div>
-              <h3 className="font-heading font-bold text-lg text-kid-ink mb-2">Not sure who to pick?</h3>
-              <p className="font-sans text-sm text-brand-charcoal/70 leading-relaxed mb-5">
-                Tell us what your child needs — subject, level, home or online — and our education advisors will review your request and contact you with matches.
-              </p>
-              <button
-                type="button"
-                onClick={() => onRequestTutor && onRequestTutor()}
-                className="btn-magnetic min-h-[52px] font-sans font-bold text-xs uppercase tracking-wider bg-kid-violet text-white hover:bg-kid-violet-deep px-8 py-4 rounded-full inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-lg shadow-kid-violet/25"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Request a Tutor</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* One request line (homepage prune, 4 Dec 2026): the
