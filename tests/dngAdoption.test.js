@@ -14,13 +14,13 @@ test('DNG adoption: language pill native+gloss+region, persisted, localized aria
 });
 
 test('DNG adoption: exam regions use real boards, EduVistar palette only', () => {
-  for (const s of ['Nigeria & West Africa', 'International Boards', 'University & English Tests',
-    "'WAEC', 'NECO', 'JAMB', 'BECE', 'NABTEB', 'Common Entrance'", '#33A8DC', '#104760', 'Find exam tutors']) {
+  // Board-by-board section removed 30 Dec 2026; 54-countries section
+  // keeps real boards in EduVistar sky/deep blue, no purple.
+  for (const s of ['West Africa', 'International Boards', 'WAEC WASSCE', '#33A8DC', '#104760', 'Find verified exam tutors']) {
     assert.ok(app.includes(s), s);
   }
-  // No DNG purple/yellow introduced in the new section
-  const section = app.slice(app.indexOf('EXAM_REGIONS ='), app.indexOf('function LanguageSwitcher'));
-  assert.ok(!/#7c3aed|#9333ea|purple|yellow/i.test(section));
+  assert.ok(!app.includes('Prepare for examinations, board by board'));
+  assert.ok(!/#7c3aed|#6d28d9|#9333ea/i.test(app));
 });
 
 test('DNG adoption: sticky header', () => {

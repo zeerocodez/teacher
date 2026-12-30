@@ -94,7 +94,7 @@ test('design replacement: browse grids are catalogue-driven and lead with the yo
   }
   // Every card opens the directory on its seed.
   assert.ok(appJsx.includes('handleBrowseDirectory({ subject })'), 'subject cards must seed the directory by subject');
-  assert.ok(appJsx.includes('handleBrowseDirectory({ examBody: body })'), 'exam cards must seed the directory by exam body');
+  assert.ok(appJsx.includes('handleBrowseDirectory({ examBody })'), 'exam cards must seed the directory by exam body'); // board-by-board removed 30 Dec; 54-countries cards seed
 });
 
 test('design replacement: exam-prep pathway card states only the real model', () => {

@@ -115,14 +115,6 @@ const initialLang = () => {
   return 'en';
 };
 
-// Exam boards grouped by region (DNG pattern), built ONLY from the
-// real EXAM_BODIES teachers declare — no invented boards or coverage.
-const EXAM_REGIONS = [
-  { title: 'Nigeria & West Africa', bodies: ['WAEC', 'NECO', 'JAMB', 'BECE', 'NABTEB', 'Common Entrance'] },
-  { title: 'International Boards', bodies: ['IGCSE', 'IB', 'Cambridge Checkpoint', '11+'] },
-  { title: 'University & English Tests', bodies: ['SAT', 'IELTS', 'TOEFL'] },
-];
-
 function LanguageSwitcher({ lang, onChange, open, setOpen, onOpen, iconOnly = false }) {
   const current = LANGUAGE_OPTIONS.find(o => o.code === lang) || LANGUAGE_OPTIONS[0];
   return (
@@ -2619,35 +2611,6 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="mt-14">
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-              <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-[#104760] font-bold mb-2">Exam preparation</p>
-                <h3 className="font-heading font-bold text-2xl sm:text-3xl text-kid-ink tracking-tight">Prepare for examinations, board by board</h3>
-                <p className="font-sans text-sm text-brand-charcoal/65 mt-2 max-w-xl">Choose your exact exam board — tutors declare the boards they prepare students for.</p>
-              </div>
-              <button type="button" onClick={handleOpenExamPrep} className="min-h-[48px] shrink-0 rounded-full bg-[#104760] hover:bg-[#0B3141] text-white font-sans text-sm font-bold px-6 py-3 inline-flex items-center gap-2 cursor-pointer transition-colors">
-                Find exam tutors <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {EXAM_REGIONS.map((region) => (
-                <div key={region.title} className="bg-white border border-black/10 rounded-3xl p-6 shadow-sm flex flex-col">
-                  <h4 className="font-heading font-bold text-lg text-[#104760] tracking-tight">{region.title}</h4>
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    {region.bodies.map((body) => (
-                      <button key={body} type="button" onClick={() => handleBrowseDirectory({ examBody: body })} className="min-h-[44px] rounded-full border border-[#33A8DC]/50 bg-[#EAF6FC] hover:bg-[#33A8DC] hover:text-[#0B3141] text-[#104760] font-sans text-[13px] font-semibold px-4 py-2 cursor-pointer transition-colors">
-                        {body}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" onClick={() => handleBrowseDirectory({ examBody: region.bodies[0] })} className="mt-auto pt-6 text-left font-sans text-sm font-bold text-[#104760] hover:text-[#0B3141] inline-flex items-center gap-1.5 cursor-pointer min-h-[44px]">
-                    Find exam tutors <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -2675,7 +2638,7 @@ export default function App() {
       <section className="py-16 sm:py-20 px-6 md:px-16 lg:px-24 bg-kid-cream border-b border-black/5">
         <div className="max-w-6xl mx-auto">
           {/* Modesayo exact examinations layout (29 Dec 2026):
-              left heading/subtitle, right purple Explore pill to
+              left heading/subtitle, right EduVistar-blue Explore pill to
               /exam-prep, five region cards in a row, exact
               wording/boards/CTAs as supplied. Photo preserved. */}
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
@@ -2690,7 +2653,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenExamPrep}
-              className="shrink-0 self-start lg:mt-2 min-h-[52px] max-w-full rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-sans text-sm font-bold px-6 py-3.5 leading-snug text-center cursor-pointer transition-colors shadow-lg shadow-[#7C3AED]/25"
+              className="shrink-0 self-start lg:mt-2 min-h-[52px] max-w-full rounded-full bg-[#33A8DC] hover:bg-[#104760] text-black hover:text-white font-sans text-sm font-bold px-6 py-3.5 leading-snug text-center cursor-pointer transition-colors shadow-lg shadow-[#33A8DC]/30"
             >
               Explore Examination Systems Across All 54 African Countries
             </button>
@@ -2704,12 +2667,12 @@ export default function App() {
               { region: 'International Boards', boards: 'Cambridge IGCSE · Cambridge A Level · Pearson Edexcel · IB', examBody: 'IGCSE' },
             ].map(({ region, boards, examBody }) => (
               <div key={region} className="rounded-3xl bg-white border border-black/10 shadow-sm p-5 flex flex-col">
-                <h3 className="font-heading font-bold text-base text-kid-ink tracking-tight">{region}</h3>
+                <h3 className="font-heading font-bold text-base text-[#104760] tracking-tight">{region}</h3>
                 <p className="font-sans text-[13px] text-brand-charcoal/70 mt-3 leading-relaxed">{boards}</p>
                 <button
                   type="button"
                   onClick={() => handleBrowseDirectory({ examBody })}
-                  className="mt-auto pt-5 text-left font-sans text-[13px] font-bold text-[#7C3AED] hover:text-[#6D28D9] inline-flex items-center gap-1.5 cursor-pointer min-h-[44px]"
+                  className="mt-auto pt-5 text-left font-sans text-[13px] font-bold text-[#104760] hover:text-[#33A8DC] inline-flex items-center gap-1.5 cursor-pointer min-h-[44px]"
                 >
                   Find verified exam tutors →
                 </button>

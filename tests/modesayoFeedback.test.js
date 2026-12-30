@@ -69,10 +69,14 @@ test('homepage examinations section is Modesayo exact wording, photo preserved',
   ]) assert.ok(app.includes(s), `missing exact examinations copy: ${s}`);
   assert.doesNotMatch(app, /54 African countries\. Every region, every board\./);
   assert.match(app, /base="exam-prep-study"/);
-  // Screenshot layout: left heading, right purple Explore pill to
-  // /exam-prep, five region cards in a row.
+  // Screenshot layout: left heading, right EduVistar-blue Explore pill
+  // to /exam-prep, five region cards in a row. Board-by-board section
+  // removed completely (30 Dec 2026); no purple in examinations.
+  assert.doesNotMatch(app, /Prepare for examinations, board by board/);
+  assert.doesNotMatch(app, /EXAM_REGIONS/);
+  assert.doesNotMatch(app, /#7C3AED|#6D28D9/i);
   assert.match(app, /lg:flex-row lg:items-start lg:justify-between/);
-  assert.match(app, /bg-\[#7C3AED\][\s\S]{0,400}Explore Examination Systems Across All 54 African Countries/);
+  assert.match(app, /bg-\[#33A8DC\][\s\S]{0,400}Explore Examination Systems Across All 54 African Countries/);
   assert.match(app, /onClick=\{handleOpenExamPrep\}[\s\S]{0,400}Explore Examination Systems/);
   assert.match(app, /lg:grid-cols-5/);
   // /exam-prep directory: tabs, search, cards, named boards.
