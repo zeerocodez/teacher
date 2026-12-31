@@ -352,7 +352,7 @@ test('F-07: quiz endpoint rejects index answers, grades the question bank, badge
 // ---------- F-08: upload document protection ----------
 const PDF_B64 = Buffer.from('%PDF-1.4 launch-blockers test document').toString('base64');
 
-test('F-08: document uploads need owner/Admin auth; public uploads stay public', async () => {
+test('F-08: uploads are private by default; session token never works in a URL', async () => {
   const teacherTok = tokenFor(TEACHER, 'Teacher');
   const up = await api('POST', '/api/upload', { token: teacherTok, body: { fileData: PDF_B64, fileName: 'my-cv.pdf', fileType: 'application/pdf', purpose: 'document' } });
   assert.equal(up.status, 200);
@@ -365,12 +365,18 @@ test('F-08: document uploads need owner/Admin auth; public uploads stay public',
   const owner = await api('GET', up.json.url, { token: teacherTok, raw: true });
   assert.equal(owner.status, 200);
   const adminViaQuery = await api('GET', `${up.json.url}?token=${tokenFor(ADMIN, 'Admin')}`, { raw: true });
-  assert.equal(adminViaQuery.status, 200, 'admin dashboard ?token= navigation must work');
+  assert.equal(adminViaQuery.status, 401, 'the 7-day session token must not work in a document URL');
+  const mint = await api('POST', '/api/uploads/access', { token: tokenFor(ADMIN, 'Admin'), body: { url: up.json.url } });
+  assert.equal(mint.status, 200, JSON.stringify(mint.json));
+  const adminViaAccess = await api('GET', mint.json.url, { raw: true });
+  assert.equal(adminViaAccess.status, 200, 'short-lived file-bound access link works for admin navigation');
 
   const pub = await api('POST', '/api/upload', { token: teacherTok, body: { fileData: PDF_B64, fileName: 'worksheet.pdf', fileType: 'application/pdf' } });
   assert.equal(pub.status, 200);
   const pubGet = await api('GET', pub.json.url, { raw: true });
-  assert.equal(pubGet.status, 200, 'non-document uploads stay public');
+  assert.equal(pubGet.status, 401, 'a worksheet upload without a public purpose is private by default');
+  const pubOwner = await api('GET', pub.json.url, { token: teacherTok, raw: true });
+  assert.equal(pubOwner.status, 200, 'the owner can still fetch it');
 });
 
 test('F-08: legacy document files referenced by vetting fields are protected too', async () => {

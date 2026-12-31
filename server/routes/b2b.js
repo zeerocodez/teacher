@@ -1,14 +1,10 @@
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { makeRateLimiter, cleanString } from '../lib/httpGuards.js';
 import { db } from '../db.js';
 import { apiKeyMatches, isApprovedTeacherRecord } from '../lib/security.js';
 import { isRegistrationComplete } from '../../src/utils/teacherApplication.js';
 
-const b2bRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 60,
-  message: { error: "Too many B2B requests, please try again later." },
-  standardHeaders: true, legacyHeaders: false,
-});
+const b2bRateLimiter = makeRateLimiter({ max: 60, message: 'Too many B2B requests, please try again later.' });
 
 const router = express.Router();
 
@@ -19,8 +15,8 @@ function authenticateB2BSchool(req, res, next) {
     return res.status(401).json({ error: "B2B API authentication key is required in 'x-b2b-api-key' header." });
   }
 
-  // Keys are stored as sha256 hashes (legacy plaintext rows still match via
-  // a timing-safe hash comparison — rotate them to hashed storage).
+  // Keys are stored as sha256 hashes only; legacy plaintext rows must
+  // be rotated and no longer authenticate.
   const school = db.find('b2b_schools').find(sch => apiKeyMatches(apiKey, sch.apiKey));
   if (!school) {
     return res.status(403).json({ error: "Invalid B2B school API key." });
@@ -90,6 +86,11 @@ router.post('/register-bulk-students', b2bRateLimiter, authenticateB2BSchool, as
     if (s.subjects !== undefined && !Array.isArray(s.subjects)) {
       return res.status(400).json({ error: "Student subjects must be an array." });
     }
+    // Date of birth is safeguarding data: never fabricate one.
+    if (typeof s.dob !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.dob)
+      || Number.isNaN(Date.parse(s.dob)) || Date.parse(s.dob) > Date.now()) {
+      return res.status(400).json({ error: "Every student must have a valid date of birth (YYYY-MM-DD)." });
+    }
   }
   // School records are created with `id` (older code read `.uid` and stored
   // undefined). Resolve the stable school id either way.
@@ -99,8 +100,8 @@ router.post('/register-bulk-students', b2bRateLimiter, authenticateB2BSchool, as
     const studentRecord = await db.insert('students', {
       parentUid: schoolId,
       schoolId,
-      name: s.name.trim().slice(0, 120),
-      dob: typeof s.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.dob) ? s.dob : "2013-01-01",
+      name: cleanString(s.name, 120),
+      dob: s.dob,
       subjects: (s.subjects || []).filter(x => typeof x === 'string').slice(0, 20).map(x => x.slice(0, 80)),
       xp: 0,
       badges: ["B2B Enrolled"],
@@ -140,7 +141,13 @@ router.get('/compliance', b2bRateLimiter, authenticateB2BSchool, (req, res) => {
       costNgnMinor: s.cost,
       status: s.status,
       slot: s.slot,
-      clockedSeconds: s.clockLog ? s.clockLog.length * 60 : 3600 // mock durations
+      clockedSeconds: (() => {
+        const log = Array.isArray(s.clockLog) ? s.clockLog : [];
+        const ended = [...log].reverse().find(e => e && e.event === 'lesson_ended' && Number.isFinite(Number(e.elapsedMinutes)));
+        if (ended) return Math.round(Number(ended.elapsedMinutes) * 60);
+        const times = log.map(e => Date.parse(e?.timestamp || '')).filter(Number.isFinite);
+        return times.length >= 2 ? Math.round((Math.max(...times) - Math.min(...times)) / 1000) : null;
+      })()
     }))
   });
 });

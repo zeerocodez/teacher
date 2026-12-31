@@ -7,6 +7,7 @@ import { getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { db } from '../db.js';
 import { resolveUserRecord } from './userResolution.js';
+import { isAccountBlocked, ACCOUNT_NOT_ACTIVE_ERROR } from './httpGuards.js';
 
 // ── Capabilities (same account, both functions) ─────────────────────────────
 // A user record has ONE primary `role` ('Teacher' | 'Parent' | 'Student' |
@@ -59,13 +60,28 @@ export function createAuthenticateToken(jwtSecret) {
         // powers until token expiry. (A token whose record does not
         // resolve is the pre-registration completion token; it keeps
         // its payload, which never carries Admin.)
+        if (user.scope === 'register') {
+          return res.status(403).json({ error: "Please complete registration to continue." });
+        }
         const record = resolveUserRecord(db, { uid: user.uid, email: user.email });
         if (record) {
-          if (['suspended', 'disabled', 'banned', 'deleted'].includes(String(record.status || '').toLowerCase())) {
-            return res.status(403).json({ error: "This account is not active. Please contact EduVistar support." });
+          if (isAccountBlocked(record)) {
+            return res.status(403).json({ error: ACCOUNT_NOT_ACTIVE_ERROR });
           }
-          req.user = { uid: record.uid, role: record.role, roles: capabilitiesFor(record), email: record.email, displayName: record.displayName };
+          // Session revocation: password reset and suspension bump the
+          // record tokenVersion; tokens minted before the bump die here.
+          if (user.tv !== undefined && Number(user.tv) !== Number(record.tokenVersion || 0)) {
+            return res.status(403).json({ error: "Invalid or expired token." });
+          }
+          req.user = { uid: record.uid, role: record.role, roles: capabilitiesFor(record), email: record.email, displayName: record.displayName, status: record.status };
           return next();
+        }
+        // A token carrying a tokenVersion whose record no longer
+        // resolves belongs to a deleted account: reject it. Legacy
+        // tokens without tv keep payload access until their 7-day
+        // expiry, after which every live token carries tv.
+        if (user.tv !== undefined) {
+          return res.status(403).json({ error: "Invalid or expired token." });
         }
         // Normalise capabilities onto the payload: tokens signed before
         // capabilities existed carry only `role`, and capabilitiesFor
@@ -91,8 +107,11 @@ export function createAuthenticateToken(jwtSecret) {
           // children) to whoever registered that address first.
           const verifiedEmail = decodedToken.email_verified === true ? decodedToken.email : null;
           const user = resolveUserRecord(db, { uid: decodedToken.uid, email: verifiedEmail });
+          if (user && isAccountBlocked(user)) {
+            return res.status(403).json({ error: ACCOUNT_NOT_ACTIVE_ERROR });
+          }
           if (user) {
-            req.user = { uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email, displayName: user.displayName };
+            req.user = { uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email, displayName: user.displayName, status: user.status };
           } else {
             req.user = { uid: decodedToken.uid, role: 'Parent', email: verifiedEmail || undefined };
           }

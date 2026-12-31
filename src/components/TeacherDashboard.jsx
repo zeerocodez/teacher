@@ -329,7 +329,7 @@ export default function TeacherDashboard({
         alert(check.message);
         return;
       }
-      const url = await uploadFileHosted(edited, { type: 'image', onProgress: setAvatarUploadProgress });
+      const url = await uploadFileHosted(edited, { type: 'image', purpose: 'public-media', onProgress: setAvatarUploadProgress });
       setAvatar(url); // hosted URL only
       setPhotoStandardOk(true);
     } catch (err) {
@@ -352,7 +352,7 @@ export default function TeacherDashboard({
     }
     setVideoUploading(true);
     try {
-      const url = await uploadFileHosted(file, { type: 'video' });
+      const url = await uploadFileHosted(file, { type: 'video', purpose: 'public-media' });
       setVideoUrl(url); // hosted URL only — a blob: fallback can never be watched by parents/admin
       setVideoDurationOk(true);
     } catch (err) {

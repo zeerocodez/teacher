@@ -271,7 +271,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
       const check = checkPhotoDimensions(dims.width, dims.height);
       if (!check.ok) { alert(check.message); return; }
       setUploadingState({ type: 'image', progress: 10 });
-      const url = await uploadFileHosted(edited, { type: 'image', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
+      const url = await uploadFileHosted(edited, { type: 'image', purpose: 'public-media', onProgress: (pct) => setUploadingState({ type: 'image', progress: pct }) });
       setter(url); // hosted URL only — never blob:/data:
       setUploadingState({ type: null, progress: 0 });
     } catch (err) {
@@ -309,7 +309,7 @@ export default function TeacherOnboarding({ currentUser, onComplete, onBack }) {
     }
     setUploadingState({ type: 'video', progress: 10 });
     try {
-      const url = await uploadFileHosted(file, { type: 'video', onProgress: (pct) => setUploadingState({ type: 'video', progress: pct }) });
+      const url = await uploadFileHosted(file, { type: 'video', purpose: 'public-media', onProgress: (pct) => setUploadingState({ type: 'video', progress: pct }) });
       setIntroVideoUploadUrl(url); // hosted URL only — never blob:/data:
       setIntroVideoUploadDurationSeconds(Math.round(seconds * 10) / 10);
       setError('');

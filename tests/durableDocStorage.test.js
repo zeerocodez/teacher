@@ -200,7 +200,9 @@ test('blob mode: non-document uploads are durable in Blob, served via /uploads (
   const name = r.json.url.split('/').pop();
   // Stored in Blob (not the per-instance local dir) and still serves.
   assert.equal(fs.existsSync(path.join(UPLOADS_DIR, name)), false);
-  const served = await get(`/uploads/${name}`);
+  const anon = await get(`/uploads/${name}`);
+  assert.equal(anon.status, 401, 'document-type uploads are private by default');
+  const served = await get(`/uploads/${name}`, { token: tokenFor(OWNER, 'Teacher') });
   assert.equal(served.status, 200);
   assert.equal(served.text, '%PDF-1.4 plain upload');
 });

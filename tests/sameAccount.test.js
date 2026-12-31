@@ -135,7 +135,7 @@ test('register: duplicate email is still rejected, whichever role asks', async (
     body: { email: `${RUN}_parent@test.local`, displayName: 'Copy Cat', role: 'Teacher', password: 'password123', username: `${RUN}copycat`, socialLinks: { linkedin: 'https://linkedin.com/in/copy' } },
   });
   assert.equal(res.status, 400, res.text);
-  assert.match(res.json.error, /already exists/);
+  assert.match(res.json.error, /could not create an account/);
 });
 
 // ---------- parent → tutor (onboarding grant) ----------

@@ -9,6 +9,15 @@ import { upload } from '@vercel/blob/client';
 export const MENTOR_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 
 export async function uploadMentorMedia(file, kind, onProgress) {
+  // Uploads are invite-bound: the personal invite from the application
+  // link travels in the client payload so the server can verify it
+  // before minting a Blob token. Admin editing sends its session.
+  const params = new URLSearchParams(window.location.search);
+  const invite = {
+    recommendationId: params.get('recommendation') || '',
+    inviteToken: params.get('invite') || '',
+  };
+  const adminToken = localStorage.getItem('eduvista_token');
   if (!file) throw new Error('No file selected.');
   const clean = (file.name || (kind === 'video' ? 'intro-video.mp4' : 'mentor-profile.jpg'))
     .replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -18,7 +27,8 @@ export async function uploadMentorMedia(file, kind, onProgress) {
     const result = await upload(pathname, file, {
       access: 'private',
       handleUploadUrl: '/api/mentorship/mentors/media-upload',
-      clientPayload: JSON.stringify({ kind }),
+      clientPayload: JSON.stringify({ kind, ...invite }),
+      headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
       contentType: file.type || undefined,
       multipart: kind === 'video' && file.size > 5 * 1024 * 1024,
       onUploadProgress: onProgress

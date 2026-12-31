@@ -189,7 +189,7 @@ test('healthy cache: Google sign-in for a brand-new email still returns exists:f
 test('healthy cache: password login for an unknown email still returns 401 "Account not found"', async () => {
   const res = await post('/api/auth/login', { email: GHOST_EMAIL, password: 'whatever-password' });
   assert.equal(res.status, 401, JSON.stringify(res.json));
-  assert.equal(res.json.error, 'Account not found. Please register.');
+  assert.equal(res.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.');
 });
 
 test('healthy cache: register with an existing email still returns 400 "already exists"', async () => {
@@ -197,5 +197,5 @@ test('healthy cache: register with an existing email still returns 400 "already 
     email: EXISTING.email, displayName: 'Existing Parent', role: 'Parent', password: 'long-enough-password',
   });
   assert.equal(res.status, 400, JSON.stringify(res.json));
-  assert.equal(res.json.error, 'User with this email already exists.');
+  assert.equal(res.json.error, 'We could not create an account with that email. Please sign in, reset your password, or contact EduVistar support.');
 });

@@ -27,6 +27,14 @@ import { generateArrivalPin, getTeacherRateMinor, timingSafeEqualStr, isPersista
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational, normalizeRateUsdMinorInput, normalizeRateUsdMajorInput } from './lib/dualPricing.js';
 import { getFxRates } from './lib/fxRates.js';
 import { createAuthenticateToken, capabilitiesFor, hasCapability } from './lib/auth.js';
+import {
+  isAllowedOrigin, insecureSandboxAllowed, ownerAdminEmails, isOwnerAdminEmail,
+  isAccountBlocked, ACCOUNT_NOT_ACTIVE_ERROR, makeRequireRole, makeRateLimiter,
+  cleanString, isValidEmail, sendError, logRef,
+  PUBLIC_TEACHER_FIELDS, pickAllowlisted, sanitizeUserRecordAllowlist,
+  mintFileAccessToken, verifyFileAccessToken, uploadOwnerUid,
+  isPrivateUploadName, isPublicUploadName,
+} from './lib/httpGuards.js';
 import { resolveUserRecord, resolveUserByIdentifier, canonicalUid } from './lib/userResolution.js';
 import { resolveOwnTeacherRecord, canonicaliseRequestedUid } from './lib/teacherRecordResolution.js';
 import { countVerifiedCompletedModules, isAcademyCertified, ACADEMY_TOTAL_MODULES, ACADEMY_MODULES, getAcademyModulesForClient, isAcademyActive, ACADEMY_INACTIVE_CODE, gradeAcademyQuiz, getAcademyModule, computeModuleStates, isModuleUnlocked, validatePracticalSubmission, getAcademyReadiness, getCompletedModuleIds, QUIZ_PASS_MIN_CORRECT, QUIZ_QUESTIONS_PER_MODULE } from './lib/academy.js';
@@ -192,26 +200,9 @@ app.use(async (req, res, next) => {
   }
 });
 
-// CORS: strict allowlist only. Requests with no Origin (curl / server-to-server
-// / mobile) are allowed; browser origins must match exactly.
-const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
-const extraOrigins = (process.env.CORS_EXTRA_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
-function isAllowedOrigin(origin) {
-  if (!origin) return true;
-  // CLIENT_ORIGIN defaults to localhost for dev; honouring it in
-  // production would credential-allow any local page on a visitor's
-  // machine. In production only real configured origins count.
-  const clientOriginIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(clientOrigin);
-  if ((origin === clientOrigin && !(clientOriginIsLocal && process.env.NODE_ENV === 'production')) || extraOrigins.includes(origin)) return true;
-  try {
-    const u = new URL(origin);
-    const host = u.hostname.toLowerCase();
-    if (host === 'eduvistar.com' || host.endsWith('.eduvistar.com')) return true;
-    if (host === 'eduvista.com' || host.endsWith('.eduvista.com')) return true;
-    if ((host === 'localhost' || host === '127.0.0.1') && process.env.NODE_ENV !== 'production') return true;
-    return false;
-  } catch { return false; }
-}
+// CORS: exact-host allowlist only (server/lib/httpGuards.js). A
+// credentialed wildcard over every subdomain made any subdomain
+// takeover or XSS a credentialed API client.
 app.use(cors({
   origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
   credentials: true
@@ -338,7 +329,7 @@ function getTeacherAvatar(avatar, name = 'Tutor') {
   return getTeacherMonogram(name);
 }
 
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = !insecureSandboxAllowed();
 let JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   if (isProduction) {
@@ -503,37 +494,27 @@ async function initDefaultCreds() {
   }
 }
 
-// Owner accounts must always carry the Admin role. The seed guarantees
-// below only CREATE these records when missing (and sit behind the
-// ALLOW_DEV_SEEDS gate), so an owner email that was registered as a
-// regular account (e.g. zeerocodes@gmail.com signed up as a Parent) kept
-// the wrong role forever — and fresh login trusts the stored role, so
-// the owner was locked out of the admin dashboard. This enforcement runs
-// on EVERY boot, before the seeds gate: it only promotes EXISTING
-// records, never creates accounts, and never touches credentials. ALL
-// records matching an owner email are promoted, because login matches by
-// email (findOne) and any unpromoted duplicate could win the match.
-const OWNER_ADMIN_EMAILS = ['zeerocodes@gmail.com', 'edeteffiong20002@gmail.com', 'admin@eduvista.com', 'morichcare@gmail.com'];
-
+// Admin is an explicit stored role, never an email match. Boot no
+// longer promotes records whose email is on the owner list: public
+// registration is unverified, so an attacker who registered an owner
+// address first would have been promoted on the next cold start. The
+// owner list (OWNER_ADMIN_EMAILS env, legacy defaults in
+// lib/httpGuards.js) now has two uses only: registration with a listed
+// email is refused, and a first Google sign-in with a VERIFIED listed
+// email may create the Admin account. Existing Admin records keep
+// their stored role untouched.
+const OWNER_ADMIN_EMAILS = ownerAdminEmails();
 async function enforceOwnerAdminRoles() {
-  for (const email of OWNER_ADMIN_EMAILS) {
-    const matches = db.find('users', u => (u.email || '').toLowerCase() === email);
-    for (const record of matches) {
-      if (record.role !== 'Admin') {
-        await db.update('users', record.id || record.uid, { role: 'Admin' });
-        console.log(`Owner admin enforcement: promoted ${email} (uid ${record.uid || record.id}) from role '${record.role}' to 'Admin'.`);
-      }
-    }
-  }
+  // Deliberately a no-op. Kept exported for callers/tests that pin the
+  // boot path; promotion by email match was the vulnerability.
+  return { promoted: 0 };
 }
 
 // Initialize Database & Seed Guarantees
 async function guaranteeInitialProfiles() {
-  // Owner-role enforcement first: it must run even when dev seeding is off.
-  await enforceOwnerAdminRoles();
 
   // In production, never seed accounts with default/insecure passwords
-  if (process.env.ALLOW_DEV_SEEDS !== 'true') {
+  if (process.env.ALLOW_DEV_SEEDS !== 'true' || !insecureSandboxAllowed()) {
     if (process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD) {
       const bEmail = process.env.ADMIN_BOOTSTRAP_EMAIL.toLowerCase().trim();
       const existing = db.findOne('users', u => (u.email || '').toLowerCase() === bEmail);
@@ -600,8 +581,6 @@ async function guaranteeInitialProfiles() {
       passwordHash: defaultCreds.hash
     });
     console.log("Guaranteed edeteffiong20002@gmail.com admin profile.");
-  } else if (edetAdmin.role !== 'Admin') {
-    await db.update('users', edetAdmin.id || edetAdmin.uid, { role: 'Admin' });
   }
 
   // DEMO/TEST SEED GUARANTEES REMOVED (5 Dec 2026, Emmanuel: "Delete
@@ -611,8 +590,7 @@ async function guaranteeInitialProfiles() {
   // every boot behind ALLOW_DEV_SEEDS are gone, so once those accounts
   // are deleted they can NEVER be resurrected by a boot. The demo
   // teacher's SEO-username guarantee and his seeded ₦85,000 wallet
-  // guarantee are removed with them. enforceOwnerAdminRoles and the
-  // ADMIN_BOOTSTRAP path above are untouched, as are the admin
+  // guarantee are removed with them. the ADMIN_BOOTSTRAP path above is untouched, as are the admin
   // guarantees. The orphaned sessions/assignments footprint is
   // inventoried and removed by the audited purge tool
   // (server/lib/demoPurge.js).
@@ -699,20 +677,18 @@ app.use((req, res, next) => {
   next();
 });
 
-function requireRole(roles) {
-  return (req, res, next) => {
-    if (!req.user) return res.status(401).json({ error: "Unauthorized." });
-    if (req.user.role === 'Admin') return next();
-    // Capability check, not primary-role check: a dual-capability account
-    // (e.g. a tutor who is also a parent) passes any gate naming one of its
-    // capabilities. For single-capability users capabilitiesFor() returns
-    // exactly [role], so their behaviour is unchanged.
-    const caps = capabilitiesFor(req.user);
-    if (!roles.some(r => caps.includes(r))) {
-      return res.status(403).json({ error: "Access forbidden. Insufficient permissions." });
-    }
-    next();
-  };
+// Shared role guard (server/lib/httpGuards.js): capability check, not
+// primary-role check, plus blocked-account refusal on every route.
+const requireRole = makeRequireRole(capabilitiesFor);
+
+// Session tokens carry the record tokenVersion (tv) so password reset
+// and suspension can revoke every earlier token (see lib/auth.js).
+function signSessionToken(record, extra = {}) {
+  return jwt.sign({
+    uid: record.uid, role: record.role,
+    roles: extra.roles || capabilitiesFor(record),
+    email: record.email, tv: Number(record.tokenVersion || 0),
+  }, JWT_SECRET, { expiresIn: '7d' });
 }
 
 app.use('/api/mentorship', createMentorshipRoutes({ authenticateToken, requireRole,
@@ -870,9 +846,9 @@ function requireOwnerOrAdmin(req, res, next) {
 }
 
 function sanitizeUserRecord(u) {
-  if (!u) return u;
-  const { passwordHash, salt, passwordResetTokenHash, passwordResetExpiresAt, ...safe } = u;
-  return safe;
+  // Allowlist, not denylist: a new sensitive field on the user record
+  // must never reach a client by default.
+  return sanitizeUserRecordAllowlist(u);
 }
 
 // --- 1. AUTH & USER ENDPOINTS ---
@@ -1007,6 +983,14 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
     // is stored on the record as supplied; payout availability by
     // country is disclosed in onboarding, never enforced here.
 
+    // Owner-admin emails can never be registered publicly: registration
+    // does not verify email ownership, and a squatted owner address
+    // must never become an account. The answer matches the duplicate
+    // answer so the response does not confirm the address is special.
+    if (isOwnerAdminEmail(sanitizedEmail)) {
+      return res.status(400).json({ error: "We could not create an account with that email. Please sign in, reset your password, or contact EduVistar support." });
+    }
+
     // Duplicate check — guarded (see guardedUsersLookup): a miss from
     // a blind users cache must not green-light inserting a second
     // record for an email that already has an account.
@@ -1014,7 +998,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       () => db.findOne('users', u => u.email.toLowerCase() === sanitizedEmail.toLowerCase())
     );
     if (existingUser) {
-      return res.status(400).json({ error: "User with this email already exists." });
+      return res.status(400).json({ error: "We could not create an account with that email. Please sign in, reset your password, or contact EduVistar support." });
     }
     if (!usersCacheTrusted) {
       return res.status(503).json({ error: ACCOUNT_VERIFY_RETRY_ERROR });
@@ -1273,7 +1257,7 @@ app.post('/api/auth/register', ...authLimiters, async (req, res) => {
       throw mutationErr;
     }
 
-    const token = jwt.sign({ uid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: sanitizedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = signSessionToken({ uid, role: finalRole, email: sanitizedEmail, tokenVersion: 0 });
 
     // Trigger transactional Welcome email
     try {
@@ -1322,7 +1306,7 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
       // generic one, which now points at a registration that will
       // actually accept them. Their waitlist entry itself is left
       // intact in the teacher_waitlist collection (admin demand map).
-      return res.status(401).json({ error: "Account not found. Please register." });
+      return res.status(401).json({ error: "Invalid email or password. If you signed up with Google, please use Google sign-in." });
     }
 
     // Securely verify password. An account with NO stored password credential
@@ -1330,14 +1314,17 @@ app.post('/api/auth/login', ...authLimiters, async (req, res) => {
     // login — previously the check was skipped entirely for such accounts, so
     // anyone who knew the email could sign in with any password (F-01).
     if (!user.passwordHash || !user.salt) {
-      return res.status(401).json({ error: "This account does not use password sign-in. Please sign in with Google instead." });
+      return res.status(401).json({ error: "Invalid email or password. If you signed up with Google, please use Google sign-in." });
     }
     const isMatch = await verifyPassword(password, user.salt, user.passwordHash);
     if (!isMatch) {
-      return res.status(401).json({ error: "Invalid password credentials." });
+      return res.status(401).json({ error: "Invalid email or password. If you signed up with Google, please use Google sign-in." });
     }
 
-    const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    if (isAccountBlocked(user)) {
+      return res.status(403).json({ error: ACCOUNT_NOT_ACTIVE_ERROR });
+    }
+    const token = signSessionToken(user);
 
     res.json({ ...sanitizeUserRecord(user), token });
   } catch (err) {
@@ -1455,7 +1442,9 @@ app.post('/api/auth/reset-password', ...authLimiters, async (req, res) => {
       salt: pwDetails.salt,
       passwordHash: pwDetails.hash,
       passwordResetTokenHash: null,
-      passwordResetExpiresAt: null
+      passwordResetExpiresAt: null,
+      // Revoke every session token minted before this reset.
+      tokenVersion: Number(user.tokenVersion || 0) + 1
     });
 
     // Best-effort: keep the Firebase Auth copy of the password in sync —
@@ -1512,10 +1501,11 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
         console.warn("Firebase ID token verification failed in /api/auth/google:", tokenErr.message);
         return res.status(401).json({ error: "Cryptographic Google ID token verification failed. Unauthorized." });
       }
-    } else if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json({ error: "Google authentication requires verified Firebase ID token in production." });
+    } else if (!insecureSandboxAllowed()) {
+      return res.status(401).json({ error: "Google authentication requires a verified Firebase ID token." });
     } else {
-      // In local development sandbox only, fallback if Firebase Admin credentials are not loaded
+      // Explicit test/sandbox only: body-trusted fallback when Firebase
+      // Admin credentials are not loaded. Never in a real deployment.
       if (!req.body.email) {
         return res.status(400).json({ error: "Google email is required." });
       }
@@ -1549,7 +1539,10 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     }
 
     if (user) {
-      const token = jwt.sign({ uid: user.uid, role: user.role, roles: capabilitiesFor(user), email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      if (isAccountBlocked(user)) {
+        return res.status(403).json({ error: ACCOUNT_NOT_ACTIVE_ERROR });
+      }
+      const token = signSessionToken(user);
       return res.json({ ...sanitizeUserRecord(user), token, isNewUser: false });
     }
 
@@ -1564,8 +1557,8 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
     // the cryptographically verified Firebase ID token, never from the
     // request body — and it runs before both creation branches below,
     // so an owner email can never be created as Teacher/Parent here
-    // either. Boot enforcement (enforceOwnerAdminRoles) is unchanged:
-    // it still only promotes records that already exist.
+    // either. This is the one email-based admin creation path, and it
+    // requires both the allowlist and a verified email.
     if (OWNER_ADMIN_EMAILS.includes(verifiedEmail)) {
       const adminUser = await db.insert('users', {
         uid: verifiedUid,
@@ -1579,13 +1572,13 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
         photoURL: cleanAvatar,
         provider: "google"
       });
-      const token = jwt.sign({ uid: adminUser.uid, role: adminUser.role, roles: capabilitiesFor(adminUser), email: adminUser.email }, JWT_SECRET, { expiresIn: '7d' });
+      const token = signSessionToken(adminUser);
       return res.json({ ...sanitizeUserRecord(adminUser), token, isNewUser: true });
     }
 
     // 2. If user does not exist and role was not specified, return exists: false for client setup
     if (!requestedRole) {
-      const tempToken = jwt.sign({ uid: verifiedUid, role: 'Parent', email: verifiedEmail }, JWT_SECRET, { expiresIn: '1h' });
+      const tempToken = jwt.sign({ uid: verifiedUid, role: 'Parent', email: verifiedEmail, scope: 'register' }, JWT_SECRET, { expiresIn: '1h' });
       return res.json({
         exists: false,
         email: verifiedEmail,
@@ -1695,7 +1688,7 @@ app.post('/api/auth/google', ...authLimiters, async (req, res) => {
       console.warn("Welcome email trigger notice (google):", e.message);
     }
 
-    const token = jwt.sign({ uid: userUid, role: finalRole, roles: capabilitiesFor({ role: finalRole }), email: verifiedEmail }, JWT_SECRET, { expiresIn: '7d' });
+    const token = signSessionToken({ uid: userUid, role: finalRole, email: verifiedEmail, tokenVersion: 0 });
     return res.json({ ...sanitizeUserRecord(newUser), token, isNewUser: true });
 
   } catch (err) {
@@ -1845,99 +1838,29 @@ function cleanRateMinor(value) {
 
 function sanitizePublicTeacher(t, extra = {}) {
   if (!t) return null;
-  const {
-    whatsapp,
-    phone,
-    email,
-    govIdUrl,
-    govId,
-    degreeUrl,
-    degree,
-    cvUrl,
-    bankDetails,
-    classroomLink,
-    passwordHash,
-    salt,
-    // Government-issued identity numbers must NEVER reach public callers
-    // (F-04): the NIN collected at registration was previously returned by
-    // every public teacher route.
-    nin,
-    bvn,
-    passportNumber,
-    nationalId,
-    // The automated-verification record (provider reference, per-check
-    // outcomes, verified legal name) is owner/admin data — public callers
-    // get only the derived boolean below.
-    verification,
-    // The application record (5 Dec 2026 verification model): the
-    // written interview answer is the teacher's private application
-    // text, and the per-subject qualification notes are application
-    // data — public callers get the derived stage booleans
-    // (applicationStages / registrationComplete) instead, never the
-    // raw text.
-    interviewAnswer,
-    tutorQuestionAnswers,
-    subjectQualifications,
-    // Rename bookkeeping (share kit): previous usernames stay reserved and
-    // keep resolving server-side, but the alias list itself is not public
-    // data — the teacher sees it in their own dashboard response and
-    // admins see the raw record; public callers never do.
-    previousUsernames,
-    // Admin/moderation bookkeeping is never public data: whether a
-    // teacher is hidden, featured, suspended-pending or paused, and
-    // the internal notes/reasons behind those states.
-    hiddenByAdmin,
-    hiddenByAdminAt,
-    featured,
-    unfeaturedAt,
-    relisted,
-    relistedAt,
-    rejectionReason,
-    revisionNotes,
-    internalNotes,
-    bookingsPaused,
-    bookingsReinstatedAt,
-    bookingsReinstatedBy,
-    noShowCount,
-    noShowStrikes,
-    academyPaymentReference,
-    bankAccount,
-    // Social / professional profiles: the raw map stays out of public
-    // payloads. The public PROFILE endpoints add back exactly one
-    // derived onlinePresenceUrl for the "View online presence" button
-    // (Modesayo, 28 Dec 2026); directory/leaderboard payloads carry
-    // none. The teacher's own dashboard and admin payloads still
-    // carry the full record.
-    socialLinks,
-    linkedin,
-    ...publicFields
-  } = t;
+  // Allowlist, not denylist (31 Dec 2026): public payloads carry only
+  // PUBLIC_TEACHER_FIELDS plus server-derived extras. Identity numbers,
+  // vetting documents, contact details, bank data, application text,
+  // social maps and admin bookkeeping can never leak by default when a
+  // new field is added to the record. The one derived online-presence
+  // link arrives through extra on profile endpoints only.
   const result = {
-    ...publicFields,
-    identityVerified: Boolean(verification && verification.status === 'verified'),
-    ...extra
+    ...pickAllowlisted(t, PUBLIC_TEACHER_FIELDS),
+    identityVerified: Boolean(t.verification && t.verification.status === 'verified'),
+    ...pickAllowlisted(extra, PUBLIC_TEACHER_FIELDS),
   };
   // Bios stored while the old global entity encoder was live are
   // entity-encoded (sometimes several layers deep); decode on the way
   // out so public surfaces show the real characters. Clean bios contain
   // no entity sequences and pass through unchanged (src/utils/bioText.js).
   if (typeof result.bio === 'string') result.bio = decodeBioEntities(result.bio);
-  // Same repair for the intro-video URL: an entity-encoded URL is not a
-  // URL a browser can open, so the video button led to a dead player.
-  // Decoded here, every public payload (directory, profile, showcase)
-  // serves the real, playable URL (see decodeVideoUrl above).
   if (typeof result.videoUrl === 'string') result.videoUrl = decodeVideoUrl(result.videoUrl);
-  // Submitted-but-invisible repair (Modesayo, 28 Dec 2026): the
-  // playable mirror `videoUrl` is not always written — an upload saved
-  // by application autosave leaves it empty while the submitted
-  // Cloudinary file sits in `introVideoUploadUrl`, counted by the
-  // application stage yet invisible on the profile. Derive the served
-  // videoUrl across mirror + submitted application video (the shared
-  // resolver), so existing records heal on read with no migration.
+  // Submitted-but-invisible repair (Modesayo, 28 Dec 2026): derive the
+  // served videoUrl across mirror + submitted application video.
   result.videoUrl = resolveIntroVideoUrl({
     videoUrl: result.videoUrl,
-    introVideoUploadUrl: decodeVideoUrl(result.introVideoUploadUrl),
-    introVideoYoutubeUrl: decodeVideoUrl(result.introVideoYoutubeUrl),
+    introVideoUploadUrl: decodeVideoUrl(t.introVideoUploadUrl),
+    introVideoYoutubeUrl: decodeVideoUrl(t.introVideoYoutubeUrl),
   });
   return result;
 }
@@ -3260,7 +3183,8 @@ app.get('/api/teachers/application-record', authenticateToken, async (req, res) 
   if (blind.length) return respondDataUnavailable(res, blind, 'Your application record');
   const teacher = resolveOwnTeacherRecord(db, req.user);
   if (!teacher) return res.status(404).json({ error: "No teacher record yet." });
-  res.json({ teacher });
+  const { bankDetails, bankAccount, passwordHash, salt, ...ownTeacher } = teacher;
+  res.json({ teacher: { ...ownTeacher, bankAccount: bankAccountView(teacher) } });
 });
 
 app.get('/api/teachers/:uid', (req, res) => {
@@ -3589,20 +3513,15 @@ app.post('/api/teachers/profile', authenticateToken, requireRole(['Teacher']), r
 
 // POST waitlist submission
 app.post('/api/waitlist', publicActionRateLimiter, async (req, res) => {
-  const { email, name, role } = req.body;
-  if (!email || !name) {
-    return res.status(400).json({ error: "Email and name are required." });
+  const email = cleanString(req.body?.email, 254).toLowerCase();
+  const name = cleanString(req.body?.name, 120);
+  const role = ['Parent', 'Teacher', 'Student'].includes(req.body?.role) ? req.body.role : 'Parent';
+  if (!isValidEmail(email) || name.length < 2) {
+    return sendError(res, 400, 'A valid email and your name are required.');
   }
-  
-  await db.insert('waitlist', {
-    email: sanitizeText(email),
-    name: sanitizeText(name),
-    role: role || 'Parent'
-  });
-
+  await db.insert('waitlist', { email, name, role, createdAt: new Date().toISOString() });
   sendAdminNotificationEmail("EduVista: New Waitlist Entry",
-    `${sanitizeText(name)} (${sanitizeText(email)}) joined the waitlist as ${role || 'Parent'}.`);
-
+    `${name} (${email}) joined the waitlist as ${role}.`);
   res.json({ success: true, message: "Added to waitlist." });
 });
 
@@ -3967,7 +3886,7 @@ app.post('/api/teachers/onboard', authenticateToken, requireRole(['Teacher', 'Pa
   if (accountUser && !hasCapability(accountUser, 'Teacher')) {
     const newRoles = [...capabilitiesFor(accountUser), 'Teacher'];
     const grantedUser = await db.update('users', accountUser.id, { roles: newRoles });
-    const authToken = jwt.sign({ uid: accountUser.uid, role: accountUser.role, roles: newRoles, email: accountUser.email }, JWT_SECRET, { expiresIn: '7d' });
+    const authToken = signSessionToken(accountUser, { roles: newRoles });
     return res.json({ ...updatedWithBankView, user: sanitizeUserRecord(grantedUser || { ...accountUser, roles: newRoles }), authToken });
   }
 
@@ -4964,7 +4883,7 @@ app.get('/api/admin/academy/practicals', authenticateToken, requireRole(['Admin'
       submittedAt: p.practicalSubmission.submittedAt || null,
       submission: {
         text: p.practicalSubmission.text || '',
-        artifactUrl: p.practicalSubmission.artifactUrl || null,
+        artifactUrl: p.practicalSubmission.artifactUrl ? signUploadUrl(p.practicalSubmission.artifactUrl, req.user.uid) : null,
         checklistAttested: p.practicalSubmission.checklistAttested === true
       },
       quizPassed: p.quizPassed === true,
@@ -5227,7 +5146,11 @@ app.post(['/api/admin/applications/respond', '/api/admin/teachers/:id/decision']
     const userStatus = ['Approve', 'ApproveGradeA', 'ApproveGradeB', 'ApproveFreemium', 'Activate'].includes(action)
       ? 'active'
       : (action === 'Reject' || action === 'Suspend' ? 'suspended' : user.status);
-    await db.update('users', user.id, { status: userStatus });
+    await db.update('users', user.id, {
+      status: userStatus,
+      // Suspension revokes live session tokens immediately.
+      ...(userStatus === 'suspended' ? { tokenVersion: Number(user.tokenVersion || 0) + 1 } : {}),
+    });
   }
 
   // Send in-app notification
@@ -5833,7 +5756,7 @@ app.get('/api/students/dashboard/:uid', authenticateToken, (req, res) => {
     }))
     .sort((a, b) => b.xp - a.xp)
     .slice(0, 20)
-    .map((s, idx) => ({ ...s, rank: idx + 1 }));
+    .map((s, idx) => ({ name: s.name, xp: s.xp, active: s.active, rank: idx + 1 }));
 
   res.json({
     student,
@@ -5855,10 +5778,27 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   const selfUid = selfRecord ? canonicalUid(selfRecord) : req.user.uid;
   const targetRecord = resolveUserRecord(db, { uid });
   const targetUid = targetRecord ? canonicalUid(targetRecord) : uid;
-  // An unresolved presented uid is the caller's alternate identifier
-  // form, not another person: serve the caller's own dashboard.
-  if (req.user.role !== 'Admin' && targetRecord && selfUid !== targetUid && req.user.uid !== uid) {
-    return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
+  // Ownership: a non-admin may read only their own dashboard. A
+  // teacher record that resolves to somebody else is refused even
+  // when no user record matches it (seed/imported/admin-created
+  // teachers carry NIN, documents, WhatsApp and wallet data). An
+  // unresolved presented uid with no matching teacher record is the
+  // caller's alternate identifier form: serve their own dashboard,
+  // keyed to their own record below, never to the presented uid.
+  if (req.user.role !== 'Admin') {
+    const ownTeacher = resolveOwnTeacherRecord(db, req.user);
+    const requestedTeacher = db.findOne('teachers', t => t.uid === uid || t.id === uid || t.uid === targetUid || t.id === targetUid);
+    const isOwnTeacher = requestedTeacher && ownTeacher
+      && (requestedTeacher.id === ownTeacher.id || requestedTeacher.uid === ownTeacher.uid);
+    if (requestedTeacher && !isOwnTeacher) {
+      return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
+    }
+    if (!requestedTeacher && targetRecord && selfUid !== targetUid && req.user.uid !== uid) {
+      return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
+    }
+    if (!requestedTeacher && !targetRecord && !ownTeacher && selfUid !== uid && req.user.uid !== uid) {
+      return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
+    }
   }
 
   // Dashboard freshness: re-read this dashboard's collections from the
@@ -5896,15 +5836,24 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
     }
   }
 
-  const teacherSessions = db.find('sessions', s => s.teacherId === uid || s.teacherId === targetUid);
+  if (req.user.role !== 'Admin') {
+    const ownAfterRefresh = resolveOwnTeacherRecord(db, req.user);
+    const stillOwn = (ownAfterRefresh && (teacher.id === ownAfterRefresh.id || teacher.uid === ownAfterRefresh.uid))
+      || teacher.uid === selfUid || teacher.uid === req.user.uid;
+    if (!stillOwn) {
+      return res.status(403).json({ error: "Access forbidden. You do not have permission to view this dashboard." });
+    }
+  }
+  const effectiveTeacherUid = teacher.uid || targetUid;
+  const teacherSessions = db.find('sessions', s => s.teacherId === effectiveTeacherUid || s.teacherId === teacher.id);
   // Assignments by teacherId; the teacherName match survives only for
   // legacy records that carry no teacherId at all (Phase 6, 5 Dec
   // 2026) — a same-named colleague's stamped assignments are not
   // this teacher's.
-  const teacherAssignments = db.find('assignments', a => a.teacherId === uid || (!a.teacherId && teacher.name && a.teacherName === teacher.name));
+  const teacherAssignments = db.find('assignments', a => a.teacherId === effectiveTeacherUid || a.teacherId === teacher.id || (!a.teacherId && teacher.name && a.teacherName === teacher.name));
 
-  const wallet = db.findOne('wallets', w => w.uid === uid) || { balance: 0, escrow: 0 };
-  const teacherTransactions = db.find('transactions', t => t.toUserId === uid);
+  const wallet = db.findOne('wallets', w => w.uid === effectiveTeacherUid) || { balance: 0, escrow: 0 };
+  const teacherTransactions = db.find('transactions', t => t.toUserId === effectiveTeacherUid);
 
   // Compute dynamic stats
   const completedSessions = teacherSessions.filter(s => s.status === 'Completed');
@@ -5943,7 +5892,7 @@ app.get('/api/teachers/dashboard/:uid', authenticateToken, async (req, res) => {
   // from completed sessions, which labelled earnings-from-lessons as
   // money already paid out (manny2's panel showed ₦8.50 "paid out"
   // while his wallet held ₦0 and no payout had ever run).
-  const paidOutToDate = db.find('payout_requests', p => p.teacherId === uid && p.status === 'approved')
+  const paidOutToDate = db.find('payout_requests', p => (p.teacherId === effectiveTeacherUid || p.teacherId === teacher.id) && p.status === 'approved')
     .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const commission = completedSessions.reduce((sum, s) => sum + Math.round(s.cost * (commissionRate / 100)), 0);
 
@@ -6018,7 +5967,7 @@ app.post('/api/parents/wallet/topup', authenticateToken, paymentRateLimiter, asy
     return res.status(400).json({ error: "A Paystack payment reference is required. Complete payment at checkout first — wallet credit is only issued after Paystack verifies the payment." });
   }
   const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-  const isSandboxBypass = process.env.NODE_ENV !== 'production' && process.env.ALLOW_SANDBOX_TOPUP === 'true';
+  const isSandboxBypass = insecureSandboxAllowed() && process.env.ALLOW_SANDBOX_TOPUP === 'true';
   if (!paystackSecret && !isSandboxBypass) {
     return res.status(503).json({ error: "Payment processor is not configured. Wallet top-up is unavailable until Paystack is configured." });
   }
@@ -7996,7 +7945,11 @@ app.get('/api/messages/:sessionId', authenticateToken, (req, res) => {
   const messages = db.find('messages', m => m.sessionId === sessionId);
   messages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   const mp = parsePagination(req.query, 100, 500);
-  res.json(messages.slice(mp.offset, mp.offset + mp.limit));
+  res.json(messages.slice(mp.offset, mp.offset + mp.limit).map(m => (
+    m.attachment?.fileUrl
+      ? { ...m, attachment: { ...m.attachment, fileUrl: signUploadUrl(m.attachment.fileUrl, req.user.uid) } }
+      : m
+  )));
 });
 
 // POST send message (with optional attachment)
@@ -8025,7 +7978,7 @@ app.post('/api/messages', authenticateToken, async (req, res) => {
   // persistable http(s)/uploads URL with bounded labels may be stored.
   let safeAttachment = null;
   if (attachment) {
-    const fileUrl = typeof attachment.fileUrl === 'string' ? attachment.fileUrl.trim() : '';
+    const fileUrl = typeof attachment.fileUrl === 'string' ? attachment.fileUrl.trim().split('?access=')[0] : '';
     if (!isPersistableUrl(fileUrl)) {
       return res.status(400).json({ error: "Attachment link is not valid." });
     }
@@ -10370,16 +10323,23 @@ app.post('/api/upload', authenticateToken, uploadRateLimiter, async (req, res) =
       return res.status(400).json({ error: "File contents do not match its type. Upload rejected." });
     }
     const cleanBaseName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    // Identity documents (gov ID, CV, degree — uploaded with
-    // purpose: 'document') get an owner-bound protected name; the serving
-    // guard below only releases such files to the owner or an Admin (F-08).
-    const isDocumentUpload = req.body.purpose === 'document';
-    // Random suffix: timestamp+name collided (and overwrote another
-    // user's file) for same-millisecond same-name uploads.
-    const uniqueSuffix = crypto.randomBytes(6).toString('hex');
-    const safeName = isDocumentUpload
-      ? `doc-${req.user.uid}-${Date.now()}-${uniqueSuffix}-${cleanBaseName}`
-      : `${Date.now()}_${uniqueSuffix}_${cleanBaseName}`;
+    // Private by default (31 Dec 2026): every upload is owner-bound
+    // unless it is explicitly public profile media. Purpose is a
+    // request, not a decision: public-media is honoured only for
+    // image/video from a Teacher/Admin account, and documents are
+    // always private whatever the client claims. Homework, chat
+    // attachments and Academy work therefore never become link-public
+    // because a client omitted or chose a purpose.
+    const isDocumentUpload = req.body.purpose === 'document'
+      || ['.pdf', '.doc', '.docx', '.txt'].includes(ext);
+    const isPublicMedia = !isDocumentUpload
+      && req.body.purpose === 'public-media'
+      && ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm', '.mov'].includes(ext)
+      && (hasCapability(req.user, 'Teacher') || req.user.role === 'Admin');
+    const uniqueSuffix = crypto.randomBytes(12).toString('hex');
+    const safeName = isPublicMedia
+      ? `pub-${Date.now()}-${uniqueSuffix}-${cleanBaseName}`
+      : `${isDocumentUpload ? 'doc' : 'priv'}-${req.user.uid}-${Date.now()}-${uniqueSuffix}-${cleanBaseName}`;
     // Durable document storage: when Vercel Blob is configured
     // (BLOB_READ_WRITE_TOKEN set), identity documents are stored in the
     // private Blob store and the client persists the returned Blob URL on
@@ -10393,12 +10353,10 @@ app.post('/api/upload', authenticateToken, uploadRateLimiter, async (req, res) =
         const blobUrl = await storeDocumentBlob(safeName, buffer, fileType || ALLOWED[ext][0]);
         return res.json({
           success: true,
-          // Documents keep the private Blob URL (guarded serving);
-          // public media (profile photos etc.) is referenced by its
-          // /uploads path and streamed from Blob by the fallback below
-          // — durable across instances, unlike the per-instance /tmp
-          // local dir that made uploaded photos vanish (21 Dec 2026).
-          url: isDocumentUpload ? blobUrl : `/uploads/${safeName}`,
+          // Documents keep the private Blob URL on the vetting field
+          // (served only through the guard by file name); every other
+          // file is referenced by its guarded /uploads path.
+          url: req.body.purpose === 'document' ? blobUrl : `/uploads/${safeName}`,
           fileName: fileName || safeName,
           fileType: fileType || ALLOWED[ext][0],
           fileSize: buffer.length
@@ -10422,37 +10380,32 @@ app.post('/api/upload', authenticateToken, uploadRateLimiter, async (req, res) =
   }
 });
 
-// --- Uploaded files serving (F-08) ---
-// Public media (avatars, photos, lesson videos, homework) stays publicly
-// readable so <img>/<video> tags and shared links keep working. IDENTITY
-// DOCUMENTS do not: a file is protected when it was uploaded as a document
-// (owner-bound `doc-<uid>-...` name) or when a teacher record references
-// it from a vetting field (govId / degree / CV). Protected files are only
-// served to an Admin or the owning teacher, authenticated via the normal
-// Authorization header or a `?token=` query parameter (so the admin
-// dashboard's View/Download links, which navigate the browser directly,
-// still work).
+// --- Uploaded files serving ---
+// Public profile media (pub- names, mentor intro media, and legacy
+// files a public profile field references) stays readable so profile
+// pages work. Everything else is private: vetting documents, homework,
+// chat attachments and Academy work are served only to the owner, a
+// session participant for chat attachments, or an Admin. Direct
+// browser navigation uses a short-lived, file-bound access token
+// (POST /api/uploads/access, or signed into message payloads); the
+// 7-day session JWT is never accepted in a URL.
 const DOCUMENT_REF_FIELDS = ['govIdUrl', 'govId', 'degreeUrl', 'degree', 'cvUrl'];
+const PUBLIC_REF_FIELDS = ['avatar', 'photoURL', 'photo', 'videoUrl', 'introVideoUploadUrl', 'introVideoYoutubeUrl'];
 
 function protectedUploadOwnerUid(fileName) {
-  if (fileName.startsWith('doc-')) {
-    // doc-<uid>-<timestamp>-<name>; uids never contain '-'.
-    const owner = fileName.slice(4).split('-')[0];
-    if (owner) return owner;
-  }
+  const owner = uploadOwnerUid(fileName);
+  if (owner) return owner;
   const suffix = `/uploads/${fileName}`;
   const mentorCv = db.findOne('mentors', m => typeof m.cvUrl === 'string' && m.cvUrl.endsWith(suffix));
   if (mentorCv) return 'mentorcv';
   const teacher = db.findOne('teachers', t =>
     DOCUMENT_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)) ||
-    // Durable-storage mode: the vetting field holds a private Blob URL
-    // whose final segment is this file's name — same protection applies.
     DOCUMENT_REF_FIELDS.some(f => isBlobUrl(t[f]) && blobFileNameFromUrl(t[f]) === fileName));
   return teacher ? (teacher.uid || teacher.id) : null;
 }
 
-// The private Blob URL a teacher record references for this file name,
-// or null. Used only AFTER uploadsGuard has authorised the request.
+// The private Blob URL a teacher/mentor record references for this
+// file name, or null. Used only after uploadsGuard has authorised.
 function teacherBlobDocumentUrl(fileName) {
   const mentor = db.findOne('mentors', m => isBlobUrl(m.cvUrl) && blobFileNameFromUrl(m.cvUrl) === fileName);
   if (mentor) return mentor.cvUrl;
@@ -10463,10 +10416,58 @@ function teacherBlobDocumentUrl(fileName) {
   return field ? teacher[field] : null;
 }
 
+function isPublicUpload(fileName) {
+  if (isPublicUploadName(fileName)) return true;
+  if (isPrivateUploadName(fileName)) return false;
+  const suffix = `/uploads/${fileName}`;
+  // Legacy names: a file referenced by a private surface (vetting
+  // document, chat attachment, Academy work) is private; a file a
+  // public profile references is public. Unreferenced legacy image
+  // and video files keep serving as before so old profile links do
+  // not break; unreferenced legacy documents fail closed. New
+  // uploads always carry priv-/doc-/pub- names and never rely on this.
+  if (protectedUploadOwnerUid(fileName)) return false;
+  const inMessage = db.findOne('messages', m =>
+    typeof m.attachment?.fileUrl === 'string' && m.attachment.fileUrl.split('?')[0].endsWith(suffix));
+  if (inMessage) return false;
+  const teacher = db.findOne('teachers', t =>
+    PUBLIC_REF_FIELDS.some(f => typeof t[f] === 'string' && t[f].endsWith(suffix)));
+  if (teacher) return true;
+  const mentor = db.findOne('mentors', m =>
+    (typeof m.photoUrl === 'string' && m.photoUrl.endsWith(suffix))
+    || (typeof m.introVideoUrl === 'string' && m.introVideoUrl.endsWith(suffix)));
+  if (mentor) return true;
+  return /\.(png|jpe?g|webp|gif|mp4|webm|mov|m4v)$/i.test(fileName);
+}
+
 function isProtectedUpload(fileName) {
-  if (!fileName) return false;
-  if (fileName.startsWith('doc-')) return true;
-  return protectedUploadOwnerUid(fileName) !== null;
+  return !isPublicUpload(fileName);
+}
+
+function canAccessUpload(user, fileName) {
+  if (!user) return false;
+  if (user.role === 'Admin') return true;
+  const ownerUid = protectedUploadOwnerUid(fileName);
+  if (ownerUid && String(ownerUid) === String(user.uid)) return true;
+  // Chat attachment: the session participants may read it.
+  const suffix = `/uploads/${fileName}`;
+  const message = db.findOne('messages', m =>
+    typeof m.attachment?.fileUrl === 'string' && m.attachment.fileUrl.split('?')[0].endsWith(suffix));
+  if (message) {
+    const session = db.findOne('sessions', x => x.id === message.sessionId);
+    if (session && (session.teacherId === user.uid || session.parentId === user.uid)) return true;
+  }
+  return false;
+}
+
+// Sign a private /uploads URL for a caller already authorised to see
+// it (message participants, admin queues). Public and external URLs
+// pass through unchanged.
+function signUploadUrl(url, uid) {
+  if (typeof url !== 'string' || !url.startsWith('/uploads/')) return url;
+  const fileName = url.slice('/uploads/'.length).split('?')[0];
+  if (!fileName || fileName.includes('/') || isPublicUpload(fileName)) return url;
+  return `/uploads/${fileName}?access=${mintFileAccessToken(fileName, uid, JWT_SECRET)}`;
 }
 
 function uploadsGuard(req, res, next) {
@@ -10475,18 +10476,32 @@ function uploadsGuard(req, res, next) {
   if (!fileName || fileName.includes('/')) {
     return res.status(404).json({ error: "File not found." });
   }
-  if (!isProtectedUpload(fileName)) return next();
-  // Authenticate (header, or ?token= for direct browser navigation).
-  if (!req.headers['authorization'] && req.query.token) {
-    req.headers['authorization'] = `Bearer ${req.query.token}`;
+  if (isPublicUpload(fileName)) return next();
+  // Short-lived file-bound token for direct browser navigation.
+  if (req.query.access) {
+    const grant = verifyFileAccessToken(String(req.query.access), fileName, JWT_SECRET);
+    if (grant) return next();
+    return res.status(403).json({ error: "This file link has expired. Please open it again from EduVistar." });
   }
   return authenticateToken(req, res, () => {
-    if (req.user.role === 'Admin') return next();
-    const ownerUid = protectedUploadOwnerUid(fileName);
-    if (ownerUid && String(ownerUid) === String(req.user.uid)) return next();
-    return res.status(403).json({ error: "Access denied. This document is private." });
+    if (canAccessUpload(req.user, fileName)) return next();
+    return res.status(403).json({ error: "Access denied. This file is private." });
   });
 }
+
+// Mint a short-lived access link for a private file the caller may
+// read. The session token stays in the Authorization header.
+app.post('/api/uploads/access', authenticateToken, uploadRateLimiter, (req, res) => {
+  const raw = cleanString(req.body?.fileName || req.body?.url, 500);
+  const fileName = raw.split('/uploads/').pop().split('?')[0];
+  if (!fileName || fileName.includes('/') || fileName.includes('..')) {
+    return sendError(res, 400, 'File name is required.');
+  }
+  if (!isPublicUpload(fileName) && !canAccessUpload(req.user, fileName)) {
+    return sendError(res, 403, 'Access denied. This file is private.');
+  }
+  res.json({ url: signUploadUrl(`/uploads/${fileName}`, req.user.uid), expiresInSeconds: 600 });
+});
 
 // Durable documents (Blob mode): when a vetting field references a
 // private Blob URL and no local file exists, stream the bytes from Blob
@@ -10573,11 +10588,11 @@ async function executePaystackTransfer(amountMinor, recipient, { reference = new
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
   const looksTest = !secretKey || secretKey.startsWith('pk_') || secretKey.includes('mock') || secretKey.startsWith('sk_test');
   if (looksTest) {
-    if (process.env.NODE_ENV === 'production') {
+    if (!insecureSandboxAllowed()) {
       console.error('[PAYSTACK TRANSFER] BLOCKED: a test/mock Paystack key is configured in production. Payout NOT simulated as success.');
       return { status: 'failed', error: 'Paystack live key is not configured. Payout cannot be processed.' };
     }
-    console.log(`[PAYSTACK TRANSFER] Sandbox Simulation Mode (non-production only): transfer of ₦${(amountMinor / 100).toLocaleString()} to ${recipient.name}`);
+    console.log(`[PAYSTACK TRANSFER] Sandbox simulation: transfer of ${amountMinor} minor to ${logRef(recipient.accountNumber || recipient.name)}`);
     return { status: 'success', reference, sandbox: true };
   }
 
@@ -11378,7 +11393,7 @@ app.post('/api/academy/enroll/checkout', authenticateToken, academyLaunchGate, r
       // BEFORE any record or hold is written — nothing moves and the
       // payment is never simulated.
       const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-      if (process.env.NODE_ENV === 'production' && paystackKeyLooksTest(paystackSecret)) {
+      if (!insecureSandboxAllowed() && paystackKeyLooksTest(paystackSecret)) {
         console.error('[ACADEMY] BLOCKED: a test/mock Paystack key is configured in production. Enrolment payment NOT simulated.');
         return { kind: 'blocked_test_key' };
       }

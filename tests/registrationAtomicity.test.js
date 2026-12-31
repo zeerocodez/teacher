@@ -89,7 +89,7 @@ test('a refused teacher registration (no social profile) leaves nothing behind â
   assert.equal(usersByEmail(body.email).length, 0, 'no orphan user record');
   const login = await api('POST', '/api/auth/login', { body: { email: body.email, password: body.password } });
   assert.equal(login.status, 401);
-  assert.equal(login.json.error, 'Account not found. Please register.');
+  assert.equal(login.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.');
 
   // The same email can register properly afterwards â€” the failure did not burn it.
   const retry = await api('POST', '/api/auth/register', { body: teacherBody('nosocial') });

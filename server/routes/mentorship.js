@@ -3,7 +3,7 @@
 // mentor application, session booking request.
 // Admin: vetting queues (mentors, mentees, bookings) with full records.
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { secureId, mintMentorInvite, verifyMentorInvite, stripInviteSecrets, isDemoMentor, makeRateLimiter } from '../lib/httpGuards.js';
 import { db } from '../db.js';
 import {
   MENTOR_TRACKS, MENTOR_PLANS, validateMenteeRegistration,
@@ -12,24 +12,38 @@ import {
   validateMentorRecommendation, MENTOR_RECOMMENDATION_STATUSES,
 } from '../../src/utils/mentorship.js';
 
-const publicLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 30,
-  message: { error: 'Too many requests, please try again later.' },
-  standardHeaders: true, legacyHeaders: false,
-});
+const publicLimiter = makeRateLimiter({ max: 30 });
 
-const uid = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+// CSPRNG ids: mentee/mentor/recommendation/booking ids are bearer-adjacent
+// identifiers and must not be predictable from the clock.
+const uid = secureId;
 
 export function createMentorshipRoutes({ authenticateToken, requireRole, storeMentorCv, handleMentorMediaUpload }) {
   const router = express.Router();
   const adminOnly = [authenticateToken, requireRole(['Admin'])];
+  const isAdminRequest = (req) => new Promise((resolve) => {
+    authenticateToken(req, { status: () => ({ json: () => resolve(false) }) }, () => resolve(req.user?.role === 'Admin'));
+  });
+  // Mentor uploads (media + C.V.) require a live invite or an admin
+  // session. The Blob client sends its payload nested; plain JSON
+  // uploads send the fields at the top level.
+  const hasUploadAuthority = async (req) => {
+    let payload = {};
+    try { payload = JSON.parse(req.body?.payload?.clientPayload || req.body?.clientPayload || '{}'); } catch { payload = {}; }
+    const recommendationId = req.body?.recommendationId || payload.recommendationId;
+    const inviteToken = req.body?.inviteToken || payload.inviteToken;
+    const check = verifyMentorInvite(
+      db.findOne('mentor_recommendations', r => r.id === recommendationId), inviteToken);
+    if (check.ok) return true;
+    return Boolean(req.headers.authorization) && isAdminRequest(req);
+  };
 
   router.get('/tracks', (req, res) => res.json({ tracks: MENTOR_TRACKS, plans: MENTOR_PLANS }));
 
   // Approved mentors only: pending/rejected/suspended never display.
   router.get('/mentors', (req, res) => {
     const track = typeof req.query.track === 'string' ? req.query.track : '';
-    let mentors = db.find('mentors', m => m.status === 'approved');
+    let mentors = db.find('mentors', m => m.status === 'approved' && !isDemoMentor(m));
     if (track) mentors = mentors.filter(m => (m.trackIds || []).includes(track));
     mentors.sort((a, b) => (b.featured === true) - (a.featured === true));
     res.json({ mentors: mentors.map(publicMentorView) });
@@ -40,7 +54,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
     const existing = db.findOne('mentees', m => m.email === value.email);
     if (existing) {
-      return res.status(409).json({ error: 'This email is already registered as a mentee. Use your registration ID to book, or contact EduVistar to update your details.', menteeId: existing.id });
+      return res.status(409).json({ error: 'If this email is already registered, please use the registration ID sent to you, or contact EduVistar to update your details.' });
     }
     const now = new Date().toISOString();
     const record = {
@@ -63,6 +77,9 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
   // the injected store; stored as a protected document (admin-only
   // serving), never a public URL.
   router.post('/mentors/cv-upload', publicLimiter, async (req, res) => {
+    if (!(await hasUploadAuthority(req))) {
+      return res.status(403).json({ error: 'Uploads open with your personal mentor invite link. Please use the link EduVistar sent you, or contact EduVistar for a fresh invite.' });
+    }
     if (!storeMentorCv) return res.status(503).json({ error: 'C.V. upload is not available right now. Please try again shortly.' });
     try {
       const out = await storeMentorCv(req.body || {});
@@ -76,12 +93,13 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
   // client token so the browser uploads directly to Blob: no
   // account needed and large phone videos are not squeezed through
   // our function. Validation lives in lib/mentorMediaUpload.js.
-  const mediaLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, max: 20,
-    message: { error: 'Too many upload attempts, please wait a few minutes and try again.' },
-    standardHeaders: true, legacyHeaders: false,
-  });
+  // Invite-bound in effect: media tokens are minted only for a live,
+  // unexpired mentor invite, so storage cannot be filled anonymously.
+  const mediaLimiter = makeRateLimiter({ max: 10, message: 'Too many upload attempts, please wait a few minutes and try again.' });
   router.post('/mentors/media-upload', mediaLimiter, async (req, res) => {
+    if (!(await hasUploadAuthority(req))) {
+      return res.status(403).json({ error: 'Uploads open with your personal mentor invite link. Please use the link EduVistar sent you, or contact EduVistar for a fresh invite.' });
+    }
     if (!handleMentorMediaUpload) return res.status(503).json({ error: 'Video upload is not available right now. Please try again shortly.' });
     try {
       const out = await handleMentorMediaUpload(req);
@@ -102,6 +120,14 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     }
     if (recommendation.status !== 'invited') {
       return res.status(403).json({ error: 'This mentor application opens only after EduVistar reviews the recommendation and sends an invitation. Please wait for your invite link, or contact EduVistar.' });
+    }
+    // The recommendation id is not a credential: the recommender knows
+    // it. Only the secret invite token minted at invite time, hashed at
+    // rest, expiring and single-use, authorizes this application and
+    // its safeguarding declaration. Old id-only links fail closed.
+    const inviteCheck = verifyMentorInvite(recommendation, req.body?.inviteToken);
+    if (!inviteCheck.ok) {
+      return res.status(403).json({ error: 'This invite link is no longer valid. Please ask EduVistar to send a fresh personal invite link, then apply from that link.' });
     }
     const { errors, value, ok } = validateMentorApplication(req.body || {});
     if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
@@ -126,6 +152,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     await db.insert('mentors', record);
     await db.update('mentor_recommendations', recommendation.id, {
       status: 'converted', convertedMentorId: record.id, convertedAt: now, updatedAt: now,
+      inviteUsedAt: now, inviteTokenHash: null,
     });
     res.status(201).json({ mentorId: record.id, message: 'Application received: free to apply. Vetting: ID check, referee check, interview and safeguarding code before any mentee contact.' });
   });
@@ -149,7 +176,6 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     };
     await db.insert('mentor_recommendations', record);
     res.status(201).json({
-      recommendationId: record.id,
       message: 'Recommendation received. EduVistar will review it and invite the nominee to complete the full mentor application and safeguarding vetting. Recommendation alone does not approve a mentor.',
     });
   });
@@ -162,9 +188,12 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     const mentee = db.findOne('mentees', m => m.id === menteeId);
     const emailNorm = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (mentee && emailNorm !== mentee.email && emailNorm !== (mentee.guardianEmail || '')) {
-      return res.status(403).json({ error: 'Email does not match this mentee registration.' });
+      return res.status(403).json({ error: 'We could not verify this booking request. Please check your registration ID and email, or contact EduVistar.' });
     }
     const mentor = db.findOne('mentors', m => m.id === mentorId);
+    if (isDemoMentor(mentor)) {
+      return res.status(400).json({ error: 'This mentor profile is a sample and cannot be booked. Please choose an approved mentor.' });
+    }
     const check = bookingEligibility({ mentee, mentor, startsAt });
     if (!check.ok) return res.status(400).json({ error: check.error });
     if (mentee.isMinor && !mentee.consentVerifiedAt) {
@@ -199,7 +228,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       mentors: db.find('mentors'),
       mentees: db.find('mentees'),
       bookings: db.find('mentorship_bookings'),
-      recommendations: db.find('mentor_recommendations'),
+      recommendations: db.find('mentor_recommendations').map(stripInviteSecrets),
     });
   });
 
@@ -328,17 +357,26 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     const recommendation = db.findOne('mentor_recommendations', r => r.id === req.params.id);
     if (!recommendation) return res.status(404).json({ error: 'Recommendation not found.' });
     const updates = { updatedAt: new Date().toISOString() };
+    let inviteToken = null;
     if (req.body.status !== undefined) {
       if (!MENTOR_RECOMMENDATION_STATUSES.includes(req.body.status)) return res.status(400).json({ error: 'Invalid recommendation status.' });
       if (req.body.status === 'converted' && !recommendation.convertedMentorId) {
         return res.status(400).json({ error: 'A recommendation converts only when the nominee submits the full mentor application.' });
       }
       updates.status = req.body.status;
-      if (req.body.status === 'invited') updates.invitedAt = updates.updatedAt;
+      if (req.body.status === 'invited') {
+        updates.invitedAt = updates.updatedAt;
+        // Every invite (including a re-invite) mints a fresh secret
+        // token and invalidates the previous link. The raw token is
+        // returned once, to this admin response only.
+        const minted = mintMentorInvite();
+        Object.assign(updates, minted.fields);
+        inviteToken = minted.token;
+      }
     }
     if (typeof req.body.adminNotes === 'string') updates.adminNotes = req.body.adminNotes.trim().slice(0, 2000);
     await db.update('mentor_recommendations', recommendation.id, updates);
-    res.json({ ok: true, recommendation: db.findOne('mentor_recommendations', r => r.id === recommendation.id) });
+    res.json({ ok: true, recommendation: stripInviteSecrets(db.findOne('mentor_recommendations', r => r.id === recommendation.id)), ...(inviteToken ? { inviteToken, invitePath: `/mentors/apply?recommendation=${encodeURIComponent(recommendation.id)}&invite=${encodeURIComponent(inviteToken)}` } : {}) });
   });
 
   router.patch('/admin/mentees/:id', ...adminOnly, async (req, res) => {

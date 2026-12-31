@@ -47,7 +47,7 @@ test('stripe signature: valid passes, stale timestamp is rejected (replay protec
 test('B2B api keys: hashed storage and legacy plaintext both match timing-safely', () => {
   const key = 'eb_b2b_secret_123';
   assert.equal(apiKeyMatches(key, `sha256:${hashApiKey(key)}`), true);
-  assert.equal(apiKeyMatches(key, key), true); // legacy row
+  assert.equal(apiKeyMatches(key, key), false); // legacy plaintext rows no longer authenticate
   assert.equal(apiKeyMatches('wrong', `sha256:${hashApiKey(key)}`), false);
   assert.equal(apiKeyMatches(key, ''), false);
   assert.equal(apiKeyMatches('', key), false);

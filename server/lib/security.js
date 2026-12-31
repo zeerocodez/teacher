@@ -63,15 +63,13 @@ export function hashApiKey(key) {
   return crypto.createHash('sha256').update(String(key || '')).digest('hex');
 }
 
-// A stored B2B key may be legacy plaintext or a sha256 hash (prefix `sha256:`).
+// Stored B2B keys must be sha256 hashes (prefix `sha256:`). Legacy
+// plaintext rows no longer authenticate: rotate them through the admin
+// create flow, which stores only the hash.
 export function apiKeyMatches(presented, stored) {
   if (!presented || !stored) return false;
-  if (typeof stored === 'string' && stored.startsWith('sha256:')) {
-    return timingSafeEqualStr(hashApiKey(presented), stored.slice('sha256:'.length));
-  }
-  // Legacy plaintext rows: compare hashes so the compare is timing-safe
-  // and constant-length. Operators should rotate to sha256:-prefixed hashes.
-  return timingSafeEqualStr(hashApiKey(presented), hashApiKey(stored));
+  if (typeof stored !== 'string' || !stored.startsWith('sha256:')) return false;
+  return timingSafeEqualStr(hashApiKey(presented), stored.slice('sha256:'.length));
 }
 
 export function verifyStripeSignature(rawBody, signatureHeader, webhookSecret, toleranceSeconds = 300, nowSeconds = Math.floor(Date.now() / 1000)) {

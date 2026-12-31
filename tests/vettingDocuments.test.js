@@ -111,10 +111,9 @@ test('owner-bound document: an Admin can fetch it (the vetting path)', async () 
   assert.equal(r.text, DOC_BODY);
 });
 
-test('owner-bound document: Admin via ?token= still works (guard navigation support)', async () => {
+test('owner-bound document: session token in ?token= no longer works', async () => {
   const r = await get(`/uploads/${DOC_FILE}`, { queryToken: tokenFor(ADMIN, 'Admin') });
-  assert.equal(r.status, 200);
-  assert.equal(r.text, DOC_BODY);
+  assert.equal(r.status, 401, 'the 7-day session JWT must never be accepted in a URL');
 });
 
 test('record-referenced document: protected even without a doc- name', async () => {

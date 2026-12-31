@@ -10,6 +10,7 @@ import { assertMoneyPathSafe, isMoneyGuardError } from '../lib/moneyGuard.js';
 import { sendTransactionalEmail } from '../services/email.js';
 import { createAuthenticateToken } from '../lib/auth.js';
 import { resolveUserRecord, resolveUserByIdentifier, resolveUserByVerifiedEmail, canonicalUid } from '../lib/userResolution.js';
+import { insecureSandboxAllowed, verifyWebhookRequest, logRef, makeRateLimiter } from '../lib/httpGuards.js';
 import { verifyStripeSignature, generateArrivalPin, isApprovedTeacherRecord, SESSION_DURATION_MINUTES, slotDurationError, findSlotConflict, withLock } from '../lib/security.js';
 import { computeBookingPricing, bookingPriceStamp, parentIsInternational } from '../lib/dualPricing.js';
 import { getFxRates } from '../lib/fxRates.js';
@@ -37,7 +38,7 @@ const router = express.Router();
 // in any context that mounted this router without the main check.
 let JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
-  if (process.env.NODE_ENV === 'production') {
+  if (!insecureSandboxAllowed()) {
     console.error("FATAL SECURITY ERROR: JWT_SECRET environment variable is missing in production. Startup halted.");
     process.exit(1);
   }
@@ -46,13 +47,7 @@ if (!JWT_SECRET) {
 
 const authenticateToken = createAuthenticateToken(JWT_SECRET);
 
-const checkoutRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 15,
-  message: { error: "Too many payment operations from this IP, please try again after 15 minutes." },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+const checkoutRateLimiter = makeRateLimiter({ max: 15, message: 'Too many payment operations from this IP, please try again after 15 minutes.' });
 
 // ── Pending wallet top-up records (auto top-up reconcile, 5 Dec 2026) ──
 // A wallet_topup checkout used to persist NOTHING locally at
@@ -142,7 +137,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
   const payerRecord = resolveUserRecord(db, { uid: req.user.uid, email: req.user.email });
   const parentId = payerRecord ? canonicalUid(payerRecord) : req.user.uid;
   if (req.body.parentId && req.body.parentId !== parentId) {
-    console.log(`[PAYMENTS] Checkout ignoring client-supplied parentId ${req.body.parentId}; payer is the token user ${parentId}.`);
+    console.log(`[PAYMENTS] Checkout ignoring client-supplied parentId ${logRef(req.body.parentId)}; payer is the token user ${logRef(parentId)}.`);
   }
   // The session_booking validation/pricing block that stood here is
   // gone with the wallet-only gate above: it existed solely to
@@ -186,7 +181,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
       // references are untouched — the webhook matches exact references.
       const checkoutPurpose = (req.body.paymentType || 'wallet_topup') === 'wallet_topup' ? 'wallet_topup' : 'other_payment';
       const checkoutReference = newEvReference(checkoutPurpose);
-      console.log(`[PAYMENTS] Initializing live Paystack checkout for ${email}, amount: ${paystackAmount} ${currency}`);
+      console.log(`[PAYMENTS] Initializing live Paystack checkout for ${logRef(email)}, amount: ${paystackAmount} ${currency}`);
 
       const response = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST',
@@ -237,7 +232,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
           currency
         });
       } else {
-        console.error("[PAYMENTS] Paystack initialization failed:", resData);
+        console.error("[PAYMENTS] Paystack initialization failed:", resData?.message || resData?.status || "unknown");
         return res.status(400).json({ error: resData.message || "Paystack initialization failed." });
       }
     } catch (err) {
@@ -246,7 +241,7 @@ router.post('/checkout', authenticateToken, checkoutRateLimiter, async (req, res
     }
   }
 
-  if (process.env.NODE_ENV === 'production') {
+  if (!insecureSandboxAllowed()) {
     return res.status(503).json({ error: "Payment processor is currently offline. Please use direct bank transfer or contact support." });
   }
 
@@ -302,7 +297,7 @@ async function handleVirtualAccount(req, res) {
     }
     const result = await provisionVirtualAccount(user);
     if (!result.ok) {
-      console.warn(`[PAYMENTS] Virtual account provisioning unavailable for ${user.uid}: ${result.reason} — ${result.message || ''}`);
+      console.warn(`[PAYMENTS] Virtual account provisioning unavailable for ${logRef(user.uid)}: ${result.reason}`);
       return res.json({ provisioned: false, reason: result.reason });
     }
     await db.update('users', user.id || user.uid, { virtualAccount: result.virtualAccount });
@@ -897,6 +892,27 @@ async function processSuccessfulChargeInner({ reference, parentId, paymentType, 
         return { httpStatus: 200, body: { success: true, message: "Webhook already processed." }, outcome: 'already_credited', details: { canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
       }
 
+      // Bind the credit to the pending top-up record created at
+      // checkout when one exists: a signed charge whose amount or
+      // payer disagrees with what checkout initialised is flagged,
+      // never credited at the presented figure. Legacy charges with
+      // no pending record keep the existing reconciliation path.
+      const pendingTopup = reference
+        ? db.findOne('pending_topups', t => t.reference === reference)
+        : null;
+      if (pendingTopup && canonicalParentId) {
+        const pendingParent = resolveUserByIdentifier(db, pendingTopup.parentId);
+        const pendingCanonical = pendingParent ? canonicalUid(pendingParent) : pendingTopup.parentId;
+        // Fee-on-top charges legitimately exceed the pending amount;
+        // a charge below what checkout initialised is the mismatch.
+        const amountMismatch = pendingTopup.amountNgnMinor != null
+          && Number(amountNgnMinor) < Number(pendingTopup.amountNgnMinor);
+        if (pendingCanonical !== canonicalParentId || amountMismatch) {
+          console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: charge disagrees with pending top-up record. Reference ${reference} recorded for manual reconciliation.`);
+          return { httpStatus: 200, body: { success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_pending_mismatch', reason: 'pending_topup_mismatch', amountNgnMinor } };
+        }
+      }
+
       if (!canonicalParentId) {
         // The payer's record cannot be resolved by any identifier or by
         // the verified customer email. NEVER drop a paid top-up
@@ -932,7 +948,7 @@ async function processSuccessfulChargeInner({ reference, parentId, paymentType, 
             date: new Date().toISOString()
           });
         }
-        console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: payer unresolved (metadata parentId: ${parentId || 'none'}, customer email: ${customerEmail || 'none'}). Reference ${reference} recorded for manual reconciliation.`);
+        console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: payer unresolved (${logRef(parentId)}, ${logRef(customerEmail)}). Reference ${reference} recorded for manual reconciliation.`);
         return { httpStatus: 200, body: { success: true, flagged: true, message: "Payment recorded and flagged for reconciliation." }, outcome: 'flagged', details: { flagStatus: 'flagged_unresolved_parent', reason: 'payer_record_not_found', amountNgnMinor } };
       }
 
@@ -971,7 +987,7 @@ async function processSuccessfulChargeInner({ reference, parentId, paymentType, 
               date: new Date().toISOString()
             });
           }
-          console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: reference ${reference} was previously credited to a different user (${orphanCredit.toUserId}); manual reconciliation required before crediting ${canonicalParentId}.`);
+          console.error(`[PAYMENTS] Webhook wallet_topup FLAGGED: reference ${reference} was previously credited to a different user (${logRef(orphanCredit.toUserId)}); manual reconciliation required before crediting ${logRef(canonicalParentId)}.`);
           return { httpStatus: 200, body: { success: false, flagged: true, message: "Payment flagged: previously credited to a different account. Manual reconciliation required." }, outcome: 'flagged', details: { flagStatus: 'flagged_cross_user_credit', reason: 'cross_user_credit', canonicalParentId, parentEmail: parentRecord ? parentRecord.email : null, amountNgnMinor } };
         }
         const orphanWallet = db.findOne('wallets', w => w.uid === orphanCredit.toUserId);
@@ -1067,7 +1083,7 @@ async function handleDvaDeposit({ reference, amountNgnMinor, payload, dvaAuthori
       // Acknowledge so Paystack stops retrying; the deposit is reconcilable
       // later via Paystack's dedicated-account requery, which re-sends the
       // webhook once the account is provisioned/stored.
-      console.error(`[PAYMENTS] DVA deposit could not be matched to a parent. Reference: ${reference}, customer: ${customerCode || 'n/a'}, account: ${receiverAccountNumber || 'n/a'}.`);
+      console.error(`[PAYMENTS] DVA deposit could not be matched to a parent. Reference: ${reference}, customer: ${logRef(customerCode)}, account: ${logRef(receiverAccountNumber)}.`);
       return { httpStatus: 200, body: { success: true, ignored: true, message: "Deposit received but not matched to a wallet." } };
     }
     if (!amountNgnMinor || amountNgnMinor <= 0) {
@@ -1128,36 +1144,14 @@ async function handleDvaDeposit({ reference, amountNgnMinor, payload, dvaAuthori
  * Simulate Webhook Confirmation (Top-up Wallet)
  */
 router.post('/webhook', async (req, res) => {
-  const stripeSig = req.headers['stripe-signature'];
-  const paystackSig = req.headers['x-paystack-signature'];
-
-  // Verify signatures if keys are configured in production/live mode
-  const stripeSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  const paystackSecret = process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY;
-
   const rawBody = req.rawBody || JSON.stringify(req.body);
-
-  if (stripeSig && stripeSecret) {
-    const isValid = verifyStripeWebhook(rawBody, stripeSig, stripeSecret);
-    if (!isValid) {
-      console.warn("[PAYMENTS] Webhook verification failed for Stripe signature.");
-      return res.status(401).json({ error: "Invalid Stripe signature." });
-    }
-    console.log("[PAYMENTS] Webhook signature verified for Stripe.");
-  } else if (paystackSig && paystackSecret) {
-    const isValid = verifyPaystackWebhook(rawBody, paystackSig, paystackSecret);
-    if (!isValid) {
-      console.warn("[PAYMENTS] Webhook verification failed for Paystack signature.");
-      return res.status(401).json({ error: "Invalid Paystack signature." });
-    }
-    console.log("[PAYMENTS] Webhook signature verified for Paystack.");
-  } else {
-    // If we're in production, require signature verification
-    if (process.env.NODE_ENV === 'production') {
-      console.error("[PAYMENTS] Production webhook request blocked due to missing signature or secrets.");
-      return res.status(401).json({ error: "Signature verification required in production." });
-    }
-    console.log("[PAYMENTS] Running webhook in local sandbox mode without signature check.");
+  // Fail closed: a missing signature or missing secret is a refusal
+  // in every real deployment, whatever NODE_ENV says. Unsigned
+  // payloads are accepted only in an explicit test/sandbox run.
+  const verdict = verifyWebhookRequest({ rawBody, headers: req.headers });
+  if (!verdict.ok) {
+    console.warn('[PAYMENTS] Webhook blocked: signature verification failed or missing.');
+    return res.status(verdict.status).json({ error: verdict.error });
   }
 
   const payload = req.body;
@@ -1191,7 +1185,14 @@ router.post('/webhook', async (req, res) => {
       const config = db.findOne('platform_config', c => c.id === 'default') || {};
       const rates = config.exchangeRates || { NGN_USD: 0.00125 };
       const rateKey = `NGN_${currency}`;
-      const rate = rates[rateKey] || 1;
+      const rate = Number(rates[rateKey]);
+      if (!Number.isFinite(rate) || rate <= 0) {
+        // Unknown currency: never guess a rate of 1 and credit minor
+        // units as naira. Acknowledge so the provider stops retrying,
+        // credit nothing, and leave the reference for reconciliation.
+        console.error(`[PAYMENTS] Webhook FLAGGED: no exchange rate for ${currency}. Reference ${payload.data.reference} requires manual reconciliation.`);
+        return res.json({ success: true, flagged: true, message: 'Payment recorded and flagged for reconciliation.' });
+      }
       amountNgnMinor = Math.round(chargeAmount / rate);
     }
   } else {
@@ -1203,7 +1204,7 @@ router.post('/webhook', async (req, res) => {
   // Ensure amount is parsed as integer
   amountNgnMinor = Math.round(Number(amountNgnMinor || 0));
 
-  console.log(`[PAYMENTS] Webhook received. Reference: ${reference}, Status: ${eventStatus}, ParentId: ${parentId}, Amount (NGN Minor): ${amountNgnMinor}`);
+  console.log(`[PAYMENTS] Webhook received. Reference: ${reference}, Status: ${eventStatus}, Parent: ${logRef(parentId)}, Amount (NGN Minor): ${amountNgnMinor}`);
 
   // Dedicated virtual account deposits (automatic bank-transfer top-ups):
   // a charge.success whose authorization channel is 'dedicated_nuban' is a

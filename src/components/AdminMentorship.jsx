@@ -31,8 +31,31 @@ export default function AdminMentorship({ token }) {
       body: JSON.stringify(body),
     });
     const d = await r.json();
-    if (!r.ok) { setError(d.error || 'Update failed'); return; }
+    if (!r.ok) { setError(d.error || 'Update failed'); return null; }
     load();
+    return d;
+  };
+
+  // Private documents open through a short-lived, file-bound access
+  // link minted by the server. The session token never goes in a URL.
+  const openPrivateFile = async (url) => {
+    const fileName = String(url || '').split('/uploads/').pop();
+    const r = await fetch('/api/uploads/access', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ fileName }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.url) window.open(d.url, '_blank', 'noreferrer');
+    else setError(d.error || 'Could not open that document.');
+  };
+
+  const copyInviteLink = async (r) => {
+    const d = await patch('recommendations', r.id, { status: 'invited' });
+    if (!d?.invitePath) { setError('Invite could not be created. Please try again.'); return; }
+    const link = `${window.location.origin}${d.invitePath}`;
+    try { await navigator.clipboard?.writeText(link); } catch { /* notice below still shows the path */ }
+    setNotice(`Personal invite link copied for ${r.nomineeName} and marked invited. Send it only to ${r.nomineeEmail}; it expires in 14 days, works once, and full vetting still applies.`);
   };
 
   const removeMentor = async (m) => {
@@ -114,7 +137,9 @@ export default function AdminMentorship({ token }) {
                 <div>Portfolio: {m.portfolioUrl || 'Not submitted'}{m.portfolioWorks ? `: ${m.portfolioWorks}` : ''}</div>
                 <div>Social: {Object.entries(m.socialLinks || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || m.linkedin || 'Not submitted'}</div>
                 <div>Weekly availability: {availabilityCalendarSummary(m.availabilityCalendar) || m.availability || 'Not submitted'}{m.timezone ? ` (${m.timezone})` : ''}</div>
-                <div>C.V.: {m.cvUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.cvUrl.startsWith('/uploads/') ? `${m.cvUrl}?token=${encodeURIComponent(localStorage.getItem('eduvista_token') || '')}` : m.cvUrl} target="_blank" rel="noreferrer">{m.cvFileName || 'View C.V.'}</a> : 'Not submitted'}</div>
+                <div>C.V.: {m.cvUrl ? (m.cvUrl.startsWith('/uploads/')
+                    ? <button type="button" className="font-bold text-[#DC6733] break-all underline" onClick={() => openPrivateFile(m.cvUrl)}>{m.cvFileName || 'View C.V.'}</button>
+                    : <a className="font-bold text-[#DC6733] break-all" href={m.cvUrl} target="_blank" rel="noreferrer">{m.cvFileName || 'View C.V.'}</a>) : 'Not submitted'}</div>
                 <div>Identity: {m.identityDocumentType || 'Not submitted'} {m.identityDocumentRef || ''}</div>
                 <div>References: {(m.references || []).map(r => `${r.name} (${r.relationship}): ${r.contact}`).join(' · ') || `${m.referenceName || ''}: ${m.referenceContact || ''}`}</div>
                 <div>Intro video: {m.introVideoUrl ? <a className="font-bold text-[#DC6733] break-all" href={m.introVideoUrl} target="_blank" rel="noreferrer">{m.introVideoUrl}</a> : 'Not submitted'}{m.introVideoDurationSeconds ? ` (${Math.round(m.introVideoDurationSeconds)}s)` : ''}</div>
@@ -155,7 +180,6 @@ export default function AdminMentorship({ token }) {
           <p className="text-sm text-concept-ink/70">Mentor recommendations are introductions only. Invite the nominee to complete the full mentor application; ID, reference, interview and safeguarding vetting still apply before approval.</p>
           {(data.recommendations || []).length === 0 && <p className="text-sm text-concept-ink/60">No mentor recommendations yet. Next step: share /mentors/recommend.</p>}
           {(data.recommendations || []).map(r => {
-            const inviteLink = `${window.location.origin}/mentors/apply?recommendation=${encodeURIComponent(r.id)}`;
             return (
               <article key={r.id} className="bg-white rounded-3xl border border-concept-deep/10 p-5">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -175,9 +199,9 @@ export default function AdminMentorship({ token }) {
                   {r.convertedMentorId && <div>Converted mentor application: {r.convertedMentorId}</div>}
                 </dl>
                 <p className="text-sm text-concept-ink/75 mt-3 leading-relaxed"><b>Why recommended:</b> {r.whyRecommend}</p>
-                <p className="text-sm mt-3 break-all"><b>Invite link:</b> {inviteLink}</p>
+                <p className="text-sm mt-3"><b>Invite link:</b> personal and secret. Copy invite link creates a fresh 14-day, single-use link and invalidates any earlier one.</p>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  <button type="button" onClick={() => { navigator.clipboard?.writeText(inviteLink); patch('recommendations', r.id, { status: 'invited' }); setNotice(`Invite link copied for ${r.nomineeName} and marked invited. Send it to ${r.nomineeEmail}; they must complete full vetting.`); }} className={`${btn} bg-concept-deep text-white`}>Copy invite link</button>
+                  <button type="button" onClick={() => copyInviteLink(r)} className={`${btn} bg-concept-deep text-white`}>Copy invite link</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'contacted' })} className={`${btn} bg-white border border-concept-deep/20 text-concept-deep`}>Mark contacted</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'invited' })} className={`${btn} bg-concept-green text-white`}>Mark invited</button>
                   <button type="button" onClick={() => patch('recommendations', r.id, { status: 'declined' })} className={`${btn} bg-white border border-rose-200 text-rose-700`}>Decline</button>

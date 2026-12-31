@@ -145,12 +145,19 @@ after(() => {
 
 const byUid = (uid) => db.findOne('users', (u) => u.uid === uid);
 
-test('(a) an existing Parent-role owner record is promoted to Admin at boot, credentials untouched', () => {
+// Security phase 2 (31 Dec 2026): boot promotion by email match was
+// removed. Public registration does not verify email ownership, so
+// promoting any record carrying an owner email let an attacker who
+// registered that address first become Admin on the next cold start.
+// Admin is now an explicit stored role only; registration with an
+// owner email is refused and first Google sign-in requires a verified
+// allowlisted email (tests/securityPhase2.test.js).
+test('(a) an existing Parent-role owner record is NOT promoted at boot, credentials untouched', () => {
   const rec = byUid('u_owner_parent');
-  assert.equal(rec.role, 'Admin', 'owner record registered as Parent must be promoted at boot');
-  assert.equal(rec.salt, 'salt-must-survive', 'enforcement must never touch credentials');
-  assert.equal(rec.passwordHash, 'hash-must-survive', 'enforcement must never touch credentials');
-  assert.equal(rec.displayName, 'Emmanuel Effiong', 'enforcement touches the role only');
+  assert.equal(rec.role, 'Parent', 'email match alone must never grant Admin');
+  assert.equal(rec.salt, 'salt-must-survive');
+  assert.equal(rec.passwordHash, 'hash-must-survive');
+  assert.equal(rec.displayName, 'Emmanuel Effiong');
 });
 
 test('(b) non-owner records are untouched', () => {
@@ -158,26 +165,22 @@ test('(b) non-owner records are untouched', () => {
   assert.equal(byUid('u_regular_teacher').role, 'Teacher');
 });
 
-test('(c) duplicate owner-email records are ALL promoted (including case variants)', () => {
-  assert.equal(byUid('u_owner_dup_case').role, 'Admin', 'case-variant duplicate must be promoted');
-  assert.equal(byUid('u_owner_dup_two').role, 'Admin', 'second duplicate must be promoted');
+test('(c) duplicate owner-email records keep their stored roles', () => {
+  assert.equal(byUid('u_owner_dup_case').role, 'Teacher');
+  assert.equal(byUid('u_owner_dup_two').role, 'Parent');
   const ownerRecords = db.find('users', (u) => (u.email || '').toLowerCase() === 'zeerocodes@gmail.com');
-  assert.equal(ownerRecords.length, 3, 'all three staged zeerocodes records must still exist');
-  assert.ok(ownerRecords.every((u) => u.role === 'Admin'), 'no unpromoted duplicate may remain for login to match');
+  assert.equal(ownerRecords.length, 3);
 });
 
-test('(d) enforcement runs with ALLOW_DEV_SEEDS unset, and creates no accounts', () => {
-  assert.equal(process.env.ALLOW_DEV_SEEDS, undefined, 'this suite runs in the production posture: seeds gate closed');
-  // edeteffiong20002's promotion could only come from the pre-gate
-  // enforcement — its legacy enforcement branch sits BELOW the gate,
-  // which returned before reaching it.
-  assert.equal(byUid('u_owner_edet').role, 'Admin', 'enforcement must run before the ALLOW_DEV_SEEDS gate');
-  assert.equal(byUid('u_owner_admin').role, 'Admin', 'an already-Admin owner record stays Admin');
-  assert.equal(db.find('users').length, STAGED_USER_COUNT, 'enforcement promotes existing records only — it creates nothing');
+test('(d) boot creates no accounts and an explicit Admin record stays Admin', () => {
+  assert.equal(process.env.ALLOW_DEV_SEEDS, undefined);
+  assert.equal(byUid('u_owner_edet').role, 'Parent', 'no promotion without an explicit stored Admin role');
+  assert.equal(byUid('u_owner_admin').role, 'Admin', 'an explicit Admin record stays Admin');
+  assert.equal(db.find('users').length, STAGED_USER_COUNT, 'boot creates nothing');
 });
 
-test('(e) morichcare@gmail.com (owner list, added 4 Dec 2026) is promoted at boot like the other owner emails', () => {
+test('(e) morichcare@gmail.com is not promoted at boot either', () => {
   const rec = byUid('u_owner_morichcare');
-  assert.equal(rec.role, 'Admin', 'morichcare record registered as Parent must be promoted at boot');
-  assert.equal(rec.displayName, 'Morichcare', 'enforcement touches the role only');
+  assert.equal(rec.role, 'Parent');
+  assert.equal(rec.displayName, 'Morichcare');
 });

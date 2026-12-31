@@ -219,7 +219,7 @@ test('blind-cache login: miss → forced reload → found, and the correct passw
 test('blind-cache login, truly absent email: honest 401 "Account not found" after the reload', async () => {
   const res = await post('/api/auth/login', { email: GHOST_EMAIL, password: 'whatever-password' });
   assert.equal(res.status, 401, res.text);
-  assert.equal(res.json.error, 'Account not found. Please register.');
+  assert.equal(res.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.');
 });
 
 test('forgot-password for an existing account under a cold cache actually sends the reset email', async () => {
@@ -297,7 +297,7 @@ test('duplicate emails: login resolves deterministically to the approved teacher
 test('duplicate emails: the shadowed duplicate cannot sign in — the pick does not flip between attempts', async () => {
   const res = await post('/api/auth/login', { email: SHARED_EMAIL, password: DOJAH.password });
   assert.equal(res.status, 401, res.text);
-  assert.equal(res.json.error, 'Invalid password credentials.');
+  assert.equal(res.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.');
   assert.equal(res.json.token, undefined, 'no session may be issued for the shadowed duplicate');
 });
 

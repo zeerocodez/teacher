@@ -405,9 +405,12 @@ function MenteeForm({ onDone, onBack }) {
 }
 
 function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
-  const recommendationId = new URLSearchParams(window.location.search).get('recommendation') || '';
+  const inviteParams = new URLSearchParams(window.location.search);
+  const recommendationId = inviteParams.get('recommendation') || '';
+  const inviteToken = inviteParams.get('invite') || '';
   const [form, setForm] = useState({
     recommendationId,
+    inviteToken,
     country: 'Nigeria', timezone: 'Africa/Lagos', trackId: '',
     availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {}, identityDocumentType: 'National ID / Passport', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
     safeguardingDeclarationDate: lagosToday(),
@@ -493,7 +496,7 @@ function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
     setUploading('cv');
     try {
       const fileData = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); });
-      const r = await fetch('/api/mentorship/mentors/cv-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type }) });
+      const r = await fetch('/api/mentorship/mentors/cv-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileData, fileName: file.name, fileType: file.type, recommendationId, inviteToken }) });
       const d = await r.json();
       if (!r.ok || !d.url) throw new Error(d.error || 'C.V. upload failed. Please try again.');
       setForm(f => ({ ...f, cvUrl: d.url, cvFileName: d.fileName || file.name }));
@@ -515,12 +518,12 @@ function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
       onDone(d.message);
     } catch { setFormError('Network error. Please try again.'); } finally { setBusy(false); }
   };
-  if (!recommendationId) return (
+  if (!recommendationId || !inviteToken) return (
     <section className="bg-[#0b0b0b] min-h-screen px-4 sm:px-6 py-8 sm:py-12">
       <div className="bg-[#141414] border border-white/10 rounded-xl p-6 sm:p-10 max-w-2xl mx-auto space-y-5">
         <p className="text-xs font-medium text-[#33A8DC]">Mentors Connect</p>
         <h2 className="text-2xl sm:text-3xl font-bold text-white">Mentors join by recommendation only</h2>
-        <p className="text-sm text-zinc-300 leading-relaxed">We do not accept random or direct mentor registrations. A mentor must first be recommended, reviewed by EduVistar, and invited with a personal application link. Full ID, reference, interview and safeguarding vetting still apply.</p>
+        <p className="text-sm text-zinc-300 leading-relaxed">We do not accept random or direct mentor registrations. A mentor must first be recommended, reviewed by EduVistar, and invited with a personal application link. If your link has expired or was sent before personal invite links, please contact EduVistar for a fresh invite. Full ID, reference, interview and safeguarding vetting still apply.</p>
         <div className="flex flex-col sm:flex-row gap-3">
           <button type="button" onClick={onRecommend} className="min-h-[52px] px-6 rounded-[10px] bg-[#33A8DC] text-black font-bold text-sm cursor-pointer">Recommend a Mentor</button>
           <button type="button" onClick={onRegister} className="min-h-[52px] px-6 rounded-[10px] bg-[#DC6733] text-white font-bold text-sm cursor-pointer">Register as Mentee (15–19)</button>

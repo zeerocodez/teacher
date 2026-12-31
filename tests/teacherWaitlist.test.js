@@ -315,12 +315,12 @@ test('the Nigerian teacher registration path is unchanged', async () => {
 test('a waitlisted email at login gets the generic not-found — registration is open to them now', async () => {
   const res = await api('POST', '/api/auth/login', { body: { email: GH_EMAIL, password: PW } });
   assert.equal(res.status, 401);
-  assert.equal(res.json.error, 'Account not found. Please register.', 'no stale waitlist status: the old message claimed registration had not opened, which is no longer true');
+  assert.equal(res.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.', 'no stale waitlist status: the old message claimed registration had not opened, which is no longer true');
   assert.equal(res.json.code, undefined, 'no TEACHER_WAITLISTED code any more');
 
   const unknown = await api('POST', '/api/auth/login', { body: { email: `${RUN}_nobody@test.local`, password: PW } });
   assert.equal(unknown.status, 401);
-  assert.equal(unknown.json.error, 'Account not found. Please register.', 'a genuinely unknown email keeps the exact legacy message');
+  assert.equal(unknown.json.error, 'Invalid email or password. If you signed up with Google, please use Google sign-in.', 'a genuinely unknown email keeps the exact legacy message');
 });
 
 // ---------- source pins ----------

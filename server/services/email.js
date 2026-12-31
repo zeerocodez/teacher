@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { db } from '../db.js';
+import { logRef } from '../lib/httpGuards.js';
 
 const APP_URL = (process.env.APP_URL || process.env.CLIENT_ORIGIN || (process.env.VERCEL ? 'https://eduvistar.com' : '${APP_URL}')).replace(/\/+$/, '');
 
@@ -942,27 +943,17 @@ export function sendTransactionalEmail(to, subject, templateName, rawTemplateDat
   }
   const logReady = logEmailInsert(emailRecord);
 
-  // 2. Print beautiful ASCII card to terminal for local auditing
-  console.log(`
-┌────────────────────────────────────────────────────────────┐
-│                  EDUVISTA TRANS-EMAIL LOG                 │
-├────────────────────────────────────────────────────────────┤
-│ ID:      ${emailId.substring(0, 32)}...
-│ TO:      ${to}${notificationCopy ? `\n│ BCC:     ${notificationCopy}` : ''}
-│ SUBJECT: ${subject}
-│ TEMPLATE: ${templateName}
-│ SENT AT: ${sentAt}
-├────────────────────────────────────────────────────────────┤
-${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).join('\n')}
-└────────────────────────────────────────────────────────────┘
-  `);
+  // Console logs carry no recipient, subject or body: bodies can hold
+  // password-reset links and family details. The audit record in the
+  // database is the place for send details, behind admin auth.
+  console.log(`[EMAIL] queued template=${templateName} to=${logRef(to)} id=${logRef(emailId)}`);
 
   // 3. Send email via Zeptomail API or SMTP — only when a provider is
   // actually configured. With no keys set, say so plainly (console +
   // the log record's status) instead of attempting a doomed send with
   // empty credentials or leaving the record looking "sent".
   if (!mailConfigured) {
-    console.warn(`[EMAIL] No mail provider configured (set ZEPTOMAIL_API_KEY, or SMTP_PASS for the SMTP fallback) — email to ${to} ("${subject}") was NOT sent. Recorded as not_sent_no_provider.`);
+    console.warn(`[EMAIL] No mail provider configured. Email to ${logRef(to)} was NOT sent. Recorded as not_sent_no_provider.`);
     return emailRecord;
   }
 
@@ -970,7 +961,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
     // A. Send via Zeptomail REST API
     sendViaZeptomailAPI(to, subject, body, htmlBody, notificationCopy)
       .then(info => {
-        console.log(`[Zeptomail API] Email successfully sent to ${to} (Resp: ${JSON.stringify(info)})`);
+        console.log(`[Zeptomail API] Email sent to ${logRef(to)}.`);
         void logReady.then(() => logEmailUpdate(emailId, {
           status: 'sent',
           provider: 'zeptomail_api',
@@ -978,7 +969,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
         }));
       })
       .catch(err => {
-        console.error(`[Zeptomail API] Failed to send email to ${to}:`, err);
+        console.error(`[Zeptomail API] Failed to send email to ${logRef(to)}:`, err.message);
         void logReady.then(() => logEmailUpdate(emailId, {
           status: 'failed',
           error: err.message
@@ -998,7 +989,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
       html: htmlBody
     })
     .then(info => {
-      console.log(`[SMTP] Email successfully sent to ${to} (Message ID: ${info.messageId})`);
+      console.log(`[SMTP] Email sent to ${logRef(to)}.`);
       void logReady.then(() => logEmailUpdate(emailId, {
         status: 'sent',
         provider: 'smtp',
@@ -1006,7 +997,7 @@ ${body.split('\n').map(line => `│ ${line.padEnd(58).substring(0, 58)}│`).joi
       }));
     })
     .catch(err => {
-      console.error(`[SMTP] Failed to send email to ${to}:`, err);
+      console.error(`[SMTP] Failed to send email to ${logRef(to)}:`, err.message);
       void logReady.then(() => logEmailUpdate(emailId, {
         status: 'failed',
         error: err.message

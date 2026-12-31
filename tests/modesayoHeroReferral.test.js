@@ -126,7 +126,8 @@ test('public payload: raw socials stripped; profile endpoints add one derived UR
   const server = readRepo('server/server.js');
   const sanitize = server.slice(server.indexOf('function sanitizePublicTeacher'), server.indexOf('function isApprovedTeacher'));
   assert.ok(sanitize.length > 0, 'sanitizePublicTeacher found');
-  assert.ok(/\bsocialLinks,\n\s+linkedin,/.test(sanitize), 'sanitizePublicTeacher must strip socialLinks + linkedin from public payloads');
+  assert.ok(sanitize.includes('PUBLIC_TEACHER_FIELDS'), 'sanitizePublicTeacher is an allowlist, so socialLinks + linkedin cannot leak');
+  assert.ok(!sanitize.includes('...publicFields'), 'no denylist spread remains');
   // Exactly the two public-profile endpoints derive the button target.
   assert.equal(server.split('onlinePresenceUrl: onlinePresenceUrl(teacher)').length - 1, 2,
     'both profile endpoints (by-username + by-uid) expose the derived URL, nothing else does');
