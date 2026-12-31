@@ -7,5 +7,7 @@ test('become tutor DNG flow worldwide, EduVistar colours', () => {
   assert.match(app, /Create a tutor profile now/);
   assert.match(app, /Sign in to your portal/);
   assert.match(app, /Start earning/);
-  assert.doesNotMatch(app, /54 African countries/);
+  // Modesayo exact examinations story (29 Dec 2026, Emmanuel: the 54
+  // exams should show) supersedes the old no-54-count pin.
+  assert.match(app, /Prepare for examinations across all 54 African countries/);
 });

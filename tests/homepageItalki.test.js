@@ -126,7 +126,7 @@ test('italki homepage: structure order — hero, grid, how it works, reviews, ba
   assert.ok(!appJsx.includes('WHY FAMILIES TRUST EDUVISTAR'), 'trust section removed 13 Dec 2026 (repeated below)');
   const how = appJsx.indexOf('id="how-it-works"');
   const rev = appJsx.indexOf('<HomeReviews');
-  const banner = appJsx.indexOf('Learning From Abroad');
+  const exams = appJsx.indexOf('Prepare for examinations across all 54 African countries');
   const faq = appJsx.indexOf('Questions, answered plainly');
   const voices = appJsx.indexOf('Verified Parent Voices');
   // — RE-PINNED again 7 Dec 2026 (CTA panels, Emmanuel: "add these
@@ -138,10 +138,13 @@ test('italki homepage: structure order — hero, grid, how it works, reviews, ba
   // both after the testimonials, closing the page.
   const pitch = appJsx.indexOf('Make a living by teaching learners across the world');
   const cta = appJsx.indexOf('Create a tutor profile now');
-  for (const [name, idx] of Object.entries({ hero, grid: gridIdx, how, reviews: rev, banner, faq, voices, pitch, cta })) {
+  for (const [name, idx] of Object.entries({ hero, exams, grid: gridIdx, how, reviews: rev, faq, voices, pitch, cta })) {
     assert.notEqual(idx, -1, `homepage section missing: ${name}`);
   }
-  assert.ok(hero < gridIdx && gridIdx < how && how < rev && rev < banner && banner < faq && faq < voices && voices < pitch && pitch < cta,
+  // Current approved order (Modesayo redesign 29-30 Dec 2026): hero,
+  // examinations, how it works, tutor grid, reviews, parent voices,
+  // teacher pitch + CTA, then FAQ. The old diaspora banner is gone.
+  assert.ok(hero < exams && exams < how && how < gridIdx && gridIdx < rev && rev < voices && voices < pitch && pitch < cta && cta < faq,
     'homepage sections out of order');
   assert.ok(appJsx.includes('id="marketplace"'), '#marketplace anchor must wrap the grid');
 });

@@ -442,8 +442,10 @@ test('homepage: international section — diaspora front door, capability framin
   // default; Nigeria is the talent source, not the boundary. The
   // pillar copy pinned below is unrendered reference copy in i18n
   // and is unchanged.
-  assert.ok(appJsx.includes('Learning From Abroad'), 'international section missing from App.jsx');
-  assert.ok(appJsx.includes("t('intlEyebrow')"), 'intl section must render its eyebrow from i18n');
+  // Modesayo homepage redesign (29 Dec 2026) removed the rendered
+  // international banner section; the i18n copy below stays pinned as
+  // reference copy and the honesty bans still bind every surface.
+  assert.ok(!appJsx.includes('Learning From Abroad'), 'removed international banner section is back');
   assert.ok(i18n.includes('Exceptional tutors, live online'), 'EN intl headline missing from i18n');
   assert.ok(i18n.includes('for your child, anywhere in the world.'), 'EN intl headline line 2 missing from i18n');
   assert.ok(i18n.includes('Des tuteurs exceptionnels, en ligne et en direct'), 'FR intl headline missing from i18n');
@@ -464,11 +466,7 @@ test('homepage: international section — diaspora front door, capability framin
   assert.ok(!appJsx.includes('we have Cambridge tutors'), 'intl copy must not claim Cambridge tutors exist');
   // The section's CTA routes into the existing Request a Tutor flow
   // (which now asks curriculum + timezone) — no new funnel.
-  const sectionStart = appJsx.indexOf('Learning From Abroad');
-  const sectionEnd = appJsx.indexOf('Tutor Showcase', sectionStart);
-  const section = appJsx.slice(sectionStart, sectionEnd);
-  assert.ok(section.includes('openRequestTutor()'), 'intl section CTA must open the request flow');
-  assert.ok(section.includes("t('intlCta')"), 'intl CTA label must come from i18n');
+  assert.ok(i18n.includes('intlCta'), 'intl CTA label must stay in i18n');
   // International-edition bans (expansion plan §4.3): no borrowed
   // foreign credentials and no blanket background-check claim
   // anywhere in the homepage sources.

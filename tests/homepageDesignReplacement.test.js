@@ -98,13 +98,17 @@ test('design replacement: browse grids are catalogue-driven and lead with the yo
 });
 
 test('design replacement: exam-prep pathway card states only the real model', () => {
-  assert.ok(appJsx.includes('Get top grades in tests &amp; exams'), 'exam-prep heading missing');
-  assert.ok(appJsx.includes('Find Academic Tutors'), 'exam-prep button missing');
-  assert.ok(appJsx.includes('Exam preparation across WAEC, NECO, JAMB, Common Entrance, IGCSE and Cambridge Checkpoint'),
-    'exam-prep bullets must name the real collected bodies');
-  assert.ok(appJsx.includes('your tutor can leave a written report of what was covered'),
-    'lesson report must use capability wording');
-  assert.ok(appJsx.includes('bg-gradient-to-br from-kid-leaf to-kid-leaf-deep'), 'exam-prep card must be the leaf panel');
+  // Re-pinned 31 Dec 2026: Modesayo exact examinations layout (29 Dec)
+  // replaced the old exam-prep pathway card; board-by-board section
+  // removed 30 Dec. The section names real boards per region and
+  // routes to /exam-prep and the seeded directory, nothing more.
+  assert.ok(appJsx.includes('Prepare for examinations across all 54 African countries'), 'examinations heading missing');
+  assert.ok(appJsx.includes('Explore Examination Systems Across All 54 African Countries'), 'examinations Explore pill missing');
+  assert.ok(appJsx.includes('handleOpenExamPrep'), 'Explore pill must route to /exam-prep');
+  for (const board of ['WAEC WASSCE', 'Kenya KCSE', 'South Africa NSC Matric', 'Egypt Thanaweya Amma', 'Cambridge IGCSE']) {
+    assert.ok(appJsx.includes(board), `region card board missing: ${board}`);
+  }
+  assert.ok(appJsx.includes('Find verified exam tutors'), 'region card CTA missing');
   // The concept's claims for this card are fabrications for us.
   for (const fabrication of ['Targeted mock drills', 'past-paper mastery', 'Covers British, Nigerian, Kenyan']) {
     assert.ok(!appJsx.includes(fabrication), `exam-prep fabrication carried over: "${fabrication}"`);
