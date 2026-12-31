@@ -90,6 +90,64 @@ export function availabilityCalendarSummary(calendar) {
 const clean = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
 
+// Mentor Commitment and Safeguarding Declaration supplied by Emmanuel
+// on 31 Dec 2026. The exact text and boundaries are versioned and
+// stored with each accepted application so admin can audit precisely
+// what the mentor read and signed. The representative countersignature
+// is completed by Mentors Connect after approval, never by applicant.
+export const MENTOR_SAFEGUARDING_DECLARATION_VERSION = '2026-12-31';
+export const MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS = [
+  'Upholding the dignity, safety and wellbeing of every teenager assigned to me.',
+  'Maintaining appropriate professional boundaries in all mentorship interactions.',
+  'Treating every mentee with respect, fairness and consideration.',
+  'Avoiding all forms of exploitation, harassment, discrimination, abuse and inappropriate relationships.',
+  'Communicating exclusively through approved mentorship channels.',
+  'Respecting the privacy of mentees and handling their information responsibly.',
+  'Reporting safeguarding concerns promptly through the designated reporting channels.',
+  'Participating in required mentor training and programme evaluations.',
+  'Providing accurate information during recruitment and verification.',
+  'Complying with all Mentors Connect policies and institutional directives.',
+];
+export const MENTOR_SAFEGUARDING_DECLARATION_TEXT = [
+  'MENTORS CONNECT',
+  'Mentor Commitment and Safeguarding Declaration',
+  'I understand that becoming a mentor through Mentors Connect is a position of trust and responsibility.',
+  'I hereby commit to:',
+  ...MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS.map((line, index) => `${index + 1}. ${line}`),
+  'I understand that any breach of these commitments may result in suspension, investigation or termination of my membership.',
+  'I confirm that the information I have provided is accurate and complete and that I am willing to undergo appropriate identity, professional and safeguarding verification.',
+].join('\n');
+export const MENTOR_MANDATORY_BOUNDARIES = [
+  { area: 'Communication', standard: 'Use only approved and monitored communication channels.' },
+  { area: 'Privacy', standard: 'Do not request unnecessary personal or intimate information from mentees.' },
+  { area: 'Personal contact', standard: 'Do not initiate secret or unauthorised private communication.' },
+  { area: 'Meetings', standard: 'No unauthorised physical meetings or private visits.' },
+  { area: 'Gifts and money', standard: 'No personal financial transactions, loans or expensive gifts to mentees.' },
+  { area: 'Social media', standard: 'No inappropriate personal relationships or secret social media interactions.' },
+  { area: 'Confidentiality', standard: 'Never promise absolute secrecy when a safeguarding concern is disclosed.' },
+  { area: 'Photography', standard: 'No unauthorised photography, recording or publication of mentees.' },
+  { area: 'Relationships', standard: 'No romantic, sexual or exploitative relationships under any circumstances.' },
+];
+
+export function lagosToday(at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(at);
+  const byType = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${byType.year}-${byType.month}-${byType.day}`;
+}
+
+function normalisedNameTokens(value) {
+  return String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 // Age from date of birth at a reference date (defaults today).
 export function ageFromDob(dob, at = new Date()) {
   const d = new Date(dob);
@@ -169,7 +227,7 @@ const isWebUrl = (v) => {
   catch { return false; }
 };
 
-export function validateMentorApplication(input = {}) {
+export function validateMentorApplication(input = {}, options = {}) {
   const errors = {};
   // ONE track only (28 Dec 2026). Accept the new single trackId or a
   // legacy trackIds array; more than one distinct track is an error,
@@ -195,6 +253,14 @@ export function validateMentorApplication(input = {}) {
   const introVideoUrl = clean(input.introVideoUrl || input.introVideoUploadUrl, 1000);
   const introVideoDurationSeconds = Number(
     input.introVideoDurationSeconds ?? input.introVideoUploadDurationSeconds);
+  const storedDeclaration = input.safeguardingDeclaration && typeof input.safeguardingDeclaration === 'object'
+    ? input.safeguardingDeclaration : {};
+  const safeguardingDeclarationAck = input.safeguardingDeclarationAck === true
+    || (input.safeguardingDeclarationAck === undefined && storedDeclaration.acknowledged === true);
+  const safeguardingDeclarationSignatureName = clean(
+    input.safeguardingDeclarationSignatureName || storedDeclaration.signatureName, 160);
+  const safeguardingDeclarationDate = clean(
+    input.safeguardingDeclarationDate || storedDeclaration.date, 20);
   const value = {
     firstName: clean(input.firstName, 80),
     lastName: clean(input.lastName, 80),
@@ -242,6 +308,21 @@ export function validateMentorApplication(input = {}) {
     cvFileName: clean(input.cvFileName, 200),
     codeOfConductAck: input.codeOfConductAck === true,
     safeguardingAck: input.safeguardingAck === true,
+    safeguardingDeclarationAck,
+    safeguardingDeclarationSignatureName,
+    safeguardingDeclarationDate,
+    safeguardingDeclaration: safeguardingDeclarationAck ? {
+      version: MENTOR_SAFEGUARDING_DECLARATION_VERSION,
+      acknowledged: true,
+      boundariesAcknowledged: true,
+      declarationText: MENTOR_SAFEGUARDING_DECLARATION_TEXT,
+      boundaries: MENTOR_MANDATORY_BOUNDARIES.map(row => ({ ...row })),
+      signatureName: safeguardingDeclarationSignatureName,
+      date: safeguardingDeclarationDate,
+      acceptedAt: clean(storedDeclaration.acceptedAt, 40) || null,
+      source: options.declarationSource || clean(storedDeclaration.source, 60) || 'applicant_submission',
+      representative: { status: 'pending', name: '', signedAt: null },
+    } : null,
   };
   if (!value.firstName) errors.firstName = 'First name is required.';
   if (!value.lastName) errors.lastName = 'Last name is required.';
@@ -314,6 +395,33 @@ export function validateMentorApplication(input = {}) {
   }
   if (!value.codeOfConductAck) errors.codeOfConductAck = 'Please agree to the mentor code of conduct.';
   if (!value.safeguardingAck) errors.safeguardingAck = 'Please confirm the safeguarding rules: scheduled links only, guardian notified, no private contact with minors.';
+  if (!value.safeguardingDeclarationAck) {
+    errors.safeguardingDeclarationAck = 'Please confirm you have read, understand and agree to the mandatory mentor boundaries and the Mentor Commitment and Safeguarding Declaration.';
+  }
+  const signatureTokens = normalisedNameTokens(value.safeguardingDeclarationSignatureName);
+  const applicantTokens = [...new Set([
+    ...normalisedNameTokens(value.firstName),
+    ...normalisedNameTokens(value.lastName),
+  ])];
+  if (signatureTokens.length < 2) {
+    errors.safeguardingDeclarationSignatureName = 'Type your full name as your electronic signature.';
+  } else if (applicantTokens.length && !applicantTokens.every(token => signatureTokens.includes(token))) {
+    errors.safeguardingDeclarationSignatureName = 'Your typed signature must include the first and last name on this application. Middle names may also be included.';
+  }
+  const declarationDate = /^\d{4}-\d{2}-\d{2}$/.test(value.safeguardingDeclarationDate)
+    ? new Date(`${value.safeguardingDeclarationDate}T12:00:00Z`) : null;
+  const maxDeclarationAgeDays = Number.isFinite(options.maxDeclarationAgeDays)
+    ? options.maxDeclarationAgeDays : 30;
+  const oldestDeclarationDate = new Date(`${lagosToday()}T12:00:00Z`);
+  oldestDeclarationDate.setUTCDate(oldestDeclarationDate.getUTCDate() - maxDeclarationAgeDays);
+  if (!declarationDate || Number.isNaN(declarationDate.getTime())
+      || declarationDate.toISOString().slice(0, 10) !== value.safeguardingDeclarationDate) {
+    errors.safeguardingDeclarationDate = 'Enter the declaration date.';
+  } else if (value.safeguardingDeclarationDate > lagosToday()) {
+    errors.safeguardingDeclarationDate = 'The declaration date cannot be in the future.';
+  } else if (declarationDate < oldestDeclarationDate) {
+    errors.safeguardingDeclarationDate = 'Please sign the declaration with today\u2019s date before submitting.';
+  }
   if (value.maxMentees < 1 || value.maxMentees > 20) value.maxMentees = 3;
   return { errors, value, ok: Object.keys(errors).length === 0 };
 }

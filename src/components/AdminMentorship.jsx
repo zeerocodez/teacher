@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { trackById, MENTOR_TRACKS, MENTOR_STATUSES, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, availabilityCalendarSummary } from '../utils/mentorship';
+import { trackById, MENTOR_TRACKS, MENTOR_STATUSES, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, availabilityCalendarSummary, lagosToday } from '../utils/mentorship';
 import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
 import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 
@@ -127,6 +127,7 @@ export default function AdminMentorship({ token }) {
                   ))}
                 </div>
               )}
+              <MentorDeclarationAdmin mentor={m} patch={patch} btn={btn} />
               <div className="flex flex-wrap gap-2 mt-4">
                 {[['idChecked', 'ID checked'], ['referenceChecked', 'Referee checked'], ['interviewDone', 'Interview done'], ['safeguardingSigned', 'Safeguarding signed']].map(([k, label]) => (
                   <button key={k} type="button" onClick={() => patch('mentors', m.id, { vetting: { [k]: !(m.vetting || {})[k] } })}
@@ -244,6 +245,46 @@ export default function AdminMentorship({ token }) {
   );
 }
 
+function MentorDeclarationAdmin({ mentor, patch, btn }) {
+  const declaration = mentor.safeguardingDeclaration || {};
+  const representative = declaration.representative || {};
+  const [representativeName, setRepresentativeName] = useState('');
+  return (
+    <section className="mt-4 rounded-2xl border border-concept-deep/10 bg-concept-mist/50 p-4 space-y-2">
+      <h5 className="font-heading font-bold text-concept-deep">Mentor Commitment and Safeguarding Declaration</h5>
+      <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-concept-ink/80">
+        <div>Declaration accepted: {declaration.acknowledged ? 'Yes' : 'NOT accepted'}</div>
+        <div>Mandatory boundaries acknowledged: {declaration.boundariesAcknowledged ? 'Yes' : 'NOT acknowledged'}</div>
+        <div>Typed full name: {declaration.signatureName || mentor.safeguardingDeclarationSignatureName || 'Not submitted'}</div>
+        <div>Declaration date: {declaration.date || mentor.safeguardingDeclarationDate || 'Not submitted'}</div>
+        <div>Declaration version: {declaration.version || 'Not submitted'}</div>
+        <div>Accepted at: {declaration.acceptedAt ? new Date(declaration.acceptedAt).toLocaleString() : 'Not recorded'}</div>
+        <div>Mentors Connect Representative: {representative.status === 'signed'
+          ? `${representative.name} · signed ${representative.signedAt ? new Date(representative.signedAt).toLocaleString() : ''}`
+          : 'Pending countersignature after approval'}</div>
+      </dl>
+      {declaration.acknowledged && mentor.status === 'approved' && representative.status !== 'signed' && (
+        <div className="flex flex-col sm:flex-row gap-2 pt-2">
+          <input
+            value={representativeName}
+            onChange={e => setRepresentativeName(e.target.value)}
+            placeholder="Mentors Connect Representative full name"
+            className="flex-1 min-h-[48px] rounded-xl border border-concept-deep/20 bg-white px-3.5 text-sm outline-none focus:border-[#DC6733]"
+          />
+          <button
+            type="button"
+            disabled={!representativeName.trim()}
+            onClick={() => patch('mentors', mentor.id, { safeguardingDeclarationRepresentativeName: representativeName.trim() })}
+            className={`${btn} bg-concept-deep text-white disabled:opacity-50`}
+          >
+            Countersign declaration
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 const EMPTY_MENTOR = {
   firstName: '', lastName: '', email: '', phone: '', age: '', country: 'Nigeria', city: '',
   headline: '', profession: '', organisation: '', yearsExperience: '', trackId: '', trackIds: [],
@@ -254,6 +295,9 @@ const EMPTY_MENTOR = {
   maxMentees: 3, referenceName: '', referenceContact: '', photoUrl: '', cvUrl: '', cvFileName: '', identityDocumentType: 'National ID / Passport', identityDocumentRef: '', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
   status: 'pending', featured: false,
   codeOfConductAck: true, safeguardingAck: true,
+  safeguardingDeclarationAck: false,
+  safeguardingDeclarationSignatureName: '',
+  safeguardingDeclarationDate: lagosToday(),
   vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
 };
 
@@ -278,6 +322,9 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         trackId: mentor.trackId || (mentor.trackIds || [])[0] || '',
         socialLinks: { ...(mentor.socialLinks || {}), ...(mentor.linkedin && !mentor.socialLinks?.linkedin ? { linkedin: mentor.linkedin } : {}) },
         interviewAnswers: { ...(mentor.interviewAnswers || {}) },
+        safeguardingDeclarationAck: mentor.safeguardingDeclaration?.acknowledged === true,
+        safeguardingDeclarationSignatureName: mentor.safeguardingDeclaration?.signatureName || mentor.safeguardingDeclarationSignatureName || '',
+        safeguardingDeclarationDate: mentor.safeguardingDeclaration?.date || mentor.safeguardingDeclarationDate || lagosToday(),
         availabilityCalendar: { ...(mentor.availabilityCalendar || {}) },
         vetting: { ...EMPTY_MENTOR.vetting, ...(mentor.vetting || {}) } }
     : EMPTY_MENTOR);
@@ -468,6 +515,20 @@ function MentorEditor({ token, mentor, onCancel, onSaved }) {
         </div>
         {errors.trackIds && <span className="block text-xs text-rose-600 mt-1">{errors.trackIds}</span>}
       </div>
+      <fieldset className="rounded-2xl border border-concept-deep/10 p-4 space-y-4">
+        <legend className="px-2 text-xs font-bold uppercase tracking-wider text-concept-deep">Safeguarding declaration</legend>
+        <p className="text-sm text-concept-ink/70">Record only a declaration the mentor has personally read and signed. The representative countersignature stays pending until after approval.</p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {text('Typed full name (electronic signature) *', 'safeguardingDeclarationSignatureName')}
+          {text('Declaration date *', 'safeguardingDeclarationDate', { type: 'date', max: lagosToday() })}
+        </div>
+        <label className="flex gap-3 text-sm text-concept-ink/80 cursor-pointer leading-relaxed">
+          <input type="checkbox" checked={!!form.safeguardingDeclarationAck} onChange={set('safeguardingDeclarationAck')} className="mt-0.5 w-5 h-5 shrink-0" />
+          <span>Mentor has read, understands and agrees to the mandatory mentor boundaries and the Mentor Commitment and Safeguarding Declaration. *</span>
+        </label>
+        {errors.safeguardingDeclarationAck && <span className="block text-xs text-rose-600">{errors.safeguardingDeclarationAck}</span>}
+        <p className="text-sm text-concept-ink/60">Mentors Connect Representative: {mentor?.safeguardingDeclaration?.representative?.status === 'signed' ? mentor.safeguardingDeclaration.representative.name : 'Pending countersignature after approval'}</p>
+      </fieldset>
       <div className="grid sm:grid-cols-2 gap-4">
         <MentorField label="Status" name="status" errors={errors}>
           <select className={MENTOR_INPUT_CLS} value={form.status} onChange={set('status')}>

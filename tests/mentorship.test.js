@@ -5,7 +5,9 @@ import {
   MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS,
   validateMenteeRegistration, validateMentorApplication, publicMentorView,
   bookingEligibility, ageFromDob, sanitizeAvailabilityCalendar, validateMentorRecommendation,
-  MENTOR_RECOMMENDATION_DECLARATION,
+  MENTOR_RECOMMENDATION_DECLARATION, MENTOR_MANDATORY_BOUNDARIES,
+  MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS, MENTOR_SAFEGUARDING_DECLARATION_TEXT,
+  MENTOR_SAFEGUARDING_DECLARATION_VERSION, lagosToday,
 } from '../src/utils/mentorship.js';
 import { TUTOR_QUESTIONS } from '../src/utils/teacherApplication.js';
 
@@ -74,6 +76,9 @@ const baseMentor = {
   identityDocumentType: 'National ID / Passport', identityDocumentRef: 'NGN-123',
   cvUrl: '/uploads/doc-mentorcv-1-cv.pdf', cvFileName: 'cv.pdf',
   codeOfConductAck: true, safeguardingAck: true,
+  safeguardingDeclarationAck: true,
+  safeguardingDeclarationSignatureName: 'Tunde Ade',
+  safeguardingDeclarationDate: lagosToday(),
 };
 
 test('mentor application requires experience, track, bio, referee, safeguarding', () => {
@@ -85,6 +90,86 @@ test('mentor application requires experience, track, bio, referee, safeguarding'
   assert.equal(ok.value.accountNumber, '0123456789');
   assert.equal(ok.value.linkedin, 'https://linkedin.com/in/tunde');
   assert.equal(ok.value.availability, 'Tuesday 6:00 PM · Saturday 10:00 AM, 11:00 AM');
+});
+
+test('mentor safeguarding declaration and mandatory boundaries are exact, required and audited', () => {
+  assert.equal(MENTOR_SAFEGUARDING_DECLARATION_VERSION, '2026-12-31');
+  assert.deepEqual(MENTOR_MANDATORY_BOUNDARIES, [
+    { area: 'Communication', standard: 'Use only approved and monitored communication channels.' },
+    { area: 'Privacy', standard: 'Do not request unnecessary personal or intimate information from mentees.' },
+    { area: 'Personal contact', standard: 'Do not initiate secret or unauthorised private communication.' },
+    { area: 'Meetings', standard: 'No unauthorised physical meetings or private visits.' },
+    { area: 'Gifts and money', standard: 'No personal financial transactions, loans or expensive gifts to mentees.' },
+    { area: 'Social media', standard: 'No inappropriate personal relationships or secret social media interactions.' },
+    { area: 'Confidentiality', standard: 'Never promise absolute secrecy when a safeguarding concern is disclosed.' },
+    { area: 'Photography', standard: 'No unauthorised photography, recording or publication of mentees.' },
+    { area: 'Relationships', standard: 'No romantic, sexual or exploitative relationships under any circumstances.' },
+  ]);
+  assert.equal(MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS.length, 10);
+  for (const line of [
+    'MENTORS CONNECT',
+    'Mentor Commitment and Safeguarding Declaration',
+    'I understand that becoming a mentor through Mentors Connect is a position of trust and responsibility.',
+    'I hereby commit to:',
+    '1. Upholding the dignity, safety and wellbeing of every teenager assigned to me.',
+    '10. Complying with all Mentors Connect policies and institutional directives.',
+    'I understand that any breach of these commitments may result in suspension, investigation or termination of my membership.',
+    'I confirm that the information I have provided is accurate and complete and that I am willing to undergo appropriate identity, professional and safeguarding verification.',
+  ]) assert.ok(MENTOR_SAFEGUARDING_DECLARATION_TEXT.includes(line), line);
+
+  for (const [patch, field] of [
+    [{ safeguardingDeclarationAck: false }, 'safeguardingDeclarationAck'],
+    [{ safeguardingDeclarationAck: undefined }, 'safeguardingDeclarationAck'],
+    [{ safeguardingDeclarationSignatureName: '' }, 'safeguardingDeclarationSignatureName'],
+    [{ safeguardingDeclarationSignatureName: 'Someone Else' }, 'safeguardingDeclarationSignatureName'],
+    [{ safeguardingDeclarationDate: '' }, 'safeguardingDeclarationDate'],
+    [{ safeguardingDeclarationDate: '2999-01-01' }, 'safeguardingDeclarationDate'],
+    [{ safeguardingDeclarationDate: '2020-01-01' }, 'safeguardingDeclarationDate'],
+  ]) {
+    const r = validateMentorApplication({ ...baseMentor, ...patch });
+    assert.equal(r.ok, false, JSON.stringify(patch));
+    assert.ok(r.errors[field], field);
+  }
+
+  const accepted = validateMentorApplication({
+    ...baseMentor,
+    safeguardingDeclarationSignatureName: 'Tunde Middle Ade',
+  });
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.errors));
+  assert.equal(accepted.value.safeguardingDeclaration.version, '2026-12-31');
+  assert.equal(accepted.value.safeguardingDeclaration.acknowledged, true);
+  assert.equal(accepted.value.safeguardingDeclaration.boundariesAcknowledged, true);
+  assert.equal(accepted.value.safeguardingDeclaration.declarationText, MENTOR_SAFEGUARDING_DECLARATION_TEXT);
+  assert.deepEqual(accepted.value.safeguardingDeclaration.boundaries, MENTOR_MANDATORY_BOUNDARIES);
+  assert.equal(accepted.value.safeguardingDeclaration.signatureName, 'Tunde Middle Ade');
+  assert.equal(accepted.value.safeguardingDeclaration.date, lagosToday());
+  assert.deepEqual(accepted.value.safeguardingDeclaration.representative,
+    { status: 'pending', name: '', signedAt: null });
+
+  const page = fs.readFileSync(new URL('../src/components/MentorsConnect.jsx', import.meta.url), 'utf8');
+  for (const text of ['Mandatory mentor boundaries', 'Mentor Commitment and Safeguarding Declaration',
+    'MENTOR_MANDATORY_BOUNDARIES', 'MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS',
+    'Full Name (electronic signature)', 'Pending countersignature after approval',
+    'I have read, understand and agree to the mandatory mentor boundaries',
+    'grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)]']) {
+    assert.ok(page.includes(text), text);
+  }
+  const admin = fs.readFileSync(new URL('../src/components/AdminMentorship.jsx', import.meta.url), 'utf8');
+  for (const text of ['Declaration accepted:', 'Mandatory boundaries acknowledged:',
+    'Typed full name:', 'Declaration date:', 'Pending countersignature after approval',
+    'Countersign declaration', 'safeguardingDeclarationRepresentativeName']) {
+    assert.ok(admin.includes(text), text);
+  }
+  const routes = fs.readFileSync(new URL('../server/routes/mentorship.js', import.meta.url), 'utf8');
+  for (const text of ["source: 'applicant_submission'", "status: 'signed'",
+    'Representative countersignature is completed after mentor approval.',
+    "'safeguardingDeclarationAck'", "'safeguardingDeclarationSignatureName'",
+    "'safeguardingDeclarationDate'"]) {
+    assert.ok(routes.includes(text), text);
+  }
+  const pub = publicMentorView({ ...baseMentor, safeguardingDeclaration: accepted.value.safeguardingDeclaration });
+  assert.equal(pub.safeguardingDeclaration, undefined);
+  assert.equal(pub.safeguardingDeclarationSignatureName, undefined);
 });
 
 test('mentor age must be at least 25 (client + server share the validator)', () => {

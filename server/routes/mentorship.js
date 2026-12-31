@@ -113,6 +113,11 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     const now = new Date().toISOString();
     const record = {
       id: uid('mentor'), ...value, status: 'pending', featured: false,
+      safeguardingDeclaration: {
+        ...value.safeguardingDeclaration,
+        acceptedAt: now,
+        source: 'applicant_submission',
+      },
       source: 'recommendation',
       recommendationId: recommendation.id,
       vetting: { idChecked: false, referenceChecked: false, interviewDone: false, safeguardingSigned: false },
@@ -203,7 +208,9 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
   // edit every profile field, or remove the record. Approval still
   // requires all four vetting checks: admin creation is not a bypass.
   router.post('/admin/mentors', ...adminOnly, async (req, res) => {
-    const { errors, value, ok } = validateMentorApplication(req.body || {});
+    const { errors, value, ok } = validateMentorApplication(req.body || {}, {
+      declarationSource: 'admin_recorded', maxDeclarationAgeDays: 3650,
+    });
     if (!ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
     const existing = db.findOne('mentors', m => m.email === value.email);
     if (existing) return res.status(409).json({ error: 'A mentor with this email already exists. Edit that record instead.' });
@@ -217,11 +224,17 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     };
     if (status === 'approved') {
       const missing = Object.entries(vetting).filter(([, v]) => v !== true).map(([k]) => k);
+      if (!value.safeguardingDeclaration?.acknowledged) missing.push('safeguardingDeclaration');
       if (missing.length) return res.status(400).json({ error: `Complete vetting before approval: missing: ${missing.join(', ')}.` });
     }
     const now = new Date().toISOString();
     const record = {
       id: uid('mentor'), ...value, status,
+      safeguardingDeclaration: {
+        ...value.safeguardingDeclaration,
+        acceptedAt: value.safeguardingDeclaration.acceptedAt || now,
+        source: 'admin_recorded',
+      },
       featured: req.body.featured === true,
       vetting, createdAt: now, updatedAt: now, createdByAdmin: true,
     };
@@ -245,6 +258,9 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       if (req.body.status === 'approved') {
         const v = { ...(mentor.vetting || {}), ...(req.body.vetting || {}) };
         const missing = ['idChecked', 'referenceChecked', 'interviewDone', 'safeguardingSigned'].filter(k => v[k] !== true);
+        const declarationAcknowledged = req.body.safeguardingDeclarationAck === true
+          || mentor.safeguardingDeclaration?.acknowledged === true;
+        if (!declarationAcknowledged) missing.push('safeguardingDeclaration');
         if (missing.length) return res.status(400).json({ error: `Complete vetting before approval: missing: ${missing.join(', ')}.` });
         updates.vetting = v;
       }
@@ -254,7 +270,7 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
     if (typeof req.body.featured === 'boolean') updates.featured = req.body.featured;
     // Full profile edit: any submitted profile field revalidates the
     // merged record with the same rules as a public application.
-    const profileKeys = ['firstName','lastName','email','phone','age','photoUrl','country','city','headline','profession','organisation','yearsExperience','trackId','trackIds','expertise','bio','qualifications','portfolioUrl','portfolioWorks','socialLinks','linkedin','languages','availabilityCalendar','availability','timezone','bankName','accountNumber','interviewAnswers','introVideoUrl','introVideoDurationSeconds','maxMentees','referenceName','referenceContact','references','identityDocumentType','identityDocumentRef','cvUrl','cvFileName','codeOfConductAck','safeguardingAck'];
+    const profileKeys = ['firstName','lastName','email','phone','age','photoUrl','country','city','headline','profession','organisation','yearsExperience','trackId','trackIds','expertise','bio','qualifications','portfolioUrl','portfolioWorks','socialLinks','linkedin','languages','availabilityCalendar','availability','timezone','bankName','accountNumber','interviewAnswers','introVideoUrl','introVideoDurationSeconds','maxMentees','referenceName','referenceContact','references','identityDocumentType','identityDocumentRef','cvUrl','cvFileName','codeOfConductAck','safeguardingAck','safeguardingDeclarationAck','safeguardingDeclarationSignatureName','safeguardingDeclarationDate','safeguardingDeclaration'];
     if (profileKeys.some(k => req.body[k] !== undefined)) {
       const merged = { ...mentor, ...Object.fromEntries(profileKeys.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]])) };
       // A single-track edit must not fight the stored legacy array
@@ -263,11 +279,46 @@ export function createMentorshipRoutes({ authenticateToken, requireRole, storeMe
       if (req.body.trackIds !== undefined && req.body.trackId === undefined) delete merged.trackId;
       if (req.body.availabilityCalendar !== undefined && req.body.availability === undefined) delete merged.availability;
       if (req.body.socialLinks !== undefined && req.body.linkedin === undefined) delete merged.linkedin;
-      const check = validateMentorApplication(merged);
+      const check = validateMentorApplication(merged, {
+        declarationSource: mentor.safeguardingDeclaration?.source || 'admin_recorded',
+        maxDeclarationAgeDays: 3650,
+      });
       if (!check.ok) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: check.errors });
       const duplicate = db.findOne('mentors', m => m.email === check.value.email && m.id !== mentor.id);
       if (duplicate) return res.status(409).json({ error: 'Another mentor already uses this email.' });
       Object.assign(updates, check.value);
+      updates.safeguardingDeclaration = {
+        ...check.value.safeguardingDeclaration,
+        acceptedAt: mentor.safeguardingDeclaration?.acceptedAt
+          || check.value.safeguardingDeclaration.acceptedAt || updates.updatedAt,
+        source: mentor.safeguardingDeclaration?.source
+          || check.value.safeguardingDeclaration.source,
+        representative: mentor.safeguardingDeclaration?.representative
+          || check.value.safeguardingDeclaration.representative,
+      };
+    }
+    if (req.body.safeguardingDeclarationRepresentativeName !== undefined) {
+      const representativeName = typeof req.body.safeguardingDeclarationRepresentativeName === 'string'
+        ? req.body.safeguardingDeclarationRepresentativeName.trim().slice(0, 160) : '';
+      const declaration = updates.safeguardingDeclaration || mentor.safeguardingDeclaration;
+      const resultingStatus = updates.status || mentor.status;
+      if (!representativeName) {
+        return res.status(400).json({ error: 'Enter the Mentors Connect representative name to countersign.' });
+      }
+      if (!declaration?.acknowledged) {
+        return res.status(400).json({ error: 'The mentor declaration must be accepted before representative countersignature.' });
+      }
+      if (resultingStatus !== 'approved') {
+        return res.status(400).json({ error: 'Representative countersignature is completed after mentor approval.' });
+      }
+      updates.safeguardingDeclaration = {
+        ...declaration,
+        representative: {
+          status: 'signed',
+          name: representativeName,
+          signedAt: updates.updatedAt,
+        },
+      };
     }
     await db.update('mentors', mentor.id, updates);
     res.json({ ok: true, mentor: db.findOne('mentors', m => m.id === mentor.id) });

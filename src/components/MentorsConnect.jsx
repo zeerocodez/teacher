@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Users, CalendarCheck, ArrowLeft, CheckCircle2, Star } from 'lucide-react';
-import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, validateMenteeRegistration, validateMentorApplication, validateMentorRecommendation, MENTOR_RECOMMENDATION_DECLARATION, ageFromDob } from '../utils/mentorship';
+import { MENTOR_TRACKS, MENTOR_PLANS, MENTOR_MIN_AGE, MENTOR_INTERVIEW_QUESTIONS, MIN_MENTOR_INTERVIEW_ANSWER_CHARS, MENTOR_AVAILABILITY_DAYS, MENTOR_AVAILABILITY_SLOTS, MENTOR_MANDATORY_BOUNDARIES, MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS, validateMenteeRegistration, validateMentorApplication, validateMentorRecommendation, MENTOR_RECOMMENDATION_DECLARATION, ageFromDob, lagosToday } from '../utils/mentorship';
 import { uploadMentorMedia, MENTOR_VIDEO_MAX_BYTES } from '../utils/mentorMediaUpload';
 import { probeVideoDuration, checkVideoDuration } from '../utils/mediaStandards';
 import { FALLBACK_BANKS } from '../utils/banks';
@@ -410,13 +410,25 @@ function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
     recommendationId,
     country: 'Nigeria', timezone: 'Africa/Lagos', trackId: '',
     availabilityCalendar: {}, socialLinks: {}, interviewAnswers: {}, identityDocumentType: 'National ID / Passport', references: [{name:'',relationship:'',contact:''},{name:'',relationship:'',contact:''}],
+    safeguardingDeclarationDate: lagosToday(),
   });
+  const [signatureTouched, setSignatureTouched] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(''); // '' | 'photo' | 'video' | 'cv'
   const [uploadPct, setUploadPct] = useState(0);
-  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => {
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (k === 'safeguardingDeclarationSignatureName') setSignatureTouched(true);
+    setForm(f => {
+      const next = { ...f, [k]: value };
+      if (!signatureTouched && (k === 'firstName' || k === 'lastName')) {
+        next.safeguardingDeclarationSignatureName = `${next.firstName || ''} ${next.lastName || ''}`.trim();
+      }
+      return next;
+    });
+  };
   const setSocial = (k) => (e) => setForm(f => ({ ...f, socialLinks: { ...f.socialLinks, [k]: e.target.value } }));
   const setAnswer = (k) => (e) => setForm(f => ({ ...f, interviewAnswers: { ...f.interviewAnswers, [k]: e.target.value } }));
   const toggleSlot = (day, slot) => setForm(f => {
@@ -700,6 +712,60 @@ function MentorForm({ onDone, onBack, onRecommend, onRegister }) {
               <input className={dngInputCls} value={form.identityDocumentRef || ''} onChange={set('identityDocumentRef')} placeholder="e.g. NGN-PASS-99102" />
             </Field>
           </div>
+          <section className="bg-[#0b0b0b] border border-[#33A8DC]/40 rounded-xl p-4 sm:p-6 space-y-6" aria-labelledby="mentor-safeguarding-declaration">
+            <div className="space-y-2">
+              <p className="text-xs font-bold tracking-[0.18em] text-[#33A8DC]">MENTORS CONNECT</p>
+              <h3 id="mentor-safeguarding-declaration" className="text-xl sm:text-2xl font-bold text-white">Mentor Commitment and Safeguarding Declaration</h3>
+              <p className="text-sm text-zinc-300 leading-relaxed">Please read the mandatory mentor boundaries and the full declaration before you sign and submit.</p>
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-base font-bold text-white">Mandatory mentor boundaries</h4>
+              <div className="overflow-hidden rounded-xl border border-white/10">
+                <div className="hidden sm:grid grid-cols-[190px_minmax(0,1fr)] bg-white/10 text-xs font-bold uppercase tracking-wider text-white">
+                  <div className="px-4 py-3">Area</div>
+                  <div className="px-4 py-3">Mentors Connect standard</div>
+                </div>
+                {MENTOR_MANDATORY_BOUNDARIES.map(({ area, standard }) => (
+                  <div key={area} className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)] border-t border-white/10 first:border-t-0 sm:first:border-t">
+                    <div className="px-4 pt-3 sm:py-3 text-sm font-bold text-[#7DD3FC] break-words">{area}</div>
+                    <div className="px-4 pb-3 sm:py-3 text-sm text-zinc-200 leading-relaxed break-words">{standard}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4 text-sm text-zinc-200 leading-relaxed">
+              <p>I understand that becoming a mentor through Mentors Connect is a position of trust and responsibility.</p>
+              <p className="font-semibold text-white">I hereby commit to:</p>
+              <ol className="list-decimal pl-6 space-y-2 marker:text-[#33A8DC] marker:font-bold">
+                {MENTOR_SAFEGUARDING_DECLARATION_COMMITMENTS.map(commitment => (
+                  <li key={commitment} className="pl-1">{commitment}</li>
+                ))}
+              </ol>
+              <p>I understand that any breach of these commitments may result in suspension, investigation or termination of my membership.</p>
+              <p>I confirm that the information I have provided is accurate and complete and that I am willing to undergo appropriate identity, professional and safeguarding verification.</p>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field dark label="Full Name (electronic signature) *" error={errors.safeguardingDeclarationSignatureName}>
+                <input className={dngInputCls} value={form.safeguardingDeclarationSignatureName || ''} onChange={set('safeguardingDeclarationSignatureName')} autoComplete="name" placeholder="Type your full name" />
+              </Field>
+              <Field dark label="Date *" error={errors.safeguardingDeclarationDate}>
+                <input type="date" className={dngInputCls} value={form.safeguardingDeclarationDate || ''} onChange={set('safeguardingDeclarationDate')} max={lagosToday()} />
+              </Field>
+              <div className="sm:col-span-2">
+                <span className={dngLabelCls}>Mentors Connect Representative</span>
+                <p className="min-h-[48px] rounded-lg border border-white/15 bg-white/5 px-3.5 py-3 text-sm text-zinc-400">Pending countersignature after approval</p>
+              </div>
+            </div>
+
+            <label className="flex gap-3 text-sm text-zinc-200 cursor-pointer leading-relaxed">
+              <input type="checkbox" className="mt-0.5 accent-[#33A8DC] w-5 h-5 shrink-0" checked={!!form.safeguardingDeclarationAck} onChange={set('safeguardingDeclarationAck')} />
+              <span>I have read, understand and agree to the mandatory mentor boundaries and the Mentor Commitment and Safeguarding Declaration above. *</span>
+            </label>
+            {errors.safeguardingDeclarationAck && <p className="text-xs text-red-300">{errors.safeguardingDeclarationAck}</p>}
+          </section>
           <label className="flex gap-3 text-xs text-zinc-300 cursor-pointer">
             <input type="checkbox" className="mt-0.5 accent-[#33A8DC] w-5 h-5 shrink-0" checked={!!form.codeOfConductAck} onChange={set('codeOfConductAck')} />
             <span>I agree to EduVistar's Mentor Code of Conduct, including zero private unrestricted messaging with underage mentees (under 18). *</span>
