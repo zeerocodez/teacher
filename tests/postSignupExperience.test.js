@@ -168,6 +168,8 @@ test('A: non-chunk errors never reload and never consume the guard', () => {
 test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   const app = readSrc('src/App.jsx');
   const wrapped = app.match(/lazyWithRecovery\(\(\) => import\(/g) || [];
+  // 20: Phase A landing pages (1 Jan 2027) added the DiasporaPage and
+  // ExamCohortPage lazy sites.
   // 18: Exam Prep + Skills pages (27 Dec 2026) added two lazy sites.
   // 16: Mentors Connect (25 Dec 2026) added the MentorsConnect lazy site.
   // 15: group lessons (8 Dec 2026) added the GroupBookingModal lazy
@@ -180,7 +182,7 @@ test('A: every lazy site in App.jsx goes through lazyWithRecovery', () => {
   // added TutorShowcase; 14 before that, when de-duplication removed
   // the Marketplace lazy site from App.jsx; Marketplace is still
   // imported directly by ParentDashboard.)
-  assert.equal(wrapped.length, 18);
+  assert.equal(wrapped.length, 20);
   assert.equal(/=\s*lazy\(\(\) => import\(/.test(app), false);
 });
 

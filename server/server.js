@@ -84,7 +84,7 @@ import { planYearsExperienceBackfill, executeYearsExperienceBackfill } from './l
 import { planVideoUrlBackfill, executeVideoUrlBackfill } from './lib/videoUrlBackfill.js';
 import { runFirestoreToMongoMigration, createMongoTarget, buildMigrationDeps } from './lib/firestoreToMongoMigration.js';
 import { isBlobStorageEnabled, isBlobUrl, blobFileNameFromUrl, storeDocumentBlob, fetchDocumentBlob } from './lib/blobStorage.js';
-import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, buildMentorsMeta, injectPageMeta } from './lib/teacherMeta.js';
+import { buildTeacherMeta, injectTeacherMeta, buildDirectoryMeta, buildMentorsMeta, buildDiasporaMeta, buildExamCohortMeta, injectPageMeta } from './lib/teacherMeta.js';
 import { findTeacherByUsername, isUsernameTaken, nextPreviousUsernames, teacherHasAlias } from './lib/teacherUsernames.js';
 import { lagosDateString, selectShowcaseTeachers, filterDirectoryTeachers, sortDirectoryTeachers, parseDirectoryPagination, toSlimTeacherRecord } from './lib/teacherDirectory.js';
 import { getTeacherGrade } from '../src/utils/teacherGrade.js';
@@ -213,7 +213,7 @@ app.use(cors({
 // not an API route, and must reach its handler with the original path.
 if (process.env.VERCEL) {
   app.use((req, res, next) => {
-    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/') && req.url !== '/tutors' && !req.url.startsWith('/mentors')) {
+    if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads') && !req.url.startsWith('/teacher/') && req.url !== '/tutors' && !req.url.startsWith('/mentors') && req.url !== '/diaspora' && req.url !== '/exam-cohort') {
       req.url = '/api' + req.url;
     }
     next();
@@ -2519,7 +2519,7 @@ async function notifyRequestDeclined(request) {
 // numbers, and the 150/15-min global limiter alone was too weak a
 // flooding/spam guard for a PII-collecting endpoint.
 app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
-  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone, studentId, curriculum, yearGroupLabel } = req.body;
+  const { parentName, phone, email, studentClass, subjects, lessonMode, locationCity, locationArea, frequency, budget, notes, learnerType, timezone, studentId, curriculum, yearGroupLabel, source, offer } = req.body;
   if (!parentName || !phone) {
     return res.status(400).json({ error: "Parent name and phone/WhatsApp number are required." });
   }
@@ -2582,6 +2582,12 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     // stored verbatim, trimmed and capped.
     curriculum: normalizeRequestCurriculum(curriculum),
     yearGroupLabel: cleanYearGroupLabel(yearGroupLabel),
+    // Phase A landing pages (1 Jan 2027): which offer page sent this
+    // request, so the team can tell a diaspora trial or an exam cohort
+    // enrolment from a general tutor request at a glance. Whitelisted
+    // values only; anything else stores as null, never free text.
+    source: ['diaspora', 'exam-cohort'].includes(source) ? source : null,
+    offer: ['diaspora-trial', 'diaspora-pack-4', 'diaspora-pack-8', 'exam-cohort-2027'].includes(offer) ? offer : null,
     status: 'Pending Match',
     createdAt: nowIso,
     submittedAt: nowIso
@@ -2639,7 +2645,12 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
     // console.log — nobody was ever told it existed).
     const subjectsLabel = cleanRequest.subjects.join(', ') || 'tutoring';
     const topMatch = matches[0];
-    const adminBody = `${cleanRequest.parentName} requested ${subjectsLabel} (${cleanRequest.studentClass}, ${cleanRequest.lessonMode}) in ${cleanRequest.locationCity}.`
+    const landingLabel = cleanRequest.source === 'diaspora'
+      ? 'Diaspora trial request: '
+      : cleanRequest.source === 'exam-cohort'
+        ? 'Exam cohort enrolment: '
+        : '';
+    const adminBody = `${landingLabel}${cleanRequest.parentName} requested ${subjectsLabel} (${cleanRequest.studentClass}, ${cleanRequest.lessonMode}) in ${cleanRequest.locationCity}.`
       + (topMatch
         ? ` Smart matching found ${matches.length} tutor${matches.length === 1 ? '' : 's'} — top match: ${topMatch.name} (${topMatch.gradeLabel}).`
         : ' Smart matching found no eligible tutors yet — manual matching needed.');
@@ -2671,7 +2682,7 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
         const key = t && (t.uid || t.id);
         if (key) teachersById[key] = t;
       }
-      sendTutorRequestAcknowledgement({ request: cleanRequest, matches, teachersById });
+      sendTutorRequestAcknowledgement({ request: cleanRequest, matches: cleanRequest.source ? [] : matches, teachersById });
     } catch (emailErr) {
       console.error('[CONCIERGE] Tutor-request acknowledgement email failed (request still saved):', emailErr);
     }
@@ -2688,7 +2699,7 @@ app.post('/api/tutor-requests', publicActionRateLimiter, async (req, res) => {
       phone: cleanRequest.phone,
       context: { request: cleanRequest },
     });
-    if (matches.length > 0) {
+    if (matches.length > 0 && !cleanRequest.source) {
       await notifyWhatsApp({
         event: 'tutor_request_matched',
         dedupeKey: `tutor_request_matched:${requestId}`,
@@ -5388,6 +5399,22 @@ app.get(['/mentors', '/mentors/register', '/mentors/apply', '/mentors/recommend'
   if (!template) return next();
   res.type('html');
   return res.send(injectPageMeta(template, buildMentorsMeta()));
+});
+
+// Phase A landing pages (1 Jan 2027): own preview meta, same pattern as
+// /tutors and /mentors. Reached on Vercel via vercel.json rewrites.
+app.get('/diaspora', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  return res.send(injectPageMeta(template, buildDiasporaMeta()));
+});
+
+app.get('/exam-cohort', (req, res, next) => {
+  const template = readSpaTemplate();
+  if (!template) return next();
+  res.type('html');
+  return res.send(injectPageMeta(template, buildExamCohortMeta()));
 });
 
 app.get('/teacher/:username', async (req, res, next) => {

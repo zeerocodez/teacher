@@ -120,6 +120,31 @@ export function buildMentorsMeta() {
   };
 }
 
+// Phase A landing pages (1 Jan 2027): diaspora packs and the JAMB/WAEC
+// 2027 exam cohort. Copy states only the offer on the page itself:
+// prices, trial first, report after every lesson, no result promise.
+export function buildDiasporaMeta() {
+  return {
+    url: `${SITE_ORIGIN}/diaspora`,
+    title: 'Nigerian Tutor for Diaspora Families in the UK, US and Canada | EduVistar',
+    description: 'Live online lessons with a curated Nigerian tutor for your child. Trial lesson first, then 4 lessons for $120 or 8 lessons for $220, with a WhatsApp report to you after every lesson.',
+    type: 'website',
+    image: DEFAULT_OG_IMAGE,
+    imageAlt: DEFAULT_OG_IMAGE_ALT
+  };
+}
+
+export function buildExamCohortMeta() {
+  return {
+    url: `${SITE_ORIGIN}/exam-cohort`,
+    title: 'JAMB and WAEC 2027 Cohort: WhatsApp Classes and CBT Practice | EduVistar',
+    description: 'One season of JAMB and WAEC 2027 preparation: WhatsApp classes, timed CBT practice and past question drills for ₦20,000 for the season. No pass promise, just steady structure and feedback.',
+    type: 'website',
+    image: DEFAULT_OG_IMAGE,
+    imageAlt: DEFAULT_OG_IMAGE_ALT
+  };
+}
+
 export function injectPageMeta(html, meta) {
   let out = String(html);
   out = replaceTitle(out, meta.title);

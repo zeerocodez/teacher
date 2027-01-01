@@ -79,6 +79,12 @@ const MentorsConnect = lazyWithRecovery(() => import('./components/MentorsConnec
 const ExamPrepPage = lazyWithRecovery(() => import('./components/ExamSkillsPages').then(m => ({ default: m.ExamPrepPage })));
 const SkillsPage = lazyWithRecovery(() => import('./components/ExamSkillsPages').then(m => ({ default: m.SkillsPage })));
 
+// Phase A landing pages (1 Jan 2027): diaspora packs and the JAMB/WAEC
+// 2027 exam cohort. Lazy like mentors/exam-prep so the homepage bundle
+// carries none of their weight.
+const DiasporaPage = lazyWithRecovery(() => import('./components/LandingPages').then(m => ({ default: m.DiasporaPage })));
+const ExamCohortPage = lazyWithRecovery(() => import('./components/LandingPages').then(m => ({ default: m.ExamCohortPage })));
+
 gsap.registerPlugin(ScrollTrigger);
 
 // ── Homepage browse grids (design replacement, 8 Dec 2026) ────────────────
@@ -396,6 +402,8 @@ export default function App() {
     if (path === '/tutors') return 'tutors';
     if (path.startsWith('/mentors')) return 'mentors';
     if (path.startsWith('/exam-prep')) return 'exam-prep';
+    if (path.startsWith('/exam-cohort')) return 'exam-cohort';
+    if (path.startsWith('/diaspora')) return 'diaspora';
     if (path.startsWith('/skills')) return 'skills';
     const hash = window.location.hash;
     if (hash === '#dashboard') return 'dashboard';
@@ -1016,6 +1024,12 @@ export default function App() {
       } else if (path.startsWith('/exam-prep')) {
         setCurrentView('exam-prep');
         setProfileUsername('');
+      } else if (path.startsWith('/exam-cohort')) {
+        setCurrentView('exam-cohort');
+        setProfileUsername('');
+      } else if (path.startsWith('/diaspora')) {
+        setCurrentView('diaspora');
+        setProfileUsername('');
       } else if (path.startsWith('/skills')) {
         setCurrentView('skills');
         setProfileUsername('');
@@ -1350,6 +1364,8 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
   const handleOpenExamPrep = handleOpenPage('exam-prep', '/exam-prep');
+  const handleOpenExamCohort = handleOpenPage('exam-cohort', '/exam-cohort');
+  const handleOpenDiaspora = handleOpenPage('diaspora', '/diaspora');
   const handleOpenSkills = handleOpenPage('skills', '/skills');
   const handleOpenMentors = (e) => {
     if (e) e.preventDefault();
@@ -2186,6 +2202,20 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={handleOpenExamCohort}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                JAMB and WAEC 2027 Cohort
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenDiaspora}
+                className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
+              >
+                Diaspora Families (UK, US, Canada)
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToHomeSection('how-it-works')}
                 className="min-h-[48px] flex items-center font-sans font-semibold text-sm text-brand-charcoal/90 hover:text-concept-green transition-colors text-left cursor-pointer"
               >
@@ -2472,6 +2502,16 @@ export default function App() {
             <SkillsPage onBrowse={handleBrowseDirectory} onMentors={handleOpenMentors} />
           </Suspense>
         )}
+        {currentView === 'diaspora' && (
+          <Suspense fallback={<LoadingFallback />}>
+            <DiasporaPage />
+          </Suspense>
+        )}
+        {currentView === 'exam-cohort' && (
+          <Suspense fallback={<LoadingFallback />}>
+            <ExamCohortPage />
+          </Suspense>
+        )}
         {currentView === 'tutors' && (
           <div className="scroll-mt-24">
             <Suspense fallback={<LoadingFallback />}>
@@ -2492,7 +2532,7 @@ export default function App() {
             </Suspense>
           </div>
         )}
-        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' || currentView === 'mentors' || currentView === 'exam-prep' || currentView === 'skills' ? 'hidden' : ''}>
+        <div className={(currentUser && currentView === 'dashboard') || currentView === 'tutors' || currentView === 'mentors' || currentView === 'exam-prep' || currentView === 'skills' || currentView === 'diaspora' || currentView === 'exam-cohort' ? 'hidden' : ''}>
           {/* Hero — design replacement (Emmanuel, 8 Dec 2026: the new
           AI Studio concept's hero panel, re-skinned in his
           child-friendly palette): a bright violet panel — gold
@@ -3117,6 +3157,8 @@ export default function App() {
             <h4 className="font-heading font-semibold text-xs text-concept-gold mb-4 uppercase tracking-widest">Products</h4>
             <ul className="space-y-2.5 font-sans text-xs text-brand-cream/70">
               <li><a href="#directory" onClick={handleViewAllTutors} className="hover:text-concept-gold transition-colors block py-2 -my-2">Tutor Directory</a></li>
+              <li><a href="/diaspora" onClick={handleOpenDiaspora} className="hover:text-concept-gold transition-colors block py-2 -my-2">Diaspora Families</a></li>
+              <li><a href="/exam-cohort" onClick={handleOpenExamCohort} className="hover:text-concept-gold transition-colors block py-2 -my-2">JAMB and WAEC 2027 Cohort</a></li>
             </ul>
           </div>
           

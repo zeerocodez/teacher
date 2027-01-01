@@ -58,6 +58,14 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/diaspora",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/exam-cohort",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

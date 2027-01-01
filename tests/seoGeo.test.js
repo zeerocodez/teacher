@@ -105,8 +105,13 @@ test('seo: sitemap has no fragment URLs and lists homepage + directory', () => {
   // lists the homepage alone until teachers re-register. The /tutors
   // directory joined 12 Dec 2026 when it became a real URL with its
   // own preview card.
-  assert.equal(locs.length, 2, `expected homepage + /tutors, got ${locs.length} URLs`);
+  // Phase A landing pages joined 1 Jan 2027: /diaspora and
+  // /exam-cohort are real URLs with their own preview cards, listed
+  // for the same reason /tutors was.
+  assert.equal(locs.length, 4, `expected homepage + /tutors + /diaspora + /exam-cohort, got ${locs.length} URLs`);
   assert.ok(locs.includes('https://eduvistar.com/tutors'), 'directory must be listed');
+  assert.ok(locs.includes('https://eduvistar.com/diaspora'), 'diaspora landing page must be listed');
+  assert.ok(locs.includes('https://eduvistar.com/exam-cohort'), 'exam cohort landing page must be listed');
   for (const loc of locs) {
     assert.ok(!loc.includes('#'), `sitemap URL must not contain a fragment: ${loc}`);
   }
