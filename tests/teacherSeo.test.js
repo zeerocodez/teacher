@@ -159,11 +159,7 @@ test('mobile: marketplace showcase badge can wrap instead of clipping', () => {
   assert.ok(src.includes('flex items-center gap-2 flex-wrap'), 'the badge row must be allowed to wrap');
 });
 
-test('mobile: the fixed noise overlay no longer uses 100vw/100vh', () => {
+test('mobile: no fixed noise overlay dulls the colours or overflows', () => {
   const css = readRepo('src/index.css');
-  const block = css.match(/body::after \{([\s\S]*?)\}/);
-  assert.ok(block, 'noise overlay block must exist');
-  assert.ok(!block[1].includes('100vw'), 'overlay must not size by 100vw (includes scrollbar width)');
-  assert.ok(!block[1].includes('100vh'), 'overlay must not size by 100vh');
-  assert.ok(block[1].includes('right: 0') && block[1].includes('bottom: 0'), 'overlay is inset by its edges');
+  assert.ok(!/body::after\s*\{[^}]*feTurbulence/s.test(css), 'dulling noise overlay removed (Modesayo, 2 Jan 2027)');
 });

@@ -104,7 +104,7 @@ export default function TutorAgreementModal({ isOpen, onClose }) {
 
         {/* Footer */}
         <div className="mt-8 border-t border-concept-deep/10 pt-6 flex justify-between items-center text-[10px] text-concept-ink/50">
-          <span>Zeerocodes Automation Limited © 2026</span>
+          <span>Zeerocodes Automation Limited © {new Date().getFullYear()}</span>
           <button 
             onClick={onClose} 
             className="bg-concept-green text-white font-heading font-bold uppercase tracking-wider px-6 py-2.5 rounded-full hover:bg-concept-green transition-colors hover:scale-103 duration-300"

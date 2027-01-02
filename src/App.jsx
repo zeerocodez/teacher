@@ -3128,7 +3128,7 @@ export default function App() {
           it. */}
 
       {/* Universal Footer */}
-      <footer className={`bg-concept-deep text-white pt-14 sm:pt-16 pb-12 border-t border-white/10 ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
+      <footer className={`bg-concept-deep text-white pt-14 sm:pt-16 pb-12 border-t border-white/10 dynamic-footer ${currentUser && currentView === 'dashboard' ? 'hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
           <div className="space-y-4">
             {/* Real logo, light variant on the dark footer (7 Dec
@@ -3192,7 +3192,7 @@ export default function App() {
 
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex flex-col md:flex-row items-center gap-2 md:gap-6 font-sans text-[11px] text-brand-cream/60 text-center md:text-left">
-            <span>© 2026 EduVista Africa · Morichcare Educational Enterprise (RC 2819279). All rights reserved.</span>
+            <span>© {new Date().getFullYear()} EduVista Africa · Morichcare Educational Enterprise (RC 2819279). All rights reserved.</span>
             <span className="hidden md:inline">•</span>
             <span className="text-brand-cream/40">Registered Private Educational & Tutoring Services</span>
           </div>

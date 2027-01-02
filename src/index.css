@@ -93,7 +93,7 @@
   :root {
     --color-primary: #111418;     /* The logo black */
     --color-accent: #104760;      /* The brand blue's AA shade (deepened #33A8DC for WCAG AA text contrast) */
-    --color-background: #F5F9FB;  /* Pale blue-grey canvas */
+    --color-background: #EDF6FC;  /* Sharper EduVistar canvas (Modesayo, 2 Jan 2027) */
     --color-dark: #1A1A1A;        /* Charcoal */
 
     /* Brand font: Poppins everywhere (Emmanuel, 4 Dec 2026) — a single
@@ -111,27 +111,13 @@
 
   body {
     background-color: var(--color-background);
-    color: var(--color-dark);
+    color: #111418;
     font-family: var(--font-sans);
     overflow-x: hidden;
   }
 }
 
-/* Global Noise Overlay — inset by edges, never 100vw/100vh: the vw unit
-   includes the scrollbar width and made this fixed layer a standing
-   horizontal-overflow contributor (masked only by overflow-x: hidden). */
-body::after {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-}
+/* Noise overlay removed 2 Jan 2027: the fixed grain sat over every surface and dulled the brand colours (Modesayo feedback). */
 
 /* Smooth Scrolling */
 html {
@@ -215,7 +201,7 @@ html {
 
 /* Visible keyboard focus everywhere — premium and accessible. */
 :focus-visible {
-  outline: 2px solid #104760;
+  outline: 3px solid #33A8DC;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -267,8 +253,8 @@ html {
    once, the first time a section enters the viewport. */
 .reveal {
   opacity: 0;
-  transform: translateY(26px);
-  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateY(18px);
+  transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: opacity, transform;
 }
 .reveal.is-visible {
@@ -288,7 +274,7 @@ html {
 /* Soft warm glow behind the hero headline — depth without banding,
    so the cream hero flows straight into the cream grid below. */
 .hero-glow {
-  background: radial-gradient(62% 52% at 50% 0%, rgba(51, 168, 220, 0.10), rgba(51, 168, 220, 0) 70%);
+  background: radial-gradient(62% 52% at 50% 0%, rgba(51, 168, 220, 0.22), rgba(220, 103, 51, 0.06) 45%, rgba(51, 168, 220, 0) 72%); animation: hero-glow-drift 9s ease-in-out infinite alternate;
 }
 
 /* FAQ accordion: the answer now animates open/closed on the
@@ -361,3 +347,22 @@ html {
   outline-offset: 4px;
   transition: outline-color 0.4s ease;
 }
+
+/* ── Modesayo feedback 2 Jan 2027: sharp colour + dynamic feel ──
+   Palette stays EduVistar: #33A8DC, #104760, black, sparing #DC6733.
+   Motion is transform/opacity only, touch-safe, and the global
+   reduced-motion rule above flattens it. */
+@keyframes hero-glow-drift { from { opacity:.75; transform:translateY(0) scale(1);} to { opacity:1; transform:translateY(10px) scale(1.04);} }
+@keyframes accent-slide { from { background-position:0% 50%; } to { background-position:200% 50%; } }
+.dynamic-footer { position:relative; }
+.dynamic-footer::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg,#33A8DC,#104760,#DC6733,#33A8DC); background-size:200% 100%; animation:accent-slide 8s linear infinite; }
+.hero-photo-zoom { filter:saturate(1.12) contrast(1.05); }
+a, button { transition:transform .18s ease, filter .18s ease, background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+button:active, a:active { transform:scale(.98); }
+.custom-card-shadow { box-shadow:0 14px 42px rgba(16,71,96,.14),0 2px 6px rgba(17,20,24,.08); }
+.custom-card-shadow:hover { box-shadow:0 22px 60px rgba(16,71,96,.22),0 0 0 2px rgba(51,168,220,.45); }
+@media (hover:hover) and (min-width:768px) {
+  .custom-card-shadow { transition:transform .35s cubic-bezier(.22,.61,.36,1), box-shadow .35s ease; }
+  .custom-card-shadow:hover { transform:translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .hero-photo-zoom{filter:saturate(1.08) contrast(1.03);} }
